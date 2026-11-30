@@ -1,6 +1,7 @@
 #include "HomePage.h"
 
 #include <QDateTime>
+#include <QEvent>
 #include <QGridLayout>
 #include <QHBoxLayout>
 #include <QJsonArray>
@@ -12,17 +13,25 @@
 #include "AppPaths.h"
 #include "GameData.h"
 #include "MatchController.h"
+#include "Scene.h"
 #include "ServerClient.h"
 #include "Style.h"
 #include "TitleImage.h"
 
 namespace {
-const QColor kGold(0xF2, 0xC1, 0x4E), kRed(0xE0, 0x30, 0x3D), kText(0xF4, 0xEE, 0xE6), kMuted(0x9A, 0x92, 0x8A);
+const QColor kGold(0xFF, 0xDE, 0x8C), kText(0xF4, 0xEE, 0xE6), kDim(0xA8, 0xA2, 0x9A), kMuted(0x8F, 0x8A, 0x84);
 
 QFont bodyFont(qreal points, bool bold = false) {
     QFont f(QStringLiteral("Segoe UI"));
     f.setPointSizeF(points);
     f.setBold(bold);
+    return f;
+}
+
+// the menus' capitals, spaced as the games set theirs
+QFont capsFont(qreal points, qreal spacing, bool bold = false) {
+    QFont f = style::headingFont(points, bold);
+    f.setLetterSpacing(QFont::AbsoluteSpacing, spacing);
     return f;
 }
 
@@ -34,16 +43,6 @@ QString rankTitle(const QJsonArray& ranks, int elo) {
         if (!from.isDouble() || from.toInt() <= elo) title = v.toObject().value(QStringLiteral("title")).toString();
     }
     return title;
-}
-
-// a button's frame: its fill, and an edge that says focused (gold, a controller's or Tab's), chosen or pointed at
-void frame(QPainter& p, const QRectF& r, const QColor& top, const QColor& bottom, const QColor& edge, qreal width) {
-    QLinearGradient g(r.topLeft(), r.bottomLeft());
-    g.setColorAt(0, top);
-    g.setColorAt(1, bottom);
-    p.setBrush(g);
-    p.setPen(QPen(edge, width));
-    p.drawRoundedRect(r, 7, 7);
 }
 }  // namespace
 
@@ -65,7 +64,7 @@ void GameCard::setLogo(const QImage& logo) {
 
 void GameCard::setReady(bool ready) {
     ready_ = ready;
-    setToolTip(ready ? tr("%1: ready to play").arg(title_)
+    setToolTip(ready ? tr("%1 (%2): ready to play").arg(title_, edition_)
                      : tr("%1 is not set up on this PC yet: choose it to set its folder and build it from your disc")
                            .arg(title_));
     update();
@@ -81,58 +80,38 @@ void GameCard::leaveEvent(QEvent* event) {
     update();
 }
 
+// no box: the game's logo, its name under it, and the gold line under the one chosen
 void GameCard::paintEvent(QPaintEvent*) {
     QPainter p(this);
     p.setRenderHints(QPainter::Antialiasing | QPainter::SmoothPixmapTransform | QPainter::TextAntialiasing);
-    const QRectF r = QRectF(rect()).adjusted(1.5, 1.5, -1.5, -1.5);
     const bool on = isChecked(), focus = hasFocus(), hot = underMouse();
-    frame(p, r, on ? QColor(0x8A, 0x0E, 0x1A) : hot ? QColor(0x24, 0x1A, 0x1C) : QColor(0x1B, 0x1B, 0x20),
-          on ? QColor(0x25, 0x06, 0x0A) : QColor(0x10, 0x10, 0x13),
-          focus ? kGold : on ? kRed : hot ? QColor(0xB3, 0x12, 0x1F) : QColor(0x30, 0x30, 0x38), focus || on ? 2 : 1);
-    if (on) {  // the chosen game: a gold bar under it
-        p.setPen(Qt::NoPen);
-        p.setBrush(kGold);
-        p.drawRoundedRect(QRectF(r.left() + 14, r.bottom() - 5, r.width() - 28, 3), 1.5, 1.5);
-    }
-    const qreal side = qMin(qMin<qreal>(height() - 30, 100), width() * 0.3);
-    const QRectF box(16, (height() - side) / 2, side, side);
+    const qreal side = qMin<qreal>(height() - 66, qMin<qreal>(width() - 20, 104));
+    const QRectF box((width() - side) / 2, 4, side, side);
     if (!logo_.isNull()) {
-        p.setOpacity(ready_ ? 1.0 : 0.55);
+        p.setOpacity(on ? 1.0 : hot || focus ? 0.85 : ready_ ? 0.5 : 0.28);
         p.drawImage(box, logo_);
         p.setOpacity(1.0);
     } else {  // not extracted yet: no logo to read from the disc, the game's letters stand in
-        p.setPen(QPen(QColor(0x3A, 0x3A, 0x42), 1, Qt::DashLine));
-        p.setBrush(QColor(0x0E, 0x0E, 0x11));
-        p.drawRoundedRect(box, 6, 6);
-        p.setFont(style::headingFont(side / 4.2));
-        p.setPen(QColor(0x6A, 0x62, 0x5C));
+        p.setFont(capsFont(side / 5.2, 2, true));
+        p.setPen(on ? QColor(0xD2, 0xA8, 0x51) : QColor(0x5E, 0x5A, 0x55));
         p.drawText(box, Qt::AlignCenter, gameId_.toUpper());
+        p.setPen(QPen(on ? QColor(0xD2, 0xA8, 0x51, 150) : QColor(0x4A, 0x46, 0x40), 1));
+        p.setBrush(Qt::NoBrush);
+        p.drawEllipse(box.adjusted(6, 6, -6, -6));
     }
-    const qreal x = box.right() + 16, w = r.right() - 12 - x;
-    // the name on one line, smaller in a narrow card, on two lines (DEADLY / ALLIANCE) in a narrower one
     const QString name = title_.toUpper();
-    QFont titleFont = style::headingFont(19);
-    const auto fits = [&] { return QFontMetricsF(titleFont).horizontalAdvance(name) <= w; };
-    while (!fits() && titleFont.pointSizeF() > 15) titleFont.setPointSizeF(titleFont.pointSizeF() - 1);
-    const bool twoLines = !fits() && name.contains(QLatin1Char(' '));
-    while (!twoLines && !fits() && titleFont.pointSizeF() > 10) titleFont.setPointSizeF(titleFont.pointSizeF() - 1);
-    const qreal titleH = QFontMetricsF(titleFont).lineSpacing() * (twoLines ? 2 : 1);
-    qreal y = (height() - (titleH + 4 + 18 + 4 + 20)) / 2.0;
-    p.setFont(titleFont);
-    p.setPen(focus ? kGold : kText);
-    p.drawText(QRectF(x, y, w, titleH), Qt::AlignLeft | Qt::AlignVCenter | (twoLines ? Qt::TextWordWrap : Qt::TextSingleLine), name);
-    y += titleH + 4;
-    p.setFont(bodyFont(8.5));
-    p.setPen(on ? QColor(0xE6, 0xC9, 0xC2) : kMuted);
-    p.drawText(QRectF(x, y, w, 18), Qt::AlignLeft | Qt::AlignVCenter,
-               QFontMetricsF(p.font()).elidedText(edition_, Qt::ElideRight, w));
-    y += 18 + 4;
-    p.setFont(bodyFont(9, true));
-    p.setPen(ready_ ? QColor(0x55, 0xD6, 0x82) : QColor(0xF0, 0xB3, 0x5A));
-    const QString state = ready_ ? (on ? tr("●  READY  ·  SELECTED") : tr("●  READY")) : tr("○  NOT SET UP  ·  SET UP");
-    p.drawText(QRectF(x, y, w, 20), Qt::AlignLeft | Qt::AlignVCenter,
-               QFontMetricsF(p.font()).horizontalAdvance(state) <= w ? state
-               : ready_ ? tr("●  READY") : tr("○  SET UP"));
+    QFont f = capsFont(11.5, 2, true);
+    while (QFontMetricsF(f).horizontalAdvance(name) > width() - 6 && f.pointSizeF() > 8) f.setPointSizeF(f.pointSizeF() - 0.5);
+    p.setFont(f);
+    p.setPen(focus ? kGold : on || hot ? QColor(Qt::white) : kDim);
+    const qreal y = box.bottom() + 8;
+    p.drawText(QRectF(0, y, width(), 24), Qt::AlignHCenter | Qt::AlignVCenter, name);
+    const qreal tw = QFontMetricsF(f).horizontalAdvance(name) + 36;
+    if (on) scene::glowLine(p, (width() - tw) / 2, y + 27, tw);
+    else if (focus) scene::glowLine(p, (width() - tw) / 2, y + 27, tw, 0.45);
+    p.setFont(bodyFont(8.5, true));
+    p.setPen(ready_ ? (on ? QColor(0x7B, 0xD9, 0x9A) : QColor(0x5E, 0x9A, 0x70)) : QColor(0xF0, 0xB3, 0x5A));
+    p.drawText(QRectF(0, y + 34, width(), 18), Qt::AlignHCenter | Qt::AlignVCenter, ready_ ? tr("READY") : tr("NOT SET UP  ·  SET UP"));
 }
 
 // --- HomeTile ----------------------------------------------------------------------------------------
@@ -141,7 +120,7 @@ HomeTile::HomeTile(const QString& what, const QString& title, const QString& tex
     : QAbstractButton(parent), what_(what), title_(title), text_(text), large_(large) {
     setCursor(Qt::PointingHandCursor);
     setFocusPolicy(Qt::StrongFocus);
-    setSizePolicy(QSizePolicy::Expanding, large ? QSizePolicy::Expanding : QSizePolicy::Fixed);
+    setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
     setAccessibleName(title);
     if (!large) setToolTip(text);
 }
@@ -162,43 +141,33 @@ void HomeTile::leaveEvent(QEvent* event) {
     update();
 }
 
+// a word of the menu: grey until it is pointed at or focused, then white over the glowing gold line
 void HomeTile::paintEvent(QPaintEvent*) {
     QPainter p(this);
     p.setRenderHints(QPainter::Antialiasing | QPainter::TextAntialiasing);
-    const QRectF r = QRectF(rect()).adjusted(1.5, 1.5, -1.5, -1.5);
     const bool focus = hasFocus(), hot = underMouse(), down = isDown();
-    const QColor accent = gold_ ? QColor(0xE8, 0xB0, 0x4B) : QColor(0xD0, 0x14, 0x2A);
-    frame(p, r, down ? QColor(0x4A, 0x0A, 0x10) : hot || focus ? QColor(0x3A, 0x0B, 0x11) : QColor(0x1D, 0x1D, 0x22),
-          down ? QColor(0x2C, 0x0A, 0x0E) : hot || focus ? QColor(0x17, 0x0A, 0x0C) : QColor(0x11, 0x11, 0x14),
-          focus ? kGold : hot ? kRed : QColor(0x30, 0x30, 0x38), focus ? 2 : 1);
     if (!large_) {
-        p.setFont(style::headingFont(12));
-        p.setPen(focus ? kGold : hot ? QColor(Qt::white) : QColor(0xCF, 0xC7, 0xBE));
-        p.drawText(r, Qt::AlignCenter, title_);
+        const QFont f = capsFont(10, 1.5);
+        p.setFont(f);
+        p.setPen(down ? kGold : focus || hot ? QColor(Qt::white) : kDim);
+        p.drawText(QRectF(2, 0, width() - 2, height() - 8), Qt::AlignLeft | Qt::AlignVCenter, title_);
+        const qreal tw = qMin<qreal>(width(), QFontMetricsF(f).horizontalAdvance(title_) + 22);
+        if (focus || hot) scene::glowLine(p, 0, height() - 7, tw, focus ? 1.0 : 0.5);
         return;
     }
-    // the accent down its left side
-    p.setPen(Qt::NoPen);
-    p.setBrush(accent);
-    p.drawRoundedRect(QRectF(r.left() + 6, r.top() + 12, 4, r.height() - 24), 2, 2);
-    const qreal x = r.left() + 22, w = r.width() - 36;
-    QFont titleFont = style::headingFont(qBound(17.0, height() / 6.0, 30.0));
-    while (QFontMetricsF(titleFont).horizontalAdvance(title_) > w && titleFont.pointSizeF() > 12)
-        titleFont.setPointSizeF(titleFont.pointSizeF() - 1);
-    p.setFont(titleFont);
-    p.setPen(focus ? kGold : gold_ ? QColor(0xF6, 0xD9, 0x8B) : kText);
-    const qreal titleH = QFontMetricsF(titleFont).height();
-    p.drawText(QRectF(x, r.top() + 12, w, titleH), Qt::AlignLeft | Qt::AlignVCenter, title_);
-    p.setFont(bodyFont(height() > 170 ? 10.5 : 9.5));
-    p.setPen(QColor(0xB5, 0xAC, 0xA3));
-    const qreal liveH = 22;
-    p.drawText(QRectF(x, r.top() + 14 + titleH, w, r.height() - 30 - titleH - liveH), Qt::AlignLeft | Qt::AlignTop | Qt::TextWordWrap,
-               text_);
+    QFont f = capsFont(20, 3);
+    while (QFontMetricsF(f).horizontalAdvance(title_) > width() - 8 && f.pointSizeF() > 13) f.setPointSizeF(f.pointSizeF() - 1);
+    p.setFont(f);
+    p.setPen(down ? kGold : focus || hot ? QColor(Qt::white) : gold_ ? QColor(0xD9, 0xC9, 0xA4) : kDim);
+    p.drawText(QRectF(2, 0, width() - 2, 34), Qt::AlignLeft | Qt::AlignVCenter, title_);
+    const qreal tw = qMin<qreal>(width(), QFontMetricsF(f).horizontalAdvance(title_) + 44);
+    if (focus || hot) scene::glowLine(p, 0, 36, tw, focus ? 1.0 : 0.5);
     if (!live_.isEmpty()) {
-        p.setFont(bodyFont(9, true));
-        p.setPen(accent.lighter(gold_ ? 110 : 150));
-        p.drawText(QRectF(x, r.bottom() - 8 - liveH, w, liveH), Qt::AlignLeft | Qt::AlignVCenter,
-                   QFontMetricsF(p.font()).elidedText(live_, Qt::ElideRight, w));
+        const QFont small = bodyFont(8.5, true);
+        p.setFont(small);
+        p.setPen(focus || hot ? QColor(0xE8, 0xC4, 0x74) : kMuted);
+        p.drawText(QRectF(3, 41, width() - 4, 16), Qt::AlignLeft | Qt::AlignVCenter,
+                   QFontMetricsF(small).elidedText(live_.toUpper(), Qt::ElideRight, width() - 6));
     }
 }
 
@@ -207,32 +176,13 @@ void HomeTile::paintEvent(QPaintEvent*) {
 HomePage::HomePage(ServerClient* server, MatchController* controller, QWidget* parent)
     : Page(parent), server_(server), controller_(controller) {
     auto* root = new QHBoxLayout(this);
-    root->setContentsMargins(28, 16, 28, 18);
-    root->setSpacing(24);
+    root->setContentsMargins(64, 14, 48, 16);
+    root->setSpacing(56);
 
+    // the menu: the ways to play, large; what the one chosen is; the rest of the launcher, small
     auto* left = new QVBoxLayout;
-    left->setSpacing(10);
-    auto* gamesHeading = ui::label(tr("CHOOSE YOUR GAME"), "HomeHeading");
-    ui::letterSpacing(gamesHeading, 2);
-    left->addWidget(gamesHeading);
-    auto* gameRow = new QHBoxLayout;
-    gameRow->setSpacing(12);
-    for (const Game& g : GameData::instance().games()) {
-        auto* card = new GameCard(g.id, g.shortName, g.edition);
-        connect(card, &QAbstractButton::clicked, this, [this, card] {
-            card->setChecked(true);  // a second press never clears the choice
-            emit gamePicked(card->gameId());
-        });
-        cards_ << card;
-        gameRow->addWidget(card);
-    }
-    left->addLayout(gameRow);
-    left->addSpacing(8);
-    playHeading_ = ui::label(tr("CHOOSE YOUR KOMBAT"), "HomeHeading");
-    ui::letterSpacing(playHeading_, 2);
-    left->addWidget(playHeading_);
-    auto* grid = new QGridLayout;
-    grid->setSpacing(12);
+    left->setSpacing(0);
+    left->addStretch(2);
     struct Play { const char* what; QString title, text; };
     const QList<Play> plays = {
         {"ranked", tr("RANKED"), tr("Sets for Elo and your rank badge. First to win the set climbs the ladder.")},
@@ -246,52 +196,79 @@ HomePage::HomePage(ServerClient* server, MatchController* controller, QWidget* p
         auto* t = new HomeTile(QLatin1String(plays[i].what), plays[i].title, plays[i].text, true);
         t->setGold(i == 0);
         tiles_ << t;
-        grid->addWidget(t, i / 3, i % 3);
+        left->addWidget(t);
     }
-    left->addLayout(grid, 1);
-    root->addLayout(left, 1);
+    left->addSpacing(10);
+    hint_ = ui::label(QString(), "HomeHint");
+    hint_->setWordWrap(true);
+    hint_->setAlignment(Qt::AlignLeft | Qt::AlignTop);
+    hint_->setFixedHeight(44);
+    left->addWidget(hint_);
+    left->addSpacing(14);
+    auto* more = new QGridLayout;
+    more->setHorizontalSpacing(18);
+    more->setVerticalSpacing(4);
+    const QList<Play> rest = {
+        {"leaderboard", tr("LEADERBOARD"), tr("The ranked ladder and King of the Hill's Respect Points.")},
+#ifdef MK3D_JUKEBOX
+        {"jukebox", tr("JUKEBOX"), tr("Your own music in the games.")},
+#endif
+        {"controls", tr("CONTROLS"), tr("Buttons for keyboards, controllers and fight sticks.")},
+        {"settings", tr("SETTINGS"), tr("Display, sound, network, game folders and the server.")},
+        {"build", tr("SET UP GAMES"), tr("Add a game from your own disc, build it again, change its folder.")},
+        {"support", tr("SUPPORT"), tr("The project's channels.")},
+    };
+    for (int i = 0; i < rest.size(); ++i) {
+        auto* t = new HomeTile(QLatin1String(rest[i].what), rest[i].title, rest[i].text, false);
+        tiles_ << t;
+        more->addWidget(t, i / 3, i % 3);
+    }
+    left->addLayout(more);
+    left->addStretch(3);
+    auto* leftBox = new QWidget;
+    leftBox->setLayout(left);
+    left->setContentsMargins(0, 0, 0, 0);
+    leftBox->setFixedWidth(456);
+    root->addWidget(leftBox);
 
+    // the games, and the news
     auto* right = new QVBoxLayout;
-    right->setSpacing(10);
-    auto* newsHeading = ui::label(tr("KOMBAT NEWS"), "HomeHeading");
-    ui::letterSpacing(newsHeading, 2);
-    right->addWidget(newsHeading);
+    right->setSpacing(8);
+    right->addSpacing(6);
+    auto* gamesHeading = ui::label(tr("CHOOSE YOUR GAME"), "HomeHeading");
+    ui::letterSpacing(gamesHeading, 3);
+    right->addWidget(gamesHeading);
+    auto* gameRow = new QHBoxLayout;
+    gameRow->setSpacing(8);
+    for (const Game& g : GameData::instance().games()) {
+        auto* card = new GameCard(g.id, g.shortName, g.edition);
+        connect(card, &QAbstractButton::clicked, this, [this, card] {
+            card->setChecked(true);  // a second press never clears the choice
+            emit gamePicked(card->gameId());
+        });
+        cards_ << card;
+        gameRow->addWidget(card);
+    }
+    right->addLayout(gameRow);
+    right->addSpacing(14);
+    playHeading_ = ui::label(tr("KOMBAT NEWS"), "HomeHeading");
+    ui::letterSpacing(playHeading_, 3);
+    right->addWidget(playHeading_);
     onlineLine_ = ui::label(QString(), "HomeOnline");
     onlineLine_->setWordWrap(true);
     right->addWidget(onlineLine_);
     news_ = new QTextBrowser;
     news_->setObjectName(QStringLiteral("News"));
     news_->setOpenExternalLinks(true);
-    news_->setFocusPolicy(Qt::NoFocus);  // a controller's d-pad goes from tile to tile, past the text
+    news_->setFocusPolicy(Qt::NoFocus);  // a controller's d-pad goes from word to word, past the text
+    news_->viewport()->setAutoFillBackground(false);
     right->addWidget(news_, 1);
-    auto* moreHeading = ui::label(tr("THE REST OF THE LAUNCHER"), "HomeHeading");
-    ui::letterSpacing(moreHeading, 2);
-    right->addWidget(moreHeading);
-    auto* more = new QGridLayout;
-    more->setSpacing(8);
-    const QList<Play> rest = {
-        {"leaderboard", tr("LEADERBOARD"), tr("The ranked ladder and King of the Hill's Respect Points")},
-#ifdef MK3D_JUKEBOX
-        {"jukebox", tr("JUKEBOX"), tr("Your own music in the games")},
-#endif
-        {"controls", tr("CONTROLS"), tr("Buttons for keyboards, controllers and fight sticks")},
-        {"settings", tr("SETTINGS"), tr("Display, sound, network, game folders and the server")},
-        {"build", tr("SET UP GAMES"), tr("Add a game from your own disc, build it again, change its folder")},
-        {"support", tr("SUPPORT"), tr("The project's channels")},
-    };
-    for (int i = 0; i < rest.size(); ++i) {
-        auto* t = new HomeTile(QLatin1String(rest[i].what), rest[i].title, rest[i].text, false);
-        tiles_ << t;
-        more->addWidget(t, i / 2, i % 2);
-    }
-    right->addLayout(more);
-    auto* rightBox = new QWidget;
-    rightBox->setLayout(right);
-    right->setContentsMargins(0, 0, 0, 0);
-    rightBox->setFixedWidth(336);
-    root->addWidget(rightBox);
+    root->addLayout(right, 1);
 
-    for (HomeTile* t : tiles_) connect(t, &QAbstractButton::clicked, this, [this, t] { emit open(t->what()); });
+    for (HomeTile* t : tiles_) {
+        connect(t, &QAbstractButton::clicked, this, [this, t] { emit open(t->what()); });
+        t->installEventFilter(this);  // the one pointed at or focused: what it is, under the menu
+    }
 
     connect(server_, &ServerClient::loggedIn, this, [this](const QJsonObject& acc) {
         stats_ = acc.value(QStringLiteral("profile")).toObject().value(QStringLiteral("stats")).toObject();
@@ -320,6 +297,12 @@ HomePage::HomePage(ServerClient* server, MatchController* controller, QWidget* p
     updateNews();
 }
 
+bool HomePage::eventFilter(QObject* watched, QEvent* event) {
+    if (event->type() == QEvent::FocusIn || event->type() == QEvent::Enter)
+        if (auto* t = qobject_cast<HomeTile*>(watched)) hint_->setText(t->text());
+    return Page::eventFilter(watched, event);
+}
+
 HomeTile* HomePage::tile(const QString& what) const {
     for (HomeTile* t : tiles_)
         if (t->what() == what) return t;
@@ -329,8 +312,6 @@ HomeTile* HomePage::tile(const QString& what) const {
 void HomePage::setGame(const QString& gameId) {
     Page::setGame(gameId);
     for (GameCard* c : cards_) c->setChecked(c->gameId() == gameId);
-    const Game* g = GameData::instance().game(gameId);
-    playHeading_->setText(g ? tr("CHOOSE YOUR KOMBAT  ·  %1").arg(g->shortName.toUpper()) : tr("CHOOSE YOUR KOMBAT"));
     updateLive();
 }
 
@@ -428,15 +409,15 @@ void HomePage::updateLive() {
 
 void HomePage::updateNews() {
     QString html;
-    const auto head = [](const QString& text, const char* color = "#E8B04B") {
-        return QStringLiteral("<p style='margin:0 0 4px 0; color:%1; font-family:\"%2\"; font-size:13pt'>%3</p>")
+    const auto head = [](const QString& text, const char* color = "#D2A851") {
+        return QStringLiteral("<p style='margin:0 0 4px 0; color:%1; font-family:\"%2\"; font-size:10pt; letter-spacing:2px'>%3</p>")
             .arg(QLatin1String(color), style::headingFamily(), text.toHtmlEscaped());
     };
     const auto para = [](const QString& text) {
-        return QStringLiteral("<p style='margin:0 0 12px 0'>%1</p>").arg(text.toHtmlEscaped().replace(QLatin1Char('\n'), QStringLiteral("<br>")));
+        return QStringLiteral("<p style='margin:0 0 14px 0; color:#BDB7AE'>%1</p>").arg(text.toHtmlEscaped().replace(QLatin1Char('\n'), QStringLiteral("<br>")));
     };
     if (!update_.isEmpty()) {
-        html += head(tr("UPDATE %1 IS OUT").arg(update_.value(QStringLiteral("version")).toString()), "#E31D2B");
+        html += head(tr("UPDATE %1 IS OUT").arg(update_.value(QStringLiteral("version")).toString()), "#FFDE8C");
         const QString notes = update_.value(QStringLiteral("notes")).toString().trimmed();
         html += para(notes.isEmpty() ? tr("Press UPDATE at the bottom of the window to install it.")
                                      : notes.left(900) + tr("\n\nPress UPDATE at the bottom of the window to install it."));
@@ -453,20 +434,4 @@ void HomePage::updateNews() {
             para(tr("D-pad or left stick: move.  A: choose.  B: back to this screen.\nLB / RB: the next screen.  START: find a "
                     "match on Ranked and Kasual, ready up in a lobby."));
     news_->setHtml(html);
-}
-
-void HomePage::paintEvent(QPaintEvent*) {
-    QPainter p(this);
-    p.fillRect(rect(), QColor(0x0C, 0x0C, 0x0E));
-    // a red glow from the top left, as the header's, and the project's own logo faint in the corner
-    QRadialGradient glow(QPointF(0, 0), width() * 0.75);
-    glow.setColorAt(0, QColor(0x5A, 0x08, 0x10, 150));
-    glow.setColorAt(1, QColor(0x0C, 0x0C, 0x0E, 0));
-    p.fillRect(rect(), glow);
-    const QPixmap mark = style::logo(qMin(height() - 80, 460));
-    if (!mark.isNull()) {
-        p.setOpacity(0.05);
-        const QSizeF s = mark.deviceIndependentSize();
-        p.drawPixmap(QPointF(width() - 336 - 60 - s.width(), height() - s.height() - 10), mark);
-    }
 }

@@ -10,10 +10,14 @@
 namespace style {
 QPalette palette();
 QString sheet();
-// the headings' typeface: Metal Mania (launcher/data/fonts, SIL Open Font License), loaded from the resources the first
-// time it is asked for; Bahnschrift if it cannot load
+// the classic launcher's sheet is sheet(), as it always was (the first run's set-up screen); the new launcher's is
+// sceneSheet(): the scene shows through everything, panels are a darker patch under a faint gold line, buttons are
+// words and the one chosen has a gold line under it (Scene.h)
+QString sceneSheet();
+// the new launcher's headings: Cinzel, serif capitals (launcher/data/fonts, SIL Open Font License 1.1), loaded from
+// the resources the first time it is asked for; Georgia if it cannot load
 QString headingFamily();
-QFont headingFont(qreal points);
+QFont headingFont(qreal points, bool bold = false);
 QPixmap logo(int height);  // the MK3D logo (launcher/data/logo), height pixels tall before display scaling
 // a player's connection as an icon: "wifi" the Wi-Fi fan (a dot under three arcs, orange: wireless drops and delays
 // packets now and then), "ethernet" (wired) four rising bars in green; a null pixmap for anything else

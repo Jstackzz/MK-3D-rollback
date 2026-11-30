@@ -1,7 +1,8 @@
 #pragma once
-// The new launcher's home: the three games as big choices (each one's logo from the player's own disc), the ways to
-// play as large tiles, the news (the server's message of the day, its notices, an update's notes) and the rest of the
-// launcher as small tiles. Every choice is a button, so the mouse, the keyboard and a controller (GamepadNav) reach
+// The new launcher's home, a game's main menu in the scene (Scene.h): the ways to play as a menu of large words, the
+// rest of the launcher as small ones, the three games to choose from (each one's logo from the player's own disc)
+// and the news (the server's message of the day, its notices, an update's notes). No boxes: the word pointed at or
+// focused turns white over a glowing gold line. Every choice is a button, so the mouse, the keyboard and a controller (GamepadNav) reach
 // them alike. It decides nothing itself: MainWindow opens what a tile names.
 
 #include <QAbstractButton>
@@ -25,8 +26,8 @@ public:
     QString gameId() const { return gameId_; }
     void setLogo(const QImage& logo);
     void setReady(bool ready);
-    QSize sizeHint() const override { return {300, 132}; }
-    QSize minimumSizeHint() const override { return {220, 116}; }
+    QSize sizeHint() const override { return {180, 176}; }
+    QSize minimumSizeHint() const override { return {130, 176}; }
 
 protected:
     void paintEvent(QPaintEvent* event) override;
@@ -46,10 +47,11 @@ class HomeTile : public QAbstractButton {
 public:
     HomeTile(const QString& what, const QString& title, const QString& text, bool large, QWidget* parent = nullptr);
     QString what() const { return what_; }
+    QString text() const { return text_; }
     void setLive(const QString& live);
     void setGold(bool gold) { gold_ = gold; }  // the ranked tile's accent
-    QSize sizeHint() const override { return large_ ? QSize(250, 128) : QSize(150, 44); }
-    QSize minimumSizeHint() const override { return large_ ? QSize(200, 104) : QSize(120, 40); }
+    QSize sizeHint() const override { return large_ ? QSize(440, 66) : QSize(130, 34); }
+    QSize minimumSizeHint() const override { return large_ ? QSize(300, 66) : QSize(110, 34); }
 
 protected:
     void paintEvent(QPaintEvent* event) override;
@@ -79,7 +81,7 @@ signals:
     void open(const QString& what);
 
 protected:
-    void paintEvent(QPaintEvent* event) override;
+    bool eventFilter(QObject* watched, QEvent* event) override;
     void showEvent(QShowEvent* event) override;
 
 private:
@@ -92,6 +94,7 @@ private:
     QList<GameCard*> cards_;
     QList<HomeTile*> tiles_;
     QLabel* playHeading_;
+    QLabel* hint_;  // what the menu's word pointed at or focused is
     QLabel* onlineLine_;
     QTextBrowser* news_;
     QJsonObject stats_, online_, update_;

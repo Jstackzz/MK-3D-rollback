@@ -1,9 +1,10 @@
 #pragma once
 // The launcher window. Two looks around the same pages:
-// - the new launcher, once a game is set up (cfg::gameReady): a top bar (the brand, what is going on, the player's
+// - the new launcher, once a game is set up (cfg::gameReady), a game's menus in a dark scene with embers (Scene.h,
+//   style::sceneSheet; every popup an overlay in it): a top bar (the brand, what is going on, the player's
 //   rank badge, name and Elo), the home (HomePage: the games, the ways to play, the news) and, inside a section, a
 //   strip back to the home and across the sections;
-// - the classic launcher, while no game is set up (a first run): the header with the game selector and the tab row,
+// - the classic launcher, while no game is set up (a first run), looking as it always did (style::sheet): the header with the game selector and the tab row,
 //   opened on BUILD GAME. The moment a game is ready the new launcher takes over, and opens from then on.
 
 #include <QJsonObject>
@@ -15,6 +16,7 @@ class QButtonGroup;
 class QLabel;
 class QPushButton;
 class QStackedWidget;
+class EmberLayer;
 class GamepadNav;
 class HomePage;
 class PlayerCard;
@@ -131,6 +133,8 @@ private:
     class UpnpMapper* upnp_ = nullptr;
     BuildPage* build_ = nullptr;
     HomePage* home_ = nullptr;
+    EmberLayer* scene_ = nullptr;         // the new launcher's scene behind everything (Scene.h)
+    int sheetFor_ = -1;                   // the look the application's sheet is for: 1 the classic, 0 the scene's
     QWidget* classicHeader_ = nullptr;
     QWidget* topBar_ = nullptr;
     QWidget* nav_ = nullptr;

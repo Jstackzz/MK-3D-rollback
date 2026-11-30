@@ -69,9 +69,10 @@ the news. To add another game later, choose SET UP GAMES there.
 Play
 ----
 
-The home screen has a tile for each way to play (Ranked, Kasual, Lobbies, King of
-the Hill, Online Practice, Single player) and smaller ones for the leaderboard,
-the jukebox, the controls, the settings, setting up games and support. HOME at
+The home screen is a menu like the games' own: the ways to play (Ranked, Kasual,
+Lobbies, King of the Hill, Online Practice, Single player), smaller words for the
+leaderboard, the jukebox, the controls, the settings, setting up games and
+support, your games to choose from, and the news. HOME at
 the top left of a screen (or Esc, or B on a controller) goes back to it. Your
 name, rank badge and Elo are at the top right.
 

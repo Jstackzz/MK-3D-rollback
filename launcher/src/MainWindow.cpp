@@ -36,6 +36,7 @@
 #include "LobbyPage.h"
 #include "MatchController.h"
 #include "ReportSender.h"
+#include "Scene.h"
 #include "PlayPages.h"
 #include "ServerClient.h"
 #include "Style.h"
@@ -85,7 +86,7 @@ public:
         update();
     }
     QSize sizeHint() const override {
-        const int text = qMax(QFontMetrics(style::headingFont(15)).horizontalAdvance(name_),
+        const int text = qMax(QFontMetrics(nameFont()).horizontalAdvance(name_),
                               QFontMetrics(lineFont()).horizontalAdvance(line_));
         return {qBound(170, text + 34 + (badge_.isNull() ? 0 : int(badge_.deviceIndependentSize().width()) + 10), 420), 54};
     }
@@ -104,11 +105,6 @@ protected:
     void paintEvent(QPaintEvent*) override {
         QPainter p(this);
         p.setRenderHints(QPainter::Antialiasing | QPainter::TextAntialiasing | QPainter::SmoothPixmapTransform);
-        const QRectF r = QRectF(rect()).adjusted(1.5, 1.5, -1.5, -1.5);
-        p.setBrush(QColor(0x14, 0x14, 0x18, 235));
-        p.setPen(QPen(hasFocus() ? QColor(0xF2, 0xC1, 0x4E) : underMouse() ? QColor(0xE0, 0x30, 0x3D) : QColor(0x45, 0x45, 0x4D),
-                      hasFocus() ? 2 : 1));
-        p.drawRoundedRect(r, 8, 8);
         qreal x = 14;
         if (!badge_.isNull()) {
             const QSizeF s = badge_.deviceIndependentSize();
@@ -116,19 +112,25 @@ protected:
             x += s.width() + 6;
         }
         const qreal w = width() - x - 12;
-        p.setFont(style::headingFont(15));
+        if (hasFocus() || underMouse()) scene::glowLine(p, x - 6, height() - 5, w + 12, hasFocus() ? 1.0 : 0.5);
+        p.setFont(nameFont());
         p.setPen(QColor(0xF4, 0xEE, 0xE6));
         p.drawText(QRectF(x, line_.isEmpty() ? 0 : 5, w, line_.isEmpty() ? height() : 26),
                    Qt::AlignLeft | Qt::AlignVCenter, QFontMetricsF(p.font()).elidedText(name_, Qt::ElideRight, w));
         if (!line_.isEmpty()) {
             p.setFont(lineFont());
-            p.setPen(QColor(0xE8, 0xB0, 0x4B));
-            p.drawText(QRectF(x, 30, w, 18), Qt::AlignLeft | Qt::AlignVCenter,
+            p.setPen(QColor(0xD2, 0xA8, 0x51));
+            p.drawText(QRectF(x, 29, w, 18), Qt::AlignLeft | Qt::AlignVCenter,
                        QFontMetricsF(p.font()).elidedText(line_, Qt::ElideRight, w));
         }
     }
 
 private:
+    static QFont nameFont() {
+        QFont f = style::headingFont(13, true);
+        f.setLetterSpacing(QFont::AbsoluteSpacing, 1.5);
+        return f;
+    }
     static QFont lineFont() {
         QFont f(QStringLiteral("Segoe UI"));
         f.setPointSizeF(8.5);
@@ -164,6 +166,14 @@ MainWindow::MainWindow(const LaunchOptions& opts, QWidget* parent)
     auto* v = new QVBoxLayout(root);
     v->setContentsMargins(0, 0, 0, 0);
     v->setSpacing(0);
+    scene_ = new EmberLayer(root);
+    scene::install(this);
+    // the embers hold still while a game runs: its frames come first
+    EmberLayer::quiet = [this] {
+        for (GameProcess* g : controller_->runningGames())
+            if (g && g->isRunning()) return true;
+        return false;
+    };
     classicHeader_ = buildHeader();
     v->addWidget(classicHeader_);
     topBar_ = buildTopBar();
@@ -436,8 +446,9 @@ MainWindow::MainWindow(const LaunchOptions& opts, QWidget* parent)
         auto* ticks = new QTimer(this);
         connect(ticks, &QTimer::timeout, this, [this, ticks, n = 0]() mutable {
             snap(QStringLiteral("tick-%1").arg(++n, 2, 10, QLatin1Char('0')));
-            if (QWidget* dlg = QApplication::activeModalWidget())  // a window open over it, beside it
-                dlg->grab().save(QDir(opts_.snapDir).filePath(QStringLiteral("tick-%1-dialog.png").arg(n, 2, 10, QLatin1Char('0'))));
+            for (QWidget* dlg : QApplication::topLevelWidgets())  // a window open over it, beside it
+                if (dlg != this && dlg->isVisible() && dlg->inherits("QDialog"))
+                    dlg->grab().save(QDir(opts_.snapDir).filePath(QStringLiteral("tick-%1-dialog.png").arg(n, 2, 10, QLatin1Char('0'))));
             if (n >= 40) ticks->stop();
         });
         ticks->start(qMax(200, every));
@@ -769,12 +780,12 @@ QWidget* MainWindow::buildTopBar() {
     h->setContentsMargins(20, 6, 20, 6);
     h->setSpacing(12);
     auto* emblem = new QLabel;
-    emblem->setPixmap(style::logo(48));
+    emblem->setPixmap(style::logo(46));
     h->addWidget(emblem);
     auto* main = ui::label(QStringLiteral("MK3D"), "Brand");
     auto* sub = ui::label(QStringLiteral("ONLINE"), "BrandSub");
-    ui::letterSpacing(main, 2);
-    ui::letterSpacing(sub, 4);
+    ui::letterSpacing(main, 3);
+    ui::letterSpacing(sub, 5);
     h->addWidget(main);
     h->addWidget(sub);
     h->addSpacing(14);
@@ -816,6 +827,13 @@ QWidget* MainWindow::buildTopBar() {
 
 void MainWindow::applyShell() {
     const bool home = stack_ && stack_->currentIndex() == kHome;
+    // the classic launcher keeps its own look; the new one is the scene, its popups overlays in it
+    if (sheetFor_ != int(setupMode_)) {
+        sheetFor_ = int(setupMode_);
+        scene::setActive(!setupMode_);
+        qApp->setStyleSheet(setupMode_ ? style::sheet() : style::sceneSheet());
+    }
+    scene_->setVisible(!setupMode_);
     classicHeader_->setVisible(setupMode_);
     topBar_->setVisible(!setupMode_);
     homeButton_->setVisible(!setupMode_);
@@ -1209,8 +1227,13 @@ void MainWindow::installUpdateWhenFree() {
 
 void MainWindow::showNotice(const QString& text, bool warn) {
     notice_->setText(text);
-    notice_->setStyleSheet(warn ? QStringLiteral("background:#5A0911; color:#FFFFFF; padding:8px 24px; font-weight:600;")
-                                : QStringLiteral("background:#1C1C22; color:#F0E6D8; padding:8px 24px; border-bottom:1px solid #8E0E1C;"));
+    if (setupMode_)
+        notice_->setStyleSheet(warn ? QStringLiteral("background:#5A0911; color:#FFFFFF; padding:8px 24px; font-weight:600;")
+                                    : QStringLiteral("background:#1C1C22; color:#F0E6D8; padding:8px 24px; border-bottom:1px solid #8E0E1C;"));
+    else  // in the scene: a line of text over it, a warning in the fire's red
+        notice_->setStyleSheet(warn ? QStringLiteral("background:rgba(120,14,18,215); color:#FFFFFF; padding:8px 24px; font-weight:600;")
+                                    : QStringLiteral("background:rgba(0,0,0,150); color:#E6E1D8; padding:8px 24px; "
+                                                     "border-bottom:1px solid rgba(255,222,140,90);"));
     notice_->show();
     noticeTimer_.start(20000);
 }
