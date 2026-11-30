@@ -26,6 +26,7 @@ public:
     // what LB / RB (-1 / +1) and START do in the main window
     std::function<void(int)> onPage;
     std::function<void()> onStart;
+    std::function<void()> onBack;  // B in the main window (the new launcher: back to its home)
     std::function<bool()> paused;
     // a dialog that B leaves alone (its own buttons decide)
     static void keepFromBack(QWidget* dialog);

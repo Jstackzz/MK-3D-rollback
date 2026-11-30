@@ -328,6 +328,8 @@ void LobbyPage::createLobby() {
     }
     CreateLobbyDialog dlg(*g, tr("%1's lobby").arg(server_->accountName()), server_->serverHas(QStringLiteral("koth")),
                           this);
+    if (!createKind_.isEmpty()) dlg.preset(*g, createKind_);
+    createKind_.clear();
     if (dlg.exec() != QDialog::Accepted) return;
     QJsonObject msg{{QStringLiteral("type"), QStringLiteral("lobby_create")},
                     {QStringLiteral("name"), dlg.name()},
@@ -342,6 +344,14 @@ void LobbyPage::createLobby() {
     if (dlg.kingOfTheHill()) msg.insert(QStringLiteral("koth"), true);
     if (controller_->serverRttMs() >= 0) msg.insert(QStringLiteral("server_rtt"), controller_->serverRttMs());
     server_->send(msg);
+}
+
+void LobbyPage::openCreate(const QString& kind) {
+    if (inLobby()) return;  // already in one: its page says so
+    createKind_ = kind;
+    applog::write(QStringLiteral("lobby: the Create lobby window for %1").arg(kind));
+    createLobby();
+    createKind_.clear();
 }
 
 QJsonObject LobbyPage::me() const {

@@ -134,6 +134,55 @@ Windows Schannel backend; no OpenSSL DLLs are needed).
 
 ### Use it
 
+**The home and the first run** (the new launcher, `src/HomePage.cpp`,
+`MainWindow::applyShell`). The window has two looks around the same pages:
+
+- **No game set up yet** (a first run; `cfg::gameReady` is false for every
+  game: no executable, or no extracted disc where the game looks for it): the
+  classic launcher, with its header, the game selector and the tab row, opened
+  on *Build game* with a line saying what to do. Every tab works as before.
+  The moment a game is ready (its build finishes, or its folder is set in
+  Settings: `MainWindow::checkSetupDone`, the log's `launcher: <game> is set
+  up, the new launcher from here`) the new launcher takes over, and every
+  later start opens it directly.
+- **A game is ready**: the new launcher. A top bar keeps the player in view
+  (`PlayerCard`: the rank badge, the name, the rank and Elo of Ranked Kombat
+  in the game chosen; a press opens the account menu or the sign-in window)
+  and the **home** fills the window (`docs/img/launcher-home.png`): the three
+  games as big choices (each one's logo read from the player's own disc,
+  `TitleImage`; a game not set up says so and opens *Build game*), the ways
+  to play as tiles (RANKED, KASUAL, LOBBIES, KING OF THE HILL, ONLINE
+  PRACTICE, SINGLE PLAYER, each with a line from the server's counts and the
+  player's record), the news (an update's notes, the server's message of the
+  day, its notices of this run, the server's online counts) and the rest of
+  the launcher as small tiles (LEADERBOARD, JUKEBOX, CONTROLS, SETTINGS, SET
+  UP GAMES, SUPPORT). KING OF THE HILL and ONLINE PRACTICE open the Lobby
+  page and its *Create lobby* window for that kind (`LobbyPage::openCreate`,
+  `CreateLobbyDialog::preset`); SET UP GAMES is the *Build game* page.
+  Inside a section the top bar gets the game selector and a strip under it
+  leads back (**HOME**, Esc, or B on a controller) and across the sections
+  (`docs/img/launcher-lobby.png`; the first run: `docs/img/launcher-first-run.png`). While something is going on (a search, a
+  match, a game running) the home says so in the top bar; a press opens its
+  page.
+
+A controller reaches everything on the home as on the pages (`GamepadNav`):
+the d-pad or the stick moves from tile to tile, A chooses, B goes back to the
+home, LB / RB step through the screens (the home is one of them).
+
+Headings are set in **Metal Mania** (`launcher/data/fonts`, SIL Open Font
+License 1.1, its licence beside it and in `launcher/licenses`), loaded from
+the launcher's resources (`style::headingFamily`); text stays Segoe UI. No
+game art is in the repository: the game logos on the home come from the
+player's own disc files at run time.
+
+For tests: `MK3D_SNAP_EVERY=<ms>` with `--snap-dir` saves a picture of the
+window that often (`tick-NN.png`, and `tick-NN-dialog.png` for a window open
+over it), `MK3D_SNAP_SIZE=1120x720` sizes the window first, and
+`MK3D_PAD_SCRIPT=down,right,a,b,lb,rb,start,...` presses those controller
+buttons one every 800 ms from 5 s after the start (with
+`MK3D_PAD_ANY_WINDOW=1` on the offscreen platform), the log saying where each
+press left the focus (`pad: ...`). `--page home` opens the home.
+
 1. **Settings**: server address (`host:7777`) and the fingerprint the server
    operator published, then *Connect*. With an empty fingerprint the launcher
    shows the presented one and asks whether to trust it. Set each game's
@@ -576,7 +625,7 @@ Command-line options for development and automation:
 | `--rate N` | in a King of the Hill lobby: rate each match watched, N from 1 to 10, once the game has shown its end |
 | `--snap-dir <folder>` | save pictures of the window there as the lobby changes (`lobby-NN.png`) and, on the Leaderboard page, of both orders (`leaderboard-elo.png`, `leaderboard-respect.png`); started on the Lobby page without `--lobby`, first the Create lobby window (`create-lobby.png`, and `create-lobby-practice.png` with Online Practice picked), then the leaderboard's; with `--page <name>`, a picture of that page once the window is up (`page-<name>.png`) |
 | `--death-traps on\|off` | the arenas' death traps this player searches for or hosts, saved like the Kasual page's box (`tools/online-e2e.ps1 -DeathTraps`) |
-| `--page ranked\|casual\|lobby\|single\|leaderboard\|build\|controls\|settings` | start page (`practice`, its old name, opens `single`) |
+| `--page home\|ranked\|casual\|lobby\|single\|leaderboard\|build\|controls\|settings` | start page (`practice`, its old name, opens `single`); without it the home, or *Build game* while no game is set up |
 | `--local-test` | start the two-instance loopback test |
 | `--extract <image>` | open *Build game* and extract that image |
 | `--auto-update` | install an update the server offers at once, without asking (tests) |

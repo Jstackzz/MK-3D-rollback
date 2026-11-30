@@ -114,6 +114,9 @@ public:
     int rounds() const;
     bool deathTraps() const;
     bool kingOfTheHill() const;
+    // opened for one kind of lobby (the home's tiles): "koth" King of the Hill ticked, "practice" Online Practice
+    // picked; the King of the Hill box is then not saved as the next lobby's default
+    void preset(const Game& game, const QString& kind);
 
 private:
     QLineEdit* name_;

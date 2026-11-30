@@ -480,11 +480,27 @@ CreateLobbyDialog::CreateLobbyDialog(const Game& game, const QString& defaultNam
     buttons->addWidget(ok);
     v->addLayout(buttons);
     connect(ok, &QPushButton::clicked, this, [this] {
-        if (!koth_->isHidden() && koth_->isEnabled()) cfg::set(QStringLiteral("online/koth"), koth_->isChecked());  // the next one's default
+        if (!property("preset").toBool() && !koth_->isHidden() && koth_->isEnabled()) cfg::set(QStringLiteral("online/koth"), koth_->isChecked());  // the next one's default
         accept();
     });
     connect(cancel, &QPushButton::clicked, this, &QDialog::reject);
     winutil::useDarkTitleBar(this);
+}
+
+void CreateLobbyDialog::preset(const Game& game, const QString& kind) {
+    const bool practice = kind == QLatin1String("practice");
+    for (const auto& m : game.onlineModes())
+        if (m.lobbyOnly == practice) {  // Online Practice, or the first mode that is not
+            if (const int at = mode_->findData(m.id); at >= 0) mode_->setCurrentIndex(at);
+            break;
+        }
+    setProperty("preset", true);
+    if (kind == QLatin1String("koth")) {
+        koth_->setChecked(koth_->isEnabled());
+        setWindowTitle(tr("Create a King of the Hill lobby"));
+    } else if (practice) {
+        setWindowTitle(tr("Create an Online Practice lobby"));
+    }
 }
 
 bool CreateLobbyDialog::kingOfTheHill() const { return !koth_->isHidden() && koth_->isEnabled() && koth_->isChecked(); }

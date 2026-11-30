@@ -48,6 +48,7 @@ qt_add_executable(MK3DLauncher WIN32
     src/TitleImage.cpp src/TitleImage.h
     src/Upnp.cpp src/Upnp.h
     src/Updater.cpp src/Updater.h
+    src/HomePage.cpp src/HomePage.h
     src/MainWindow.cpp src/MainWindow.h
     data/logo/MK3DLauncher.rc  # the exe's icon
 )
@@ -91,6 +92,12 @@ qt_add_resources(MK3DLauncher "ranks"
           data/ranks/eldest-god-big.png
 )
 
+# the headings' typeface: Metal Mania, SIL Open Font License 1.1 (data/fonts/OFL.txt)
+qt_add_resources(MK3DLauncher "fonts"
+    PREFIX "/fonts"
+    BASE data/fonts
+    FILES data/fonts/MetalMania-Regular.ttf
+)
 qt_add_resources(MK3DLauncher "sounds"
     PREFIX "/sounds"
     BASE data/sounds

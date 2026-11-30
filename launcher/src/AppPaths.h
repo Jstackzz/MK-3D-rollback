@@ -30,6 +30,10 @@ QString repoRoot();
 QString python();
 QString gameFolder(const QString& gameId);
 QString gameExe(const QString& gameId);
+// the game is set up on this PC: its executable is there and its disc is extracted (or its image is) where the game
+// looks for it (its code may still build on the first start). A stand-in game (a .py, launcher/tools/fake_game.py) needs no disc. With one game ready
+// the app opens the new launcher; with none, the classic one for setting up (MainWindow)
+bool gameReady(const QString& gameId);
 QString region();
 int maxPing();
 bool strict();

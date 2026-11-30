@@ -115,6 +115,24 @@ QString gameExe(const QString& gameId) {
     return folder.filePath(QStringLiteral("out/build/release/") + exe);
 }
 
+bool gameReady(const QString& gameId) {
+    const QFileInfo exe(gameExe(gameId));
+    if (!exe.isFile()) return false;
+    if (exe.suffix().compare(QLatin1String("py"), Qt::CaseInsensitive) == 0) return true;
+    if (QFileInfo::exists(QDir(gameFolder(gameId)).filePath(QStringLiteral("assets/default.xbe")))) return true;
+    // or where the game itself looks: an assets folder beside the executable or above it, with the disc's files or
+    // its image (GameProcess.cpp hasGameFiles)
+    QDir dir(exe.absolutePath());
+    for (int i = 0; i < 6; ++i) {
+        if (dir.exists(QStringLiteral("assets"))) {
+            const QDir assets(dir.filePath(QStringLiteral("assets")));
+            return assets.exists(QStringLiteral("default.xbe")) || !assets.entryList({QStringLiteral("*.iso")}, QDir::Files).isEmpty();
+        }
+        if (!dir.cdUp()) break;
+    }
+    return false;
+}
+
 QString region() { return get(QStringLiteral("online/region"), QStringLiteral("eu")).toString(); }
 int maxPing() { return get(QStringLiteral("online/max_ping"), 150).toInt(); }
 bool strict() { return get(QStringLiteral("online/strict"), false).toBool(); }

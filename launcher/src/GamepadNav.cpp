@@ -1,5 +1,7 @@
 #include "GamepadNav.h"
 
+#include "AppPaths.h"
+
 #include <QAbstractButton>
 #include <QAbstractItemView>
 #include <QAbstractSlider>
@@ -121,6 +123,22 @@ unsigned GamepadNav::readButtons() {
         set(PrevPage, on(SDL_GAMEPAD_BUTTON_LEFT_SHOULDER));
         set(NextPage, on(SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER));
     }
+    // development (MK3D_PAD_SCRIPT=down,right,a,b,lb,...): those presses as a controller's, one every 800 ms from 5 s
+    // after the start, for tests on a PC with no controller on (with MK3D_PAD_ANY_WINDOW on the offscreen platform)
+    static const QStringList script = qEnvironmentVariable("MK3D_PAD_SCRIPT").toLower().split(QLatin1Char(','), Qt::SkipEmptyParts);
+    if (!script.isEmpty()) {
+        static QElapsedTimer since;
+        if (!since.isValid()) since.start();
+        static const QStringList names = {QStringLiteral("up"), QStringLiteral("down"), QStringLiteral("left"),
+                                          QStringLiteral("right"), QStringLiteral("a"), QStringLiteral("b"),
+                                          QStringLiteral("start"), QStringLiteral("lb"), QStringLiteral("rb")};
+        const qint64 t = since.elapsed() - 5000;
+        const int step = t < 0 ? -1 : int(t / 800);
+        if (step >= 0 && step < script.size() && t % 800 < 250) {
+            const int b = int(names.indexOf(script[step].trimmed()));
+            if (b >= 0) out |= 1u << b;
+        }
+    }
     return out;
 }
 
@@ -178,6 +196,7 @@ void GamepadNav::press(Button b) {
         case A: activate(); break;
         case B:
             if (dialog && !window->property("padKeepsFromBack").toBool()) SendKey(window, Qt::Key_Escape);
+            else if (!dialog && onBack) onBack();
             break;
         case Start:
             if (!dialog && onStart) onStart();
@@ -187,6 +206,16 @@ void GamepadNav::press(Button b) {
             if (!dialog && onPage) onPage(b == PrevPage ? -1 : 1);
             break;
         default: break;
+    }
+    // development (MK3D_PAD_SCRIPT): where each press left the focus, for the log
+    if (qEnvironmentVariableIsSet("MK3D_PAD_SCRIPT")) {
+        QWidget* win = QApplication::activeWindow();
+        QWidget* f = QApplication::focusWidget();
+        auto* btn = qobject_cast<QAbstractButton*>(f);
+        applog::write(QStringLiteral("pad: button %1, window \"%2\", focus \"%3\"").arg(int(b))
+                          .arg(win ? win->windowTitle() : QString(),
+                               !f ? QString() : !f->accessibleName().isEmpty() ? f->accessibleName()
+                                                : btn ? btn->text() : QString::fromLatin1(f->metaObject()->className())));
     }
 }
 

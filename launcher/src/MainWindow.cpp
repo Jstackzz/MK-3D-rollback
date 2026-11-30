@@ -15,6 +15,8 @@
 #include <QLabel>
 #include <QMenu>
 #include <QMessageBox>
+#include <QPainter>
+#include <QShortcut>
 #include <QProcessEnvironment>
 #include <QPushButton>
 #include <QStackedWidget>
@@ -30,6 +32,7 @@
 #include "GameData.h"
 #include "GamepadNav.h"
 #include "GameProcess.h"
+#include "HomePage.h"
 #include "LobbyPage.h"
 #include "MatchController.h"
 #include "ReportSender.h"
@@ -45,13 +48,98 @@
 
 namespace {
 #ifdef MK3D_JUKEBOX
-enum PageIndex { kRanked, kCasual, kLobby, kSingle, kJukebox, kLeaderboard, kBuild, kControls, kSettings, kSupport };
+enum PageIndex { kRanked, kCasual, kLobby, kSingle, kJukebox, kLeaderboard, kBuild, kControls, kSettings, kSupport, kHome };
 const char* kPageNames[] = {"ranked", "casual",   "lobby",    "single",   "jukebox",
-                            "leaderboard", "build", "controls", "settings", "support"};
+                            "leaderboard", "build", "controls", "settings", "support", "home"};
 #else
-enum PageIndex { kRanked, kCasual, kLobby, kSingle, kLeaderboard, kBuild, kControls, kSettings, kSupport };
-const char* kPageNames[] = {"ranked", "casual", "lobby", "single", "leaderboard", "build", "controls", "settings", "support"};
+enum PageIndex { kRanked, kCasual, kLobby, kSingle, kLeaderboard, kBuild, kControls, kSettings, kSupport, kHome };
+const char* kPageNames[] = {"ranked", "casual", "lobby", "single", "leaderboard", "build", "controls", "settings", "support", "home"};
 #endif
+
+// the title a rating has on the server's ladder (welcome's ranks)
+QString rankTitle(const QJsonArray& ranks, int elo) {
+    QString title;
+    for (const QJsonValue& v : ranks) {
+        const QJsonValue from = v.toObject().value(QStringLiteral("from"));
+        if (!from.isDouble() || from.toInt() <= elo) title = v.toObject().value(QStringLiteral("title")).toString();
+    }
+    return title;
+}
+}  // namespace
+
+// The player in the top bar, always in view: the rank badge, the name, and the rank and Elo in the game chosen
+// (ranked Kombat's). Signed out it asks to sign in; a press opens the account's menu or the sign-in window.
+class PlayerCard : public QAbstractButton {
+public:
+    explicit PlayerCard(QWidget* parent = nullptr) : QAbstractButton(parent) {
+        setCursor(Qt::PointingHandCursor);
+        setFocusPolicy(Qt::StrongFocus);
+        setFixedHeight(54);
+    }
+    void set(const QString& name, const QString& line, const QString& rank) {
+        name_ = name;
+        line_ = line;
+        badge_ = rank.isEmpty() ? QPixmap() : style::trimmed(style::rankBadge(rank, 44));
+        setAccessibleName(name + QLatin1Char(' ') + line);
+        updateGeometry();
+        update();
+    }
+    QSize sizeHint() const override {
+        const int text = qMax(QFontMetrics(style::headingFont(15)).horizontalAdvance(name_),
+                              QFontMetrics(lineFont()).horizontalAdvance(line_));
+        return {qBound(170, text + 34 + (badge_.isNull() ? 0 : int(badge_.deviceIndependentSize().width()) + 10), 420), 54};
+    }
+
+    QSize minimumSizeHint() const override { return {170, 54}; }
+
+protected:
+    void enterEvent(QEnterEvent* e) override {
+        QAbstractButton::enterEvent(e);
+        update();
+    }
+    void leaveEvent(QEvent* e) override {
+        QAbstractButton::leaveEvent(e);
+        update();
+    }
+    void paintEvent(QPaintEvent*) override {
+        QPainter p(this);
+        p.setRenderHints(QPainter::Antialiasing | QPainter::TextAntialiasing | QPainter::SmoothPixmapTransform);
+        const QRectF r = QRectF(rect()).adjusted(1.5, 1.5, -1.5, -1.5);
+        p.setBrush(QColor(0x14, 0x14, 0x18, 235));
+        p.setPen(QPen(hasFocus() ? QColor(0xF2, 0xC1, 0x4E) : underMouse() ? QColor(0xE0, 0x30, 0x3D) : QColor(0x45, 0x45, 0x4D),
+                      hasFocus() ? 2 : 1));
+        p.drawRoundedRect(r, 8, 8);
+        qreal x = 14;
+        if (!badge_.isNull()) {
+            const QSizeF s = badge_.deviceIndependentSize();
+            p.drawPixmap(QPointF(x - 4, (height() - s.height()) / 2), badge_);
+            x += s.width() + 6;
+        }
+        const qreal w = width() - x - 12;
+        p.setFont(style::headingFont(15));
+        p.setPen(QColor(0xF4, 0xEE, 0xE6));
+        p.drawText(QRectF(x, line_.isEmpty() ? 0 : 5, w, line_.isEmpty() ? height() : 26),
+                   Qt::AlignLeft | Qt::AlignVCenter, QFontMetricsF(p.font()).elidedText(name_, Qt::ElideRight, w));
+        if (!line_.isEmpty()) {
+            p.setFont(lineFont());
+            p.setPen(QColor(0xE8, 0xB0, 0x4B));
+            p.drawText(QRectF(x, 30, w, 18), Qt::AlignLeft | Qt::AlignVCenter,
+                       QFontMetricsF(p.font()).elidedText(line_, Qt::ElideRight, w));
+        }
+    }
+
+private:
+    static QFont lineFont() {
+        QFont f(QStringLiteral("Segoe UI"));
+        f.setPointSizeF(8.5);
+        f.setBold(true);
+        return f;
+    }
+    QString name_, line_;
+    QPixmap badge_;
+};
+
+namespace {
 }  // namespace
 
 MainWindow::MainWindow(const LaunchOptions& opts, QWidget* parent)
@@ -76,8 +164,13 @@ MainWindow::MainWindow(const LaunchOptions& opts, QWidget* parent)
     auto* v = new QVBoxLayout(root);
     v->setContentsMargins(0, 0, 0, 0);
     v->setSpacing(0);
-    v->addWidget(buildHeader());
-    v->addWidget(buildNav());
+    classicHeader_ = buildHeader();
+    v->addWidget(classicHeader_);
+    topBar_ = buildTopBar();
+    v->addWidget(topBar_);
+    updateGameLogos();  // the top bar's game buttons too
+    nav_ = buildNav();
+    v->addWidget(nav_);
     notice_ = new QLabel;
     notice_->setWordWrap(true);
     notice_->hide();
@@ -99,6 +192,13 @@ MainWindow::MainWindow(const LaunchOptions& opts, QWidget* parent)
               new JukeboxPage,
 #endif
               new LeaderboardPage(server_), build_, new ControlsPage, settings_, new SupportPage};
+    home_ = new HomePage(server_, controller_);
+    pages_ << home_;  // kHome, after the pages the classic launcher has
+    connect(home_, &HomePage::gamePicked, this, [this](const QString& id) {
+        selectGame(id);
+        if (!cfg::gameReady(id)) selectPage(kBuild);  // not on this PC yet: its set-up
+    });
+    connect(home_, &HomePage::open, this, &MainWindow::openFromHome);
     for (Page* p : pages_) stack_->addWidget(p);
     v->addWidget(stack_, 1);
     v->addWidget(buildFooter());
@@ -128,9 +228,16 @@ MainWindow::MainWindow(const LaunchOptions& opts, QWidget* parent)
     // the launcher with a controller: LB / RB the pages, START finds a match on a queue page
     pad_ = new GamepadNav(this);
     pad_->onPage = [this](int step) {
-        const int n = int(pages_.size());
+        const int n = setupMode_ ? int(kHome) : int(pages_.size());  // the classic launcher has no home
         selectPage((stack_->currentIndex() + step + n) % n);
     };
+    pad_->onBack = [this] {  // B: back to the home
+        if (!setupMode_) selectPage(kHome);
+    };
+    auto* esc = new QShortcut(QKeySequence(Qt::Key_Escape), this);
+    connect(esc, &QShortcut::activated, this, [this] {
+        if (!setupMode_) selectPage(kHome);
+    });
     pad_->onStart = [this] {
         if (auto* queue = qobject_cast<QueuePage*>(stack_->currentWidget())) queue->pressFind();
         else if (auto* lobby = qobject_cast<LobbyPage*>(stack_->currentWidget())) lobby->pressReady();
@@ -191,6 +298,16 @@ MainWindow::MainWindow(const LaunchOptions& opts, QWidget* parent)
     connect(build_, &BuildPage::busyChanged, this, whenFree);
     connect(build_, &BuildPage::busyChanged, this, [this](bool busy) {
         if (!busy) updateGameLogos();  // a game just extracted brings its logo
+        // the first game built: the new launcher (out of the signal: an extraction goes straight on to the build)
+        QTimer::singleShot(0, this, [this] {
+            if (build_->busy()) return;
+            home_->refreshGames();
+            checkSetupDone(true);
+        });
+    });
+    setupPoll_.setInterval(2000);  // a game's folder set by hand in Settings counts too
+    connect(&setupPoll_, &QTimer::timeout, this, [this] {
+        if (!build_->busy()) checkSetupDone(false);
     });
     Updater::cleanUp();  // what an update set aside, once free; the old launcher may still be closing:
     if (!opts_.updatedFrom.isEmpty())
@@ -213,6 +330,7 @@ MainWindow::MainWindow(const LaunchOptions& opts, QWidget* parent)
         }
     });
     connect(server_, &ServerClient::loggedIn, this, [this](const QJsonObject& acc) {
+        stats_ = acc.value(QStringLiteral("profile")).toObject().value(QStringLiteral("stats")).toObject();
         updateAccountButton();
         updateFooter();
         if (cfg::get(QStringLiteral("account/remember"), true).toBool() && opts_.user.isEmpty()) {
@@ -234,6 +352,7 @@ MainWindow::MainWindow(const LaunchOptions& opts, QWidget* parent)
     connect(controller_, &MatchController::matchFound, this, &MainWindow::onMatchFound);
     connect(controller_, &MatchController::phaseChanged, this, [this](MatchController::Phase p, const QString& text) {
         phaseText_->setText(text);
+        updateStatusPill();
         if (p != MatchController::Phase::Found && matchDialog_) matchDialog_->done(2);
         if (p == MatchController::Phase::Starting) QApplication::alert(this);
         // --lobby: the next match's ready waited for the game to finish the last one
@@ -284,10 +403,17 @@ MainWindow::MainWindow(const LaunchOptions& opts, QWidget* parent)
 
     QString startGame = opts_.game.isEmpty() ? cfg::get(QStringLiteral("ui/game"), QStringLiteral("mkd")).toString() : opts_.game;
     if (!GameData::instance().game(startGame)) startGame = QStringLiteral("mkd");
+    // no game set up on this PC (a first run): the classic launcher, on BUILD GAME; else the new one, on its home
+    setupMode_ = true;
+    for (const Game& g : GameData::instance().games())
+        if (cfg::gameReady(g.id)) setupMode_ = false;
+    applog::write(QStringLiteral("launcher: %1").arg(setupMode_ ? QStringLiteral("no game set up yet, the classic launcher")
+                                                                : QStringLiteral("the new launcher")));
+    if (setupMode_) setupPoll_.start();
     selectGame(startGame);
-    int startPage = kRanked;
-    const QString pageName = opts_.page.isEmpty() ? cfg::get(QStringLiteral("ui/page"), QStringLiteral("ranked")).toString() : opts_.page;
-    for (int i = 0; i < kSupport + 1; ++i)
+    int startPage = setupMode_ ? kBuild : kHome;
+    const QString pageName = opts_.page;
+    for (int i = 0; i < kHome + (setupMode_ ? 0 : 1); ++i)
         if (pageName == QLatin1String(kPageNames[i])) startPage = i;
     if (pageName == QLatin1String("practice")) startPage = kSingle;  // its name before 0.1.3
     if (opts_.queue == QLatin1String("casual")) startPage = kCasual;
@@ -295,6 +421,27 @@ MainWindow::MainWindow(const LaunchOptions& opts, QWidget* parent)
     if (opts_.localTest) startPage = kSingle;
     if (!opts_.extractImage.isEmpty()) startPage = kBuild;
     selectPage(startPage);
+    if (setupMode_ && opts_.page.isEmpty() && opts_.queue.isEmpty() && opts_.lobby.isEmpty() && !opts_.localTest)
+        QTimer::singleShot(600, this, [this] {
+            if (setupMode_)
+                showNotice(tr("Welcome to MK3D Online. Set up a game first: BUILD GAME takes your own disc image "
+                              "(SETTINGS has the game folders). Once a game is ready, the launcher's home opens."),
+                           false);
+        });
+    // development: --snap-dir with MK3D_SNAP_SIZE=<width>x<height>, the window that size (its smallest: 1120x720)
+    if (const QStringList wh = qEnvironmentVariable("MK3D_SNAP_SIZE").split(QLatin1Char('x')); wh.size() == 2 && !opts_.snapDir.isEmpty())
+        resize(wh[0].toInt(), wh[1].toInt());
+    // development: --snap-dir with MK3D_SNAP_EVERY=<ms>, a picture of the window that often (tick-NN.png, 40 at most)
+    if (const int every = qEnvironmentVariableIntValue("MK3D_SNAP_EVERY"); every > 0 && !opts_.snapDir.isEmpty()) {
+        auto* ticks = new QTimer(this);
+        connect(ticks, &QTimer::timeout, this, [this, ticks, n = 0]() mutable {
+            snap(QStringLiteral("tick-%1").arg(++n, 2, 10, QLatin1Char('0')));
+            if (QWidget* dlg = QApplication::activeModalWidget())  // a window open over it, beside it
+                dlg->grab().save(QDir(opts_.snapDir).filePath(QStringLiteral("tick-%1-dialog.png").arg(n, 2, 10, QLatin1Char('0'))));
+            if (n >= 40) ticks->stop();
+        });
+        ticks->start(qMax(200, every));
+    }
     // development: --snap-dir with --page, a picture of that page once the window is up
     if (!opts_.snapDir.isEmpty() && !opts_.page.isEmpty())
         QTimer::singleShot(1500, this, [this] { snap(QStringLiteral("page-") + QLatin1String(kPageNames[stack_->currentIndex()])); });
@@ -381,7 +528,7 @@ QWidget* MainWindow::buildHeader() {
     auto* games = new QHBoxLayout;
     games->setSpacing(0);
     gameGroup_ = new QButtonGroup(this);
-    gameGroup_->setExclusive(true);
+    gameGroup_->setExclusive(false);  // each game has a button in both looks: selectGame checks them
     for (const Game& g : GameData::instance().games()) {
         auto* b = new QPushButton(g.shortName.toUpper());
         b->setObjectName(QStringLiteral("GameButton"));
@@ -410,6 +557,10 @@ void MainWindow::updateGameLogos() {
         b->setIcon(logo.isNull() ? QIcon() : QIcon(QPixmap::fromImage(logo)));
         b->setIconSize(QSize(22, 22));
         b->setText(logo.isNull() ? name : QStringLiteral(" ") + name);  // a little room after the logo
+        // never narrower than its name: a button laid out while hidden (the top bar's, behind the home) kept the
+        // width it had before the sheet's font, and cut the longest name
+        b->ensurePolished();
+        b->setMinimumWidth(b->fontMetrics().horizontalAdvance(b->text()) + 34 + (logo.isNull() ? 0 : 26));
     }
 }
 
@@ -422,6 +573,17 @@ QWidget* MainWindow::buildNav() {
     h->setSpacing(2);
     navGroup_ = new QButtonGroup(this);
     navGroup_->setExclusive(true);
+    // the new launcher: back to the home (B on a controller, Esc)
+    homeButton_ = new QPushButton(tr("\u25c0  HOME"));
+    homeButton_->setObjectName(QStringLiteral("NavButton"));
+    homeButton_->setProperty("home", true);
+    homeButton_->setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Preferred);
+    homeButton_->setCheckable(true);
+    homeButton_->setCursor(Qt::PointingHandCursor);
+    homeButton_->setToolTip(tr("Back to the home (Esc, or B on a controller)"));
+    ui::letterSpacing(homeButton_, 1.5);
+    navGroup_->addButton(homeButton_, kHome);
+    h->addWidget(homeButton_);
     const QStringList names = {tr("RANKED"), tr("KASUAL"), tr("LOBBY"), tr("SINGLE PLAYER"),
 #ifdef MK3D_JUKEBOX
                                tr("JUKEBOX"),
@@ -485,15 +647,33 @@ void MainWindow::selectGame(const QString& id) {
     cfg::set(QStringLiteral("ui/game"), id);
     for (QAbstractButton* b : gameGroup_->buttons()) b->setChecked(b->property("gameId").toString() == id);
     for (Page* p : pages_) p->setGame(id);
+    updatePlayerCard();
     const Game* g = GameData::instance().game(id);
     setWindowTitle(g ? tr("MK3D Online - %1").arg(g->title) : tr("MK3D Online"));
 }
 
 void MainWindow::selectPage(int index) {
     if (index < 0 || index >= pages_.size()) return;
+    if (index == kHome && setupMode_) return;  // the classic launcher has no home
     stack_->setCurrentIndex(index);
     if (QAbstractButton* b = navGroup_->button(index)) b->setChecked(true);
     cfg::set(QStringLiteral("ui/page"), QLatin1String(kPageNames[index]));
+    applyShell();
+    if (index == kHome) {
+        QTimer::singleShot(0, home_, &HomePage::focusFirst);
+    } else if (!setupMode_) {
+        // into a section: the focus on its first control (a controller's d-pad goes on from there, not from the top
+        // bar), unless it is in the page already (the lobby's Ready after a match)
+        QWidget* page = pages_[index];
+        QWidget* f = QApplication::focusWidget();
+        if (!f || !page->isAncestorOf(f))
+            for (QWidget* w = page->nextInFocusChain(); w && w != page; w = w->nextInFocusChain())
+                if (page->isAncestorOf(w) && w->isEnabled() && !w->isHidden() && (w->focusPolicy() & Qt::TabFocus) &&
+                    (qobject_cast<QAbstractButton*>(w) || qobject_cast<QComboBox*>(w))) {
+                    w->setFocus(Qt::OtherFocusReason);
+                    break;
+                }
+    }
 }
 
 void MainWindow::connectServer() {
@@ -539,6 +719,144 @@ void MainWindow::updateAccountButton() {
         account_->setText(QStringLiteral("●  %1").arg(server_->accountName()));
     else
         account_->setText(server_->isOnline() ? tr("SIGN IN") : tr("OFFLINE"));
+    updatePlayerCard();
+}
+
+void MainWindow::updatePlayerCard() {
+    if (!playerCard_) return;
+    if (!server_->isLoggedIn()) {
+        playerCard_->set(server_->isOnline() ? tr("SIGN IN") : tr("OFFLINE"),
+                         server_->isOnline() ? tr("PLAY ONLINE WITH AN ACCOUNT")
+                         : server_->state() == ServerClient::State::Connecting ? tr("CONNECTING...") : tr("PRESS TO CONNECT"),
+                         QString());
+        playerCard_->setToolTip(QString());
+        return;
+    }
+    // ranked Kombat's rating in the game chosen (one never played: the rating everyone starts with)
+    const Game* g = GameData::instance().game(gameId_);
+    const QJsonObject e = stats_.value(gameId_).toObject().value(QStringLiteral("kombat")).toObject()
+                              .value(QStringLiteral("ranked")).toObject();
+    const int elo = e.value(QStringLiteral("elo")).toInt(1500);
+    const QString title = e.contains(QStringLiteral("title")) ? e.value(QStringLiteral("title")).toString()
+                                                              : rankTitle(server_->welcome().value(QStringLiteral("ranks")).toArray(), elo);
+    const QString game = g ? g->shortName.toUpper() : QString();
+    playerCard_->set(server_->accountName(),
+                     title.isEmpty() ? tr("%1 ELO  \u00b7  %2").arg(elo).arg(game)
+                                     : tr("%1  \u00b7  %2 ELO  \u00b7  %3").arg(title.toUpper()).arg(elo).arg(game),
+                     title);
+    playerCard_->setToolTip(tr("%1: your Ranked Kombat rank in %2. Press for your account.")
+                                .arg(server_->accountName(), g ? g->title : QString()));
+}
+
+// the home's word on what is going on (a search, a match found, a match, a game running): a press opens its page
+void MainWindow::updateStatusPill() {
+    if (!statusPill_) return;
+    const MatchController::Phase p = controller_->phase();
+    // on the home, where no page says it (inside a section the page and the footer do, and the game selector has
+    // the room)
+    statusPill_->setVisible(p != MatchController::Phase::Idle && stack_ && stack_->currentIndex() == kHome);
+    QString text = controller_->phaseText();
+    if (text.size() > 60) text = text.left(58) + QStringLiteral("...");
+    statusPill_->setText(text);
+    statusPill_->setToolTip(controller_->phaseText());
+}
+
+QWidget* MainWindow::buildTopBar() {
+    auto* bar = new QWidget;
+    bar->setObjectName(QStringLiteral("TopBar"));
+    bar->setAttribute(Qt::WA_StyledBackground);
+    auto* h = new QHBoxLayout(bar);
+    h->setContentsMargins(20, 6, 20, 6);
+    h->setSpacing(12);
+    auto* emblem = new QLabel;
+    emblem->setPixmap(style::logo(48));
+    h->addWidget(emblem);
+    auto* main = ui::label(QStringLiteral("MK3D"), "Brand");
+    auto* sub = ui::label(QStringLiteral("ONLINE"), "BrandSub");
+    ui::letterSpacing(main, 2);
+    ui::letterSpacing(sub, 4);
+    h->addWidget(main);
+    h->addWidget(sub);
+    h->addSpacing(14);
+    // the game chosen, inside a section (the home has the big choices)
+    topGames_ = new QWidget;
+    auto* games = new QHBoxLayout(topGames_);
+    games->setContentsMargins(0, 0, 0, 0);
+    games->setSpacing(0);
+    for (const Game& g : GameData::instance().games()) {
+        auto* b = new QPushButton(g.shortName.toUpper());
+        b->setObjectName(QStringLiteral("GameButton"));
+        b->setCheckable(true);
+        b->setCursor(Qt::PointingHandCursor);
+        b->setToolTip(QStringLiteral("%1 (%2)").arg(g.title, g.edition));
+        b->setProperty("gameId", g.id);
+        ui::letterSpacing(b, 1);
+        gameGroup_->addButton(b);
+        games->addWidget(b);
+    }
+    h->addWidget(topGames_);
+    h->addStretch();
+    statusPill_ = new QPushButton;
+    statusPill_->setObjectName(QStringLiteral("StatusPill"));
+    statusPill_->setCursor(Qt::PointingHandCursor);
+    statusPill_->hide();
+    connect(statusPill_, &QPushButton::clicked, this, [this] {
+        const MatchController::Phase p = controller_->phase();
+        auto* lobby = qobject_cast<LobbyPage*>(pages_[kLobby]);
+        if (p == MatchController::Phase::Solo || p == MatchController::Phase::LocalTest) selectPage(kSingle);
+        else if (lobby && lobby->inLobby()) selectPage(kLobby);
+        else selectPage(controller_->lastRequest().ranked ? kRanked : kCasual);
+    });
+    h->addWidget(statusPill_);
+    playerCard_ = new PlayerCard;
+    connect(playerCard_, &QAbstractButton::clicked, this, &MainWindow::onAccountButton);
+    h->addWidget(playerCard_);
+    return bar;
+}
+
+void MainWindow::applyShell() {
+    const bool home = stack_ && stack_->currentIndex() == kHome;
+    classicHeader_->setVisible(setupMode_);
+    topBar_->setVisible(!setupMode_);
+    homeButton_->setVisible(!setupMode_);
+    nav_->setVisible(setupMode_ || !home);  // the home fills the window: its tiles are the navigation
+    topGames_->setVisible(!home);
+    updateStatusPill();
+}
+
+void MainWindow::checkSetupDone(bool goHome) {
+    if (!setupMode_) return;
+    const Game* ready = nullptr;
+    for (const Game& g : GameData::instance().games())
+        if (!ready && cfg::gameReady(g.id)) ready = &g;
+    if (!ready) return;
+    setupMode_ = false;
+    setupPoll_.stop();
+    applog::write(QStringLiteral("launcher: %1 is set up, the new launcher from here").arg(ready->id));
+    home_->refreshGames();
+    updateGameLogos();
+    if (!cfg::gameReady(gameId_)) selectGame(ready->id);
+    if (goHome) selectPage(kHome);
+    else applyShell();
+    showNotice(tr("%1 is ready. This is the launcher's home from now on; SET UP GAMES adds another game or builds one "
+                  "again.").arg(ready->title),
+               false);
+}
+
+void MainWindow::openFromHome(const QString& what) {
+    if (what == QLatin1String("koth") || what == QLatin1String("practice")) {
+        selectPage(kLobby);
+        auto* lobby = qobject_cast<LobbyPage*>(pages_[kLobby]);
+        // signed out: the sign-in window first (the lobby page says the same)
+        if (!server_->isLoggedIn()) {
+            onAccountButton();
+            if (!server_->isLoggedIn()) return;
+        }
+        if (lobby) QTimer::singleShot(0, lobby, [lobby, what] { lobby->openCreate(what); });
+        return;
+    }
+    for (int i = 0; i <= kHome; ++i)
+        if (what == QLatin1String(kPageNames[i])) selectPage(i);
 }
 
 void MainWindow::onAccountButton() {
@@ -548,7 +866,8 @@ void MainWindow::onAccountButton() {
         menu.addSeparator();
         QAction* out = menu.addAction(controller_->inMatch() ? tr("Sign out (after the match)") : tr("Sign out"));
         out->setEnabled(!controller_->inMatch());
-        if (menu.exec(account_->mapToGlobal(QPoint(0, account_->height()))) == out) {
+        QWidget* at = setupMode_ ? static_cast<QWidget*>(account_) : playerCard_;
+        if (menu.exec(at->mapToGlobal(QPoint(0, at->height()))) == out) {
             server_->logout();
             cfg::set(QStringLiteral("account/token"), QString());
         }
@@ -662,6 +981,10 @@ void MainWindow::onServerMessage(const QJsonObject& msg) {
         offerUpdate(msg, false);
     else if (type == QLatin1String("error") && msg.value(QStringLiteral("code")).toString() == QLatin1String("client_outdated"))
         offerUpdate(msg.value(QStringLiteral("update")), true);
+    if (type == QLatin1String("profile") && msg.value(QStringLiteral("name")).toString() == server_->accountName()) {
+        stats_ = msg.value(QStringLiteral("stats")).toObject();
+        updatePlayerCard();
+    }
     if (type == QLatin1String("online")) {
         online_ = msg;
         updateFooter();
@@ -672,6 +995,7 @@ void MainWindow::onServerMessage(const QJsonObject& msg) {
         if (!motd.isEmpty()) showNotice(motd, false);
         server_->send({{QStringLiteral("type"), QStringLiteral("online")}});
     } else if (type == QLatin1String("notice")) {
+        home_->addNews(msg.value(QStringLiteral("text")).toString(), msg.value(QStringLiteral("level")).toString() == QLatin1String("warn"));
         showNotice(msg.value(QStringLiteral("text")).toString(), msg.value(QStringLiteral("level")).toString() == QLatin1String("warn"));
     } else if (cliLoginId_ >= 0 && msg.value(QStringLiteral("id")).toInt(-2) == cliLoginId_) {
         cliLoginId_ = -1;
@@ -813,6 +1137,7 @@ void MainWindow::offerUpdate(const QJsonValue& value, bool required) {
     const QString version = release.value(QStringLiteral("version")).toString();
     applog::write(QStringLiteral("update: %1 offered%2").arg(version, required ? QStringLiteral(", needed to play online") : QString()));
     update_ = release;
+    home_->setUpdate(release);
     updateButton_->setText(tr("UPDATE TO %1").arg(version));
     updateButton_->show();
     if (updater_->busy()) return;
