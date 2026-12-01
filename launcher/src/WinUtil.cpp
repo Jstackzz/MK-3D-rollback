@@ -181,6 +181,38 @@ bool bringProcessToFront(qint64 pid) {
     return !windows.empty() && forceForeground(windows.front());
 }
 
+QImage grabProcessWindow(qint64 pid) {
+    if (pid <= 0) return {};
+    const std::vector<HWND> windows = topWindows(processTree(pid));
+    if (windows.empty() || IsIconic(windows.front())) return {};
+    HWND hwnd = windows.front();
+    RECT rc{};
+    if (!GetClientRect(hwnd, &rc) || rc.right < 320 || rc.bottom < 200) return {};
+    const int w = rc.right, h = rc.bottom;
+    QImage out(w, h, QImage::Format_RGB32);
+    HDC screen = GetDC(nullptr);
+    HDC mem = CreateCompatibleDC(screen);
+    HBITMAP bmp = CreateCompatibleBitmap(screen, w, h);
+    HGDIOBJ old = SelectObject(mem, bmp);
+    // PW_CLIENTONLY | PW_RENDERFULLCONTENT: what the window's swap chain shows, as the compositor has it
+    bool ok = PrintWindow(hwnd, mem, 0x1 | 0x2) != 0;
+    if (ok) {
+        BITMAPINFO bi{};
+        bi.bmiHeader.biSize = sizeof bi.bmiHeader;
+        bi.bmiHeader.biWidth = w;
+        bi.bmiHeader.biHeight = -h;  // top row first
+        bi.bmiHeader.biPlanes = 1;
+        bi.bmiHeader.biBitCount = 32;
+        bi.bmiHeader.biCompression = BI_RGB;
+        ok = GetDIBits(mem, bmp, 0, static_cast<UINT>(h), out.bits(), &bi, DIB_RGB_COLORS) == h;
+    }
+    SelectObject(mem, old);
+    DeleteObject(bmp);
+    DeleteDC(mem);
+    ReleaseDC(nullptr, screen);
+    return ok ? out : QImage();
+}
+
 // ntdll's whole-process suspend and resume (every thread's suspend count up or down by one)
 static bool suspendResume(DWORD pid, bool suspend) {
     using Fn = LONG(NTAPI*)(HANDLE);

@@ -1,12 +1,18 @@
 #pragma once
 // The launcher window. Two looks around the same pages:
-// - the new launcher, once a game is set up (cfg::gameReady), a game's menus in a dark scene with embers (Scene.h,
-//   style::sceneSheet; every popup an overlay in it): a top bar (the brand, what is going on, the player's
-//   rank badge, name and Elo), the home (HomePage: the games, the ways to play, the news) and, inside a section, a
-//   strip back to the home and across the sections;
-// - the classic launcher, while no game is set up (a first run), looking as it always did (style::sheet): the header with the game selector and the tab row,
-//   opened on BUILD GAME. The moment a game is ready the new launcher takes over, and opens from then on.
+// - the new layout, once a game is set up (cfg::gameReady), after MK Arcade Online's launcher: a home with the three
+//   games as a carousel and one row of pills (HomeScreen), and from there screens of rows in a centred panel (Rows.h)
+//   under a big gold title, with the account chip top right and the button hints along the bottom (Shell.h). The
+//   pills are PLAY and VERSUS (the chosen game with its own menus: playGame), CONTROLS, OPTIONS (the settings' groups,
+//   the account, the games' set-up, the update, the support links), JUKEBOX and QUIT. Online play is reached from the
+//   games' own menus; the launcher's own screens for it (Ranked, Kasual, the lobbies, the leaderboard) are still
+//   here for the command line's tests and behind a developer switch (cfg::devOnlinePages), not in the layout. B (Esc)
+//   goes back a screen, LB / RB (Page Up / Page Down) change the game. Every popup is an overlay in it (Scene.h);
+// - the classic launcher, while no game is set up (a first run), looking as it always did (style::sheet): the header
+//   with the game selector and the tab row, opened on BUILD GAME. The moment a game is ready the new layout takes over,
+//   and opens from then on.
 
+#include <QHash>
 #include <QJsonObject>
 #include <QMainWindow>
 #include <QPointer>
@@ -16,10 +22,14 @@ class QButtonGroup;
 class QLabel;
 class QPushButton;
 class QStackedWidget;
-class EmberLayer;
+class Backdrop;
 class GamepadNav;
-class HomePage;
-class PlayerCard;
+class HomeScreen;
+class OnlinePage;
+class PageHolder;
+class PromptBar;
+class Toast;
+class TopBar;
 class LobbyPage;
 class MatchController;
 class MatchFoundDialog;
@@ -73,22 +83,37 @@ class MainWindow : public QMainWindow {
     Q_OBJECT
 public:
     explicit MainWindow(const LaunchOptions& opts, QWidget* parent = nullptr);
+    // PLAY (and VERSUS) for a game: started with its own menus, the launcher staying open behind it, connected and
+    // signed in. The one place the new layout starts a game: the games' own ONLINE menu links to the launcher here.
+    bool playGame(const QString& gameId, bool versus = false);
 
 protected:
     void closeEvent(QCloseEvent* event) override;
     void showEvent(QShowEvent* event) override;
+    void keyPressEvent(QKeyEvent* event) override;
+    void resizeEvent(QResizeEvent* event) override;
 
 private:
     QWidget* buildHeader();
     void updateGameLogos();  // each game button's logo, from that game's own files once extracted (TitleImage.h)
-    QWidget* buildTopBar();  // the new launcher's
     QWidget* buildNav();
     void applyShell();       // which look shows (setupMode_), and what of it the page shown needs
     // the classic launcher's first game became ready: the new launcher from here (goHome: on its home)
     void checkSetupDone(bool goHome);
-    void openFromHome(const QString& what);  // a home tile
-    void updatePlayerCard();
-    void updateStatusPill();
+    void openFromHome(const QString& what);      // a pill of the home
+    void openFromOnline(const QString& what);    // a row of ONLINE
+    void openFromSettings(const QString& what);  // a row of SETTINGS that leads elsewhere
+    void openPage(int index);                    // forward to a screen: B comes back from it
+    void goBack();
+    void stepGame(int step);
+    void pressStart();
+    void onPrompt(int glyph);
+    void updatePlayerCard();  // the top bar's account chip
+    void updateActivity();
+    void ensureChoice();
+    void openActivity();
+    void updateTitles();
+    void updatePrompts();
     QWidget* buildFooter();
     void selectGame(const QString& id);
     void selectPage(int index);
@@ -132,16 +157,20 @@ private:
     SettingsPage* settings_ = nullptr;
     class UpnpMapper* upnp_ = nullptr;
     BuildPage* build_ = nullptr;
-    HomePage* home_ = nullptr;
-    EmberLayer* scene_ = nullptr;         // the new launcher's scene behind everything (Scene.h)
+    HomeScreen* home_ = nullptr;
+    OnlinePage* onlinePage_ = nullptr;
+    Backdrop* backdrop_ = nullptr;        // behind everything: the chosen game's picture, embers (Shell.h)
+    TopBar* top_ = nullptr;
+    PromptBar* prompts_ = nullptr;
+    Toast* toast_ = nullptr;
+    QWidget* footer_ = nullptr;           // the classic launcher's
+    QList<PageHolder*> holders_;          // the pages that keep their own layout, each in its panel
+    QHash<int, int> parent_;              // a screen -> the one it was opened from
+    QHash<int, QPointer<QWidget>> focusMemo_;  // a screen -> where the choice stood when it was left
+    QTimer resheet_;                      // the sheet again once a resize rests
     int sheetFor_ = -1;                   // the look the application's sheet is for: 1 the classic, 0 the scene's
     QWidget* classicHeader_ = nullptr;
-    QWidget* topBar_ = nullptr;
     QWidget* nav_ = nullptr;
-    QWidget* topGames_ = nullptr;         // the top bar's game selector (the home has the big one)
-    QPushButton* homeButton_ = nullptr;   // the strip's way back to the home
-    QPushButton* statusPill_ = nullptr;   // a search, a match, a game running: said in the top bar
-    PlayerCard* playerCard_ = nullptr;
     QJsonObject stats_;                   // the account's records, for the card's rank and Elo
     bool setupMode_ = false;              // the classic launcher shows: no game is set up yet
     QTimer setupPoll_;                    // ... watched for a game folder set in Settings

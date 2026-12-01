@@ -1,3 +1,4 @@
+#include "Rows.h"
 #include "ControlsPage.h"
 
 #include <QCheckBox>
@@ -98,81 +99,72 @@ static_assert(std::size(kOrder) == Count);
 
 ControlsPage::ControlsPage(QWidget* parent) : Page(parent) {
     using namespace controls;
+    // the page's own controls, none of them shown: the rows stand for them (Rows.h)
     auto* outer = new QVBoxLayout(this);
-    outer->setContentsMargins(0, 0, 0, 0);
-    auto* scroll = new QScrollArea;
-    scroll->setWidgetResizable(true);
-    scroll->setFrameShape(QFrame::NoFrame);
-    outer->addWidget(scroll);
-    auto* content = new QWidget;
-    scroll->setWidget(content);
-    auto* root = new QVBoxLayout(content);
-    root->setContentsMargins(28, 20, 28, 20);
-    root->setSpacing(10);
-    root->addWidget(ui::pageHeader(
-        tr("Controls"), tr("For all three games, on this PC: they only change what your own keys and buttons press, so "
-                           "they work the same in online matches. A game that is running picks up a change within a "
-                           "second.")));
-    auto* columns = new QHBoxLayout;
-    columns->setSpacing(16);
-    root->addLayout(columns);
+    outer->setContentsMargins(40, 0, 40, 0);
+    outer->addStretch(1);
+    auto* across = new QHBoxLayout;
+    across->addStretch(1);
+    auto* rows = new RowPanel(nullptr, 1300);
+    across->addWidget(rows);
+    across->addStretch(1);
+    outer->addLayout(across);
+    outer->addStretch(1);
+
+    // versus: whose controller is player 2's
+    rows->header(tr("Versus"));
+    player2_ = new QComboBox;
+    player2_->setToolTip(tr("Which controller plays as player 2 in VERSUS (and on the second port anywhere). A running "
+                            "game follows it within a second."));
+    rows->choice(tr("Player 2's controller"), player2_);
+    connect(player2_, &QComboBox::activated, this, [this] {
+        map_.player2 = player2_->currentData().toString();
+        store();
+        showMap();
+        say(map_.player2.isEmpty() ? tr("Player 2: the second controller plugged in.") : tr("Player 2: %1.").arg(map_.player2));
+    });
 
     // keyboard: each Xbox button and its keys
-    auto* keyBox = new QGroupBox(tr("KEYBOARD"));
-    auto* kv = new QVBoxLayout(keyBox);
+    rows->header(tr("Keyboard"));
     keyboard_ = new QCheckBox(tr("Play with the keyboard as player 1 (while the game's window is in front)"));
-    kv->addWidget(keyboard_);
-    auto* keyGrid = new QGridLayout;
-    keyGrid->setHorizontalSpacing(10);
-    keyGrid->setVerticalSpacing(4);
-    keyGrid->addWidget(ui::label(tr("In the game (Xbox button)"), "Muted"), 0, 0);
-    keyGrid->addWidget(ui::label(tr("Key"), "Muted"), 0, 1);
-    keyGrid->addWidget(ui::label(tr("Second key"), "Muted"), 0, 2);
+    rows->toggle(keyboard_, tr("Keyboard as player 1"), tr("While the game's window is in front, the keyboard plays as player 1."));
     for (int row = 0; row < Count; ++row) {
         const int c = kOrder[row];
-        names_[c] = new QLabel;
-        keyGrid->addWidget(names_[c], row + 1, 0);
+        names_[c] = new QLabel(rows->attic());
         for (int slot = 0; slot < kKeysPerButton; ++slot) {
-            auto* b = new QPushButton;
-            b->setMinimumWidth(130);
-            b->setCursor(Qt::PointingHandCursor);
+            auto* b = new QPushButton(rows->attic());
             connect(b, &QPushButton::clicked, this, [this, c, slot] { pickKey(c, slot); });
             keyButtons_[c][slot] = b;
-            keyGrid->addWidget(b, row + 1, slot + 1);
         }
+        // one row a button: its key, and its second key after it
+        auto* r = new Row(Row::Action);
+        r->model = keyButtons_[c][0];
+        r->label = [this, c] { return names_[c]->text(); };
+        r->value = [this, c] {
+            QStringList keys;
+            for (QPushButton* b : keyButtons_[c])
+                if (b->text() != QStringLiteral("—")) keys << b->text();
+            return keys.isEmpty() ? QStringLiteral("—") : keys.join(QStringLiteral("   ·   "));
+        };
+        r->act = [this, c] {
+            QStringList options;
+            for (int slot = 0; slot < kKeysPerButton; ++slot)
+                options << (slot == 0 ? tr("Change its key (%1)") : tr("Change its second key (%1)")).arg(keyButtons_[c][slot]->text());
+            overlay::askChoice(window(), names_[c]->text(), options, 0, [this, c](int slot) {
+                if (slot >= 0 && slot < kKeysPerButton && keyButtons_[c][slot]->isEnabled()) keyButtons_[c][slot]->click();
+            });
+        };
+        r->help = tr("A key does one thing: giving it to another button takes it from the one that had it.");
+        rows->add(r);
     }
-    keyGrid->setColumnStretch(0, 1);
-    kv->addLayout(keyGrid);
-    auto* keyNote = ui::label(tr("Click a key to change it. A key does one thing: giving it to another button takes it "
-                                 "from the one that had it."), "Muted");
-    keyNote->setWordWrap(true);
-    kv->addWidget(keyNote);
     auto* resetKeys = new QPushButton(tr("Default keys"));
-    auto* keyButtonsRow = new QHBoxLayout;
-    keyButtonsRow->addWidget(resetKeys);
-    keyButtonsRow->addStretch();
-    kv->addLayout(keyButtonsRow);
-    kv->addStretch();
-    columns->addWidget(keyBox, 1);
+    rows->button(resetKeys, tr("The keyboard's keys as they came."));
 
     // controllers: each button of a PC controller and what it presses
-    auto* padBox = new QGroupBox(tr("CONTROLLER"));
-    auto* pv = new QVBoxLayout(padBox);
-    auto* padNote = ui::label(tr("What each button of your controller presses, for every controller plugged in: Xbox, "
-                                 "PlayStation and Switch controllers, their buttons named by where they sit."), "Muted");
-    padNote->setWordWrap(true);
-    pv->addWidget(padNote);
-    auto* padGrid = new QGridLayout;
-    padGrid->setHorizontalSpacing(10);
-    padGrid->setVerticalSpacing(4);
-    padGrid->addWidget(ui::label(tr("Your controller"), "Muted"), 0, 0);
-    padGrid->addWidget(ui::label(tr("Presses"), "Muted"), 0, 1);
+    rows->header(tr("Controller"));
     const QList<Source>& all = sources();
     for (int i = 0; i < all.size(); ++i) {
-        auto* button = new QLabel(all[i].label);
-        button->setToolTip(all[i].hint);
         auto* box = new QComboBox;
-        box->setMinimumWidth(170);
         box->addItem(tr("Nothing"), -1);
         for (int c : kOrder) box->addItem(name(c), c);
         box->setToolTip(all[i].hint);
@@ -182,34 +174,20 @@ ControlsPage::ControlsPage(QWidget* parent) : Page(parent) {
             showMap();
         });
         pressBoxes_ << box;
-        padGrid->addWidget(button, i + 1, 0);
-        padGrid->addWidget(box, i + 1, 1);
+        rows->choice(all[i].label, box);
     }
-    padGrid->setColumnStretch(0, 1);
-    pv->addLayout(padGrid);
     unpressed_ = ui::label(QString(), "Warning");
-    unpressed_->setWordWrap(true);
-    pv->addWidget(unpressed_);
+    rows->note(unpressed_);
     auto* resetPad = new QPushButton(tr("Default buttons"));
-    auto* padButtonsRow = new QHBoxLayout;
-    padButtonsRow->addWidget(resetPad);
-    padButtonsRow->addStretch();
-    pv->addLayout(padButtonsRow);
-    pv->addStretch();
-    columns->addWidget(padBox, 1);
-
-    auto* game = ui::label(tr("What a button does is the game's default layout, as on the Xbox: X, Y, A and B are "
-                              "attacks 1 to 4, the right trigger blocks, the left trigger changes stance, Black throws. "
-                              "Each game's own controller options can move them: Deadly Alliance and Deception keep "
-                              "yours online; Armageddon plays online matches with its default layout, so change what "
-                              "your buttons press here instead."), "Muted");
-    game->setWordWrap(true);
-    root->addWidget(game);
+    rows->button(resetPad, tr("What each controller button presses, as it came."));
+    rows->note(tr("What a button does is the game's default layout, as on the Xbox: X, Y, A and B are attacks 1 to 4, "
+                  "the right trigger blocks, the left trigger changes stance, Black throws. Each game's own controller "
+                  "options can move them: Deadly Alliance and Deception keep yours online; Armageddon plays online "
+                  "matches with its default layout, so change what your buttons press here instead."));
     status_ = ui::label(QString(), "Muted");
-    status_->setWordWrap(true);
-    status_->setTextInteractionFlags(Qt::TextSelectableByMouse);
-    root->addWidget(status_);
-    root->addStretch();
+    rows->note(status_);
+    rows->setHelp(tr("For all three games, on this PC: they only change what your own keys and buttons press, so they "
+                     "work the same in online matches. A running game picks up a change within a second."));
 
     connect(keyboard_, &QCheckBox::toggled, this, [this](bool on) {
         map_.keyboard = on;
@@ -263,6 +241,16 @@ void ControlsPage::showEvent(QShowEvent* event) {
 
 void ControlsPage::showMap() {
     using namespace controls;
+    {  // the controllers plugged in now, and the saved choice even when it is not (it takes its port when it is)
+        const QSignalBlocker block(player2_);
+        player2_->clear();
+        player2_->addItem(tr("The second controller plugged in"), QString());
+        const QStringList names = connectedControllers();
+        if (!map_.player2.isEmpty() && !names.contains(map_.player2))
+            player2_->addItem(tr("%1 (not plugged in)").arg(map_.player2), map_.player2);
+        for (const QString& n : names) player2_->addItem(n, n);
+        player2_->setCurrentIndex(qMax(0, player2_->findData(map_.player2)));
+    }
     {
         const QSignalBlocker block(keyboard_);
         keyboard_->setChecked(map_.keyboard);

@@ -21,6 +21,7 @@
 #include "AppPaths.h"
 #include "Dialogs.h"
 #include "GameData.h"
+#include "Rows.h"
 #include "MatchController.h"
 #include "ServerClient.h"
 #include "Style.h"
@@ -48,137 +49,144 @@ qint64 secondsLeft(qint64 endsMs, qint64 now) { return std::max<qint64>(0, (ends
 
 LobbyPage::LobbyPage(ServerClient* server, MatchController* controller, QWidget* parent)
     : Page(parent), server_(server), controller_(controller) {
+    // The page's own controls, none of them shown but the two tables and the chat: the rows and pills stand for the
+    // rest (Rows.h). Two screens, one showing: the lobbies to join, and the lobby this player is in.
     auto* root = new QVBoxLayout(this);
-    root->setContentsMargins(28, 20, 28, 16);
-    root->setSpacing(14);
-    root->addWidget(ui::pageHeader(tr("Lobbies"), tr("Private or public rooms for two players and their spectators: "
-                                                     "pick fighters, chat, ready up, and the match starts; spectators "
-                                                     "watch each match in their own game. King of the Hill: the winner "
-                                                     "stays on, everyone else waits in line and rates each win. Lobby "
-                                                     "matches count as Kasual.")));
-    auto* columns = new QHBoxLayout;
-    columns->setSpacing(16);
-    root->addLayout(columns, 1);
+    root->setContentsMargins(0, 0, 0, 0);
+    right_ = new QStackedWidget;
+    root->addWidget(right_);
 
-    QVBoxLayout* left = nullptr;
-    columns->addWidget(ui::card(tr("Open lobbies"), &left), 1);
-    auto* bar = new QHBoxLayout;
-    auto* refreshBtn = new QPushButton(tr("Refresh"));
-    auto* create = new QPushButton(tr("Create lobby"));
+    // --- the lobbies
+    auto* browse = new QWidget;
+    auto* bh = new QHBoxLayout(browse);
+    bh->setContentsMargins(60, 0, 60, 6);
+    bh->setSpacing(24);
+    listRows_ = new RowPanel(nullptr, 720);
+    auto* bl = new QVBoxLayout;
+    bl->addStretch(1);
+    bl->addWidget(listRows_);
+    bl->addStretch(1);
+    bh->addLayout(bl, 5);
+    auto* create = new QPushButton(tr("Create a lobby"));
+    auto* joinSel = new QPushButton(tr("Join the chosen lobby"));
+    joinSel->setToolTip(tr("Join to play. In a King of the Hill lobby whose two places are taken you wait in line, "
+                           "watching, for your turn to play the king."));
+    auto* watchSel = new QPushButton(tr("Watch the chosen lobby"));
+    watchSel->setToolTip(tr("Join as a spectator: each of the lobby's matches plays in your game, as its players play "
+                            "it. A match under way is caught up from its start."));
     code_ = new QLineEdit;
-    code_->setPlaceholderText(tr("code"));
+    code_->setPlaceholderText(tr("5 letters"));
     code_->setMaxLength(5);
-    code_->setMaximumWidth(90);
-    auto* joinCode = new QPushButton(tr("Join code"));
-    bar->addWidget(refreshBtn);
-    bar->addWidget(create);
-    bar->addStretch();
-    bar->addWidget(code_);
-    bar->addWidget(joinCode);
-    left->addLayout(bar);
+    auto* joinCode = new QPushButton(tr("Join by that code"));
+    auto* refreshBtn = new QPushButton(tr("Refresh the list"));
+    listRows_->button(create, tr("A room of your own: Kombat and the other modes, King of the Hill, or Online Practice "
+                                 "with a friend. With a password if you like."))->primary = true;
+    listRows_->button(joinSel);
+    listRows_->button(watchSel);
+    listRows_->text(tr("Lobby code"), code_, tr("A friend's lobby by its 5-letter code: Online Practice and lobbies you "
+                                                "do not see on the list."));
+    listRows_->button(joinCode, tr("Joins the lobby whose code is typed above."));
+    listRows_->button(refreshBtn);
+    listInfo_ = ui::label(QString());
+    listRows_->note(listInfo_);
+    listRows_->setHelp(tr("Rooms for two players and their spectators: pick fighters, chat, ready up, and the match "
+                          "starts. Lobby matches count as Kasual."));
+    auto* listFrame = new PanelFrame;
+    auto* lf = new QVBoxLayout(listFrame);
+    lf->setContentsMargins(16, 14, 16, 14);
+    lf->addWidget(ui::label(tr("OPEN LOBBIES"), "PanelTitle"));
     list_ = makeTable({tr("Code"), tr("Name"), tr("Host"), tr("Mode"), tr("Region"), tr("Players"), tr("Lock")});
     list_->horizontalHeader()->setSectionResizeMode(QHeaderView::ResizeToContents);
     list_->horizontalHeader()->setSectionResizeMode(1, QHeaderView::Stretch);
-    left->addWidget(list_, 1);
-    auto* joinRow = new QHBoxLayout;
-    listInfo_ = ui::label(QString(), "Muted");
-    listInfo_->setWordWrap(true);
-    auto* joinSel = new QPushButton(tr("Join selected"));
-    joinSel->setToolTip(tr("Join to play. In a King of the Hill lobby whose two places are taken you wait in line, "
-                           "watching, for your turn to play the king."));
-    auto* watchSel = new QPushButton(tr("Watch selected"));
-    watchSel->setToolTip(tr("Join as a spectator: each of the lobby's matches plays in your game, as its players play "
-                            "it. A match under way is caught up from its start."));
-    joinRow->addWidget(listInfo_, 1);
-    joinRow->addWidget(watchSel);
-    joinRow->addWidget(joinSel);
-    left->addLayout(joinRow);
+    lf->addWidget(list_, 1);
+    bh->addWidget(listFrame, 7);
+    right_->addWidget(browse);
 
-    QVBoxLayout* rightBody = nullptr;
-    columns->addWidget(ui::card(tr("Your lobby"), &rightBody), 1);
-    right_ = new QStackedWidget;
-    rightBody->addWidget(right_, 1);
-    auto* none = ui::label(tr("You are not in a lobby.\nCreate one, or join one from the list or by its code."), "Muted");
-    none->setAlignment(Qt::AlignCenter);
-    right_->addWidget(none);
-
-    auto* panel = new QWidget;
-    auto* pv = new QVBoxLayout(panel);
-    pv->setContentsMargins(0, 0, 0, 0);
-    lobbyTitle_ = ui::label(QString(), "Big");
+    // --- the lobby
+    auto* room = new QWidget;
+    auto* rh = new QHBoxLayout(room);
+    rh->setContentsMargins(60, 0, 60, 6);
+    rh->setSpacing(24);
+    roomRows_ = new RowPanel(nullptr, 760);
+    auto* rl = new QVBoxLayout;
+    rl->addStretch(1);
+    rl->addWidget(roomRows_);
+    rl->addStretch(1);
+    rh->addLayout(rl, 5);
+    lobbyTitle_ = ui::label(QString());
     lobbyTitle_->setTextFormat(Qt::PlainText);  // the lobby's name is whatever its host typed: never markup
-    lobbyInfo_ = ui::label(QString(), "Muted");
-    lobbyInfo_->setWordWrap(true);
-    pv->addWidget(lobbyTitle_);
-    pv->addWidget(lobbyInfo_);
+    lobbyTitle_->setParent(roomRows_->attic());
+    lobbyInfo_ = ui::label(QString());
+    roomRows_->note(lobbyInfo_);
+    // no START: both players ready starts the match after a 3-2-1 countdown (the server's), shown here
+    countdown_ = ui::label(QString());
+    roomRows_->note(countdown_)->primary = true;
+    nextInfo_ = ui::label(QString());
+    roomRows_->note(nextInfo_);
+    character_ = new QComboBox;
+    roomRows_->choice(tr("Fighter"), character_, tr("Your fighter in this lobby's matches."));
+    ready_ = new QPushButton(tr("Ready"));
+    ready_->setCheckable(true);
+    readyRow_ = roomRows_->button(ready_, tr("Both players ready starts the match after a 3-2-1 countdown."));
+    readyRow_->primary = true;
+    role_ = new QPushButton(tr("Watch"));
+    roomRows_->button(role_, tr("Play or watch: a spectator takes a free place, a player steps aside. King of the "
+                                "Hill: get in line, or leave it."));
     deathTraps_ = new QCheckBox(tr("Death traps"));
-    pv->addWidget(deathTraps_);
+    roomRows_->toggle(deathTraps_, QString(), tr("The lobby's: its host changes them between matches."));
+    chatInput_ = new QLineEdit;
+    chatInput_->setMaxLength(200);
+    chatInput_->setPlaceholderText(tr("Say something..."));
+    roomRows_->text(tr("Chat"), chatInput_, tr("A line to everyone in the lobby."), [this] { sendChat(); });
+    leave_ = new QPushButton(tr("Leave the lobby"));
+    roomRows_->button(leave_);
+    tick_ = new QTimer(this);
+    tick_->setInterval(100);
+    auto* send = new QPushButton(roomRows_->attic());
+
+    auto* side = new PanelFrame;
+    auto* sv = new QVBoxLayout(side);
+    sv->setContentsMargins(16, 14, 16, 14);
+    sv->setSpacing(10);
     members_ = makeTable({tr("Player"), tr("Fighter"), tr("Status"), tr("Connection"), tr("Respect")});
-    members_->verticalHeader()->setDefaultSectionSize(kBadgeHeight + 8);  // room for the rank badges
+    members_->verticalHeader()->setDefaultSectionSize(kBadgeHeight + 10);  // room for the rank badges
     // the player's badge and name take what the other columns leave
     for (int c = 1; c < members_->columnCount(); ++c)
         members_->horizontalHeader()->setSectionResizeMode(c, QHeaderView::ResizeToContents);
     if (QTableWidgetItem* head = members_->horizontalHeaderItem(kRespect))
         head->setToolTip(tr("Respect Points in this game and mode: what spectators gave each King of the Hill win, "
                             "1 to 10 each"));
-    members_->setMaximumHeight(170);
-    pv->addWidget(members_);
-    auto* controls = new QHBoxLayout;
-    character_ = new QComboBox;
-    character_->setMinimumWidth(150);
-    ready_ = new QPushButton(tr("Ready"));
-    ready_->setCheckable(true);
-    // no START: both players ready starts the match after a 3-2-1 countdown (the server's), shown here
-    countdown_ = ui::label(QString(), "Big");
-    countdown_->setAlignment(Qt::AlignCenter);
-    nextInfo_ = ui::label(QString(), "Muted");
-    nextInfo_->setAlignment(Qt::AlignCenter);
-    nextInfo_->setWordWrap(true);
-    tick_ = new QTimer(this);
-    tick_->setInterval(100);
-    leave_ = new QPushButton(tr("Leave"));
-    role_ = new QPushButton(tr("Watch"));
-    controls->addWidget(character_, 1);
-    controls->addWidget(ready_);
-    controls->addWidget(role_);
-    controls->addWidget(leave_);
-    pv->addLayout(controls);
-    pv->addWidget(countdown_);
-    pv->addWidget(nextInfo_);
+    members_->setMaximumHeight(210);
+    sv->addWidget(members_);
     // King of the Hill: a spectator of the last match rates its winner, a whole number from 1 to 10 (their Respect
     // Points); on a controller, left and right pick, A gives it
-    // (one row, so the members' table keeps its room while it shows)
     ratePanel_ = new QWidget;
-    auto* rateRow = new QHBoxLayout(ratePanel_);
-    rateRow->setContentsMargins(0, 2, 0, 2);
-    rateRow->setSpacing(3);
+    auto* rv = new QVBoxLayout(ratePanel_);
+    rv->setContentsMargins(0, 2, 0, 2);
     rateLabel_ = ui::label(QString(), "Rank");
     rateLabel_->setTextFormat(Qt::PlainText);
     rateLabel_->setWordWrap(true);
-    rateRow->addWidget(rateLabel_, 1);
+    rv->addWidget(rateLabel_);
+    auto* ratePills = new PillRow;
+    ratePills->setSpacing(6);
+    rv->addWidget(ratePills);
     for (int i = 1; i <= 10; ++i) {
-        auto* b = new QPushButton(QString::number(i));
-        b->setMinimumWidth(34);
-        b->setMaximumWidth(44);
-        b->setStyleSheet(QStringLiteral("QPushButton { padding: 7px 2px; }"));  // room for "10" in a narrow button
+        auto* b = new QPushButton(QString::number(i), roomRows_->attic());
         b->setToolTip(i == 1 ? tr("Give the winner 1 Respect Point") : tr("Give the winner %1 Respect Points").arg(i));
         connect(b, &QPushButton::clicked, this, [this, i] { rate(i); });
-        rateRow->addWidget(b);
         rateButtons_ << b;
+        auto* pill = new Pill(b);
+        pill->setMinWidth(48);
+        pill->setPadding(22);
+        ratePills->add(pill);
+        ratePills_ << pill;
     }
     ratePanel_->hide();
-    pv->addWidget(ratePanel_);
+    sv->addWidget(ratePanel_);
     chat_ = new LogView;
-    pv->addWidget(chat_, 1);
-    auto* chatRow = new QHBoxLayout;
-    chatInput_ = new QLineEdit;
-    chatInput_->setMaxLength(200);
-    chatInput_->setPlaceholderText(tr("Say something..."));
-    auto* send = new QPushButton(tr("Send"));
-    chatRow->addWidget(chatInput_, 1);
-    chatRow->addWidget(send);
-    pv->addLayout(chatRow);
-    right_->addWidget(panel);
+    sv->addWidget(chat_, 1);
+    rh->addWidget(side, 6);
+    right_->addWidget(room);
 
     connect(refreshBtn, &QPushButton::clicked, this, &LobbyPage::refresh);
     connect(create, &QPushButton::clicked, this, &LobbyPage::createLobby);
@@ -193,7 +201,7 @@ LobbyPage::LobbyPage(ServerClient* server, MatchController* controller, QWidget*
         if (row < 0) return;
         join(list_->item(row, 0)->text(), !list_->item(row, 6)->text().isEmpty(), true);
     });
-    connect(list_, &QTableWidget::cellDoubleClicked, this, [this](int row, int) {
+    connect(list_, &QTableWidget::cellActivated, this, [this](int row, int) {  // a double click, Enter, A
         // a lobby whose two places are taken: watch it (King of the Hill: wait in line to play)
         const bool full = list_->item(row, 5)->data(Qt::UserRole).toBool();
         join(list_->item(row, 0)->text(), !list_->item(row, 6)->text().isEmpty(), full);
@@ -267,17 +275,40 @@ LobbyPage::LobbyPage(ServerClient* server, MatchController* controller, QWidget*
     });
 }
 
+// one of the page's two screens: the lobbies (0), the lobby this player is in (1)
+void LobbyPage::showView(int index) {
+    if (right_->currentIndex() == index) return;
+    right_->setCurrentIndex(index);
+    emit screenChanged();
+    if (isVisible()) QTimer::singleShot(0, this, [this] {
+            if (isVisible()) focusFirst();
+        });
+}
+
+QString LobbyPage::screenTitle() const { return inLobby() ? lobbyTitle_->text() : QString(); }
+
+void LobbyPage::focusFirst() {
+    if (right_->currentIndex() == 0) {
+        listRows_->focusFirst();
+        return;
+    }
+    roomRows_->sync();
+    if (!ratePanel_->isHidden()) ratePills_[4]->setFocus(Qt::OtherFocusReason);
+    else if (readyRow_->isEnabled() && !readyRow_->isHidden()) readyRow_->setFocus(Qt::OtherFocusReason);
+    else roomRows_->focusFirst();
+}
+
 void LobbyPage::pressReady() {
-    if (inLobby() && ready_->isVisible() && ready_->isEnabled()) ready_->click();
+    if (inLobby() && !ready_->isHidden() && ready_->isEnabled()) ready_->click();
 }
 
 void LobbyPage::focusReady() {
     if (!inLobby()) return;
     if (!ratePanel_->isHidden()) {  // the rating has a time; Ready waits
-        rateButtons_[4]->setFocus(Qt::OtherFocusReason);
+        ratePills_[4]->setFocus(Qt::OtherFocusReason);
         return;
     }
-    if (ready_->isVisible() && ready_->isEnabled()) ready_->setFocus(Qt::OtherFocusReason);
+    if (readyRow_->isVisible() && readyRow_->isEnabled()) readyRow_->setFocus(Qt::OtherFocusReason);
 }
 
 bool LobbyPage::lobbyOnly() const {
@@ -366,16 +397,17 @@ bool LobbyPage::spectating() const { return me().value(QStringLiteral("spectator
 
 bool LobbyPage::koth() const { return lobby_.value(QStringLiteral("koth")).toBool(); }
 
-void LobbyPage::join(const QString& code, bool locked, bool spectate) {
+void LobbyPage::join(const QString& code, bool locked, bool spectate, const QString& password) {
     if (code.size() != 5) {
         listInfo_->setText(tr("Lobby codes have 5 characters."));
         return;
     }
-    QString password;
-    if (locked) {
-        bool ok = false;
-        password = QInputDialog::getText(this, tr("Lobby %1").arg(code), tr("Password"), QLineEdit::Password, QString(), &ok);
-        if (!ok) return;
+    if (locked) {  // its password first, on the on-screen keyboard; then this again with it
+        overlay::TextOptions secret;
+        secret.secret = true;
+        overlay::askText(window(), tr("Password of lobby %1").arg(code), QString(), secret,
+                         [this, code, spectate](const QString& typed) { join(code, false, spectate, typed); });
+        return;
     }
     QString game = gameId_, mode = QStringLiteral("kombat");
     for (int r = 0; r < list_->rowCount(); ++r)
@@ -408,7 +440,7 @@ void LobbyPage::rate(int score) {
     server_->send({{QStringLiteral("type"), QStringLiteral("lobby_rate")}, {QStringLiteral("match"), ratedMatch_},
                    {QStringLiteral("score"), score}});
     ratePanel_->hide();
-    if (ready_->isVisible() && ready_->isEnabled()) ready_->setFocus(Qt::OtherFocusReason);  // a controller goes on
+    if (readyRow_->isVisible() && readyRow_->isEnabled()) readyRow_->setFocus(Qt::OtherFocusReason);  // a controller goes on
 }
 
 void LobbyPage::onMessage(const QJsonObject& msg) {
@@ -471,7 +503,7 @@ void LobbyPage::onMessage(const QJsonObject& msg) {
 void LobbyPage::showLobby(const QJsonObject& lobby) {
     const bool newLobby = s(lobby, "id") != s(lobby_, "id");
     lobby_ = lobby;
-    right_->setCurrentIndex(1);
+    showView(1);
     const Game* g = GameData::instance().game(s(lobby, "game"));
     const GameMode* m = g ? g->mode(s(lobby, "mode")) : nullptr;
     const bool hill = koth();
@@ -775,7 +807,7 @@ void LobbyPage::leftLobby(bool keepWatching) {
     ratedMatch_.clear();
     ratePanel_->hide();
     lobby_ = {};
-    right_->setCurrentIndex(0);
+    showView(0);
     character_->clear();
     chat_->clear();
 }

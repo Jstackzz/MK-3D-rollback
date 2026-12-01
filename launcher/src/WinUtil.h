@@ -3,6 +3,7 @@
 // dark title bar.
 
 #include <QByteArray>
+#include <QImage>
 #include <QList>
 #include <QSize>
 #include <QString>
@@ -45,6 +46,10 @@ bool inFront(QWidget* window);
 // The game's window in front again (the largest visible window of that process or of one it started), so the player
 // is back in it without switching to it; false when it has none or did not get the foreground.
 bool bringProcessToFront(qint64 pid);
+// A picture of the game's window as it shows right now (its largest visible window, what is drawn inside its frame);
+// null when it has none, or it is minimized, or Windows gave no picture of it. For the launcher's game pictures
+// (GameArt.h): the player's own game on the player's own PC.
+QImage grabProcessWindow(qint64 pid);
 // development (cfg::devBackground, tests on a PC someone uses): the two above never take the foreground
 void stayBehind(bool on);
 

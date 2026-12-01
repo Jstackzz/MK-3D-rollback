@@ -1,6 +1,7 @@
 #include "GamepadNav.h"
 
 #include "AppPaths.h"
+#include "Theme.h"
 
 #include <QAbstractButton>
 #include <QAbstractItemView>
@@ -11,6 +12,8 @@
 #include <QDialog>
 #include <QKeyEvent>
 #include <QLineEdit>
+#include <QMainWindow>
+#include <QPointer>
 #include <QPlainTextEdit>
 #include <QPushButton>
 #include <QScrollArea>
@@ -31,10 +34,37 @@ constexpr int kStickOn = 20000, kStickOff = 12000;       // the left stick as di
 
 // the foreground window is one of this launcher's: what the controllers do is meant for it (the games read them too,
 // in the background, and the launcher must not act on what a player does in a game)
-bool LauncherInFront() {
-    if (!QApplication::activeWindow()) return false;
+bool AnyWindow() {
     static const bool anyWindow = qEnvironmentVariableIsSet("MK3D_PAD_ANY_WINDOW");  // tests on Qt's offscreen platform
-    if (anyWindow) return true;
+    return anyWindow;
+}
+
+// the window the controller steers: the active one (on the offscreen platform none is active once a popup closed:
+// the popup that is up, else the main window)
+QWidget* FrontWindow() {
+    if (QWidget* w = QApplication::activeWindow()) return w;
+    if (!AnyWindow()) return nullptr;
+    if (QWidget* w = QApplication::activeModalWidget()) return w;
+    QWidget* main = nullptr;
+    for (QWidget* w : QApplication::topLevelWidgets()) {
+        if (!w->isVisible()) continue;
+        if (qobject_cast<QDialog*>(w)) return w;
+        if (qobject_cast<QMainWindow*>(w)) main = w;
+    }
+    return main;
+}
+
+QWidget* FocusIn(QWidget* window) {
+    QWidget* f = QApplication::focusWidget();
+    if (f && f->window() == window) return f;
+    return window ? window->focusWidget() : nullptr;
+}
+
+QList<QPointer<QWidget>> g_scopes;
+
+bool LauncherInFront() {
+    if (AnyWindow()) return FrontWindow() != nullptr;
+    if (!QApplication::activeWindow()) return false;
     HWND fg = GetForegroundWindow();
     DWORD pid = 0;
     if (fg) GetWindowThreadProcessId(fg, &pid);
@@ -45,6 +75,7 @@ bool LauncherInFront() {
 bool Navigable(QWidget* w) {
     if (!w->isVisible() || !w->isEnabled() || !(w->focusPolicy() & Qt::TabFocus)) return false;
     if (qobject_cast<QPlainTextEdit*>(w) || qobject_cast<QTextEdit*>(w)) return false;
+    if (w->property("padKeys").toBool()) return true;  // the launcher's own rows, pills and overlays
     return qobject_cast<QAbstractButton*>(w) || qobject_cast<QComboBox*>(w) || qobject_cast<QAbstractItemView*>(w) ||
            qobject_cast<QLineEdit*>(w) || qobject_cast<QAbstractSpinBox*>(w) || qobject_cast<QAbstractSlider*>(w);
 }
@@ -99,6 +130,7 @@ void GamepadNav::openPads() {
             if (SDL_Gamepad* p = SDL_OpenGamepad(ids[i])) pads_.append(p);
     }
     SDL_free(ids);
+    theme::setPads(int(pads_.size()));
 }
 
 // every controller's buttons together (any of them steers the launcher)
@@ -122,16 +154,19 @@ unsigned GamepadNav::readButtons() {
         set(Start, on(SDL_GAMEPAD_BUTTON_START));
         set(PrevPage, on(SDL_GAMEPAD_BUTTON_LEFT_SHOULDER));
         set(NextPage, on(SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER));
+        set(Option, on(SDL_GAMEPAD_BUTTON_NORTH));  // Y, Triangle
     }
     // development (MK3D_PAD_SCRIPT=down,right,a,b,lb,...): those presses as a controller's, one every 800 ms from 5 s
     // after the start, for tests on a PC with no controller on (with MK3D_PAD_ANY_WINDOW on the offscreen platform)
     static const QStringList script = qEnvironmentVariable("MK3D_PAD_SCRIPT").toLower().split(QLatin1Char(','), Qt::SkipEmptyParts);
     if (!script.isEmpty()) {
+        out = 0;  // the script alone: a controller on the PC under test (its owner's hands) stays out of it
         static QElapsedTimer since;
         if (!since.isValid()) since.start();
         static const QStringList names = {QStringLiteral("up"), QStringLiteral("down"), QStringLiteral("left"),
                                           QStringLiteral("right"), QStringLiteral("a"), QStringLiteral("b"),
-                                          QStringLiteral("start"), QStringLiteral("lb"), QStringLiteral("rb")};
+                                          QStringLiteral("start"), QStringLiteral("lb"), QStringLiteral("rb"),
+                                          QStringLiteral("y")};
         const qint64 t = since.elapsed() - 5000;
         const int step = t < 0 ? -1 : int(t / 800);
         if (step >= 0 && step < script.size() && t % 800 < 250) {
@@ -178,16 +213,39 @@ void GamepadNav::tick() {
     last_ = active;
 }
 
+void GamepadNav::pushScope(QWidget* overlay) { g_scopes.append(overlay); }
+
+void GamepadNav::popScope(QWidget* overlay) { g_scopes.removeAll(QPointer<QWidget>(overlay)); }
+
+QWidget* GamepadNav::scopeIn(QWidget* window) {
+    for (qsizetype i = g_scopes.size() - 1; i >= 0; --i) {
+        QWidget* w = g_scopes[i];
+        if (!w) g_scopes.removeAt(i);
+        else if (w->isVisible() && w->window() == window) return w;
+    }
+    return nullptr;
+}
+
+// A press is acted on from the event loop, not from inside the tick: what it does may open a popup that runs its own
+// loop (the account window, a question), and a timer does not fire again while its own handler has not returned, so
+// the controller would be dead inside that popup.
 void GamepadNav::press(Button b) {
-    QWidget* window = QApplication::activeWindow();
+    QTimer::singleShot(0, this, [this, b] { pressNow(b); });
+}
+
+void GamepadNav::pressNow(Button b) {
+    QWidget* window = FrontWindow();
     // an open list (a combo box's): arrows, Enter and Esc as on the keyboard
     if (QWidget* popup = QApplication::activePopupWidget()) {
-        static const int keys[kButtons] = {Qt::Key_Up, Qt::Key_Down, 0, 0, Qt::Key_Return, Qt::Key_Escape, 0, 0, 0};
+        static const int keys[kButtons] = {Qt::Key_Up, Qt::Key_Down, 0, 0, Qt::Key_Return, Qt::Key_Escape, 0, 0, 0, 0};
         if (keys[b]) SendKey(popup->focusWidget() ? popup->focusWidget() : popup, keys[b]);
         return;
     }
     if (!window) return;
     const bool dialog = qobject_cast<QDialog*>(window) != nullptr;
+    QWidget* scope = scopeIn(window);
+    QWidget* focus = FocusIn(window);
+    if (scope && focus && focus != scope && !scope->isAncestorOf(focus)) focus = nullptr;
     switch (b) {
         case Up: move(0, -1); break;
         case Down: move(0, 1); break;
@@ -195,22 +253,28 @@ void GamepadNav::press(Button b) {
         case Right: move(1, 0); break;
         case A: activate(); break;
         case B:
-            if (dialog && !window->property("padKeepsFromBack").toBool()) SendKey(window, Qt::Key_Escape);
+            if (scope) SendKey(scope, Qt::Key_Escape);
+            else if (dialog && !window->property("padKeepsFromBack").toBool()) SendKey(window, Qt::Key_Escape);
             else if (!dialog && onBack) onBack();
             break;
         case Start:
-            if (!dialog && onStart) onStart();
+            if (scope) SendKey(focus ? focus : scope, Qt::Key_Return);
+            else if (!dialog && onStart) onStart();
+            break;
+        case Option:
+            if (scope) SendKey(focus ? focus : scope, Qt::Key_Backspace);
+            else if (!dialog && onOption) onOption();
             break;
         case PrevPage:
         case NextPage:
-            if (!dialog && onPage) onPage(b == PrevPage ? -1 : 1);
+            if (!dialog && !scope && onPage) onPage(b == PrevPage ? -1 : 1);
             break;
         default: break;
     }
     // development (MK3D_PAD_SCRIPT): where each press left the focus, for the log
     if (qEnvironmentVariableIsSet("MK3D_PAD_SCRIPT")) {
-        QWidget* win = QApplication::activeWindow();
-        QWidget* f = QApplication::focusWidget();
+        QWidget* win = FrontWindow();
+        QWidget* f = FocusIn(win);
         auto* btn = qobject_cast<QAbstractButton*>(f);
         applog::write(QStringLiteral("pad: button %1, window \"%2\", focus \"%3\"").arg(int(b))
                           .arg(win ? win->windowTitle() : QString(),
@@ -219,20 +283,40 @@ void GamepadNav::press(Button b) {
     }
 }
 
-// the focus to the nearest control that way: along the direction edge to edge, off to the side counting three times
-// (0 when they overlap that way); a list or table moves its own current item first, as far as its edge
+// the d-pad: the launcher's own rows, pills and overlays take it as arrow keys (a row's left and right change its
+// value; what they do not use moves the focus, moveFocus); a list or table moves its own current item first, as far
+// as its edge; anything else hands the focus to the nearest control that way
 void GamepadNav::move(int dx, int dy) {
-    QWidget* window = QApplication::activeWindow();
-    QWidget* from = QApplication::focusWidget();
-    if (from && (from->window() != window || !Navigable(from))) from = nullptr;
+    QWidget* window = FrontWindow();
+    if (!window) return;
+    QWidget* scope = scopeIn(window);
+    QWidget* from = FocusIn(window);
+    if (from && (!Navigable(from) || (scope && from != scope && !scope->isAncestorOf(from)))) from = nullptr;
+    const int key = dx < 0 ? Qt::Key_Left : dx > 0 ? Qt::Key_Right : dy < 0 ? Qt::Key_Up : Qt::Key_Down;
+    if (from && from->property("padKeys").toBool()) {
+        SendKey(from, key);
+        return;
+    }
     if (auto* view = qobject_cast<QAbstractItemView*>(from)) {
         const QModelIndex before = view->currentIndex();
-        SendKey(view, dx < 0 ? Qt::Key_Left : dx > 0 ? Qt::Key_Right : dy < 0 ? Qt::Key_Up : Qt::Key_Down);
+        SendKey(view, key);
         if (before.isValid() && view->currentIndex() != before) return;
     }
+    moveFrom(window, from, dx, dy);
+}
+
+void GamepadNav::moveFocus(QWidget* from, int dx, int dy) {
+    if (from) moveFrom(from->window(), from, dx, dy);
+}
+
+// the focus to the nearest control that way: along the direction edge to edge, off to the side counting three times
+// (0 when they overlap that way)
+void GamepadNav::moveFrom(QWidget* window, QWidget* from, int dx, int dy) {
+    QWidget* scope = scopeIn(window);
     QWidget* best = nullptr;
     double bestScore = 0;
-    const QList<QWidget*> all = window->findChildren<QWidget*>();
+    QList<QWidget*> all = (scope ? scope : window)->findChildren<QWidget*>();
+    if (scope) all.prepend(scope);
     if (!from) {  // nothing focused yet: the window's default button, or the first control from the top left
         for (QWidget* w : all)
             if (auto* b = qobject_cast<QPushButton*>(w); b && b->isDefault() && Navigable(b)) best = b;
@@ -277,12 +361,15 @@ void GamepadNav::move(int dx, int dy) {
 
 // A: the focused control as a click would (a combo box opens its list); with none, the focus comes first
 void GamepadNav::activate() {
-    QWidget* w = QApplication::focusWidget();
-    if (!w || w->window() != QApplication::activeWindow() || !Navigable(w)) {
+    QWidget* window = FrontWindow();
+    QWidget* w = FocusIn(window);
+    QWidget* scope = window ? scopeIn(window) : nullptr;
+    if (!w || !Navigable(w) || (scope && w != scope && !scope->isAncestorOf(w))) {
         move(0, 1);
         return;
     }
-    if (auto* b = qobject_cast<QAbstractButton*>(w)) b->animateClick();
+    if (w->property("padKeys").toBool()) SendKey(w, Qt::Key_Select);
+    else if (auto* b = qobject_cast<QAbstractButton*>(w)) b->animateClick();
     else if (auto* c = qobject_cast<QComboBox*>(w)) c->showPopup();
     else SendKey(w, Qt::Key_Return);
 }

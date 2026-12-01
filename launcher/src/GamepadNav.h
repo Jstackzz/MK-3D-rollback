@@ -28,16 +28,27 @@ public:
     std::function<void()> onStart;
     std::function<void()> onBack;  // B in the main window (the new launcher: back to its home)
     std::function<bool()> paused;
+    std::function<void()> onOption;  // Y in the main window
+    // the focus from a control to the nearest one that way, as the d-pad moves it (the arrow keys of the launcher's
+    // own rows and pills do the same)
+    static void moveFocus(QWidget* from, int dx, int dy);
+    // an overlay inside a window (the on-screen keyboard, a list to choose from): while it is up the focus stays in
+    // it, B closes it (Esc to it), START is its Enter and Y its Backspace
+    static void pushScope(QWidget* overlay);
+    static void popScope(QWidget* overlay);
+    static QWidget* scopeIn(QWidget* window);
     // a dialog that B leaves alone (its own buttons decide)
     static void keepFromBack(QWidget* dialog);
 
 private:
-    enum Button { Up, Down, Left, Right, A, B, Start, PrevPage, NextPage, kButtons };
+    enum Button { Up, Down, Left, Right, A, B, Start, PrevPage, NextPage, Option, kButtons };
     void tick();
     void openPads();
     unsigned readButtons();
     void press(Button b);
+    void pressNow(Button b);
     void move(int dx, int dy);
+    static void moveFrom(QWidget* window, QWidget* from, int dx, int dy);
     void activate();
 
     QTimer timer_;

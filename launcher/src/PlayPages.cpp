@@ -15,6 +15,7 @@
 #include <QMessageBox>
 #include <QPushButton>
 #include <QShowEvent>
+#include <QStackedWidget>
 #include <QSignalBlocker>
 #include <QStyle>
 #include <QTableWidget>
@@ -22,6 +23,7 @@
 
 #include "AppPaths.h"
 #include "GameData.h"
+#include "Rows.h"
 #include "ServerClient.h"
 #include "Style.h"
 
@@ -81,109 +83,81 @@ QString nextRank(const QJsonArray& ranks, int elo) {
 
 QueuePage::QueuePage(bool ranked, ServerClient* server, MatchController* controller, QWidget* parent)
     : Page(parent), ranked_(ranked), server_(server), controller_(controller) {
+    // The page's controls are the ones it always had, and none of them is shown: the rows, pills and cards of the
+    // new layout stand for them (Rows.h), so everything under this block is as it was.
     auto* root = new QVBoxLayout(this);
-    root->setContentsMargins(28, 20, 28, 16);
-    root->setSpacing(14);
-    root->addWidget(ui::pageHeader(
-        ranked ? tr("Ranked Kombat") : tr("Kasual Kombat"),
-        ranked ? tr("Sets against one opponent, the first to win 3 matches takes it: the winner of each match keeps "
-                    "their fighter, the loser picks again. Your wins and losses count sets, and Elo changes once per "
-                    "set and gives your rank. Leaving a set "
-                    "after a match of it has counted loses it. Your opponent is revealed once both have accepted.")
-               : tr("Quick matches against the first compatible player in your region, with a rematch whenever you "
-                    "both want one. Wins and losses are recorded; Elo is not touched.")));
+    root->setContentsMargins(0, 0, 0, 0);
+    views_ = new QStackedWidget;
+    root->addWidget(views_);
 
-    auto* columns = new QHBoxLayout;
-    columns->setSpacing(16);
-    root->addLayout(columns, 1);
+    // --- what to search for: a panel of rows, the player's record beside it
+    auto* setup = new QWidget;
+    auto* sv = new QVBoxLayout(setup);
+    sv->setContentsMargins(40, 0, 40, 0);
+    sv->addStretch(1);
+    auto* sh = new QHBoxLayout;
+    sh->setSpacing(24);
+    sh->addStretch(1);
+    rows_ = new RowPanel(nullptr, 1040);
+    sh->addWidget(rows_, 0, Qt::AlignTop);
+    auto* card = new InfoCard(nullptr, 430);
+    sh->addWidget(card, 0, Qt::AlignTop);
+    sh->addStretch(1);
+    sv->addLayout(sh);
+    sv->addStretch(1);
+    views_->addWidget(setup);
 
-    QVBoxLayout* left = nullptr;
-    columns->addWidget(ui::card(tr("Mode and fighter"), &left), 3);
     mode_ = new QComboBox;
-    left->addWidget(mode_);
-    modeInfo_ = ui::label(QString(), "Muted");
-    modeInfo_->setWordWrap(true);
-    left->addWidget(modeInfo_);
+    modeInfo_ = ui::label(QString());
+    modeInfo_->setParent(rows_->attic());
+    rows_->choice(tr("Mode"), mode_)->liveHelp = [this] { return modeInfo_->text(); };
     pickInGame_ = new QCheckBox(tr("Pick my fighter on the game's own select screen"));
     pickInGame_->setChecked(cfg::pickInGame());
-    left->addWidget(pickInGame_);
+    rows_->toggle(pickInGame_, tr("Pick my fighter in the game"),
+                  tr("On: you pick on the game's own select screen when the match starts, with your own controller; "
+                     "your opponent picks on theirs. Off: you pick your fighter here."));
     picker_ = new CharacterPicker;
-    left->addWidget(picker_, 1);
-    inGamePick_ = ui::label(QString(), "Muted");
-    inGamePick_->setAlignment(Qt::AlignCenter);
-    inGamePick_->setWordWrap(true);
-    left->addWidget(inGamePick_, 1);
+    rows_->choice(tr("Fighter"), picker_, tr("Left and right change your fighter; A shows the whole roster."));
+    inGamePick_ = ui::label(QString());
+    rows_->note(inGamePick_);
 
-    auto* rightCol = new QVBoxLayout;
-    rightCol->setSpacing(16);
-    columns->addLayout(rightCol, 2);
-    QVBoxLayout* mm = nullptr;
-    mmCard_ = ui::card(tr("Matchmaking"), &mm);
-    rightCol->addWidget(mmCard_);
-    // in its place while a series runs (region and ping do not matter then): the score and the next match
-    QVBoxLayout* ser = nullptr;
-    seriesCard_ = ui::card(QString(), &ser);
-    rightCol->addWidget(seriesCard_);
-    seriesTitle_ = ui::label(QString(), "CardTitle");
-    ser->addWidget(seriesTitle_);
-    seriesScore_ = ui::label(QString(), "Big");
-    seriesScore_->setAlignment(Qt::AlignCenter);
-    seriesScore_->setMinimumHeight(seriesScore_->sizeHint().height() + 4);
-    ser->addWidget(seriesScore_);
-    seriesInfo_ = ui::label(QString(), "Muted");
-    seriesInfo_->setWordWrap(true);
-    seriesInfo_->setMinimumHeight(seriesInfo_->fontMetrics().lineSpacing() + 4);
-    ser->addWidget(seriesInfo_);
-    auto* seriesButtons = new QHBoxLayout;
-    rematch_ = new QPushButton(tr("REMATCH"));
-    rematch_->setObjectName(QStringLiteral("Primary"));
-    rematch_->setProperty("compact", true);
-    rematch_->setMinimumHeight(36);
+    mmCard_ = new QWidget(rows_->attic());      // the matchmaking rows, and in their place while a series runs
+    seriesCard_ = new QWidget(rows_->attic());  // the series: the status panel shows it (updateView)
+    seriesTitle_ = ui::label(QString());
+    seriesScore_ = ui::label(QString());
+    seriesInfo_ = ui::label(QString());
+    for (QLabel* l : {seriesTitle_, seriesScore_, seriesInfo_}) l->setParent(rows_->attic());
+    rematch_ = new QPushButton(tr("REMATCH"), rows_->attic());
     rematch_->setVisible(!ranked);
     rematch_->setToolTip(tr("Fight again: you both go back to character select and pick (when you both choose it)"));
-    leave_ = new QPushButton(ranked ? tr("LEAVE SET") : tr("LEAVE"));
-    leave_->setMinimumHeight(36);
-    seriesButtons->addWidget(rematch_, 1);
-    seriesButtons->addWidget(leave_, 1);
-    ser->addLayout(seriesButtons);
+    leave_ = new QPushButton(ranked ? tr("LEAVE SET") : tr("LEAVE"), rows_->attic());
     seriesCard_->setVisible(false);
     // who there is to meet: the game's players right now, as the server counts them (pushed as they change)
     playersNow_ = ui::label(QString());
-    playersInfo_ = ui::label(QString(), "Muted");
-    playersInfo_->setWordWrap(true);
+    playersInfo_ = ui::label(QString());
     searchers_ = ui::label(QString());
-    searchers_->setWordWrap(true);
     searchers_->setTextFormat(Qt::PlainText);  // players' names, never markup
-    mm->addWidget(playersNow_);
-    mm->addWidget(playersInfo_);
-    mm->addWidget(searchers_);
-    // region and max ping on one row: the card keeps room for the players' lines above at the window's smallest
-    auto* where = new QHBoxLayout;
     region_ = new QComboBox;
     ui::fillRegions(region_, cfg::region());
     maxPing_ = new QComboBox;
     ui::fillMaxPing(maxPing_, cfg::maxPing());
-    where->addWidget(ui::label(tr("Region")));
-    where->addWidget(region_, 3);
-    where->addSpacing(8);
-    where->addWidget(ui::label(tr("Max ping")));
-    where->addWidget(maxPing_, 2);
-    mm->addLayout(where);
+    rows_->choice(tr("Region"), region_, tr("Where you play from: a search meets players of your region first."));
+    rows_->choice(tr("Max ping"), maxPing_, tr("The highest ping a match may have. A long search raises it by itself."));
     strict_ = new QCheckBox(tr("Strict: close ratings and my region only"));
     strict_->setChecked(cfg::strict());
     strict_->setVisible(ranked);
-    mm->addWidget(strict_);
+    rows_->toggle(strict_, tr("Strict matchmaking"), tr("On: only players with a rating close to yours, in your region."));
     practice_ = new QCheckBox(tr("Practice while you wait"));
     practice_->setChecked(cfg::practiceWhileWaiting());
     practice_->setToolTip(tr("While the search runs, the game opens its practice: pick your fighter and the dummy "
                              "(every fighter is unlocked there) and train. A match found comes up over it; accept it "
                              "and practice closes while the match's game opens."));
-    mm->addWidget(practice_);
+    rows_->toggle(practice_);
     searchAgain_ = new QCheckBox(tr("Search again when a set or series ends"));
     searchAgain_->setChecked(cfg::searchAgain());
     searchAgain_->setToolTip(tr("Once a Ranked set or a Kasual series is over, the same search starts again by "
                                 "itself (not when you left it yourself)."));
-    mm->addWidget(searchAgain_);
+    rows_->toggle(searchAgain_);
     // ranked: never (the server holds to it too)
     deathTraps_ = new QCheckBox(ranked ? tr("Death traps: always off in Ranked") : tr("Death traps"));
     deathTraps_->setChecked(!ranked && cfg::deathTraps());
@@ -192,63 +166,104 @@ QueuePage::QueuePage(bool ranked, ServerClient* server, MatchController* control
                                    : tr("Arenas whose death traps kill on the spot (the Dead Pool's acid, the Lower "
                                         "Mines' spikes...). Your match has them only when both of you turned them on; "
                                         "either way you meet everyone searching."));
-    mm->addWidget(deathTraps_);
-    delayInfo_ = ui::label(QString(), "Muted");
-    mm->addWidget(delayInfo_);
-
-    QVBoxLayout* rec = nullptr;
-    rightCol->addWidget(ui::card(QString(), &rec));
-    recordTitle_ = ui::label(QString(), "CardTitle");
-    rec->addWidget(recordTitle_);
-    // the figures, and under them the rank; a badge drawn larger (Eldest God's, style::rankScale) stands beside both
-    // instead, so the card hardly grows
-    auto* body = new QHBoxLayout;
-    body->setSpacing(14);
-    bigBadge_ = ranked ? new QLabel : nullptr;
-    if (bigBadge_) {
-        bigBadge_->hide();
-        body->addWidget(bigBadge_, 0, Qt::AlignVCenter);
-    }
-    auto* figures = new QVBoxLayout;
-    body->addLayout(figures, 1);
-    rec->addLayout(body);
-    auto* tiles = new QHBoxLayout;
-    if (ranked) tiles->addWidget(ui::statTile(tr("Elo"), &elo_));
-    else elo_ = nullptr;
-    tiles->addWidget(ui::statTile(tr("Wins"), &wins_));
-    tiles->addWidget(ui::statTile(tr("Losses"), &losses_));
-    figures->addLayout(tiles);
-    // ranked: the title the Elo gives (the server's) with its badge, and the next one up; the whole ladder in the tooltip
-    rank_ = ranked ? ui::label(QString(), "Rank") : nullptr;
-    rankBadge_ = ranked ? new QLabel : nullptr;
-    if (rank_) {
-        auto* rankRow = new QHBoxLayout;
-        rankRow->setSpacing(14);
-        rankBadge_->setFixedHeight(kRankBadge);
-        rankRow->addWidget(rankBadge_);
-        rank_->setWordWrap(true);
-        rankRow->addWidget(rank_, 1);
-        figures->addLayout(rankRow);
-    }
-
+    rows_->toggle(deathTraps_);
     find_ = new QPushButton(tr("FIND MATCH"));
-    find_->setObjectName(QStringLiteral("Primary"));
-    find_->setMinimumHeight(52);
-    ui::letterSpacing(find_, 4);
-    rightCol->addWidget(find_);
-    status_ = ui::label(tr("Not searching."), "Muted");
-    status_->setWordWrap(true);
-    timer_ = ui::label(QString(), "Big");
-    auto* statusRow = new QHBoxLayout;
-    statusRow->addWidget(status_, 1);
-    statusRow->addWidget(timer_);
-    rightCol->addLayout(statusRow);
-    rightCol->addStretch();
+    findRow_ = rows_->button(find_);
+    findRow_->primary = true;
+    status_ = ui::label(tr("Not searching."));
+    rows_->note(status_);
+    delayInfo_ = ui::label(QString());
+    rows_->note(delayInfo_);
+    timer_ = ui::label(QString());
+    timer_->setParent(rows_->attic());
+    log_ = new LogView(rows_->attic());
+    rows_->setHelp(ranked ? tr("Sets against one opponent: the first to win 3 matches takes it, and Elo changes once a "
+                               "set. Your opponent is revealed once both have accepted.")
+                          : tr("Quick matches against the first player who fits, with a rematch whenever you both "
+                               "want one. Wins and losses are recorded; Elo is not touched."));
 
-    log_ = new LogView;
-    log_->setMaximumHeight(96);
-    log_->setMinimumHeight(48);  // the smallest window gives the series card the room
-    root->addWidget(log_);
+    // the record: the rank's badge, the figures, and who is there to meet
+    recordTitle_ = ui::label(QString());
+    card->text(InfoCard::Over, recordTitle_);
+    bigBadge_ = ranked ? new QLabel : nullptr;
+    rankBadge_ = ranked ? new QLabel : nullptr;
+    rank_ = ranked ? ui::label(QString()) : nullptr;
+    elo_ = ranked ? ui::label(QStringLiteral("-")) : nullptr;
+    wins_ = ui::label(QStringLiteral("-"));
+    losses_ = ui::label(QStringLiteral("-"));
+    if (ranked) {
+        bigBadge_->hide();
+        card->picture(bigBadge_);
+        card->picture(rankBadge_);
+        card->text(InfoCard::Gold, rank_);
+        card->figures({{tr("Elo"), elo_}, {tr("Wins"), wins_}, {tr("Losses"), losses_}});
+    } else {
+        card->figures({{tr("Wins"), wins_}, {tr("Losses"), losses_}});
+    }
+    card->text(InfoCard::Text, playersNow_);
+    card->text(InfoCard::Dim, playersInfo_);
+    card->text(InfoCard::Dim, searchers_);
+
+    // --- the search and the series: what is going on in big letters, and the pills that answer it
+    auto* during = new QWidget;
+    auto* dv = new QVBoxLayout(during);
+    dv->setContentsMargins(40, 0, 40, 0);
+    dv->addStretch(1);
+    auto* dh = new QHBoxLayout;
+    dh->addStretch(1);
+    panel_ = new StatusPanel;
+    dh->addWidget(panel_);
+    dh->addStretch(1);
+    dv->addLayout(dh);
+    dv->addStretch(1);
+    views_->addWidget(during);
+    using P = MatchController::Phase;
+    panel_->over = [this] {
+        if (!series_.isEmpty()) return seriesTitle_->text();
+        return QStringLiteral("%1  ·  %2").arg(ranked_ ? tr("RANKED") : tr("KASUAL"), mode_->currentText().toUpper());
+    };
+    panel_->headline = [this] {
+        const P p = controller_->phase();
+        if (controller_->lastRequest().ranked == ranked_) switch (p) {
+                case P::Searching: return tr("SEARCHING");
+                case P::Found: return tr("MATCH FOUND");
+                case P::Connecting:
+                case P::Starting: return tr("CONNECTING");
+                case P::Playing: return tr("IN MATCH");
+                case P::Reporting:
+                case P::Finishing: return tr("MATCH OVER");
+                default: break;
+            }
+        return series_.isEmpty() ? tr("READY") : seriesScore_->text();
+    };
+    panel_->line = [this] {
+        const P p = controller_->phase();
+        const bool mine = controller_->lastRequest().ranked == ranked_;
+        if (mine && p == P::Searching) {
+            const QString who = playersInfo_->isHidden() ? QString() : playersInfo_->text().section(QLatin1Char('\n'), 0, 0);
+            return who.isEmpty() ? timer_->text() : timer_->text() + QStringLiteral("   ·   ") + who.toUpper();
+        }
+        if (!series_.isEmpty()) return mine && p != P::Idle && p != P::Solo ? seriesScore_->text() : QString();
+        return status_->text();
+    };
+    panel_->sub = [this] {
+        const P p = controller_->phase();
+        if (!series_.isEmpty()) return seriesInfo_->text();
+        if (controller_->lastRequest().ranked == ranked_ && p == P::Searching) {
+            const QString s = status_->text().section(QLatin1Char('\n'), 1);
+            return s.isEmpty() ? (ranked_ ? tr("You meet players near your Elo first, then anyone.") : QString()) : s;
+        }
+        return log_->lastLine();
+    };
+    panel_->pulse = [this] {
+        const P p = controller_->phase();
+        return controller_->lastRequest().ranked == ranked_ && (p == P::Searching || p == P::Connecting || p == P::Starting);
+    };
+    panel_->add(new Pill(rematch_));
+    panel_->add(new Pill(leave_));
+    panel_->add(new Pill(find_));
+    setupPill_ = panel_->add(new Pill(tr("BACK TO SET-UP")));
+    connect(setupPill_, &QAbstractButton::clicked, this, [this] { back(); });
 
     connect(mode_, &QComboBox::currentIndexChanged, this, [this] {
         cfg::set(key(QStringLiteral("mode")), mode_->currentData());
@@ -343,6 +358,7 @@ QueuePage::QueuePage(bool ranked, ServerClient* server, MatchController* control
             updateStats();
         }
     });
+    connect(controller_, &MatchController::phaseChanged, this, [this] { updateView(); });
     clock_.setInterval(500);
     connect(&clock_, &QTimer::timeout, this, [this] {
         const int s = controller_->searchSeconds();
@@ -356,6 +372,51 @@ QueuePage::QueuePage(bool ranked, ServerClient* server, MatchController* control
         }
     });
     updateButton();
+    updateView();
+}
+
+// Which of the page's two screens shows: the set-up, or what is going on (this queue's search, match or series). Once
+// a search has run, that screen stays (READY, with FIND MATCH to search again) until B or BACK TO SET-UP.
+void QueuePage::updateView() {
+    using P = MatchController::Phase;
+    const P p = controller_->phase();
+    const bool mine = controller_->lastRequest().ranked == ranked_;
+    const bool busy = mine && p != P::Idle && p != P::Solo && p != P::LocalTest && p != P::Watching;
+    const bool series = !series_.isEmpty();
+    if (rematch_->isHidden() == (series && !ranked_)) rematch_->setVisible(series && !ranked_);
+    if (leave_->isHidden() == series) leave_->setVisible(series);
+    if (busy || series) stay_ = true;
+    setupPill_->setEnabled(!busy && !series);
+    const int want = busy || series || stay_ ? 1 : 0;
+    if (views_->currentIndex() == want) return;
+    QWidget* f = window() ? window()->focusWidget() : nullptr;
+    const bool inside = f && isAncestorOf(f);
+    views_->setCurrentIndex(want);
+    if (inside || isVisible()) QTimer::singleShot(0, this, [this] {
+            if (isVisible()) focusFirst();
+        });
+    emit screenChanged();
+}
+
+bool QueuePage::back() {
+    using P = MatchController::Phase;
+    const P p = controller_->phase();
+    const bool busy = controller_->lastRequest().ranked == ranked_ && p != P::Idle && p != P::Solo && p != P::LocalTest &&
+                      p != P::Watching;
+    if (views_->currentIndex() != 1 || busy || !series_.isEmpty()) return false;  // up a level: a search runs on
+    stay_ = false;
+    updateView();
+    return true;
+}
+
+void QueuePage::focusFirst() {
+    if (views_->currentIndex() == 1) {
+        panel_->focusFirst();
+        return;
+    }
+    rows_->sync();
+    if (findRow_->isEnabled() && !findRow_->isHidden()) findRow_->setFocus(Qt::OtherFocusReason);
+    else rows_->focusFirst();
 }
 
 QString QueuePage::key(const QString& what) const {
@@ -363,7 +424,7 @@ QString QueuePage::key(const QString& what) const {
 }
 
 void QueuePage::pressFind() {
-    if (find_->isVisible() && find_->isEnabled()) find_->animateClick();
+    if (!find_->isHidden() && find_->isEnabled()) find_->click();
 }
 
 void QueuePage::showEvent(QShowEvent* event) {
@@ -371,6 +432,9 @@ void QueuePage::showEvent(QShowEvent* event) {
     practice_->setChecked(cfg::practiceWhileWaiting());  // the other queue page may have changed it
     searchAgain_->setChecked(cfg::searchAgain());
     if (!ranked_) deathTraps_->setChecked(cfg::deathTraps());
+    // opened afresh with nothing going on: the set-up
+    if (controller_->phase() == MatchController::Phase::Idle && series_.isEmpty()) stay_ = false;
+    updateView();
     Page::showEvent(event);
 }
 
@@ -581,6 +645,7 @@ void QueuePage::onSeries(const QJsonObject& s) {
         mmCard_->setVisible(true);
         server_->send({{QStringLiteral("type"), QStringLiteral("profile")}});  // the record, a set's Elo
         emit seriesCard({}, {}, {}, {}, false);
+        updateView();
         return;
     }
     if (s.value(QStringLiteral("state")).toString() != QLatin1String("between") ||
@@ -592,6 +657,7 @@ void QueuePage::onSeries(const QJsonObject& s) {
     seriesCard_->setVisible(true);
     seriesClock_.start();
     updateSeries();
+    updateView();
 }
 
 void QueuePage::choose(const QString& choice) {
@@ -745,53 +811,43 @@ void QueuePage::updateButton() {
 // --- SinglePlayerPage ------------------------------------------------------------------------------
 
 SinglePlayerPage::SinglePlayerPage(MatchController* controller, QWidget* parent) : Page(parent), controller_(controller) {
+    // the page's own controls, none of them shown: the rows stand for them (Rows.h)
     auto* root = new QVBoxLayout(this);
-    root->setContentsMargins(28, 20, 28, 16);
-    root->setSpacing(14);
-    root->addWidget(ui::pageHeader(tr("Single player"),
-                                   tr("The whole game on this PC with its own menus, as on the console: arcade, "
-                                      "practice, its other modes. What you unlock and set is saved in the game's "
-                                      "folder.")));
-    auto* columns = new QHBoxLayout;
-    columns->setSpacing(16);
-    root->addLayout(columns);
-
-    QVBoxLayout* solo = nullptr;
-    columns->addWidget(ui::card(tr("Play"), &solo), 1);
-    title_ = ui::label(QString(), "Big");
-    title_->setWordWrap(true);
-    solo->addWidget(title_);
-    auto* row = new QHBoxLayout;
+    root->setContentsMargins(40, 0, 40, 0);
+    root->addStretch(1);
+    auto* across = new QHBoxLayout;
+    across->addStretch(1);
+    auto* rows = new RowPanel(nullptr, 1200);
+    rows_ = rows;
+    across->addWidget(rows);
+    across->addStretch(1);
+    root->addLayout(across);
+    root->addStretch(1);
+    title_ = ui::label(QString());
+    title_->setParent(rows->attic());
     play_ = new QPushButton(tr("PLAY"));
-    play_->setObjectName(QStringLiteral("Primary"));
     practice_ = new QPushButton(tr("PRACTICE"));
-    practice_->setObjectName(QStringLiteral("Primary"));
     versus_ = new QPushButton(tr("VERSUS"));
-    versus_->setObjectName(QStringLiteral("Primary"));
     close_ = new QPushButton(tr("Close the game"));
-    row->addWidget(play_, 1);
-    row->addWidget(practice_, 1);
-    row->addWidget(versus_, 1);
-    row->addWidget(close_);
-    solo->addLayout(row);
-    auto* practiceNote = ui::label(tr("PRACTICE goes straight to practice's select screen with every fighter "
-                                      "unlocked: pick yours, then the dummy, with one controller. VERSUS goes straight "
-                                      "to the two-player select screen with every fighter, costume and stage unlocked: "
-                                      "player 1 on the first controller (and the keyboard), player 2 on the controller "
-                                      "chosen below. What your profile has unlocked stays as it is."),
-                                   "Muted");
-    practiceNote->setWordWrap(true);
-    solo->addWidget(practiceNote);
-    auto* p2Row = new QHBoxLayout;
-    p2Row->addWidget(ui::label(tr("Player 2's controller"), "Muted"));
+    const auto busyOr = [](QPushButton* b, const QString& help) {
+        return [b, help] { return b->toolTip().isEmpty() ? help : b->toolTip(); };
+    };
+    rows->button(play_)->liveHelp = busyOr(play_, tr("The whole game on this PC with its own menus, as on the console: "
+                                                     "arcade, practice, its other modes. What you unlock and set is "
+                                                     "saved in the game's folder."));
+    rows->button(practice_)->liveHelp = busyOr(practice_, tr("Straight to practice's select screen with every fighter "
+                                                             "unlocked: pick yours, then the dummy, with one "
+                                                             "controller."));
+    rows->button(versus_)->liveHelp = busyOr(versus_, tr("Straight to the two-player select screen with every fighter, "
+                                                         "costume and stage unlocked: player 1 on the first controller "
+                                                         "(and the keyboard), player 2 on the controller chosen below."));
     player2_ = new QComboBox;
-    player2_->setMinimumWidth(260);
     player2_->setToolTip(tr("Which controller plays as player 2 in VERSUS (and on the second port anywhere). Saved in the "
                             "controls file; a running game follows it within a second."));
-    p2Row->addWidget(player2_, 1);
-    auto* p2Refresh = new QPushButton(tr("Refresh"));
-    p2Row->addWidget(p2Refresh);
-    solo->addLayout(p2Row);
+    rows->choice(tr("Player 2's controller"), player2_);
+    auto* p2Refresh = new QPushButton(tr("Look for controllers again"));
+    rows->button(p2Refresh, tr("A controller plugged in just now joins the list."));
+    rows->button(close_, tr("Closes the single-player game the launcher started."));
     fillPlayer2();
     connect(p2Refresh, &QPushButton::clicked, this, &SinglePlayerPage::fillPlayer2);
     connect(player2_, &QComboBox::currentIndexChanged, this, [this] {
@@ -804,47 +860,36 @@ SinglePlayerPage::SinglePlayerPage(MatchController* controller, QWidget* parent)
         if (!controls::save(m, &err)) log_->line(err);
         else log_->line(name.isEmpty() ? tr("Player 2: the second controller plugged in") : tr("Player 2: %1").arg(name));
     });
-    exeInfo_ = ui::label(QString(), "Muted");
-    exeInfo_->setWordWrap(true);
-    solo->addWidget(exeInfo_);
-    auto* onlineNote = ui::label(tr("You can search for an online match while you play: when one is found, accept it "
-                                    "over your game. Single player waits frozen through the match and the rematches "
-                                    "after it, then carries on where you left it; practice closes."),
-                                 "Muted");
-    onlineNote->setWordWrap(true);
-    solo->addWidget(onlineNote);
-    solo->addStretch();
+    exeInfo_ = ui::label(QString());
+    rows->note(exeInfo_);
+    rows->note(tr("You can search for an online match while you play: when one is found, accept it over your game. "
+                  "Single player waits frozen through the match and the rematches after it, then carries on where "
+                  "you left it; practice closes."));
 
-    QVBoxLayout* dev = nullptr;
-    QFrame* devCard = ui::card(tr("Local test (development)"), &dev);
-    devCard->setVisible(!paths::isPackage());  // a player package has no use for it
-    columns->addWidget(devCard, 1);
-    auto* devInfo = ui::label(tr("Starts two game instances on this PC connected over loopback "
-                                 "(UDP %1 and %2) with matching start lines. No server involved.")
-                                  .arg(cfg::localTestPort(1)).arg(cfg::localTestPort(2)),
-                              "Muted");
-    devInfo->setWordWrap(true);
-    dev->addWidget(devInfo);
-    auto* devForm = new QFormLayout;
     testMode_ = new QComboBox;
     testP1_ = new QComboBox;
     testP2_ = new QComboBox;
-    devForm->addRow(tr("Mode"), testMode_);
-    devForm->addRow(tr("Player 1"), testP1_);
-    devForm->addRow(tr("Player 2"), testP2_);
-    dev->addLayout(devForm);
-    auto* devRow = new QHBoxLayout;
     auto* test = new QPushButton(tr("Local test"));
     auto* testStop = new QPushButton(tr("Stop both"));
-    devRow->addWidget(test, 1);
-    devRow->addWidget(testStop);
-    dev->addLayout(devRow);
-    dev->addStretch();
-
-    status_ = ui::label(tr("Idle."), "Muted");
-    root->addWidget(status_);
-    log_ = new LogView;
-    root->addWidget(log_, 1);
+    if (paths::isPackage()) {  // a player package has no use for it
+        for (QWidget* w : std::initializer_list<QWidget*>{testMode_, testP1_, testP2_, test, testStop}) w->setParent(rows->attic());
+    } else {
+        rows->header(tr("Local test (development)"));
+        rows->choice(tr("Mode"), testMode_);
+        rows->choice(tr("Player 1"), testP1_);
+        rows->choice(tr("Player 2"), testP2_);
+        rows->button(test, tr("Starts two game instances on this PC connected over loopback (UDP %1 and %2) with "
+                              "matching start lines. No server involved.")
+                               .arg(cfg::localTestPort(1)).arg(cfg::localTestPort(2)));
+        rows->button(testStop);
+    }
+    status_ = ui::label(tr("Idle."));
+    rows->note(status_);
+    log_ = new LogView(rows->attic());
+    auto* last = new Row(Row::Note);
+    last->label = [this] { return log_->lastLine(); };
+    rows->add(last);
+    rows->setHelp(tr("The whole game on this PC, as on the console."));
 
     auto start = [this](bool practice, bool versus) {
         QString err;
@@ -880,6 +925,14 @@ SinglePlayerPage::SinglePlayerPage(MatchController* controller, QWidget* parent)
     });
     connect(controller_, &MatchController::phaseChanged, this, &SinglePlayerPage::updateButtons);
     updateButtons();
+}
+
+QString SinglePlayerPage::press(const QString& what) {
+    QPushButton* b = what == QLatin1String("practice") ? practice_ : what == QLatin1String("versus") ? versus_ : play_;
+    if (!b->isEnabled())
+        return !b->toolTip().isEmpty() ? b->toolTip() : tr("A game is open already: close it first (SINGLE PLAYER, Close the game).");
+    b->click();
+    return {};
 }
 
 void SinglePlayerPage::updateButtons() {
@@ -942,45 +995,50 @@ void SinglePlayerPage::refreshTestRoster() {
 // --- LeaderboardPage -------------------------------------------------------------------------------
 
 LeaderboardPage::LeaderboardPage(ServerClient* server, QWidget* parent) : Page(parent), server_(server) {
+    // the page's own controls; the two rows stand for the boxes (Rows.h), the table is the table
     auto* root = new QVBoxLayout(this);
-    root->setContentsMargins(28, 20, 28, 16);
-    root->setSpacing(12);
-    root->addWidget(ui::pageHeader(tr("Leaderboard"), tr("Top ranked players per game and mode, by Elo, with the rank "
-                                                         "it gives (hover over Rank for every rank's Elo), or by the "
-                                                         "Respect Points King of the Hill spectators gave them.")));
-    auto* row = new QHBoxLayout;
+    root->setContentsMargins(70, 0, 70, 6);
+    auto* frame = new PanelFrame;
+    root->addWidget(frame, 1);
+    auto* v = new QVBoxLayout(frame);
+    v->setContentsMargins(18, 14, 18, 12);
+    v->setSpacing(8);
+    auto* rows = new RowPanel(nullptr, 4000);
+    rows->setFramed(false);
+    rows->setHelpShown(false);
+    v->addWidget(rows);
     mode_ = new QComboBox;
-    mode_->setMinimumWidth(200);
     by_ = new QComboBox;
     by_->addItem(tr("By Elo"), QStringLiteral("elo"));
     by_->addItem(tr("By Respect Points"), QStringLiteral("respect"));
     by_->setToolTip(tr("Respect Points: after each King of the Hill match its spectators rate the winner from 1 to "
                        "10, and every rating adds to the winner's points in that game and mode."));
-    auto* refreshBtn = new QPushButton(tr("Refresh"));
+    auto* refreshBtn = new QPushButton(tr("Refresh"), rows->attic());
+    rows->choice(tr("Mode"), mode_);
+    rows->choice(tr("Order"), by_);
     me_ = ui::label(QString(), "Big");
     meBadge_ = new QLabel;
     meBadge_->hide();
-    row->addWidget(mode_);
-    row->addWidget(by_);
-    row->addWidget(refreshBtn);
-    row->addStretch();
-    row->addWidget(meBadge_);
-    row->addWidget(me_);
-    root->addLayout(row);
     table_ = new QTableWidget(0, 8);
     table_->setHorizontalHeaderLabels({tr("#"), tr("Player"), tr("Rank"), tr("Elo"), tr("Wins"), tr("Losses"),
                                        tr("Win %"), tr("Respect")});
     table_->horizontalHeader()->setSectionResizeMode(QHeaderView::Stretch);
     table_->horizontalHeader()->setSectionResizeMode(1, QHeaderView::Stretch);
     table_->horizontalHeader()->setSectionResizeMode(2, QHeaderView::ResizeToContents);  // the badge and "Grandmaster"
-    table_->verticalHeader()->setDefaultSectionSize(kBoardBadge + 8);  // room for the rank badges
+    table_->verticalHeader()->setDefaultSectionSize(kBoardBadge + 10);  // room for the rank badges
     table_->verticalHeader()->hide();
     table_->setEditTriggers(QAbstractItemView::NoEditTriggers);
     table_->setSelectionBehavior(QAbstractItemView::SelectRows);
-    table_->setAlternatingRowColors(true);
-    root->addWidget(table_, 1);
+    table_->setSelectionMode(QAbstractItemView::SingleSelection);
+    table_->setShowGrid(false);
+    v->addWidget(table_, 1);
+    auto* foot = new QHBoxLayout;
+    foot->addWidget(meBadge_);
+    foot->addWidget(me_);
+    foot->addStretch();
     info_ = ui::label(QString(), "Muted");
-    root->addWidget(info_);
+    foot->addWidget(info_);
+    v->addLayout(foot);
     connect(refreshBtn, &QPushButton::clicked, this, &LeaderboardPage::refresh);
     connect(mode_, &QComboBox::currentIndexChanged, this, &LeaderboardPage::refresh);
     connect(by_, &QComboBox::currentIndexChanged, this, &LeaderboardPage::refresh);

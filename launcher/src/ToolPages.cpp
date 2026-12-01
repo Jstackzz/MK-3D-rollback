@@ -18,12 +18,14 @@
 #include <QScrollArea>
 #include <QSlider>
 #include <QSpinBox>
+#include <QStackedWidget>
 #include <QStorageInfo>
 #include <QThread>
 #include <QVBoxLayout>
 
 #include "AppPaths.h"
 #include "GameData.h"
+#include "Rows.h"
 #include "GameProcess.h"
 #include "ServerClient.h"
 #include "Upnp.h"
@@ -322,57 +324,79 @@ void BuildPage::compileFirstLaunch() {
 // --- SettingsPage ----------------------------------------------------------------------------------
 
 SettingsPage::SettingsPage(ServerClient* server, QWidget* parent) : Page(parent), server_(server) {
+    // The settings' own controls, none of them shown: the rows stand for them (Rows.h). A first screen names the
+    // groups; each opens its own panel of rows (B goes back).
     auto* outer = new QVBoxLayout(this);
-    outer->setContentsMargins(0, 0, 0, 0);
-    auto* scroll = new QScrollArea;
-    scroll->setWidgetResizable(true);
-    scroll->setFrameShape(QFrame::NoFrame);
-    outer->addWidget(scroll);
-    auto* content = new QWidget;
-    scroll->setWidget(content);
-    auto* root = new QVBoxLayout(content);
-    root->setContentsMargins(28, 20, 28, 20);
-    root->setSpacing(10);
-    root->addWidget(ui::pageHeader(tr("Settings"), tr("Saved to %1").arg(native(paths::configFile()))));
-    auto* grid = new QGridLayout;
-    grid->setHorizontalSpacing(16);
-    grid->setVerticalSpacing(4);
-    root->addLayout(grid);
+    outer->setContentsMargins(40, 0, 40, 0);
+    stack_ = new QStackedWidget;
+    outer->addWidget(stack_);
+    const auto section = [this](const QString& title) {
+        auto* page = new QWidget;
+        auto* v = new QVBoxLayout(page);
+        v->setContentsMargins(0, 0, 0, 0);
+        v->addStretch(1);
+        auto* h = new QHBoxLayout;
+        h->addStretch(1);
+        auto* rows = new RowPanel(nullptr, 1280);
+        h->addWidget(rows);
+        h->addStretch(1);
+        v->addLayout(h);
+        v->addStretch(1);
+        stack_->addWidget(page);
+        titles_ << title;
+        panels_ << rows;
+        return rows;
+    };
+    RowPanel* hub = section(QString());
+    RowPanel* displayRows = section(tr("Display"));
+    RowPanel* soundRows = section(tr("Sound"));
+    RowPanel* onlineRows = section(tr("Online"));
+    RowPanel* serverRows = section(tr("Server"));
+    RowPanel* folderRows = section(tr("Game folders"));
+    RowPanel* toolRows = section(tr("Development"));
+    const auto go = [this](int index) { return [this, index] { showSection(index); }; };
+    const auto ask = [this](const char* what) { return [this, what] { emit open(QString::fromLatin1(what)); }; };
+    hub->action(tr("Display"), go(1), tr("The games' window, resolution, v-sync, brightness, and frame data in practice."));
+    hub->action(tr("Sound"), go(2), tr("The games' music, effects, voices and announcer, each its own level."));
+    hub->action(tr("Online"), go(3), tr("Region, max ping, input delay, the game port, hiding your IP address."));
+    hub->action(tr("Account"), ask("account"), tr("Sign in, create an account, or sign out."))->value = [this] {
+        return server_->isLoggedIn() ? server_->accountName().toUpper() : tr("NOT SIGNED IN");
+    };
+    hub->action(tr("Set up games"), ask("build"), tr("Build a game from your own disc image, or build one again."));
+    hub->action(tr("Game folders"), go(5), tr("Where each game is on this PC."));
+    hub->action(tr("Server"), go(4), tr("The server's address and certificate; connect and disconnect."))->value = [this] {
+        return serverState_->text().toUpper();
+    };
+    hub->action(tr("Update"), ask("update"), tr("The launcher updates itself when the server names a newer release."))->value = [this] {
+        return updateText_.isEmpty() ? tr("VERSION %1").arg(QStringLiteral(MK3D_LAUNCHER_VERSION)) : updateText_;
+    };
+    hub->action(tr("Support"), ask("support"), tr("Where to follow ImTheBlindGuy: YouTube and Twitch."));
+    if (!paths::isPackage()) hub->action(tr("Development"), go(6), tr("Python, the repository, the local test's ports."));
+    hub->setHelp(tr("Saved to %1").arg(native(paths::configFile())));
 
     // server
-    auto* serverBox = new QGroupBox(tr("SERVER"));
-    auto* sf = new QFormLayout(serverBox);
     address_ = new QLineEdit;
     address_->setPlaceholderText(QStringLiteral("host:7777"));
     fingerprint_ = new QLineEdit;
-    fingerprint_->setPlaceholderText(tr("SHA-256 of the server certificate (the server's host gives it out)"));
+    fingerprint_->setMaxLength(128);
+    fingerprint_->setPlaceholderText(tr("the server's host gives it out"));
     autoConnect_ = new QCheckBox(tr("Connect when the launcher starts"));
     autoConnect_->setChecked(cfg::get(QStringLiteral("server/auto_connect"), true).toBool());
     auto* connectBtn = new QPushButton(tr("Connect"));
     auto* disconnectBtn = new QPushButton(tr("Disconnect"));
-    auto* pinBtn = new QPushButton(tr("Pin presented certificate"));
-    auto* btnRow = new QWidget;
-    auto* br = new QHBoxLayout(btnRow);
-    br->setContentsMargins(0, 0, 0, 0);
-    br->addWidget(connectBtn);
-    br->addWidget(disconnectBtn);
-    br->addWidget(pinBtn);
-    br->addStretch();
-    serverState_ = ui::label(QString(), "Muted");
-    presented_ = ui::label(QString(), "Muted");
-    presented_->setWordWrap(true);
-    presented_->setTextInteractionFlags(Qt::TextSelectableByMouse);
-    sf->addRow(tr("Address"), address_);
-    sf->addRow(tr("Fingerprint"), fingerprint_);
-    sf->addRow(QString(), autoConnect_);
-    sf->addRow(QString(), btnRow);
-    sf->addRow(tr("State"), serverState_);
-    sf->addRow(tr("Presented"), presented_);
-    grid->addWidget(serverBox, 0, 0, 1, 2);
+    auto* pinBtn = new QPushButton(tr("Pin the presented certificate"));
+    serverState_ = ui::label(QString());
+    presented_ = ui::label(QString());
+    serverRows->text(tr("Address"), address_, tr("The server's address and port. CONNECT saves it."));
+    serverRows->text(tr("Fingerprint"), fingerprint_, tr("SHA-256 of the server's certificate, as its host gives it out. CONNECT saves it."));
+    serverRows->toggle(autoConnect_);
+    serverRows->button(connectBtn)->primary = true;
+    serverRows->button(disconnectBtn);
+    serverRows->button(pinBtn, tr("Takes the fingerprint of the certificate the server presented just now."));
+    serverRows->info(tr("State"), serverState_);
+    serverRows->info(tr("Presented"), presented_);
 
     // online
-    auto* onlineBox = new QGroupBox(tr("ONLINE"));
-    auto* of = new QFormLayout(onlineBox);
     auto* region = new QComboBox;
     ui::fillRegions(region, cfg::region());
     auto* maxPing = new QComboBox;
@@ -398,8 +422,7 @@ SettingsPage::SettingsPage(ServerClient* server, QWidget* parent) : Page(parent)
     hideIp->setToolTip(tr("Your matches go through the server, so nobody you play can see your address. They get "
                           "more ping the farther you and your opponent are from the server (in Virginia, USA): two "
                           "players in Europe get about 180 ms this way instead of about 25 ms directly. A match whose "
-                          "ping that way is too high tries a direct connection instead, unless the box below is "
-                          "ticked."));
+                          "ping that way is too high tries a direct connection instead, unless the row below is on."));
     auto* hideAlways = new QCheckBox(tr("Even when the ping through the server is high"));
     hideAlways->setChecked(cfg::hideIpAlways());
     hideAlways->setEnabled(hideIp->isChecked());
@@ -407,8 +430,7 @@ SettingsPage::SettingsPage(ServerClient* server, QWidget* parent) : Page(parent)
                               "sees your address."));
     // what hiding costs from here: a match goes to the server and back, at least twice the ping to it; past the
     // server's limit (welcome: direct_above_ms) it tries a direct connection unless hidden always
-    hideIpCost_ = ui::label(QString(), "Muted");
-    hideIpCost_->setWordWrap(true);
+    hideIpCost_ = ui::label(QString());
     auto updateHideIpCost = [this, hideIp, hideAlways] {
         const int rtt = server_->rttMs();
         const int directAbove = server_->welcome().value(QStringLiteral("direct_above_ms")).toInt(0);
@@ -431,31 +453,24 @@ SettingsPage::SettingsPage(ServerClient* server, QWidget* parent) : Page(parent)
     connect(server_, &ServerClient::loggedIn, this, updateHideIpCost);
     auto* matchSound = new QCheckBox(tr("Play a sound when a match is found"));
     matchSound->setChecked(cfg::matchSound());
-    matchSound->setToolTip(tr("A short chime with the MATCH FOUND window, heard over the game you wait in."));
-    routerState_ = ui::label(tr("Router: not asked"), "Muted");
-    routerState_->setWordWrap(true);
-    of->addRow(tr("Region"), region);
-    of->addRow(tr("Max ping"), maxPing);
-    of->addRow(tr("Input delay"), delay);
-    of->addRow(QString(), autoDelay);
-    of->addRow(tr("Game UDP port"), port);
-    of->addRow(QString(), strict);
-    of->addRow(QString(), matchSound);
-    of->addRow(QString(), upnp);
-    of->addRow(QString(), hideIp);
-    of->addRow(QString(), hideAlways);
-    of->addRow(QString(), hideIpCost_);
-    of->addRow(tr("Router"), routerState_);
-    auto* delayNote = ui::label(tr("Ranked uses at least 1 frame. Players who cannot reach each other directly, or "
-                                   "who hide their IP address, play through the server: more ping the farther both "
-                                   "are from it."), "Muted");
-    delayNote->setWordWrap(true);
-    of->addRow(QString(), delayNote);
-    grid->addWidget(onlineBox, 1, 0);
+    matchSound->setToolTip(tr("A short chime with MATCH FOUND, heard over the game you wait in."));
+    routerState_ = ui::label(tr("Router: not asked"));
+    onlineRows->choice(tr("Region"), region, tr("Where you play from."));
+    onlineRows->choice(tr("Max ping"), maxPing, tr("The highest ping a match may have."));
+    onlineRows->number(tr("Input delay"), delay, tr("Ranked uses at least 1 frame. Rollback covers the rest of a match's ping."));
+    onlineRows->toggle(autoDelay);
+    onlineRows->number(tr("Game UDP port"), port, tr("The port your game plays its matches on."));
+    onlineRows->toggle(strict);
+    onlineRows->toggle(matchSound);
+    onlineRows->toggle(upnp, QString(), tr("The launcher asks your router to let matches in on the game port."));
+    onlineRows->info(tr("Router"), routerState_);
+    onlineRows->toggle(hideIp);
+    onlineRows->toggle(hideAlways);
+    onlineRows->note(hideIpCost_);
+    onlineRows->note(tr("Players who cannot reach each other directly, or who hide their IP address, play through the "
+                        "server: more ping the farther both are from it."));
 
     // display
-    auto* displayBox = new QGroupBox(tr("DISPLAY"));
-    auto* df = new QFormLayout(displayBox);
     auto* mode = new QComboBox;
     mode->addItem(tr("Windowed"), QStringLiteral("windowed"));
     mode->addItem(tr("Borderless"), QStringLiteral("borderless"));
@@ -478,28 +493,19 @@ SettingsPage::SettingsPage(ServerClient* server, QWidget* parent) : Page(parent)
         resAt = res->count() - 1;
     }
     res->setCurrentIndex(resAt);
-    res->setMaxVisibleItems(16);
     auto* vsync = new QComboBox;
     vsync->addItem(tr("On"), QStringLiteral("on"));
     vsync->addItem(tr("On, G-SYNC or FreeSync monitor"), QStringLiteral("adaptive"));
     vsync->addItem(tr("Off"), QStringLiteral("off"));
     vsync->setCurrentIndex(!cfg::vsync() ? 2 : cfg::adaptiveSync() ? 1 : 0);
-    vsync->setToolTip(tr("On: every frame waits for your monitor, so the picture never tears, even when a graphics "
-                         "driver is set to force v-sync off.\nOn, G-SYNC or FreeSync monitor: the monitor follows the "
-                         "game's 60 frames a second instead, as smooth as it gets (turn G-SYNC or FreeSync on in your "
-                         "graphics driver).\nOff: each frame is shown at once and may tear."));
+    vsync->setToolTip(tr("On: every frame waits for your monitor, so the picture never tears. On, G-SYNC or FreeSync "
+                         "monitor: the monitor follows the game's 60 frames a second instead (turn G-SYNC or FreeSync "
+                         "on in your graphics driver). Off: each frame is shown at once and may tear."));
     auto* stretch = new QCheckBox(tr("Stretch the picture to fill the screen"));
     stretch->setChecked(cfg::stretch4x3());
-    stretch->setToolTip(tr("Ticked, all three games fill your whole screen, whatever its shape: Deadly Alliance, which "
-                           "has no widescreen mode, a little wider than drawn, and Deception and Armageddon on a "
-                           "monitor that is not 16:9 (16:10, ultrawide) or at a 4:3 resolution (which gives them "
-                           "their original 4:3 picture). Unticked, each keeps its own shape (Deadly Alliance 4:3, the "
-                           "others 16:9) with black bars where it does not fill.\nOnline, Deception and Armageddon are "
-                           "always 16:9, so that both players' games are drawn alike: on a 4:3 screen with black bars "
-                           "above and below, ticked or not."));
-    df->addRow(tr("Window"), mode);
-    df->addRow(tr("Resolution"), res);
-    df->addRow(tr("V-sync"), vsync);
+    stretch->setToolTip(tr("On, all three games fill your whole screen, whatever its shape. Off, each keeps its own "
+                           "shape (Deadly Alliance 4:3, the others 16:9) with black bars where it does not fill. "
+                           "Online, Deception and Armageddon are always 16:9, so both players' games are drawn alike."));
     auto* brightness = new QSpinBox;
     brightness->setRange(70, 160);
     brightness->setSingleStep(5);
@@ -507,25 +513,20 @@ SettingsPage::SettingsPage(ServerClient* server, QWidget* parent) : Page(parent)
     brightness->setValue(cfg::brightness());
     brightness->setToolTip(tr("Lifts (or lowers) the games' mid-tones; blacks and whites stay as they are. 100 % is "
                               "the picture as the game draws it."));
-    df->addRow(tr("Brightness"), brightness);
     auto* frameData = new QCheckBox(tr("Frame data in practice"));
     frameData->setChecked(cfg::frameData());
     frameData->setToolTip(tr("In practice, shows how many frames player 1's last attack takes to hit, and how far ahead "
                              "or behind player 1 is after it hits or is blocked. In the game, pause with START and press "
-                             "BACK for PRACTICE OPTIONS: frame data on or off, how the dummy blocks and tech rolls, "
-                             "health refill, and recording the dummy and playing it back."));
-    df->addRow(QString(), stretch);
-    df->addRow(QString(), frameData);
-    auto* displayNote = ui::label(tr("A game that is running takes these too, its window the next time you switch to "
-                                     "it. Windowed at your monitor's resolution, the window is as large as fits on "
-                                     "your screen."), "Muted");
-    displayNote->setWordWrap(true);
-    df->addRow(QString(), displayNote);
-    grid->addWidget(displayBox, 1, 1);
+                             "BACK for PRACTICE OPTIONS."));
+    displayRows->choice(tr("Window"), mode, tr("How a game's window opens."));
+    displayRows->choice(tr("Resolution"), res, tr("The games' picture size. Windowed at your monitor's resolution, the window is as large as fits."));
+    displayRows->choice(tr("V-sync"), vsync);
+    displayRows->number(tr("Brightness"), brightness);
+    displayRows->toggle(stretch);
+    displayRows->toggle(frameData);
+    displayRows->note(tr("A game that is running takes these too, its window the next time you switch to it."));
 
     // sound: each level a percent of the games' own, as the games play them at 100 %
-    auto* soundBox = new QGroupBox(tr("SOUND"));
-    auto* soundForm = new QFormLayout(soundBox);
     const struct {
         const char* key;
         const char* label;
@@ -547,39 +548,28 @@ SettingsPage::SettingsPage(ServerClient* server, QWidget* parent) : Page(parent)
         slider->setSingleStep(5);
         slider->setPageStep(10);
         slider->setValue(cfg::volume(key));
-        slider->setToolTip(tr(lv.tip));
-        auto* value = ui::label(QStringLiteral("%1 %").arg(slider->value()), "Muted");
-        value->setMinimumWidth(48);
-        auto* row = new QHBoxLayout;
-        row->addWidget(slider, 1);
-        row->addWidget(value);
-        soundForm->addRow(tr(lv.label), row);
-        connect(slider, &QSlider::valueChanged, this, [key, value](int v) {
-            value->setText(QStringLiteral("%1 %").arg(v));
+        soundRows->slider(tr(lv.label), slider, tr(lv.tip));
+        connect(slider, &QSlider::valueChanged, this, [key](int v) {
             cfg::set(QStringLiteral("display/volume_") + key, v);  // a running game follows it (the display file)
         });
     }
-    auto* soundNote = ui::label(tr("100 % is each game as it sounds on its own. Music, effects, voices, announcer and "
-                                   "environment go up to the games' own loudest (above 100 % for Deception and "
-                                   "Armageddon, a little above for Deadly Alliance); the master makes everything "
-                                   "louder still. A running game follows at once; a sound already playing keeps its "
-                                   "level until it starts again."), "Muted");
-    soundNote->setWordWrap(true);
-    soundForm->addRow(QString(), soundNote);
-    grid->addWidget(soundBox, 2, 0, 1, 2);
+    soundRows->note(tr("100 % is each game as it sounds on its own. A running game follows at once; a sound already "
+                       "playing keeps its level until it starts again."));
 
     // games
-    auto* gamesBox = new QGroupBox(tr("GAME FOLDERS"));
-    auto* gf = new QFormLayout(gamesBox);
     for (const Game& g : GameData::instance().games()) {
         const QString id = g.id;
         auto* folder = new QLineEdit(native(cfg::gameFolder(id)));
-        auto* folderBrowse = new QPushButton(tr("..."));
+        folder->setMaxLength(260);
+        auto* folderBrowse = new QPushButton(tr("Choose the folder..."));
         auto* exe = new QLineEdit(native(cfg::gameExe(id)));
-        auto* exeBrowse = new QPushButton(tr("..."));
-        gf->addRow(ui::label(g.title, "CardTitle"));
-        gf->addRow(tr("Folder"), pathRow(folder, folderBrowse));
-        gf->addRow(tr("Executable"), pathRow(exe, exeBrowse));
+        exe->setMaxLength(260);
+        auto* exeBrowse = new QPushButton(tr("Choose the executable..."));
+        folderRows->header(g.title);
+        folderRows->text(tr("Folder"), folder);
+        folderRows->button(folderBrowse);
+        folderRows->text(tr("Executable"), exe);
+        folderRows->button(exeBrowse);
         connect(folder, &QLineEdit::editingFinished, this, [id, folder] {
             cfg::set(QStringLiteral("games/%1/folder").arg(id), QDir::fromNativeSeparators(folder->text().trimmed()));
         });
@@ -600,33 +590,22 @@ SettingsPage::SettingsPage(ServerClient* server, QWidget* parent) : Page(parent)
             cfg::set(QStringLiteral("games/%1/exe").arg(id), f);
         });
     }
-    grid->addWidget(gamesBox, 3, 0, 1, 2);
 
     // tools and development
-    auto* toolsBox = new QGroupBox(tr("TOOLS AND DEVELOPMENT"));
-    auto* tf = new QFormLayout(toolsBox);
     auto* python = new QLineEdit(cfg::python());
+    python->setMaxLength(260);
     auto* repo = new QLineEdit(native(cfg::repoRoot()));
+    repo->setMaxLength(260);
     auto* lp1 = new QSpinBox;
     lp1->setRange(1024, 65535);
     lp1->setValue(cfg::localTestPort(1));
     auto* lp2 = new QSpinBox;
     lp2->setRange(1024, 65535);
     lp2->setValue(cfg::localTestPort(2));
-    tf->addRow(tr("Python"), python);
-    tf->addRow(tr("Repository"), repo);
-    tf->addRow(tr("Local test ports"), [&] {
-        auto* w = new QWidget;
-        auto* h = new QHBoxLayout(w);
-        h->setContentsMargins(0, 0, 0, 0);
-        h->addWidget(lp1);
-        h->addWidget(lp2);
-        h->addStretch();
-        return w;
-    }());
-    grid->addWidget(toolsBox, 4, 0, 1, 2);
-    toolsBox->setVisible(!paths::isPackage());  // a player package has no repository or Python to point at
-    root->addStretch();
+    toolRows->text(tr("Python"), python);
+    toolRows->text(tr("Repository"), repo);
+    toolRows->number(tr("Local test port 1"), lp1);
+    toolRows->number(tr("Local test port 2"), lp2);
 
     connect(region, &QComboBox::currentIndexChanged, this, [region] { cfg::set(QStringLiteral("online/region"), region->currentData()); });
     connect(maxPing, &QComboBox::currentIndexChanged, this, [maxPing] { cfg::set(QStringLiteral("online/max_ping"), maxPing->currentData()); });
@@ -679,6 +658,28 @@ SettingsPage::SettingsPage(ServerClient* server, QWidget* parent) : Page(parent)
 }
 
 void SettingsPage::setGame(const QString& gameId) { Page::setGame(gameId); }
+
+QString SettingsPage::screenTitle() const { return titles_.value(stack_->currentIndex()); }
+
+void SettingsPage::showSection(int index) {
+    if (index < 0 || index >= stack_->count()) return;
+    if (index != 0) cameFrom_ = window() ? window()->focusWidget() : nullptr;
+    stack_->setCurrentIndex(index);
+    emit screenChanged();
+    if (index == 0 && cameFrom_ && cameFrom_->isVisible()) cameFrom_->setFocus(Qt::OtherFocusReason);
+    else panels_[index]->focusFirst();
+}
+
+bool SettingsPage::back() {
+    if (stack_->currentIndex() == 0) return false;
+    showSection(0);
+    return true;
+}
+
+void SettingsPage::focusFirst() { panels_[stack_->currentIndex()]->focusFirst(); }
+
+void SettingsPage::setUpdateText(const QString& text) { updateText_ = text; }
+
 
 void SettingsPage::setUpnp(UpnpMapper* upnp) {
     upnp_ = upnp;

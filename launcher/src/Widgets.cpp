@@ -7,6 +7,22 @@
 #include <QScrollBar>
 #include <QVBoxLayout>
 
+#include "Rows.h"
+
+// the first panel of rows, else the first pill
+void Page::focusFirst() {
+    for (RowPanel* panel : findChildren<RowPanel*>())
+        if (panel->isVisible()) {
+            panel->focusFirst();
+            if (panel->hasFocusInside()) return;
+        }
+    for (Pill* pill : findChildren<Pill*>())
+        if (pill->isVisible() && pill->isEnabled()) {
+            pill->setFocus(Qt::OtherFocusReason);
+            return;
+        }
+}
+
 namespace ui {
 
 QFrame* card(const QString& title, QVBoxLayout** body, QWidget* parent) {
@@ -138,6 +154,7 @@ LogView::LogView(QWidget* parent) : QPlainTextEdit(parent) {
 }
 
 void LogView::line(const QString& text) {
+    last_ = text;
     appendPlainText(QStringLiteral("[%1] %2").arg(QDateTime::currentDateTime().toString(QStringLiteral("hh:mm:ss")), text));
     verticalScrollBar()->setValue(verticalScrollBar()->maximum());
 }
