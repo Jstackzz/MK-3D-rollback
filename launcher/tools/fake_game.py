@@ -28,6 +28,37 @@ report "desync frame=600" instead of a result (its game.log, beside status.txt, 
 lines as a real game writes them, for the launcher's desync report), MK3D_FAKE_DROP_STARTS=N to
 take the first N starts and do nothing with them (a start lost on its way: the launcher sends it
 again). A start for the match it already took is ignored, as the games do.
+
+Menus mode (MK3D_MENUS=1, the player's own game of docs/PROTOCOL.md 3.6, started by the launcher's --play): it says
+"booting", "away" (the game's main menu), then "ready" (its online menu open); `park` brings "ready" back, a start
+that comes while "away" is answered with "away" and not taken. It reads ui.json from its session folder and writes
+asks (ask.txt) from a script:
+
+    MK3D_FAKE_ASKS="signed_in:queue kind=casual mode=kombat;queue=found+2:accept"
+
+Steps are separated by ';' (or '|', for tools/online-e2e.ps1 -EnvA/-EnvB, which split on ';') and run in order, each once: "<condition>[+<seconds>]:<ask>", the ask written once the
+condition holds (and that many seconds more). Conditions:
+    always            at once
+    signed_in         ui.json's account is signed in
+    ready / away      the game's own status (ready: its online menu)
+    practice          practising during a search: after a `queue` ask, when ui.json's practice_wait setting is On,
+                      the game says "ready at=practice" (as the games go to their practice by themselves) until a
+                      match's start (it answers "starting match=<id>" at once), `park` or a `cancel` ask
+    queue=<state>     ui.json's queue.state (searching, found, accepted, connecting, starting, idle)
+    series=<state>    ui.json's series.state (playing, choosing, waiting, over)
+    lobby / nolobby   the player is in a lobby / is not
+    members=<n>       the lobby has at least n members
+    action=<key>      the lobby offers that action, enabled
+    listed            the open lobbies' list is not empty
+    results=<n>       this game has reported n results
+    code              MK3D_FAKE_CODE_FILE holds a lobby's code
+The ask is a line as the game writes it ("lobby_act what=ready"), values percent-encoded by this script.
+{first} in it is the first listed lobby's code, {code} what MK3D_FAKE_CODE_FILE holds: a game that hosts a lobby
+writes its code there (the other player joins by the code). "!away", "!ready" and "!quit" instead of an ask change
+the game's own status (the player leaving the online menu, coming back) or close it.
+MK3D_FAKE_CHOICE=leave,rematch: the after-match menu's answers when the launcher's `ask` has no test= (the last one
+repeats; default none). Every ask and every change of ui.json's queue, series, lobby and message goes to game.log as
+"menu: ..." lines.
 """
 
 from __future__ import annotations
@@ -37,6 +68,7 @@ import os
 import socket
 import sys
 import time
+import urllib.parse
 
 
 def simulated_result(seed: int, rounds: int = 3) -> tuple[int, int, int]:
@@ -106,9 +138,27 @@ class FakeGame:
         self.choice = ""         # the ask's answer, and when it goes into the status
         self.choice_at = 0.0
         self.to_menu_at = 0.0    # a start refused on the select screen: "ready" (the main menu's) then
+        # menus mode (3.6): the player's own game, its online menu driven by MK3D_FAKE_ASKS
+        self.menus = os.environ.get("MK3D_MENUS") == "1"
+        self.session = os.path.dirname(os.path.abspath(status_path))
+        self.away = False
+        steps = os.environ.get("MK3D_FAKE_ASKS", "").replace("|", ";")  # '|' too: online-e2e.ps1 -EnvA splits on ';'
+        self.steps = [s.strip() for s in steps.split(";") if s.strip()]
+        if os.environ.get("MK3D_ONLINE_OPEN") == "1":
+            self.steps = []  # started again for a side mode's match: the script was the first game's, and is done
+        self.step_due = 0.0      # the current step's condition held: its ask goes out then
+        self.asks_sent = 0
+        self.ui: dict = {}
+        self.ui_read = 0.0
+        self.ui_seen = ""
+        self.results = 0
+        self.choices = [c for c in os.environ.get("MK3D_FAKE_CHOICE", "").split(",") if c]
+        self.choices_used = 0
+        self.code_file = os.environ.get("MK3D_FAKE_CODE_FILE", "")
+        self.at_practice = False  # practising while a search runs ("ready at=practice"), as the games do by themselves
 
     def ready_line(self) -> str:
-        return "ready at=select" if self.at_select else "ready"
+        return "ready at=select" if self.at_select else "ready at=practice" if self.at_practice else "ready"
 
     def status(self, line: str) -> None:
         log(f"status: {line}")
@@ -146,6 +196,11 @@ class FakeGame:
         self.sock.bind(("127.0.0.1" if host.startswith("127.") else "0.0.0.0", port))
         self.sock.setblocking(False)
         self.state = "connecting"
+        if self.menus:  # the player's own game says it took the start at once (from practice too)
+            if self.at_practice:
+                log("the match's start taken in practice: practice left")
+            self.at_practice = False
+            self.status(f"starting match={self.match}")
         log(f"side {keys.get('side')} on udp {port} -> {self.remote}, seed {keys.get('seed')}")
 
     def handle(self, line: str) -> bool:
@@ -158,6 +213,7 @@ class FakeGame:
             self.close_socket()
             self.state = "ready"
             self.at_select = False
+            self.at_practice = False
             self.choice_at = 0.0
             self.status("ready")
         elif verb == "hold":
@@ -165,12 +221,19 @@ class FakeGame:
             self.state = "ready"
             self.at_select = True
             self.status(self.ready_line())
+        elif verb == "start" and self.menus and self.away:
+            # the player is elsewhere in the game: nothing starts here, and the game says where it is
+            log("a start while away from the online menu: not taken")
+            self.status("away")
         elif verb == "ask":
             if keys.get("id") and keys.get("id") == self.ask_id:
                 return True
             self.ask_id = keys.get("id", "")
             self.choice_at = 0.0
             test = keys.get("test", "")
+            if not test and self.ask_id and self.choices:
+                test = self.choices[min(self.choices_used, len(self.choices) - 1)]
+                self.choices_used += 1
             if keys.get("choose") == "0" and test != "leave":
                 test = ""  # no say (a ranked set's winner): only MAIN MENU is theirs
             if self.ask_id and test and test != "none":
@@ -261,6 +324,7 @@ class FakeGame:
                     fighters = os.environ.get("MK3D_FAKE_FIGHTERS", "").split(",")
                     named = f" p1_char={fighters[0]} p2_char={fighters[1]}" if len(fighters) == 2 else ""
                     self.status(f"result winner={winner} p1_rounds={r1} p2_rounds={r2}{named} match={self.match}")
+                self.results += 1
         elif self.state == "over":
             self.pump_network(now)  # keep answering the peer until park
         elif self.state == "to_menu" and now >= self.to_menu_at:
@@ -270,11 +334,145 @@ class FakeGame:
             self.choice_at = 0.0
             self.status(f"{self.ready_line()} choice={self.choice}")
 
+    # --- menus mode (docs/PROTOCOL.md 3.6) ---
+
+    def read_ui(self, now: float) -> None:
+        if now - self.ui_read < 0.2:
+            return
+        self.ui_read = now
+        try:
+            with open(os.path.join(self.session, "ui.json"), encoding="utf-8") as fh:
+                self.ui = json.load(fh)
+        except (OSError, ValueError):
+            return
+        lobby = self.ui.get("lobby") or {}
+        seen = (f"queue={self.ui['queue']['state']} series={self.ui['series']['state']} "
+                f"lobby={lobby.get('code', '-')}/{lobby.get('state', '-')} "
+                f"members={','.join(m['name'] + ':' + m['text'] for m in lobby.get('members', []))} "
+                f"actions={','.join(a['key'] for a in lobby.get('actions', []))} "
+                f"message={self.ui['message']['id']}:{self.ui['message']['text']}")
+        if seen != self.ui_seen:
+            self.ui_seen = seen
+            self.game_log(f"menu: ui {seen}")
+        account = self.ui.get("account", {})
+        if self.code_file and lobby.get("code") and lobby.get("host") == account.get("name"):
+            try:
+                with open(self.code_file, encoding="ascii") as fh:
+                    known = fh.read().strip()
+            except OSError:
+                known = ""
+            if known != lobby["code"]:
+                write_atomic(self.code_file, lobby["code"])
+
+    def condition(self, cond: str) -> bool:
+        ui = self.ui
+        if not ui:
+            return cond == "always"
+        name, _, arg = cond.partition("=")
+        lobby = ui.get("lobby") or {}
+        if name == "always":
+            return True
+        if name == "signed_in":
+            return ui["account"]["state"] == "signed_in"
+        if name == "ready":
+            return self.state == "ready" and not self.away and not self.at_select and not self.at_practice
+        if name == "practice":
+            return self.state == "ready" and self.at_practice
+        if name == "away":
+            return self.away
+        if name == "queue":
+            return ui["queue"]["state"] == arg
+        if name == "series":
+            return ui["series"]["state"] == arg
+        if name == "lobby":
+            return bool(lobby)
+        if name == "nolobby":
+            return not lobby
+        if name == "members":
+            return len(lobby.get("members", [])) >= int(arg)
+        if name == "action":
+            return any(a["key"] == arg and a.get("enabled", True) for a in lobby.get("actions", []))
+        if name == "listed":
+            return bool(ui["lobbies"]["list"])
+        if name == "results":
+            return self.results >= int(arg)
+        if name == "code":
+            try:
+                with open(self.code_file, encoding="ascii") as fh:
+                    return len(fh.read().strip()) == 5
+            except OSError:
+                return False
+        log(f"unknown condition {cond}")
+        return False
+
+    def ask(self, line: str) -> None:
+        if line == "!away":
+            self.away = True
+            self.at_practice = False
+            self.status("away")
+            return
+        if line == "!ready":
+            self.away = False
+            self.status(self.ready_line())
+            return
+        if line == "!quit":
+            raise SystemExit(0)
+        listed = self.ui.get("lobbies", {}).get("list", [])
+        code = ""
+        if self.code_file:
+            try:
+                with open(self.code_file, encoding="ascii") as fh:
+                    code = fh.read().strip()
+            except OSError:
+                pass
+        line = line.replace("{first}", listed[0]["code"] if listed else "").replace("{code}", code)
+        verb, *rest = line.split()
+        tokens = [verb]
+        for token in rest:
+            k, _, v = token.partition("=")
+            tokens.append(f"{k}={urllib.parse.quote(v, safe='_.-')}")
+        self.asks_sent += 1
+        text = f"ask n={self.asks_sent} " + " ".join(tokens)
+        write_atomic(os.path.join(self.session, "ask.txt"), text)
+        self.game_log(f"menu: {text}")
+        log(text)
+        # a search: the game goes to its own practice meanwhile when ONLINE SETTINGS say so; cancelled, back to the menu
+        practice = any(r.get("key") == "practice_wait" and r.get("value") == "On" for r in self.ui.get("settings", []))
+        if verb == "queue" and practice and self.state == "ready" and not self.at_select:
+            self.at_practice = True
+            self.status(self.ready_line())
+        elif verb == "cancel" and self.at_practice:
+            self.at_practice = False
+            self.status(self.ready_line())
+
+    def menu_step(self, now: float) -> None:
+        self.read_ui(now)
+        if not self.steps or os.path.exists(os.path.join(self.session, "ask.txt")):
+            return  # the launcher has not taken the last ask yet
+        cond, _, line = self.steps[0].partition(":")
+        cond, _, delay = cond.partition("+")
+        if not self.step_due:
+            if not self.condition(cond):
+                return
+            self.step_due = now + float(delay or 0)
+        if now < self.step_due:
+            return
+        self.step_due = 0.0
+        self.steps.pop(0)
+        self.ask(line.strip())
+
     def run(self) -> int:
         self.game_log("Fake game (launcher/tools/fake_game.py)", f"CPU: {os.environ.get('PROCESSOR_IDENTIFIER', '?')}",
                       "Game: default.xbe in fake, sha1 0000000000000000000000000000000000000000")
         self.status("booting")
         time.sleep(float(os.environ.get("MK3D_FAKE_BOOT", "1.5")))
+        if self.menus:
+            # at the game's main menu first; the online menu opens a moment later (by itself with MK3D_ONLINE_OPEN,
+            # as the player would open it otherwise)
+            self.away = True
+            self.status("away")
+            time.sleep(0.5)
+            self.away = False
         self.state = "ready"
         self.status("ready")
         while True:
@@ -282,7 +480,10 @@ class FakeGame:
             if line and not self.handle(line):
                 log("bye")
                 return 0
-            self.step(time.monotonic())
+            now = time.monotonic()
+            self.step(now)
+            if self.menus:
+                self.menu_step(now)
             time.sleep(0.02)
 
 

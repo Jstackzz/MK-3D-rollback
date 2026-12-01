@@ -26,6 +26,7 @@
 #include "FeedLink.h"
 #include "GameData.h"
 #include "GameProcess.h"
+#include "MenuBridge.h"
 #include "ServerClient.h"
 #include "Style.h"
 #include "TunnelBridge.h"
@@ -171,6 +172,9 @@ MatchController::MatchController(ServerClient* server, QObject* parent)
         log(tr("The game is still at its hold point: its match's start goes out again (%1)").arg(startResends_));
         game_->command(sentStart_);
     });
+    // the game's own online menu (docs/PROTOCOL.md 3.6): ui.json and ask.txt in the player's own game's session folder,
+    // owned here, beside the matches it drives, so no page needs to know of it
+    bridge_ = new MenuBridge(server_, this, this);
 }
 
 MatchController::~MatchController() = default;
@@ -638,6 +642,8 @@ void MatchController::sendSeriesReady() {
     if (!wantNext_ || phase_ != Phase::Idle || series_.isEmpty() || str(series_, "state") != QLatin1String("between") ||
         !server_->isLoggedIn())
         return;
+    // a player's game away from its online menu is never started into a match: ready once it is back there
+    if (gameAway()) return;
     wantNext_ = false;
     server_->send({{QStringLiteral("type"), QStringLiteral("series_ready")},
                    {QStringLiteral("series"), str(series_, "series")},
@@ -802,6 +808,11 @@ GameProcess* MatchController::ensureGame(const QString& gameId, QString* error) 
         if (error) *error = tr("Your game is still playing the last match's ending: a moment.");
         return nullptr;
     }
+    if (playerGameRunning()) {  // the player's own game is the only one: never another beside it, never closed for one
+        if (game_->gameId() == gameId) return game_;
+        if (error) *error = tr("Your game is %1: this is a %2 match.").arg(game_->gameId(), gameId);
+        return nullptr;
+    }
     if (game_ && game_->isRunning() && game_->gameId() == gameId) {  // it built its own code, if it had to
         if (gameFrozen_) {
             thawGame();
@@ -834,16 +845,41 @@ GameProcess* MatchController::ensureGame(const QString& gameId, QString* error) 
 }
 
 bool MatchController::needsFreshGame(const QJsonObject& found) const {
-    if (!game_ || !game_->isRunning() || !gamePlayed_ || game_->gameId() != str(found, "game")) return false;
+    // the player's own game has played whatever the player played in it (single player, its side modes): only one
+    // started again for this match, or the same mode's last match against the same opponent, is fresh enough
+    const bool player = playerGameRunning();
+    if (!game_ || !game_->isRunning() || (!gamePlayed_ && !player) || game_->gameId() != str(found, "game")) return false;
     const QString mode = str(found, "mode");
     if (mode != QLatin1String("puzzle") && mode != QLatin1String("chess") && mode != QLatin1String("motor"))
         return false;
+    if (player && playerFresh_) return false;
     const QString opponent = str(found.value(QStringLiteral("opponent")).toObject(), "name");
     return opponent.isEmpty() || gamePlayedKey_ != mode + QLatin1Char('|') + opponent;
 }
 
 GameProcess* MatchController::matchGame(const QJsonObject& found, QString* error) {
     const QString gameId = str(found, "game");
+    if (playerGameRunning()) {
+        // a queue match is answered in the game's menu first: it starts again once accepted (accept()), not before
+        const bool beforeAccept = found.value(QStringLiteral("accept_required")).toBool() && !accepting_;
+        if (beforeAccept || !needsFreshGame(found) || !codeReady(gameId, nullptr)) return ensureGame(gameId, error);
+        // the player's game quits and starts again, straight to its online menu (MK3D_ONLINE_OPEN), where it says
+        // `ready` and takes the start; the player stays in the search, set or lobby meanwhile
+        log(tr("Your game starts again for this %1 match: it has played other things since it started").arg(str(found, "mode")));
+        GameProcess* old = game_;
+        game_ = nullptr;
+        disconnect(old, nullptr, this, nullptr);  // its going is not this match's end
+        connect(old, &GameProcess::exited, old, &QObject::deleteLater);
+        old->quit();
+        GameProcess* g = launchPlayerGame(gameId, true, error);
+        if (g) {
+            playerFresh_ = true;
+            if (lobbyGame_ == old) lobbyGame_ = g;
+        } else {
+            emit playerGameChanged(false);
+        }
+        return g;
+    }
     if (needsFreshGame(found) && codeReady(gameId, nullptr)) {
         GameProcess* old = game_;
         const bool lobby = lobbyGame_ == old;
@@ -866,6 +902,104 @@ bool MatchController::prepareGame(const QString& gameId, QString* error) {
     return g != nullptr;
 }
 
+bool MatchController::playerGameRunning() const { return game_ && game_->menus() && game_->isRunning(); }
+
+bool MatchController::gameAway() const { return playerGameRunning() && game_->isAway(); }
+
+GameProcess* MatchController::launchPlayerGame(const QString& gameId, bool openOnline, QString* error) {
+    auto* g = new GameProcess(gameId, 1, this);
+    g->setMenus(true);
+    if (openOnline) g->setEnv(QStringLiteral("MK3D_ONLINE_OPEN"), QStringLiteral("1"));
+    // practice in it shows the player's own rank badge, as practice started from the launcher does (mk3d/ranks.h)
+    if (const QString rank = ownRankKey(gameId); !rank.isEmpty()) g->setEnv(QStringLiteral("MK3D_PLAYER_RANK"), rank);
+    watchForCrash(g);  // first: it says what was going on before onGameExited moves the match on
+    connect(g, &GameProcess::statusChanged, this, &MatchController::onGameStatus);
+    connect(g, &GameProcess::exited, this, &MatchController::onGameExited);
+    connect(g, &GameProcess::exited, this, [this, g] {
+        if (game_ == g) emit playerGameChanged(false);
+    });
+    if (!g->start(cfg::gameExe(gameId), error)) {
+        delete g;
+        return nullptr;
+    }
+    game_ = g;
+    gamePlayed_ = false;
+    gamePlayedKey_.clear();
+    playerFresh_ = false;
+    playerState_ = g->state();
+    log(tr("Your game %1 is starting (session %2)").arg(gameId, QDir::toNativeSeparators(g->sessionDir())));
+    emit gameStatusChanged(gameStatus());
+    return g;
+}
+
+bool MatchController::startPlayerGame(const QString& gameId, QString* error) {
+    if (playerGameRunning()) {
+        if (game_->gameId() == gameId) return true;
+        if (error) *error = tr("Your game is already open: close it first.");
+        return false;
+    }
+    if (solo_ || localA_ || localB_) {
+        if (error) *error = tr("Close the game that is open first.");
+        return false;
+    }
+    if (phase_ != Phase::Idle) {
+        if (error) *error = tr("Busy: %1").arg(phaseText_);
+        return false;
+    }
+    if (!codeReady(gameId, error)) return false;
+    if (game_) {  // the old pages' match game, or one that ended: the player's game takes its place
+        disconnect(game_, nullptr, this, nullptr);
+        if (game_->isRunning()) {
+            connect(game_, &GameProcess::exited, game_, &QObject::deleteLater);
+            game_->quit();
+        } else {
+            game_->deleteLater();
+        }
+        game_ = nullptr;
+    }
+    lobbyGame_ = nullptr;
+    closeWhenIdle_ = false;
+    if (!launchPlayerGame(gameId, false, error)) return false;
+    emit playerGameChanged(true);
+    return true;
+}
+
+// The player closed the game's online menu (status `ready` to `away`): nothing starts in the game from where they
+// went. A search stops, a match found or on its way is called off (a queue match: the search with it), a match whose
+// start the game never took is reported as left. A lobby's Ready is taken back by MenuBridge.
+void MatchController::onGameAway() {
+    switch (phase_) {
+    case Phase::Searching:
+        log(tr("The game left its online menu: the search stops"));
+        cancelSearch();
+        emit notice(tr("You left the online menu, so the search stopped."));
+        break;
+    case Phase::Found:
+    case Phase::Connecting:
+        log(tr("The game left its online menu: the match found is called off"));
+        if (found_.value(QStringLiteral("accept_required")).toBool()) cancelSearch();
+        else decline();
+        emit notice(tr("You left the online menu, so the match was called off."));
+        break;
+    case Phase::Starting:
+        log(tr("The game left its online menu before it took the match's start: the match is left"));
+        startCheck_.stop();
+        sentStart_.clear();
+        pendingStart_.clear();
+        reportResult({{QStringLiteral("outcome"), QStringLiteral("left")},
+                      {QStringLiteral("exit"), QStringLiteral("left the online menu")}});
+        parkTimer_.stop();  // nothing to park: the game never took the start
+        go_ = {};
+        found_ = {};
+        closeFeed();
+        setPhase(Phase::Idle, tr("Match left: the game was away from its online menu"));
+        emit notice(tr("You left the online menu before the match started, so it was called off."));
+        break;
+    default:
+        break;
+    }
+}
+
 bool MatchController::findMatch(const QueueRequest& req, QString* error) {
     if (!server_->isLoggedIn()) {
         if (error) *error = tr("Sign in first.");
@@ -878,7 +1012,8 @@ bool MatchController::findMatch(const QueueRequest& req, QString* error) {
     // standby: single player runs on while this searches; the match's game starts once a match is accepted. Practice
     // while you wait the same way: practice alone, started with the search (maybeStartPractice), the match's game not
     // before a match is accepted
-    const bool practiceFirst = !solo_ && cfg::practiceWhileWaiting();
+    // (the player's own game has no practice while waiting: it is the game they wait in)
+    const bool practiceFirst = !solo_ && !playerGameRunning() && cfg::practiceWhileWaiting();
     if (practiceFirst ? !codeReady(req.game, error) : !solo_ && !ensureGame(req.game, error)) return false;
     QString uerr;
     if (!openUdp(&uerr)) {
@@ -961,6 +1096,17 @@ void MatchController::accept() {
             return;
         }
         if (practice) showWhenReady_ = true;  // in front once it is up, as practice was
+    } else if (playerGameRunning() && needsFreshGame(found_)) {
+        // the player's own game starts again for this side mode's match, now that it is accepted
+        accepting_ = true;
+        QString err;
+        const bool ok = matchGame(found_, &err) != nullptr;
+        accepting_ = false;
+        if (!ok) {
+            log(err);
+            decline();
+            return;
+        }
     }
     server_->send({{QStringLiteral("type"), QStringLiteral("match_accept")}, {QStringLiteral("match"), str(found_, "match")}});
     setPhase(Phase::Connecting, tr("Accepted; waiting for the opponent..."));
@@ -1022,6 +1168,16 @@ void MatchController::onServerMessage(const QJsonObject& msg) {
             setSearchState(QStringLiteral("stopped"), str(msg, "reason"));
         }
     } else if (type == QLatin1String("match_found")) {
+        if (gameAway()) {
+            // the player's game is away from its online menu: no match is started into it from there
+            log(tr("A match came while the game is away from its online menu: called off"));
+            found_ = msg;
+            phase_ = Phase::Found;
+            if (msg.value(QStringLiteral("accept_required")).toBool()) cancelSearch();
+            else decline();
+            emit notice(tr("A match came while you were away from the online menu, so it was called off."));
+            return;
+        }
         found_ = msg;
         go_ = {};
         closeTunnel();
@@ -1367,6 +1523,7 @@ void MatchController::onWatchStatus(const QString& state) {
         tryStart();
     } else if (state == QLatin1String("in_match")) {
         gamePlayed_ = true;
+        playerFresh_ = false;
         gamePlayedKey_.clear();
         watchTimeout_.stop();
         watchEndTimeout_.stop();
@@ -1392,7 +1549,7 @@ void MatchController::endWatch(const QString& text) {
     watch_ = {};
     pendingStart_.clear();
     finishText_ = text;
-    if (started && game_ && game_->isRunning() && !game_->isReady()) {
+    if (started && game_ && game_->isRunning() && !game_->isReady() && !gameAway()) {
         game_->command(QStringLiteral("park"));
         finishTimeout_.start(45000);
         setPhase(Phase::Finishing, text);
@@ -1512,6 +1669,23 @@ void MatchController::tryStart() {
 void MatchController::onGameStatus(const QString& line) {
     emit gameStatusChanged(line);
     const QString st = line.section(QLatin1Char(' '), 0, 0);
+    if (game_ && game_->menus()) {
+        const QString was = playerState_;
+        playerState_ = st;
+        if (st == QLatin1String("away")) {
+            // the player's game is somewhere else in itself: not stuck, done with the last match's end, never started
+            // into anything from there
+            if (phase_ == Phase::Finishing) {
+                finishTimeout_.stop();
+                closeFeed();
+                closeWatchFeed();
+                setPhase(Phase::Idle, finishText_.isEmpty() ? tr("Match over") : finishText_);
+            }
+            if (was == QLatin1String("ready") && phase_ != Phase::Watching) onGameAway();
+            return;
+        }
+        if (st == QLatin1String("ready")) sendSeriesReady();  // a series' next match waited for the menu
+    }
     if (phase_ == Phase::Watching) {
         onWatchStatus(st);
         return;
@@ -1539,6 +1713,7 @@ void MatchController::onGameStatus(const QString& line) {
         if (phase_ == Phase::Starting && forThisMatch) {
             startTimeout_.stop();
             gamePlayed_ = true;
+            playerFresh_ = false;
             gamePlayedKey_ = str(found_, "mode") + QLatin1Char('|') +
                              str(found_.value(QStringLiteral("opponent")).toObject(), "name");            setPhase(Phase::Playing, tr("In match against %1").arg(opponentName()));
             server_->send({{QStringLiteral("type"), QStringLiteral("match_state")},
@@ -1690,7 +1865,8 @@ void MatchController::finishMatch() {
     finishText_.clear();
     const bool hold = holdNext_;
     holdNext_ = false;
-    if (game_ && game_->isRunning() && !game_->isReady()) {
+    // (a game away from its online menu is in no match: a park would take the player out of what they went to)
+    if (game_ && game_->isRunning() && !game_->isReady() && !gameAway()) {
         // the game parks once its ending has played (it holds the game port until then): ready again, then idle.
         // `hold` (the server's word, with the result): it waits on its character select screen instead, where the
         // next match against the same player starts without the walk through the menus
@@ -1714,6 +1890,10 @@ bool MatchController::startSolo(const QString& gameId, QString* error, bool prac
     }
     if (phase_ != Phase::Idle && phase_ != Phase::Searching) {
         if (error) *error = tr("Busy: %1").arg(phaseText_);
+        return false;
+    }
+    if (playerGameRunning()) {  // single player is played in the player's own game
+        if (error) *error = tr("Your game is open: play there.");
         return false;
     }
     if (game_ && phase_ == Phase::Searching && !practice) {
@@ -1785,7 +1965,7 @@ bool MatchController::startSolo(const QString& gameId, QString* error, bool prac
 // still up from before closes: one game at a time); accepting a match closes it and starts the match's game, and a
 // match that falls through brings the search, and so practice, back
 void MatchController::maybeStartPractice() {
-    if (phase_ != Phase::Searching || solo_ || !cfg::practiceWhileWaiting()) return;
+    if (phase_ != Phase::Searching || solo_ || playerGameRunning() || !cfg::practiceWhileWaiting()) return;
     QString err;
     if (!startSolo(request_.game, &err, true)) log(tr("Practice while you wait: %1").arg(err));
     else practiceForSearch_ = true;
@@ -1799,8 +1979,8 @@ void MatchController::maybePracticeAfterSeries() {
     if (practiceAfterSeries_.isEmpty() || phase_ != Phase::Idle) return;
     const QString gameId = practiceAfterSeries_;
     practiceAfterSeries_.clear();
-    if (solo_ || !series_.isEmpty() || (game_ && game_ == lobbyGame_) || !watch_.isEmpty() || !watchQueue_.isEmpty() ||
-        !cfg::practiceWhileWaiting())
+    if (solo_ || playerGameRunning() || !series_.isEmpty() || (game_ && game_ == lobbyGame_) || !watch_.isEmpty() ||
+        !watchQueue_.isEmpty() || !cfg::practiceWhileWaiting())
         return;
     QString err;
     if (startSolo(gameId, &err, true)) log(tr("The series is over: back to practice"));
@@ -1848,6 +2028,10 @@ void MatchController::closeSolo(const QString& why) {
 void MatchController::closeGame(const QString& why) {
     GameProcess* g = game_;
     if (!g) return;
+    if (g->menus()) {  // the player's own game holds their single player too: it stays
+        log(why.section(QLatin1Char(':'), 0, 0) + tr(" (your game stays open)"));
+        return;
+    }
     if (gameFrozen_) winutil::thawProcess(g->pid(), {});  // a frozen game would not see its quit
     gameFrozen_ = false;
     gameHidden_.clear();
@@ -1950,6 +2134,35 @@ void MatchController::stopGame() {
 
 void MatchController::closeGameWhenIdle() {
     lobbyGame_ = nullptr;
+    if (playerGameRunning()) {
+        // the player's own game stays: only the lobby's match, if any, ends for them. Under way, it is reported as
+        // left and the game parks (back to its online menu); one whose start the game never took is called off
+        const bool lobbyMatch = !str(found_, "lobby").isEmpty();
+        if (lobbyMatch && phase_ == Phase::Playing) {
+            leaveQuit_ = true;
+            reportResult({{QStringLiteral("outcome"), QStringLiteral("left")},
+                          {QStringLiteral("exit"), QStringLiteral("left the lobby")}});
+        } else if (lobbyMatch && (phase_ == Phase::Starting || phase_ == Phase::Connecting || phase_ == Phase::Found)) {
+            if (phase_ == Phase::Starting) {
+                startCheck_.stop();
+                pendingStart_.clear();
+                reportResult({{QStringLiteral("outcome"), QStringLiteral("left")},
+                              {QStringLiteral("exit"), QStringLiteral("left the lobby")}});
+                // a start the game took goes on to its park with the result; one it never took has nothing to park
+                if (sentStart_.isEmpty() || game_->isReady()) {
+                    parkTimer_.stop();
+                    go_ = {};
+                    found_ = {};
+                    closeFeed();
+                    setPhase(Phase::Idle, tr("Left the lobby before its match started"));
+                }
+                sentStart_.clear();
+            } else {
+                decline();
+            }
+        }
+        return;
+    }
     closeWhenIdle_ = true;
     maybeCloseIdleGame();
 }

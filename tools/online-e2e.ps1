@@ -69,6 +69,12 @@ param(
                                  # cut its connection: a dropped connection while watching); 0: the server's own
     [int]$Delay = 2,             # each launcher's input delay in frames (Settings > Online; players' default is 1)
     [string]$ServerExtra = '',    # more arguments for the server, space separated (e.g. --apart-after-decline 10)
+    [switch]$Menus,              # the game's own online menu (docs/PROTOCOL.md 3.6): both launchers start the player's
+                                 # game with --play, and the games search, accept, create or join the lobby and ready
+                                 # through ask.txt (with -Exe launcher\tools\fake_game.py: MK3D_FAKE_ASKS, its menus
+                                 # mode). Casual/ranked: both leave the series after the match; the run ends once both
+                                 # games are back at their online menu ("ready")
+    [string]$MenusJoin = 'list', # -Menus -Queue lobby: B joins from the open lobbies' list, or by A's code ('code')
     [int]$Port = 7777            # the server's TCP port (UDP Port + 1), the games' Port + 10 and + 11; the work folder
                                  # is build\online-e2e (build\online-e2e-<Port> for another port), so runs side by side
                                  # need their own
@@ -102,7 +108,7 @@ max_ping=0
 delay=$Delay
 game_port=$($p[1])
 pick_in_game=$(if ($PickInGame -and ($p[0] -eq 'a' -or -not $MixedPicks)) { 'true' } else { 'false' })
-practice_while_waiting=$(if ($PracticeA -and $p[0] -eq 'a') { 'true' } else { 'false' })
+practice_while_waiting=$(if (($PracticeA -and $p[0] -eq 'a') -or $Menus) { 'true' } else { 'false' })
 hide_ip=$(if ($HideIpA -and $p[0] -eq 'a') { 'true' } else { 'false' })
 match_sound=false
 
@@ -165,9 +171,22 @@ $howA = @()
 if ($LeaveLobbyAInMatch -gt 0 -and $Queue -eq 'lobby') { $howA += @('--leave-lobby-in-match', "$LeaveLobbyAInMatch") }
 if ($DeathTraps) { $how += @('--death-traps', $DeathTraps) }
 if ($PracticeA) { $how += @('--leave-series') }
+if ($Menus) {
+    # the player's own game, driven through its online menu's asks (fake_game.py's menus mode); the after-match menu
+    # answers MAIN MENU (the series ends, the games go back to their online menu)
+    $menuMode = if ($Mode -eq 'sparring') { 'practice' } else { $Mode }
+    $env:MK3D_FAKE_CODE_FILE = "$work\lobby-code.txt"
+    $env:MK3D_FAKE_CHOICE = 'leave'
+    $vars += @('MK3D_FAKE_ASKS', 'MK3D_FAKE_CODE_FILE', 'MK3D_FAKE_CHOICE')
+    $env:MK3D_FAKE_ASKS = if ($Queue -eq 'lobby') { "signed_in:lobby_create mode=$menuMode;members=2:lobby_act what=ready" }
+                          else { "signed_in:queue kind=$Queue mode=$Mode;queue=found+1:accept" }
+    $how = @('--play', $Game)
+    $howA = @()
+}
 $onlyA = @($EnvA -split ';' | Where-Object { $_ -like '*=*' })  # not -match: it would set $Matches, a parameter here
 foreach ($pair in $onlyA) { $k, $v = $pair -split '=', 2; Set-Item "env:$k" $v }
-$la = Start-Process -FilePath $launcher -ArgumentList (@('--config', "`"$work\a\mk3d-launcher.ini`"", '--user', $userA, '--register') + $how + $howA + @('--game', $Game, '--mode', $Mode, '--character', $CharA, '--auto-accept', '3')) -PassThru
+$acceptArgs = if ($Menus) { @() } else { @('--auto-accept', '3') }
+$la = Start-Process -FilePath $launcher -ArgumentList (@('--config', "`"$work\a\mk3d-launcher.ini`"", '--user', $userA, '--register') + $how + $howA + @('--game', $Game, '--mode', $Mode, '--character', $CharA) + $acceptArgs) -PassThru
 foreach ($pair in $onlyA) { Remove-Item "env:$(($pair -split '=', 2)[0])" -ErrorAction SilentlyContinue }
 Start-Sleep -Seconds ([Math]::Max(1, $DelayB))
 Set-Item "env:${x}_INPUT" $InputB
@@ -175,7 +194,17 @@ $onlyB = @($EnvB -split ';' | Where-Object { $_ -like '*=*' })
 foreach ($pair in $onlyB) { $k, $v = $pair -split '=', 2; Set-Item "env:$k" $v }
 $how = if ($Queue -eq 'lobby') { @('--lobby', 'join', '--lobby-name', "e2e$stamp", '--lobby-matches', "$Matches", '--lobby-code-file', "`"$work\lobby-code.txt`"") } else { $queueArgs }
 if ($DeathTraps -and $Queue -ne 'lobby') { $how += @('--death-traps', $DeathTraps) }
-$lb = Start-Process -FilePath $launcher -ArgumentList (@('--config', "`"$work\b\mk3d-launcher.ini`"", '--user', $userB, '--register') + $how + @('--game', $Game, '--mode', $Mode, '--character', $CharB, '--auto-accept', "$AcceptB")) -PassThru
+$acceptArgs = @('--auto-accept', "$AcceptB")
+if ($Menus) {
+    $how = @('--play', $Game)
+    $acceptArgs = @()
+    $join = if ($MenusJoin -eq 'code' -or $Mode -eq 'sparring') { 'code={code}' } else { 'code={first}' }
+    $listFirst = if ($join -eq 'code={first}') { 'signed_in+2:lobbies;listed' } else { 'code' }
+    $env:MK3D_FAKE_ASKS = if ($Queue -eq 'lobby') { "${listFirst}:lobby_join $join;action=ready+1:lobby_act what=ready" }
+                          elseif ($AcceptB -ge 0) { "signed_in:queue kind=$Queue mode=$Mode;queue=found+${AcceptB}:accept" }
+                          else { "signed_in:queue kind=$Queue mode=$Mode" }
+}
+$lb = Start-Process -FilePath $launcher -ArgumentList (@('--config', "`"$work\b\mk3d-launcher.ini`"", '--user', $userB, '--register') + $how + @('--game', $Game, '--mode', $Mode, '--character', $CharB) + $acceptArgs) -PassThru
 foreach ($pair in $onlyB) { Remove-Item "env:$(($pair -split '=', 2)[0])" -ErrorAction SilentlyContinue }
 $lc = $null
 if ($Watch) {
@@ -187,6 +216,8 @@ foreach ($k in $vars) { Remove-Item "env:$k" -ErrorAction SilentlyContinue }
 "server pid $($server.Id), launchers $($la.Id) $($lb.Id)$(if ($lc) { " $($lc.Id)" }), accounts $userA / $userB$(if ($lc) { " / e2eC$stamp (watching)" })"
 $t0 = Get-Date
 $seen = @{}
+$lastOf = @{}  # each player's game's last status
+$back = if ($Queue -eq 'lobby') { 'ready*' } else { 'ready' }  # -Menus: where the games end up after the matches
 $results = 0
 $watched = 0
 $inMatchA = $null
@@ -200,6 +231,7 @@ while (((Get-Date) - $t0).TotalSeconds -lt $Seconds) {
         $key = "$($s.Parent.Parent.Name)/$($s.Name)"
         if ($line -and $seen[$key] -ne $line) {
             $seen[$key] = $line
+            $lastOf[$s.Parent.Parent.Name] = $line
             "{0,6:N1}s {1}: {2}" -f ((Get-Date) - $t0).TotalSeconds, $key, $line
             if ($line -like 'result*' -and $key -like 'c/*') { $watched++ }
             elseif ($line -like 'result*') { $results++ }
@@ -250,6 +282,9 @@ while (((Get-Date) - $t0).TotalSeconds -lt $Seconds) {
         $finished = @($serverLog | Select-String -Pattern 'ABANDONED match=').Count -ge 1 -and $done -ge $Rematches
     }
     if ($QuitABeforeFight -gt 0) { $finished = $done -ge ($Matches - 1) -and $quit }  # the first one never plays
+    # the player's own games: back at their online menu after the matches (the series left, the lobby's match parked)
+    if ($Menus) { $finished = ($results -ge 2 * $Matches -or $done -ge $Matches) -and $lastOf['a'] -like $back -and $lastOf['b'] -like $back }
+    # (a lobby's match ends with both games held on their select screen for its next one: "ready at=select")
     if ($Watch) { $finished = $finished -and $watched -ge $(if ($QuitABeforeFight -gt 0) { $Matches - 1 } else { $Matches }) }  # the spectator runs behind
     if ($finished) { Start-Sleep -Seconds 12; break }
     Start-Sleep -Milliseconds 250
@@ -263,7 +298,7 @@ foreach ($s in $who) {
         # a game older than its session log has none (Select-String stops the script on a missing path)
         $log = Join-Path $_.FullName 'game.log'
         if (Test-Path $log) {
-            Select-String -Path $log -Pattern 'link: start|link: arena|netplay: arena|costume|picked character|death traps|watching|DESYNC|leaving the match|differ' | ForEach-Object { "[$s] $($_.Line)" }
+            Select-String -Path $log -Pattern 'link: start|link: arena|netplay: arena|costume|picked character|death traps|watching|DESYNC|leaving the match|differ|menu: ' | ForEach-Object { "[$s] $($_.Line)" }
         }
     }
 }

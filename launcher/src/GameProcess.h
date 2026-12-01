@@ -36,6 +36,16 @@ public:
     int exitCode() const { return exitCode_; }  // the process's, once it has ended
     QString state() const;                     // first word of it
     bool isReady() const { return state() == QLatin1String("ready"); }
+    // The player's own game with its online menu (docs/PROTOCOL.md 3.6, MK3D_MENUS=1): set before start. `away`: it
+    // runs, the player is somewhere else in it (its main menu, arcade, practice ...), and nothing starts in it
+    void setMenus(bool on) {
+        menus_ = on;
+        if (on) extraEnv_.insert(QStringLiteral("MK3D_MENUS"), QStringLiteral("1"));
+    }
+    bool menus() const { return menus_; }
+    bool isAway() const { return state() == QLatin1String("away"); }
+    // status.txt read at once (an ask the game wrote after a status is acted on after that status)
+    void readStatusNow() { poll(); }
 
     // Write one command line; if the previous command has not been taken yet it waits up to 2 s
     // (a newer command replaces a waiting one). One whose file could not be written (held by an antivirus scanning it, a
@@ -77,6 +87,7 @@ private:
     QElapsedTimer lastWrite_;
     bool netMode_ = true;
     bool quitting_ = false;
+    bool menus_ = false;
     int exitCode_ = 0;
     QByteArray outBuf_;
     QHash<QString, QString> extraEnv_;

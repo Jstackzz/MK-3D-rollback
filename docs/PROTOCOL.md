@@ -1342,3 +1342,172 @@ report `ready`, instance 1 gets `side=1 local_port=7001 remote=127.0.0.1:7002`
 and instance 2 gets `side=2 local_port=7002 remote=127.0.0.1:7001`, both with
 the same `seed`, `p1`, `p2`, `rounds`, `delay` and `match=local-<time>`. No
 server is involved.
+
+### 3.6 The game's own online menu
+
+The player can do everything online inside the game, from the ONLINE entry of
+its main menu; the launcher stays in the background as the online side (the
+server connection, matchmaking, lobbies, accounts) and the game is what the
+player sees. The game side is `recomp/common/src/mk3d/uilink.{h,cpp}` (the
+files) and `online.{h,cpp}` (the menu); the launcher side is
+`launcher/src/MenuBridge` on top of `MatchController`. Modelled on SCV
+Online's (its PROTOCOL.md 3.8).
+
+**One game for everything.** `MatchController::startPlayerGame(gameId,
+&error)` (what PLAY calls; `--play <game>` for tests) starts ONE game process
+with `MK3D_NET=1` and `MK3D_MENUS=1` and everything a match's game gets (3.1).
+Single player, the game's own practice and online matches all happen in that
+process: no second match process, no freezing, and the launcher never starts a
+practice or single-player process of its own beside it (practice while
+searching is the game's own, below). The launcher never parks it from
+elsewhere and never closes it; when the player closes it, the search, the
+series or set and the lobby are left. Side modes (Chess, Puzzle, Motor
+Kombat) need a freshly started game (3.3's rule): the launcher quits the
+player's game and starts it again with `MK3D_ONLINE_OPEN=1`, which opens its
+online menu by itself at its main menu and says `ready`; then the `start`
+goes out. A queue match is answered in the old game first: the game starts
+again once the match is accepted (a series' or lobby's match: once found). A game started again that way and the same mode's next match
+against the same opponent need no new start.
+
+**status.txt, additions.**
+
+| first line | meaning |
+|---|---|
+| `away` | the game runs, the player is somewhere else in it (its main menu, arcade, practice ...); never started into, never parked. The first status after `booting` |
+| `ready` | ONLY while the online menu is up (the game at its main menu behind it); a `start` is taken only then. A `start` sent while `away` is answered with `away` again (not taken). After `park` the game goes to its main menu, the online menu comes back by itself and the status is `ready` |
+| `ready at=practice` | the player picked Ranked or Kasual and the game went into its own practice mode while the search runs (when ONLINE SETTINGS' `practice_wait` is On). Exactly like `ready`: a `start` may be sent, the game answers `starting match=<id>` at once, leaves practice behind a curtain and begins the match. Not the select hold (`ready at=select`), not `away`, never parked for being there; leaving practice by hand brings `ready` again |
+
+Everything else is as in 3.4 (`starting`, `in_match`, `result`, `ready
+at=select [choice=..]`, `desync` ...). When the game goes from `ready` to
+`away` (the player closed the online menu) the launcher cancels a running
+search, calls off a match found, accepted or connecting (a queue match: the
+search with it), reports a match whose `start` the game never took as left,
+and takes back a Ready in a lobby; `message` says so. A match found or a
+series' next match that comes while the game is `away` is called off the same
+way, and a series' ready waits until the game is back at its menu.
+
+**ui.json (launcher -> game).** In the session folder, UTF-8, replaced whole
+(written to a temporary file, then moved over it) within 50 ms of any change
+and at least once a second with a new `t`; the game calls the launcher silent
+after 5 s without a new `t`. Every field is always there, lists may be empty.
+Text is drawn in the game's menu font: printable ASCII only (the launcher
+writes `?` for anything else), the game upper-cases it; a row is about 24
+characters, a sentence about 60.
+
+```
+{ "v": 1, "t": <ms since epoch>, "game": "mkd",
+  "account": { "state": "signed_out" | "connecting" | "signed_in" | "offline",
+               "name": "", "rank": "Master", "badge": "master", "elo": 0, "wins": 0, "losses": 0, "error": "" },
+  "server":  { "online": 0, "in_matches": 0, "notice": "" },
+  "modes":   [ { "id": "kombat", "name": "Kombat", "ranked": true }, ... ],
+  "mode":    "kombat",
+  "settings": [ { "key": "practice_wait", "name": "Practice while searching", "value": "On", "values": ["On","Off"] }, ... ],
+  "lobby_options": [ { "key": "mode", "name": "Mode", "value": "kombat", "values": ["kombat", ..., "practice"] }, ... ],
+  "queue":   { "state": "idle" | "searching" | "found" | "accepted" | "connecting" | "starting",
+               "kind": "" | "ranked" | "casual", "mode": "", "secs": 0, "accept_left": 0,
+               "opponent": "", "opponent_rank": "", "ping": 0, "text": "" },
+  "series":  { "kind": "" | "ranked" | "casual", "opponent": "", "mine": 0, "theirs": 0, "to": 0,
+               "state": "" | "playing" | "choosing" | "waiting" | "over", "text": "" },
+  "lobbies": { "at": 0, "list": [ { "code": "", "name": "", "host": "", "players": 0, "max": 2, "mode": "",
+               "koth": false, "locked": false, "region": "", "text": "" } ] },
+  "lobby":   null | { "code": "", "name": "", "host": "", "mode": "", "koth": false,
+               "state": "waiting" | "starting" | "match", "text": "", "locked": false, "password": "",
+               "members": [ { "name": "", "me": false, "ready": false, "text": "King, 3 wins" } ],
+               "chat": [ "name: text", "-- a line from the lobby" ],
+               "actions": [ { "key": "ready", "name": "Ready" }, { "key": "leave", "name": "Leave lobby" } ] },
+  "leaderboard": { "at": 0, "mode": "kombat",
+               "rows": [ { "place": 1, "name": "", "rank": "", "elo": 0, "wins": 0, "losses": 0, "me": false } ] },
+  "message": { "id": 0, "kind": "info" | "error", "text": "" },
+  "update":  { "version": "", "text": "" } }
+```
+
+- `account`: the record of the chosen `mode` in this game: in a ranked mode
+  the ranked Elo, its title (`rank`, the ladder's when never played) and the
+  title's badge key (`badge`, as `p1_rank` in 3.3), wins and losses; in the
+  others Kasual's wins and losses, no rank or Elo.
+- `server`: the server's online counts (1.6): `count`, and the game's
+  `matches` (else `playing`); `notice`, the last notice or message of the day
+  for two minutes.
+- `modes`: what this game can search: its online modes but Online Practice
+  (Kombat everywhere, Chess and Puzzle Kombat in mkd, Motor Kombat in mka);
+  `ranked` only for Kombat (the server's rule, 1.7). `mode` is the player's
+  choice, kept per game (`ui/<game>/online_mode`).
+- `settings`, the rows of ONLINE SETTINGS, in this order (LEFT/RIGHT sends
+  `set key=<key> value=<one of values>`; the launcher saves it under its own
+  setting and echoes the new `value`):
+
+| key | name | values | saved as |
+|---|---|---|---|
+| `practice_wait` | Practice while searching | On, Off | `online/practice_while_waiting` (only tells the game whether to practise) |
+| `death_traps` | Death traps (Kasual) | On, Off | `online/death_traps` (games with death traps: mkd, mka) |
+| `region` | Region | North America, South America, Europe, Middle East, Africa, Asia, Oceania | `online/region` |
+| `max_ping` | Max ping | 60 ms, 100 ms, 150 ms, 200 ms, Any | `online/max_ping` (Any: 0) |
+| `strict` | Strict ranked search | On, Off | `online/strict` |
+| `search_again` | Search again | On, Off | `online/search_again` |
+| `delay` | Input delay | 0 frames, 1 frame, 2 frames, 3 frames, 4 frames | `online/delay` |
+| `auto_delay` | Auto delay for ping | On, Off | `online/auto_delay` |
+| `match_sound` | Match found sound | On, Off | `online/match_sound` (the launcher's chime on a match found) |
+
+- `lobby_options`, the rows of CREATE LOBBY (the game keeps the player's
+  choices and sends them all with `lobby_create`): `mode` (the searchable
+  modes' ids, then `practice` for Online Practice; ONLINE PRACTICE on the top
+  menu opens this screen with `practice`), `koth` King of the Hill (Off, On;
+  when the server has it), `death_traps` (On, Off; games with death traps),
+  `rounds` (Best of 1, Best of 3, Best of 5), `private` (Off, On: the launcher
+  makes up a 4-digit password, shown to the host as `lobby.password`). The
+  lobby's name is "<player>'s lobby". Online Practice ignores King of the
+  Hill, rounds and death traps, as the launcher's Create lobby window does.
+  `lobbies.list[].mode` and `lobby.mode` say `practice` for Online Practice
+  (the server's `sparring`).
+- `lobby.actions`: what the player may do in the lobby now, in this order;
+  `enabled: false` greys a row (a match is on). `respect` (Give respect,
+  `value` "5", `values` "1".."10": a King of the Hill spectator rating the
+  last winner while the server's rating is open to them), `ready` (Ready) or
+  `unready` (Not ready) for a player, then `watch` (Watch, a player stepping
+  aside) or `play` (Play, a spectator taking a free place) in a plain lobby;
+  in King of the Hill `watch` for a player, `line` (Get in line) or
+  `leave_line` (Leave line) for a spectator; none of these in Online Practice;
+  `death_traps` (Death traps, On/Off, for the host in a mode with them); and
+  always `leave` (Leave lobby) last.
+- `lobby.members[].text`: "Host", then the role and state: "Ready", "Not
+  ready", "King, 3 wins" (and ", ready"), "Next", "In line 2", "Watching", and
+  in King of the Hill ", 12 RP" (Respect Points). `lobby.chat`: the last 8
+  lines. `lobby.text`, `queue.text`, `series.text` and `lobbies.list[].text`
+  ("Kombat 1/2 KING 2 IN LINE PLAYING LOCKED") are ready to show.
+- `leaderboard`: the last board fetched for this game by Elo (only Ranked's
+  modes have one; another mode gets an empty board and a message).
+- `message`: shown once per `id` for 6 s. `update`: a release the server
+  offers.
+
+**ask.txt (game -> launcher).** One line, `ask n=<count> <verb> key=value
+...`, values percent-encoded (bytes other than `[A-Za-z0-9_.-]` as `%XX`). The
+launcher claims it by renaming it to `ask.txt.taken` (looking every 100 ms),
+reads `status.txt` first (a status the game wrote before the ask is acted on
+first), then does it. There is no reply: an ask refused sets `message` (kind
+`error`).
+
+| ask | what the launcher does |
+|---|---|
+| `queue kind=ranked\|casual mode=<id>` | a search as the queue pages start it (1.7): `character` empty (picked on the game's select screen), the saved region, max ping, strict (ranked), input delay (ranked at least 1) and death traps (Kasual) |
+| `cancel` | stops searching (declines first when a match is found or accepted) |
+| `accept` / `decline` | answers a match found (`decline` also calls off an accepted queue match until it starts; the search goes on) |
+| `leave` | leaves the series or set (`series_ready` with `ready: false`; a ranked set counted already is lost) |
+| `mode value=<id>` | keeps the chosen mode (`mode`, `account`) |
+| `set key=<key> value=<value>` | one online setting (the table above) |
+| `lobbies` | `lobby_list` for this game, again every 4 s for a minute |
+| `lobby_create <key>=<value> ...` | `lobby_create` (1.10) with the `lobby_options` values; a search running is cancelled first |
+| `lobby_join code=<code> [password=<text>] [watch=1]` | `lobby_join`; a listed lobby whose two places are taken is joined as a spectator, as the Lobby page's double click does |
+| `lobby_act what=<key> [value=<v>]` | one of `lobby.actions`: `ready`/`unready` `lobby_ready`, `watch`/`leave_line` `lobby_role spectator`, `play`/`line` `lobby_role player`, `respect` `lobby_rate`, `death_traps` `lobby_settings`, `leave` `lobby_leave` (1.10, 1.10.1, 1.10.2) |
+| `leaderboard mode=<id>` | `leaderboard` by Elo for this game and mode (1.11) |
+
+**Flow.** Search: `queue` -> `queue.state` searching (the game practising
+meanwhile, `ready at=practice`, when the setting is On) -> found
+(`accept_left` counts down) -> `accept` -> accepted -> connecting -> starting
+-> the launcher writes `start` (the game is `ready`, plain or at practice) ->
+`starting` / `in_match` / `result` -> the after-match menu (3.3 `ask`, `hold`)
+as before -> at the series' end `park` -> `ready`, and "search again" shows as
+`queue.state` searching. Lobby: `lobby_create` / `lobby_join` -> `lobby`
+appears -> `lobby_act what=ready` -> the lobby's match starts with `start`
+as before (spectators: `watch=1`) -> the game waits on its select screen for
+the next one (`hold`, `ready at=select`) or parks -> `ready`, `lobby` still
+there.

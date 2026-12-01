@@ -12,11 +12,13 @@
 #include <QMessageBox>
 #include <QSslSocket>
 #include <QStyleFactory>
+#include <QTimer>
 
 #include "AppPaths.h"
 #include "GameData.h"
 #include "Jukebox.h"
 #include "MainWindow.h"
+#include "MatchController.h"
 #include "Style.h"
 #include "WinUtil.h"
 
@@ -209,6 +211,11 @@ int main(int argc, char* argv[]) {
     const QCommandLineOption jukeboxLoopsOpt(QStringLiteral("jukebox-loops"),
                                              QStringLiteral("Print the loop the jukebox finds for every song under the folder."),
                                              QStringLiteral("folder"));
+    const QCommandLineOption playOpt(
+        QStringLiteral("play"),
+        QStringLiteral("Start the player's own game (mkda, mkd, mka) with its online menu at once: everything online is played "
+                       "from there (docs/PROTOCOL.md 3.6). The sign-in goes on as usual."),
+        QStringLiteral("game"));
     const QCommandLineOption autoUpdateOpt(QStringLiteral("auto-update"),
                                            QStringLiteral("Development: install an update offered at once, without asking."));
     for (const auto* o : {&configOpt, &serverOpt, &fpOpt, &userOpt, &pwEnvOpt, &regOpt, &queueOpt, &gameOpt, &modeOpt,
@@ -216,7 +223,7 @@ int main(int argc, char* argv[]) {
                           &lobbyMatchesOpt, &leaveLobbyOpt, &leaveLobbyInMatchOpt, &kothOpt, &rateOpt, &snapDirOpt, &upnpProbeOpt, &rematchesOpt, &rematchChoiceOpt,
                           &leaveSeriesOpt, &soloOpt,
                           &practiceOpt, &searchAgainOpt, &deathTrapsOpt, &updatedOpt, &autoUpdateOpt, &jukeboxOpt,
-                          &jukeboxSetOpt, &jukeboxLoopsOpt})
+                          &jukeboxSetOpt, &jukeboxLoopsOpt, &playOpt})
         cli.addOption(*o);
     cli.process(app);
 
@@ -289,6 +296,13 @@ int main(int argc, char* argv[]) {
 
     MainWindow window(opts);
     window.show();
+    // --play: the player's own game at once, as PLAY will start it (the sign-in goes on as usual meanwhile)
+    if (const QString play = cli.value(playOpt); !play.isEmpty())
+        if (auto* controller = window.findChild<MatchController*>())
+            QTimer::singleShot(0, controller, [controller, play] {
+                QString err;
+                if (!controller->startPlayerGame(play, &err)) applog::write(QStringLiteral("cli: --play %1: %2").arg(play, err));
+            });
     const int rc = app.exec();
     applog::write(QStringLiteral("launcher exiting (%1)").arg(rc));
     return rc;

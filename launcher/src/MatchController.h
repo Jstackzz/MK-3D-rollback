@@ -15,6 +15,7 @@ class ServerClient;
 class UdpRendezvous;
 class GameProcess;
 class FeedLink;
+class MenuBridge;
 class TunnelBridge;
 
 struct QueueRequest {
@@ -97,6 +98,13 @@ public:
     // `versus`: the game goes to its versus select screen with everything unlocked (MK3D_VERSUS), two players on
     // their own controllers; it steps aside for a match as single player does
     bool startSolo(const QString& gameId, QString* error, bool practice = false, bool versus = false);
+    // One game for everything (docs/PROTOCOL.md 3.6): THE game, started with MK3D_NET=1 and MK3D_MENUS=1, is the
+    // match's game too. The player plays single player in it and goes online from its ONLINE menu (MenuBridge); it is
+    // never frozen, parked from elsewhere or closed by the launcher, and nothing starts in it while it is `away`.
+    bool startPlayerGame(const QString& gameId, QString* error);
+    bool playerGameRunning() const;
+    bool gameAway() const;  // the player's game runs away from its online menu
+    MenuBridge* menuBridge() const { return bridge_; }
     void stopSolo();
     bool soloRunning() const { return solo_ != nullptr; }
     bool soloIsPractice() const { return solo_ && soloPractice_; }
@@ -140,6 +148,8 @@ signals:
     void soloStarted();  // single player's game was started, its window (once it has one) wants the front
     void gameShown();    // standby: the match's game started for an accepted match has its window up
     void codePrepChanged(const QString& text, bool done);  // prepareStaleCode: the game it is on, or all done
+    void playerGameChanged(bool running);  // the player's own game started, or ended (not when started again for a match)
+    void notice(const QString& text);       // what the launcher did by itself, for the player (MenuBridge's message)
 
 private:
     void setPhase(Phase p, const QString& text);
@@ -152,6 +162,9 @@ private:
     void onPunchDone(bool ok, int rtt, const QString& remote, const QString& via);
     void onLocalStatus();
     GameProcess* ensureGame(const QString& gameId, QString* error);
+    // the player's game, started (again: `openOnline` has it open its online menu by itself, MK3D_ONLINE_OPEN=1)
+    GameProcess* launchPlayerGame(const QString& gameId, bool openOnline, QString* error);
+    void onGameAway();  // the player's game went from `ready` to `away`: nothing starts in it, a search stops
     // Puzzle, Chess and Motor Kombat load their match from what the game already holds: a game that has played or
     // watched another match loads it differently from one just started, and the two part as it loads (one fight before
     // was enough for Puzzle and Motor Kombat, and the computer's karts differed after another race). So such a match
@@ -211,6 +224,10 @@ private:
     GameProcess* game_ = nullptr;
     bool gamePlayed_ = false;  // game_ has started or watched a match since it started
     QString gamePlayedKey_;    // the last one's "<mode>|<opponent>" (empty: watched)
+    MenuBridge* bridge_ = nullptr;
+    bool playerFresh_ = false;
+    bool accepting_ = false;    // accept() asks matchGame for the player's game started again  // the player's game was started again for a side mode's match and has played nothing
+    QString playerState_;       // its last status word (a `ready` to `away` change is the player leaving the menu)
     GameProcess* solo_ = nullptr;
     bool soloPractice_ = false;  // solo_ was started for practice while a search waits
     bool soloVersus_ = false;    // solo_ was started as the offline versus

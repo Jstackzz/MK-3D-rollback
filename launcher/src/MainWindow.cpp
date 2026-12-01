@@ -1032,6 +1032,8 @@ void MainWindow::onServerMessage(const QJsonObject& msg) {
 }
 
 void MainWindow::onMatchFound(const QJsonObject& found) {
+    // the player's own game shows the match found, the accept and what follows in its online menu (MenuBridge)
+    if (controller_->playerGameRunning()) return;
     if (!found.value(QStringLiteral("accept_required")).toBool()) {
         const QString opponent = found.value(QStringLiteral("opponent")).toObject().value(QStringLiteral("name")).toString();
         showNotice(found.contains(QStringLiteral("series")) ? tr("Next match against %1 starting.").arg(opponent)

@@ -1,0 +1,128 @@
+#pragma once
+// The launcher's side of the game's own online menu (docs/PROTOCOL.md 3.6). The player does everything online in the
+// game PLAY started (MatchController::startPlayerGame); the launcher keeps the connection, the matchmaking, the lobbies
+// and the matches in the background, and this class is where the two meet:
+//
+//  - ui.json: the launcher's state for the game's menu (the account, the server's counts, the modes and settings, the
+//    search, the series, the lobbies and the lobby the player is in, the leaderboard, a message, an update), written
+//    into the game's session folder whenever it changes and once a second;
+//  - ask.txt: what the player chose in that menu, one line at a time, taken (renamed to ask.txt.taken) and done
+//    through what the launcher's own pages do: the match controller, and the lobby and leaderboard messages to the
+//    server.
+//
+// Every ask is safe in any state: one that does not fit (a search while searching, Ready outside a lobby) is left
+// undone, and ui.json's message says why in one short sentence. The launcher's pages keep working beside it: this
+// class keeps its own copy of the lobby's state, from the same server messages.
+
+#include <QElapsedTimer>
+#include <QHash>
+#include <QJsonArray>
+#include <QJsonObject>
+#include <QObject>
+#include <QStringList>
+#include <QTimer>
+
+class MatchController;
+class ServerClient;
+
+class MenuBridge : public QObject {
+    Q_OBJECT
+public:
+    MenuBridge(ServerClient* server, MatchController* controller, QObject* parent = nullptr);
+
+    // the game the player's game is (its ui.json says so while it is not running too)
+    void setGame(const QString& gameId) { gameId_ = gameId; }
+    // One ask, as the game writes it ("ask n=3 queue kind=casual mode=kombat"; "ask n=<count>" may be left out).
+    void ask(const QString& line);
+    QJsonObject state() const;  // what ui.json says now
+    // the release the server offers: ui.json's update, so the game says so too
+    void setUpdate(const QString& version, const QString& text);
+    // ui.json's message: shown once by the game (a new id each time)
+    void showMessage(const QString& text, bool error = false);
+
+signals:
+    void changed();  // something in state() changed
+
+private:
+    void onServerMessage(const QJsonObject& msg);
+    void onGameStatus();
+    void refuse(const QString& verb, const QString& why);
+    void markDirty();
+    void writeUi();
+    void pollAsk();
+    QString gameId() const;
+    QString sessionDir() const;  // the player's own game's, empty while it does not run
+    void onGameEnded();          // the player's game closed: out of the search, the series and the lobby
+
+    // the asks (3.6's table)
+    void askQueue(const QHash<QString, QString>& keys);
+    void askCancel();
+    void askAccept(bool accept);
+    void askLeave();
+    void askMode(const QString& value);
+    void askSet(const QString& key, const QString& value);
+    void askLobbies();
+    void askLobbyCreate(const QHash<QString, QString>& keys);
+    void askLobbyJoin(const QHash<QString, QString>& keys);
+    void askLobbyAct(const QString& what, const QString& value);
+    void askLeaderboard(const QString& mode);
+    void sendJoin(const QJsonObject& msg);  // a search running is cancelled first: the server takes no lobby from it
+    void sendReady(bool ready);
+    void leftLobby();
+
+    QString mode() const;  // the player's chosen mode in this game
+    QJsonArray modesJson() const;
+    QJsonArray settingsJson() const;
+    QJsonArray lobbyOptionsJson() const;
+    QJsonObject accountJson() const;
+    QJsonObject serverJson() const;
+    QJsonObject queueJson() const;
+    QJsonObject seriesJson() const;
+    QJsonObject lobbyJson() const;
+    QJsonArray lobbyActions() const;
+    QString lobbyText() const;
+    QString seriesText() const;
+    QString seriesOverText(const QJsonObject& s) const;
+    QJsonObject me() const;  // this player's entry in the lobby's members
+    QString lobbyOpponent() const;
+    bool mayRate() const;    // the lobby's rating is open to this player (a King of the Hill spectator)
+    bool lobbyOnly() const;  // the lobby is Online Practice
+    void addChat(const QString& line);
+
+    ServerClient* server_;
+    MatchController* controller_;
+    QString gameId_;
+    QTimer askTimer_, writeTimer_, dirtyTimer_, listTimer_;
+    QString lastDir_;  // the session folder ui.json went to last (another one: the game started again)
+    QString lastState_;  // the player's game's last status word, for its `ready` to `away`
+
+    QJsonObject online_;     // the server's last online counts
+    QString notice_;         // the server's last notice or message of the day, for a while
+    QElapsedTimer noticeClock_;
+    QJsonObject stats_;      // the player's profile stats
+    QString accountError_;   // why the connection or the sign-in failed, last
+    // the match found: accepted by this player, the other's address come (match_peer), since when
+    bool accepted_ = false, peerSeen_ = false;
+    QElapsedTimer foundClock_;
+    int acceptTimeout_ = 0;
+    QJsonObject series_;      // the server's series this player is in ({} none)
+    QJsonObject seriesOver_;  // the last series that ended, shown as over for a while
+    QElapsedTimer seriesOverClock_, seriesClock_;
+    QJsonArray lobbies_;
+    qint64 lobbiesAt_ = 0;
+    QElapsedTimer listWanted_;  // the game asked for the list lately: it is kept current meanwhile
+    QJsonObject lobby_;
+    QStringList chat_;          // the lobby's last lines, "name: text"
+    qint64 startsAtMs_ = 0, rateEndsMs_ = 0, readyByMs_ = 0;  // the lobby's countdowns, as LobbyPage keeps them
+    QString ratedMatch_;        // the match this player rated last
+    QString lobbyPassword_;     // a private lobby this launcher created: its password
+    QString pendingPassword_;   // the one the lobby_create on its way asked for
+    QTimer rejoinGrace_;        // a spectator's dropped connection: back in the lobby within this, or watching stops
+    bool watchingHere_ = false;
+    QJsonArray board_;
+    QString boardMode_;
+    qint64 boardAt_ = 0;
+    QJsonObject message_{{QStringLiteral("id"), 0}, {QStringLiteral("kind"), QStringLiteral("info")},
+                         {QStringLiteral("text"), QString()}};
+    QJsonObject update_{{QStringLiteral("version"), QString()}, {QStringLiteral("text"), QString()}};
+};

@@ -655,6 +655,7 @@ Command-line options for development and automation:
 | `--extract <image>` | open *Build game* and extract that image |
 | `--auto-update` | install an update the server offers at once, without asking (tests) |
 | `--updated <version>` | given by an update to the launcher it starts: wait for the old one to close, then delete what it set aside |
+| `--play mkda\|mkd\|mka` | start the player's own game at once, with its online menu (`MatchController::startPlayerGame`, PROTOCOL.md 3.6); the sign-in goes on as usual |
 
 A complete local round trip: start a server on 127.0.0.1, run the launcher
 with `--user tester1 --register --queue casual --auto-accept 3` and the stand-in
@@ -671,6 +672,38 @@ line rotating and every spectator rating each win, then the leaderboard
 (`-Snaps` saves pictures of the lobby and both leaderboard orders;
 `-Checkout <folder>` takes the games, Qt and the dev certificate from another
 checkout, as a worktree has none of them).
+
+### The game's own online menu
+
+PROTOCOL.md 3.6. `MatchController::startPlayerGame(gameId, &error)` starts
+the player's own game (`MK3D_MENUS=1`) and makes it the match's game: no
+single-player or practice process beside it, nothing frozen, never closed or
+parked from elsewhere, nothing started in it while it says `away`. Side-mode
+matches start it again with `MK3D_ONLINE_OPEN=1` (`needsFreshGame`). The old
+pages' paths (the prelaunched match game, PLAY's single player, practice,
+local test, watching) are unchanged while it is not used.
+
+`launcher/src/MenuBridge` (created and owned by `MatchController`) writes
+`ui.json` into that game's session folder and takes its `ask.txt`: searches
+through the controller's `findMatch` / `cancelSearch` / `accept` /
+`decline` / `seriesReady`, lobbies and the leaderboard as the server messages
+the Lobby and Leaderboard pages send, keeping its own copy of the lobby's
+state. The pages keep working beside it. The launcher's MATCH FOUND window
+still comes up for a match found from the game's menu (MainWindow is left as
+it is); the game's menu answers it.
+
+`launcher/tools/fake_game.py` has a menus mode for tests without games: with
+`MK3D_MENUS=1` it says `away`, then `ready`, reads `ui.json`, and writes asks
+from `MK3D_FAKE_ASKS` (steps `<condition>[+<seconds>]:<ask>`, documented at
+the top of the file), practises during a search (`ready at=practice`) when
+the `practice_wait` setting is On, and answers the after-match menu from
+`MK3D_FAKE_CHOICE`. `tools\online-e2e.ps1 -Menus -Exe
+launcher\tools\fake_game.py` runs two launchers with `--play` that search,
+accept, play and leave the series (`-Queue casual|ranked`), or create a
+lobby, join it from the list (`-MenusJoin code`: by the code; `-Mode
+sparring`: Online Practice) and play its match (`-Queue lobby`); the run ends
+once both games are back at their online menu. Every ask and ui.json change
+shows as `menu:` lines in each game's `game.log`.
 
 ## Hosting a public server
 
