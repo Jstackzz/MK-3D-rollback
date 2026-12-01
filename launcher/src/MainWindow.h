@@ -1,5 +1,11 @@
 #pragma once
-// The launcher window: header (title, game selector, account), navigation, pages, footer.
+// The launcher window. Two looks around the same pages:
+// - the new launcher, once a game is set up (cfg::gameReady), a game's menus in a dark scene with embers (Scene.h,
+//   style::sceneSheet; every popup an overlay in it): a top bar (the brand, what is going on, the player's
+//   rank badge, name and Elo), the home (HomePage: the games, the ways to play, the news) and, inside a section, a
+//   strip back to the home and across the sections;
+// - the classic launcher, while no game is set up (a first run), looking as it always did (style::sheet): the header with the game selector and the tab row,
+//   opened on BUILD GAME. The moment a game is ready the new launcher takes over, and opens from then on.
 
 #include <QJsonObject>
 #include <QMainWindow>
@@ -10,7 +16,10 @@ class QButtonGroup;
 class QLabel;
 class QPushButton;
 class QStackedWidget;
+class EmberLayer;
 class GamepadNav;
+class HomePage;
+class PlayerCard;
 class LobbyPage;
 class MatchController;
 class MatchFoundDialog;
@@ -72,7 +81,14 @@ protected:
 private:
     QWidget* buildHeader();
     void updateGameLogos();  // each game button's logo, from that game's own files once extracted (TitleImage.h)
+    QWidget* buildTopBar();  // the new launcher's
     QWidget* buildNav();
+    void applyShell();       // which look shows (setupMode_), and what of it the page shown needs
+    // the classic launcher's first game became ready: the new launcher from here (goHome: on its home)
+    void checkSetupDone(bool goHome);
+    void openFromHome(const QString& what);  // a home tile
+    void updatePlayerCard();
+    void updateStatusPill();
     QWidget* buildFooter();
     void selectGame(const QString& id);
     void selectPage(int index);
@@ -116,6 +132,19 @@ private:
     SettingsPage* settings_ = nullptr;
     class UpnpMapper* upnp_ = nullptr;
     BuildPage* build_ = nullptr;
+    HomePage* home_ = nullptr;
+    EmberLayer* scene_ = nullptr;         // the new launcher's scene behind everything (Scene.h)
+    int sheetFor_ = -1;                   // the look the application's sheet is for: 1 the classic, 0 the scene's
+    QWidget* classicHeader_ = nullptr;
+    QWidget* topBar_ = nullptr;
+    QWidget* nav_ = nullptr;
+    QWidget* topGames_ = nullptr;         // the top bar's game selector (the home has the big one)
+    QPushButton* homeButton_ = nullptr;   // the strip's way back to the home
+    QPushButton* statusPill_ = nullptr;   // a search, a match, a game running: said in the top bar
+    PlayerCard* playerCard_ = nullptr;
+    QJsonObject stats_;                   // the account's records, for the card's rank and Elo
+    bool setupMode_ = false;              // the classic launcher shows: no game is set up yet
+    QTimer setupPoll_;                    // ... watched for a game folder set in Settings
     QButtonGroup* navGroup_ = nullptr;
     QButtonGroup* gameGroup_ = nullptr;
     QPushButton* account_ = nullptr;

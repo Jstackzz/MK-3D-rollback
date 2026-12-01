@@ -54,6 +54,10 @@ done, and the launcher says so.
 Build a game (once for each game)
 ---------------------------------
 
+The first time, with no game built yet, the launcher opens on Build game. Once a
+game is ready it opens on its home screen instead: your games, the ways to play,
+the news. To add another game later, choose SET UP GAMES there.
+
 1. Choose the game at the top of the launcher and open Build game.
 2. Browse to your disc image and press EXTRACT AND BUILD.
 3. The launcher extracts the disc into games\<game>\assets, then starts the game
@@ -64,6 +68,13 @@ Build a game (once for each game)
 
 Play
 ----
+
+The home screen is a menu like the games' own: the ways to play (Ranked, Kasual,
+Lobbies, King of the Hill, Online Practice, Single player), smaller words for the
+leaderboard, the jukebox, the controls, the settings, setting up games and
+support, your games to choose from, and the news. HOME at
+the top left of a screen (or Esc, or B on a controller) goes back to it. Your
+name, rank badge and Elo are at the top right.
 
 The launcher connects to the server this package was made for. The first time, it
 opens a window to create your account: a name and a password, kept on that

@@ -31,6 +31,8 @@ public:
     // a controller's START on this page presses Ready (a player's, not a spectator's); after a lobby match the focus
     // goes back to it, so A readies up for the next one (King of the Hill: to the rating first, while it is open)
     void pressReady();
+    // the Create lobby window, opened for one kind (the home's tiles): "koth" or "practice" (Dialogs.h preset)
+    void openCreate(const QString& kind);
     void focusReady();
     // the lobby's mode is lobby-only (Online Practice): its next match comes by itself, nothing to ready up for
     bool lobbyOnly() const;
@@ -85,5 +87,6 @@ private:
     QLineEdit* chatInput_;
     QJsonObject lobby_;
     QTimer* rejoinGrace_;  // a spectator's dropped connection: back in the lobby within this, or the watching stops
+    QString createKind_;  // openCreate's, for the window createLobby opens next
     bool watchingHere_ = false;  // a spectator in the lobby shown (kept: the account's name is gone with the connection)
 };
