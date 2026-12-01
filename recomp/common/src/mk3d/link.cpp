@@ -408,6 +408,12 @@ void RequestPark() {
 // main menu with one that starts from its select screen.
 void RequestHold() {
     static const bool no_hold = Env("NET_TEST_NO_HOLD") != nullptr;
+    // a game with its own online menu, in a lobby: its room (READY, the line, LEAVE) is in that menu, which is up at
+    // the main menu and not over the select screen, so a lobby's match ends there
+    if (online::Enabled() && online::InLobby()) {
+        RequestPark();
+        return;
+    }
     if (g_in_match && g_online && g_reported && g_result_out && !g_start.watch && g_select.expect && !no_hold) {
         if (!g_park_after_end) {
             g_park_after_end = true;

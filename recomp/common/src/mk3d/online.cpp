@@ -26,7 +26,7 @@ using Clock = std::chrono::steady_clock;
 using uilink::Json;
 
 constexpr uint32_t kGold = 0xFFF4CC6A, kLit = 0xFFFFF4D8, kPlain = 0xFFB4AEA2, kDim = 0xFF6A6660, kSoft = 0xFFD2CABA;
-constexpr uint32_t kRed = 0xFFE86A5A;
+constexpr uint32_t kRed = 0xFFE86A5A, kDimLit = 0xFF96908A;
 // the frame: the rows' column, their values', the right edge, the lines
 constexpr float kLeft = 100, kValue = 330, kRight = 592, kTitleY = 62, kRowsY = 112, kStep = 27;
 // lists end here on the right: the games show a fighter beside the menu, under the player's card
@@ -40,6 +40,7 @@ std::atomic<bool> g_open{false};
 std::atomic<bool> g_match{false};  // a match's game has the screen: the menu waits behind it
 std::atomic<bool> g_practice{false};  // the game's own practice while a search runs: a line of the search over it
 std::atomic<bool> g_capture{false};   // ... and a match found there: its ACCEPT and DECLINE have the controllers
+std::atomic<bool> g_in_lobby{false};       // the launcher's state has a lobby
 std::atomic<bool> g_left_practice{false};  // the player left that practice by hand (the link's word, any thread)
 std::vector<Text> g_view;          // what the menu shows now (render path writes, main thread shows)
 bool g_view_new = false;
@@ -109,8 +110,10 @@ void Close() {
     LOGR("online: the menu closed");
 }
 
-// UP and DOWN over the rows that can be chosen
-void Move(int& cursor, const std::vector<Row>& rows, uint32_t pressed) {
+// UP and DOWN over the rows that can be chosen. A row that cannot be chosen any more keeps the cursor (greyed: a
+// lobby's READY while its match ends), and nothing but UP, DOWN and B is taken there: the cursor never slips onto
+// the next row by itself, which may be LEAVE
+void Move(int& cursor, const std::vector<Row>& rows, uint32_t& pressed) {
     const int n = int(rows.size());
     if (!n) return;
     cursor = std::clamp(cursor, 0, n - 1);
@@ -124,9 +127,9 @@ void Move(int& cursor, const std::vector<Row>& rows, uint32_t pressed) {
             }
         }
     };
-    if (!rows[size_t(cursor)].enabled) step(1);
     if (pressed & menu::kUp) step(-1);
     if (pressed & menu::kDown) step(1);
+    if (!rows[size_t(cursor)].enabled) pressed &= ~(menu::kConfirm | menu::kLeft | menu::kRight);
 }
 
 // a column of rows, the one under the cursor lit, a row's value beside it; `shown` rows from `first`
@@ -136,7 +139,7 @@ void Rows(std::vector<Text>& out, const std::vector<Row>& rows, int cursor, floa
         const Row& r = rows[size_t(i)];
         const bool on = i == cursor;
         const float ry = y + kStep * float(i - first);
-        out.push_back({r.label, kLeft, ry, 0, !r.enabled ? kDim : on ? kLit : kPlain, 0});
+        out.push_back({r.label, kLeft, ry, 0, !r.enabled ? (on ? kDimLit : kDim) : on ? kLit : kPlain, 0});
         if (!r.value.empty())
             out.push_back({on && r.values.size() > 1 ? "< " + r.value + " >" : r.value, kValue, ry, 0,
                            !r.enabled ? kDim : on ? kGold : kSoft, 0});
@@ -253,11 +256,6 @@ void Top(uint32_t pressed, std::vector<Text>& out, const Json& ui, bool usable, 
     rows.push_back({"settings", "ONLINE SETTINGS", "", usable});
     rows.push_back({"back", "BACK"});
     int& cursor = g_cursor[Screen::Top];
-    // the rows came alive (the launcher answered, the account signed in): from the top, not from BACK, where the
-    // cursor had to rest meanwhile
-    static bool was_usable = false;
-    if (usable && !was_usable) cursor = 0;
-    was_usable = usable;
     Move(cursor, rows, pressed);
     const Row& at = rows[size_t(cursor)];
     if (pressed & menu::kBack) return Close();
@@ -783,6 +781,8 @@ void SetPractice(bool on) {
 }
 
 void LeftPractice() { g_left_practice = true; }
+
+bool InLobby() { return g_in_lobby.load(); }
 // not while a match has the screen, nor under the after-match menu (rematch.h), which has the controllers then
 bool Visible() { return g_open.load() && !g_match.load() && !rematch::Up(); }
 
@@ -809,6 +809,7 @@ void Ui() {
     if (!Enabled()) return;
     uilink::Poll(Visible() || g_practice.load());
     if (g_left_practice.exchange(false)) g_stay_panel = true;
+    g_in_lobby = (*uilink::Now().ui)["lobby"].kind == Json::kObject;
     if (g_practice.load()) {
         // over the game's own practice: the search's line, a match found
         const uilink::Reading r = uilink::Now();

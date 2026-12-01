@@ -62,6 +62,8 @@ void Pad(int port, input::Pad& pad);
 void SetPractice(bool on);
 // ... ended by the player's own leaving (not by a match): the searching panel, not practice again
 void LeftPractice();
+// the player is in a lobby (the launcher's word, as last read; any thread)
+bool InLobby();
 // render path, once a frame (names.cpp Ui)
 void Ui();
 
