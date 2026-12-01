@@ -41,8 +41,8 @@ constexpr uint32_t kTable = 0x243B40, kStride = 0x110, kFirst = 0x00, kSecond = 
 // the fighter's shared section's entry (sh_drahmin.sec: his mask's model, Dmask), every costume's; the loader reads it
 // right after the fighter's costume lookup (sub_00103250 -> sub_00103230)
 constexpr uint32_t kShared = 0x80;
-constexpr uint32_t kScorpion = 0, kJax = 1, kShangTsung = 2, kSonya = 9, kRaiden = 10, kFrost = 11, kReptile = 16,
-                   kNitara = 17, kDrahmin = 18, kBoRaiCho = 20;
+constexpr uint32_t kScorpion = 0, kJax = 1, kShangTsung = 2, kSonya = 9, kRaiden = 10, kFrost = 11, kJohnnyCage = 14,
+                   kReptile = 16, kNitara = 17, kDrahmin = 18, kBoRaiCho = 20;
 // the game's logical buttons (frame.h): A and START (the picks), X and Y (square and triangle)
 constexpr uint32_t kButtonA = 0x40, kButtonStart = 0x800, kButtonSquare = 0x80, kButtonTriangle = 0x10;
 // the select screen: each player's cursor slot (P1, P2), the grid of slots (a character index each, 0x18 its end)
@@ -132,9 +132,16 @@ struct Ramp {
 constexpr Ramp kRampBlack{{4, 4, 5}, {58, 54, 50}}, kRampOrange{{0, 24, 70}, {10, 140, 255}},
                kRampGloveRed{{4, 4, 52}, {24, 26, 160}}, kRampWhite{{150, 153, 156}, {246, 248, 250}},
                kRampDeepBlack{{3, 3, 3}, {34, 32, 30}}, kRampGold{{5, 45, 70}, {80, 200, 250}};
-// Frost: her gi's deep sapphire (narrow: one even colour), the darker blue of Deep Blue's lines, jet black, bronze
+// Frost: her gi's deep sapphire (narrow: one even colour), the darker blue of Deep Blue's lines, jet black
 constexpr Ramp kRampSapphire{{88, 26, 14}, {122, 40, 21}}, kRampFrostLines{{50, 12, 6}, {160, 48, 22}},
-               kRampJet{{4, 4, 4}, {44, 42, 40}}, kRampBronze{{14, 24, 30}, {100, 150, 175}};
+               kRampJet{{4, 4, 4}, {44, 42, 40}};
+// Jax: a yellow jacket, gloves of the same yellow (lighter in their shadows: they catch less light than the jacket, and
+// would look a duller gold on its ramp); his shades' lenses (one flat near black), their rim, bridge and highlight (a
+// flat dark grey)
+constexpr Ramp kRampJacketYellow{{2, 70, 100}, {50, 215, 255}}, kRampGloveYellow{{14, 142, 186}, {76, 232, 255}},
+               kRampShadesLens{{9, 9, 11}, {9, 9, 11}}, kRampShadesRim{{64, 64, 68}, {64, 64, 68}};
+// Johnny Cage: a suit's red
+constexpr Ramp kRampSuitRed{{8, 8, 72}, {44, 44, 225}};
 // Reptile: his gi's deep forest green, his black scales; Nitara: crimson, dark purple (Kazuya's)
 constexpr Ramp kRampForest{{4, 14, 3}, {48, 132, 40}}, kRampScales{{3, 3, 3}, {60, 64, 60}},
                kRampCrimson{{10, 4, 55}, {60, 45, 215}}, kRampPurple{{18, 5, 12}, {118, 50, 92}};
@@ -578,18 +585,46 @@ const std::vector<Recolouring> kBoRaiChoBlackPants = {{"AltBRC_pants", &kBoBlack
 const std::vector<Recolouring> kBoRaiChoYellowPants = {{"AltBRC_pants", &kBoYellowToBlack, "YlwBRC_pants"},
                                                        {"YlwBRC_pants", &kBoRedToYellow, nullptr}};
 
-// Jax, on his second costume's other colours (the game's red jacket): SQUARE his jacket white, his gloves dark red with
-// the wide band at the base of each glove white, the belt white, the undershirt and its hood black (his cap black
-// already); TRIANGLE the red jacket with dark red gloves, the belt white, the undershirt and hood black. Every texture a
-// look changes is renamed (the game's own sections of that costume keep the names)
-const std::vector<Rebuild> kJaxWhiteRebuild = {
-    {"altJx_boot", "blgJx_belt", &kJaxWhiteBoot, {&kRampGloveRed, &kRampGloveRed, &kRampWhite, &kRampWhite}, 4},
-    {"ap-alt_vest", "bg-alt_vest", &kJaxVest, {&kRampBlack, &kRampWhite}, 2}};
-const std::vector<Recolouring> kJaxWhiteRecolour = {{"altJX_hoodie", &kAllDark, "bglJX_hoodie"}};
+// Jax, on his second costume's other colours (the game's red jacket): SQUARE his jacket yellow (the bands at his boots
+// with it, as the game's red jacket has them red), his gloves the jacket's yellow with the wide band at the base of each
+// glove white, the belt white, the undershirt and its hood black (his cap black already); TRIANGLE the red jacket with
+// dark red gloves, the belt white, the undershirt and hood black. Both wear shades like his first costume's, painted on
+// his face (its damaged faces too) and along his temples: that costume's are a model of their own, which a look (made of
+// textures) cannot add. Every texture a look changes is renamed (the game's own sections of that costume keep the names)
+const std::vector<Rebuild> kJaxYellowRebuild = {
+    {"altJx_boot", "ylwJx_belt", &kJaxWhiteBoot, {&kRampGloveYellow, &kRampGloveYellow, &kRampWhite, &kRampWhite}, 4},
+    {"ap-alt_vest", "bg-alt_vest", &kJaxVest, {&kRampBlack, &kRampJacketYellow}, 2},
+    {"jx_face", "sq_face", &kJaxShadesFace, {&kRampShadesLens, &kRampShadesRim}, 2},
+    {"Jx_head", "sq_head", &kJaxShadesHead, {&kRampShadesLens}, 1},
+    {"#12", nullptr, &kJaxShadesFace, {&kRampShadesLens, &kRampShadesRim}, 2},
+    {"#13", nullptr, &kJaxShadesFace, {&kRampShadesLens, &kRampShadesRim}, 2},
+    {"#14", nullptr, &kJaxShadesFace, {&kRampShadesLens, &kRampShadesRim}, 2}};
+const std::vector<Recolouring> kJaxYellowRecolour = {{"altJX_hoodie", &kAllDark, "bglJX_hoodie"}};
 const std::vector<Rebuild> kJaxRedGlovesRebuild = {
     {"altJx_boot", "redJx_belt", &kJaxGloveBelt, {&kRampGloveRed, &kRampGloveRed, &kRampWhite}, 3},
-    {"ap-alt_vest", "c3-alt_vest", &kJaxShirt, {&kRampBlack}, 1}};
+    {"ap-alt_vest", "c3-alt_vest", &kJaxShirt, {&kRampBlack}, 1},
+    {"jx_face", "tr_face", &kJaxShadesFace, {&kRampShadesLens, &kRampShadesRim}, 2},
+    {"Jx_head", "tr_head", &kJaxShadesHead, {&kRampShadesLens}, 1},
+    {"#12", nullptr, &kJaxShadesFace, {&kRampShadesLens, &kRampShadesRim}, 2},
+    {"#13", nullptr, &kJaxShadesFace, {&kRampShadesLens, &kRampShadesRim}, 2},
+    {"#14", nullptr, &kJaxShadesFace, {&kRampShadesLens, &kRampShadesRim}, 2}};
 const std::vector<Recolouring> kJaxRedGlovesRecolour = {{"altJX_hoodie", &kAllDark, "blkJX_hoodie"}};
+
+// Johnny Cage's White (SQUARE) and Red/Gold (TRIANGLE), the concept's, on his second costume's other colours (the white
+// tuxedo): White a white jacket and trousers, the whole of its lapels and collar black (out to the lapels' seams and
+// round the back of the neck), its trim (pocket slits, buttons) black, a black shirt and a white bow tie; Red/Gold a red
+// jacket and trousers, gold lapels, collar and trim, a black shirt and a gold bow tie. Both keep his sunglasses, hands
+// and shoes
+const std::vector<Rebuild> kCageWhite = {
+    {"ap_tux_vest", "jw_tux_vest", &kCageVestWhite, {&kRampWhite, &kRampJet, &kRampJet}, 3},
+    {"ap_altJC_sleeve", "jw_altJC_sleeve", &kCageSleeve, {&kRampWhite, &kRampWhite, &kRampJet}, 3},
+    {"altJC_stuff", "jw_JC_stuff", &kCageShirt, {&kRampJet}, 1},
+    {"altJC_pants", "jw_JC_pants", &kCagePants, {&kRampWhite}, 1}};
+const std::vector<Rebuild> kCageRedGold = {
+    {"ap_tux_vest", "jr_tux_vest", &kCageVest, {&kRampSuitRed, &kRampGold, &kRampGold}, 3},
+    {"ap_altJC_sleeve", "jr_altJC_sleeve", &kCageSleeve, {&kRampSuitRed, &kRampGold, &kRampGold}, 3},
+    {"altJC_stuff", "jr_JC_stuff", &kCageShirt, {&kRampJet}, 1},
+    {"altJC_pants", "jr_JC_pants", &kCagePants, {&kRampSuitRed}, 1}};
 
 // Drahmin's Bronze (SQUARE): his second costume's other colours (bronze metal already) with the wraps charcoal; his
 // banner's border and glyphs keep those colours' red (grey green in 1.0.17 and 1.0.18)
@@ -635,14 +670,14 @@ const std::vector<Rebuild> kShangWhiteGoldRebuild = {
     {"ShangTsungTexture2", "ShangTsungTexturZ2", &kShangRobe, {&kRampRobeWhite}, 1, &kKeepGoldWide, 0}};
 
 // Frost's All Black (Jet Black, SQUARE) and Deep Blue (TRIANGLE), the concept's, both made on her first costume: her
-// gi (the straps, the front panel, the mask) one deep sapphire blue, its marks gone (made of the nearest cloth,
-// smoothed), the medallion on her strap bronze; her top, sleeves, gloves, pants and boots jet black; Jet Black's gloves
+// gi (the straps, the front panel, the mask) one deep sapphire blue, its marks and the Lin Kuei medallion on her strap
+// gone (made of the nearest cloth, smoothed); her top, sleeves, gloves, pants and boots jet black; Jet Black's gloves
 // and boots all black (their lines and the forearms' light panels gone) and the belt around her leg and its tie black,
 // Deep Blue's gloves and boots with their lines in a darker blue and the belt and its tie the gi's blue
 const std::vector<Rebuild> kFrostJetBlack = {
     {.texture = "FR_belt", .rename = "FJ_belt", .map = &kFrostBelt,
-     .ramps = {&kRampSapphire, &kRampJet, &kRampBronze, &kRampJet}, .ramp_count = 4, .fill = 1u << 4, .fill_from = 0,
-     .blur_class = 0, .blur = 4},
+     .ramps = {&kRampSapphire, &kRampJet, &kRampSapphire, &kRampJet}, .ramp_count = 4, .fill = 1u << 2 | 1u << 4,
+     .fill_from = 0, .blur_class = 0, .blur = 4},
     {.texture = "FR_chest", .rename = "FJ_chest", .map = &kFrostChest, .ramps = {&kRampJet, &kRampSapphire},
      .ramp_count = 2, .fill = 1u << 2, .fill_from = 1, .blur_class = 1, .blur = 4},
     {.texture = "FR_arms", .rename = "FJ_arms", .map = &kFrostArms, .ramps = {&kRampJet}, .ramp_count = 1,
@@ -652,8 +687,8 @@ const std::vector<Rebuild> kFrostJetBlack = {
     {.texture = "FR_pants", .rename = "FJ_pants", .map = &kFrostPants, .ramps = {&kRampJet}, .ramp_count = 1}};
 const std::vector<Rebuild> kFrostDeepBlue = {
     {.texture = "FR_belt", .rename = "FD_belt", .map = &kFrostBelt,
-     .ramps = {&kRampSapphire, &kRampSapphire, &kRampBronze, &kRampSapphire}, .ramp_count = 4, .fill = 1u << 4,
-     .fill_from = 0, .blur_class = 0, .blur = 4},
+     .ramps = {&kRampSapphire, &kRampSapphire, &kRampSapphire, &kRampSapphire}, .ramp_count = 4,
+     .fill = 1u << 2 | 1u << 4, .fill_from = 0, .blur_class = 0, .blur = 4},
     {.texture = "FR_chest", .rename = "FD_chest", .map = &kFrostChest, .ramps = {&kRampJet, &kRampSapphire},
      .ramp_count = 2, .fill = 1u << 2, .fill_from = 1, .blur_class = 1, .blur = 4},
     {.texture = "FR_arms", .rename = "FD_arms", .map = &kFrostArms, .ramps = {&kRampJet, &kRampFrostLines},
@@ -734,12 +769,12 @@ std::vector<Fighter> g_fighters = {
       {false, true, Shown::Square, "BO_RAI_CHO_BLACK_PANTS_IN_COLOURS.SEC", {}, kBoRaiChoBlackPants},
       {false, false, Shown::Triangle, "BO_RAI_CHO_YELLOW_PANTS.SEC", {}, kBoRaiChoYellowPants},
       {false, true, Shown::Triangle, "BO_RAI_CHO_YELLOW_PANTS_IN_COLOURS.SEC", {}, kBoRaiChoYellowPants}}},
-    // on his second costume's other colours (the game's red jacket): SQUARE a white jacket, red gloves white at their
+    // on his second costume's other colours (the game's red jacket): SQUARE a yellow jacket, red gloves white at their
     // base, the belt white and the undershirt and its hood black; TRIANGLE the red jacket with dark red gloves (his own
-    // gloves, on his own model: the same collision)
+    // gloves, on his own model: the same collision); both with shades
     {kJax, "JAX", true, "alt_jax.ssf", {}, "x_jax.ssf",
-     {{true, false, Shown::Square, "JAX_WHITE.SEC", kJaxWhiteRebuild, kJaxWhiteRecolour},
-      {true, true, Shown::Square, "JAX_WHITE_IN_COLOURS.SEC", kJaxWhiteRebuild, kJaxWhiteRecolour},
+     {{true, false, Shown::Square, "JAX_YELLOW.SEC", kJaxYellowRebuild, kJaxYellowRecolour},
+      {true, true, Shown::Square, "JAX_YELLOW_IN_COLOURS.SEC", kJaxYellowRebuild, kJaxYellowRecolour},
       {true, false, Shown::Triangle, "JAX_RED_GLOVES.SEC", kJaxRedGlovesRebuild, kJaxRedGlovesRecolour},
       {true, true, Shown::Triangle, "JAX_RED_GLOVES_IN_COLOURS.SEC", kJaxRedGlovesRebuild, kJaxRedGlovesRecolour}}},
     // the concept's Bronze and Crimson, on his second costume: SQUARE Bronze (charcoal wraps, his green mask, bronze
@@ -758,6 +793,12 @@ std::vector<Fighter> g_fighters = {
       {false, true, Shown::Square, "SHANG_TSUNG_BLACK_GOLD_IN_COLOURS.SEC", kShangBlackGoldRebuild, kShangBlackGold},
       {false, false, Shown::Triangle, "SHANG_TSUNG_WHITE_GOLD.SEC", kShangWhiteGoldRebuild, {}},
       {false, true, Shown::Triangle, "SHANG_TSUNG_WHITE_GOLD_IN_COLOURS.SEC", kShangWhiteGoldRebuild, {}}}},
+    // on his second costume's other colours (the white tuxedo): SQUARE White, TRIANGLE Red/Gold
+    {kJohnnyCage, "JOHNNY CAGE", true, "alt_cage.ssf", {}, "x_cage2.ssf",
+     {{true, false, Shown::Square, "JOHNNY_CAGE_WHITE.SEC", kCageWhite, {}},
+      {true, true, Shown::Square, "JOHNNY_CAGE_WHITE_IN_COLOURS.SEC", kCageWhite, {}},
+      {true, false, Shown::Triangle, "JOHNNY_CAGE_RED_GOLD.SEC", kCageRedGold, {}},
+      {true, true, Shown::Triangle, "JOHNNY_CAGE_RED_GOLD_IN_COLOURS.SEC", kCageRedGold, {}}}},
     // on her first costume: SQUARE Forest, TRIANGLE Black
     {kSonya, "SONYA", false, "sonya.ssf", {}, "x_sonya.ssf",
      {{false, false, Shown::Square, "SONYA_FOREST.SEC", kSonyaForestRebuild, kSonyaForest},
