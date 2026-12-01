@@ -45,6 +45,9 @@ struct GameUi {
     // the menu came up (true) or went away: the game puts its own scene behind it, without what its main menu
     // writes there, or the main menu back. May leave the frame and not return (a state switch). Optional.
     void (*backdrop)(X86Context& ctx, bool ours);
+    // the game can write text now (any thread); false while it cannot (Deadly Alliance between two screens): what
+    // must be seen all the same (a match found) is drawn in the shared menus' lettering meanwhile. Optional.
+    bool (*ready)();
 };
 void Install(const GameUi& ui);
 

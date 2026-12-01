@@ -21,6 +21,8 @@ constexpr uint32_t kMenuAction = 0x46CDB8;                     // 0x18 while not
 // the next arcade, versus or practice confirmation in the front end becomes this menu action with both players
 // taking part (MKD_ACTION sets it at start); -1 turns it off
 void RequestAction(int action);
+// called when a menu confirmation is turned into the requested action (the match's select screen comes next)
+void OnRedirectedAction(void (*hook)());
 
 // called on the main thread right before a fight setup (sub_00083570) runs, inside the frame: netplay meets the other
 // game there, before the fight's timers start from the frame counter

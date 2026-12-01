@@ -1956,12 +1956,15 @@ class Server:
 
     def _may_select(self, series: Series, p: SeriesPlayer) -> bool:
         """THE RULE of who may ask for CHARACTER SELECT between two matches of a series, and the one place it is
-        written: the last match's LOSER only (the after-match menu shows it greyed out to the winner, who can take
-        REMATCH or leave). `select_choice = "both"` in the server's settings lets either player ask. After a match
-        nobody lost (it did not count) either may. Never where the players always pick in the game anyway."""
+        written: in Kasual EITHER player, the winner too (the owner, 2026-12-01: "make sure the character select
+        button is available for the player who wins, and if they pick character select it just goes to character
+        select; this doesn't happen for ranked"); in a ranked set the last match's LOSER only (the after-match menu
+        shows it greyed out to the winner, who has no say there at all: _may_choose). After a match nobody lost (it
+        did not count) either may. Never where the players always pick in the game anyway. (`select_choice` in the
+        server's settings, "loser" or "both", only counted for Kasual and is no longer read.)"""
         if series.mode in P.PICK_IN_GAME_MODES or not self._may_choose(series, p):
             return False
-        if self.cfg.select_choice == "both" or series.last_loser is None:
+        if not series.ranked or series.last_loser is None:
             return True
         return p is series.last_loser
 

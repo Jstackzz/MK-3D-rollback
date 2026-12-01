@@ -51,6 +51,9 @@ int g_action_override = [] {
 
 void RequestAction(int action) { g_action_override = action; }
 
+void (*g_redirect_hook)() = nullptr;
+void OnRedirectedAction(void (*hook)()) { g_redirect_hook = hook; }
+
 uint32_t FightSetups() { return g_fights.load(); }
 uint32_t MainMenus() { return g_menus.load(); }
 uint32_t MenuActions() { return g_actions.load(); }
@@ -149,6 +152,7 @@ X86_FUNC(sub_0014EF20) {
         return;
     }
     if (redirect) kernel::W32(ctx.esp + 8, uint32_t(to));
+    if (redirect && mkd::g_redirect_hook) mkd::g_redirect_hook();
     if (mkd::Logging())
         LOGI("event: frame %llu menu action %u from port %u%s", (unsigned long long)mkd::Frame(), action,
              kernel::R32(ctx.esp + 4), redirect ? " (redirected)" : "");

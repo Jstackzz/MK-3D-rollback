@@ -124,6 +124,9 @@ int g_action_override = [] {
 
 void RequestAction(int action) { g_action_override = action; }
 
+void (*g_redirect_hook)() = nullptr;
+void OnRedirectedAction(void (*hook)()) { g_redirect_hook = hook; }
+
 uint32_t FightSetups() { return g_fights.load(); }
 uint64_t LastFightSetupFrame() { return g_fight_frame.load(); }
 uint32_t MainMenus() { return g_menus.load(); }
@@ -210,6 +213,7 @@ X86_FUNC(sub_001D9530) {
     bool armed = to >= 0 && mka::Redirectable(action);
     bool redirect = armed && action != uint32_t(to);
     if (redirect) kernel::W32(ctx.esp + 8, uint32_t(to));
+    if (armed && mka::g_redirect_hook) mka::g_redirect_hook();
     if (mka::Logging())
         LOGR("event: frame %llu menu action %u from player %u%s", (unsigned long long)mka::Frame(), action,
              kernel::R32(ctx.esp + 4), redirect ? " (redirected)" : "");

@@ -403,7 +403,7 @@ void ShowLabelsAway() {
 }
 
 const bool g_installed = [] {
-    mk3d::online::Install({&Show, &Hide, &Sound, &Backdrop});
+    mk3d::online::Install({&Show, &Hide, &Sound, &Backdrop, &FontReady});
     mk3d::online::SetDrawSpy(&Spy);
     return true;
 }();

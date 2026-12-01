@@ -156,6 +156,8 @@ const bool g_sparring_hook = (mk3d::OnFrameStart([](uint64_t) {
                               }),
                               true);
 
+int g_arena_place = -1;  // the match's place on the arena list (PickArena), -1 before any
+
 void PickArena(uint32_t seed, const std::string& stage) {
     uint32_t n = 0;
     while (n < 64 && int32_t(kernel::R32(kArenaList + 4 * n)) != -1) n++;
@@ -167,8 +169,21 @@ void PickArena(uint32_t seed, const std::string& stage) {
             if (kernel::R32(kArenaList + 4 * i) == id) index = i;
     }
     kernel::W32(kArenaCycle, index);
+    // The cycle's place is taken by the next select screen or fight that asks, whichever comes first: a game left at
+    // its hold point long enough runs its attract demo, whose fights ask too. A start that came during one found the
+    // place moved on by the time its own select screen asked, and the two games loaded different arenas ("the arenas
+    // differ", a desync at the match's first check). So the place is set again at the menu confirmation that leads
+    // to the match's select screen (events.cpp).
+    g_arena_place = int(index);
     LOGR("link: arena %u (place %u of %u on the list)", kernel::R32(kArenaList + 4 * index), index, n);
 }
+
+const bool g_arena_again = [] {
+    mkd::OnRedirectedAction([] {
+        if (g_arena_place >= 0) kernel::W32(kArenaCycle, uint32_t(g_arena_place));
+    });
+    return true;
+}();
 
 }  // namespace
 }  // namespace mkd

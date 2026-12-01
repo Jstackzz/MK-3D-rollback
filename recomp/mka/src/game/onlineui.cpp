@@ -79,6 +79,9 @@ void Hide(X86Context& ctx) {
 
 void Show(X86Context& ctx, const std::vector<mk3d::online::Text>& lines) {
     if (!Guest(g_pool, kSlots * kSlotBytes)) return;
+    // over the main menu: its idle count (0x5B894C, 60 s of frames, counted down while no controller is used: ours
+    // are kept from the game) would start the attract demo behind the menu
+    if (g_blank && kernel::R32(kMainTask) == kMainMenuTask) kernel::W32(0x5B894C, 0xE10);
     static const int test_flip = std::getenv("MKA_TEST_ONLINE_Y") ? std::atoi(std::getenv("MKA_TEST_ONLINE_Y")) : 1;
     kernel::CallGuest(ctx, kDeleteTexts, {kGroup});
     g_objects.clear();

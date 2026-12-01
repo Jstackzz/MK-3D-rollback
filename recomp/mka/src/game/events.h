@@ -44,6 +44,8 @@ constexpr int kActionArcade = 5, kActionVersus = 6, kActionPractice = 9, kAction
 // the next arcade, versus or practice confirmation in the front end becomes this menu action with both players
 // taking part (MKA_ACTION sets it at start); -1 turns it off
 void RequestAction(int action);
+// called when a menu confirmation is turned into the requested action (the match's select screen comes next)
+void OnRedirectedAction(void (*hook)());
 
 // called on the main thread right before the fight setup (sub_000983A0) runs, inside the frame: netplay meets the
 // other game there, after the fight has loaded and before the round timer starts from the frame counter

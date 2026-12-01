@@ -74,6 +74,8 @@ param(
                                  # through ask.txt (with -Exe launcher\tools\fake_game.py: MK3D_FAKE_ASKS, its menus
                                  # mode). Casual/ranked: both leave the series after the match; the run ends once both
                                  # games are back at their online menu ("ready")
+    [switch]$MenusOnlyA,         # -Menus for A alone: B is a launcher's game the old way (--queue, its launcher's
+                                 # fighter, scripted input), the mix of the two ways into a match
     [string]$MenusJoin = 'list', # -Menus -Queue lobby: B joins from the open lobbies' list, or by A's code ('code')
     [int]$Port = 7777            # the server's TCP port (UDP Port + 1), the games' Port + 10 and + 11; the work folder
                                  # is build\online-e2e (build\online-e2e-<Port> for another port), so runs side by side
@@ -108,7 +110,7 @@ max_ping=0
 delay=$Delay
 game_port=$($p[1])
 pick_in_game=$(if ($PickInGame -and ($p[0] -eq 'a' -or -not $MixedPicks)) { 'true' } else { 'false' })
-practice_while_waiting=$(if (($PracticeA -and $p[0] -eq 'a') -or $Menus) { 'true' } else { 'false' })
+practice_while_waiting=$(if (($PracticeA -and $p[0] -eq 'a') -or ($Menus -and -not ($MenusOnlyA -and $p[0] -eq 'b'))) { 'true' } else { 'false' })
 hide_ip=$(if ($HideIpA -and $p[0] -eq 'a') { 'true' } else { 'false' })
 match_sound=false
 
@@ -195,7 +197,7 @@ foreach ($pair in $onlyB) { $k, $v = $pair -split '=', 2; Set-Item "env:$k" $v }
 $how = if ($Queue -eq 'lobby') { @('--lobby', 'join', '--lobby-name', "e2e$stamp", '--lobby-matches', "$Matches", '--lobby-code-file', "`"$work\lobby-code.txt`"") } else { $queueArgs }
 if ($DeathTraps -and $Queue -ne 'lobby') { $how += @('--death-traps', $DeathTraps) }
 $acceptArgs = @('--auto-accept', "$AcceptB")
-if ($Menus) {
+if ($Menus -and -not $MenusOnlyA) {
     $how = @('--play', $Game)
     $acceptArgs = @()
     $join = if ($MenusJoin -eq 'code' -or $Mode -eq 'sparring') { 'code={code}' } else { 'code={first}' }

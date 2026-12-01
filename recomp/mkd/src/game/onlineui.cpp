@@ -76,6 +76,9 @@ void Hide(X86Context& ctx) { kernel::CallGuest(ctx, kDeleteTexts, {kTextId}); }
 
 void Show(X86Context& ctx, const std::vector<mk3d::online::Text>& lines) {
     if (!Guest(g_pool, kSlots * kSlotBytes)) return;
+    // over the main menu: its idle count (0x46CDA8, 60 s of frames, counted down while no controller is used: ours
+    // are kept from the game) would start the attract demo behind the menu
+    if (g_blank && kernel::R32(kMainTask) == kMainMenuTask) kernel::W32(0x46CDA8, 0xE10);
     kernel::CallGuest(ctx, kDeleteTexts, {kTextId});
     kernel::CallGuest(ctx, kLoadFont, {kFontMenu});
     kernel::CallGuest(ctx, kLoadFont, {kFontTitle});

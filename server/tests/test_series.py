@@ -212,25 +212,24 @@ async def test_casual_rematch_while_both_want_one(server, connect, udp_peers):
     assert played(prof["stats"]) == {"mkd": {"kombat": {"casual": {"wins": 1, "losses": 1}}}}
 
 
-async def test_kombat_rematch_is_the_same_fighters_and_only_the_loser_may_ask_for_character_select(
+async def test_kasual_rematch_is_the_same_fighters_and_either_player_may_ask_for_character_select(
         server, connect, udp_peers):
-    # the after-match menu: REMATCH from both is the same two fighters and costumes again, picked for both (no select
-    # screen); CHARACTER SELECT is the last match's loser's to ask for (Kasual: both pick again there)
+    # the after-match menu in Kasual: REMATCH from both is the same two fighters and costumes again, picked for both
+    # (no select screen); CHARACTER SELECT is either player's to ask for, the winner's too, and both pick again there
     sides, gos = await first_match(server, connect, udp_peers, ["Raiden", "Jade"], ranked=False)
     (c1, _), (c2, _) = sides[1], sides[2]
     assert (gos[1]["p1"], gos[1]["p2"]) == ("Scorpion", "Scorpion")
     s1, s2 = await play(c1, c2, gos[1]["match"], 1, fighters=(("12.1", "7"), ("12.1", "7")))
     assert s1["same_fighters"] is True and s1["you_choice"] == "" and s1["them_choice"] == ""
-    assert (s1["can_select"], s2["can_select"]) == (False, True)  # P1 won
-    # the winner asks for the select screen all the same: it counts as a rematch
+    assert (s1["can_select"], s2["can_select"]) == (True, True)  # P1 won: the winner may ask too
+    gos2 = await next_match(server, sides, s1["series"], choices=("rematch", "rematch"))
+    assert (gos2[1]["p1"], gos2[1]["p2"]) == ("12.1", "7") and (gos2[2]["p1"], gos2[2]["p2"]) == ("12.1", "7")
+    # P1 wins again and asks for the select screen: the loser's REMATCH agrees to play again, and both pick
+    s1, s2 = await play(c1, c2, gos2[1]["match"], 1, fighters=(("12.1", "7"), ("12.1", "7")))
+    assert (s1["can_select"], s2["can_select"]) == (True, True)
     await c1.request({"type": "series_ready", "series": s1["series"], "ready": True, "choice": "select"})
     told = await c2.expect("series", state="between", them_ready=True)
-    assert told["them_choice"] == "rematch"  # each sees what the other chose
-    gos2 = await next_match(server, sides, s1["series"], choices=("select", "rematch"))
-    assert (gos2[1]["p1"], gos2[1]["p2"]) == ("12.1", "7") and (gos2[2]["p1"], gos2[2]["p2"]) == ("12.1", "7")
-    # now P1 loses and asks for character select; the winner's REMATCH agrees to play again
-    s1, s2 = await play(c1, c2, gos2[1]["match"], 2, fighters=(("12.1", "7"), ("12.1", "7")))
-    assert (s1["can_select"], s2["can_select"]) == (True, False)
+    assert told["them_choice"] == "select"  # each sees what the other chose
     gos3 = await next_match(server, sides, s1["series"], choices=("select", "rematch"))
     assert (gos3[1]["p1"], gos3[1]["p2"]) == ("-", "-") and (gos3[2]["p1"], gos3[2]["p2"]) == ("-", "-")
     # a launcher that names no choice plays a rematch
@@ -239,8 +238,7 @@ async def test_kombat_rematch_is_the_same_fighters_and_only_the_loser_may_ask_fo
     assert (gos4[1]["p1"], gos4[1]["p2"]) == ("3", "4")
 
 
-async def test_either_may_ask_for_character_select_when_the_server_says_both(server, connect, udp_peers):
-    server.cfg.select_choice = "both"
+async def test_kasual_the_winners_character_select_wins_over_the_losers_rematch(server, connect, udp_peers):
     sides, gos = await first_match(server, connect, udp_peers, ["Nitara", "Reiko"], ranked=False)
     (c1, _), (c2, _) = sides[1], sides[2]
     s1, s2 = await play(c1, c2, gos[1]["match"], 1, fighters=(("3", "4"), ("3", "4")))

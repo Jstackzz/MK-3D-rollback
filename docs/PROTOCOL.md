@@ -514,9 +514,10 @@ S: {"type":"series","series":"8d01c3e2a9f4", ...,"state":"over","outcome":"won",
   match to the select screen: in `kombat` both pick in Kasual and in a
   ranked set the winner keeps their fighter (`_select_picks`); in the other
   modes both pick again. Who may ask for `select` is one rule, `server/app.py`
-  `_may_select`: the last match's loser only (the server's setting
-  `select_choice = "loser"`; `"both"`: either), either player after a match
-  nobody lost. The series message tells each player theirs as `can_select`
+  `_may_select`: in Kasual either player, the winner too (from 1.0.23: the
+  owner's rule; one `select` sends both to the select screen whatever the
+  other took); in a ranked set the last match's loser only; either player
+  after a match nobody lost. The series message tells each player theirs as `can_select`
   (the menu greys the item out otherwise), and a `select` from a player who
   may not ask counts as `rematch`. `you_choice` / `them_choice` show each
   player what the other took. A ranked player who does not answer in 15 s

@@ -23,6 +23,7 @@
 #include "mk3d/game.h"
 #include "mk3d/link.h"
 #include "mk3d/menu.h"
+#include "mk3d/record.h"
 #include "mk3d/rematch.h"
 #include "mk3d/uilink.h"
 
@@ -851,6 +852,20 @@ void Pad(int port, input::Pad& pad) {
     const bool connected = pad.connected;
     pad = input::Pad{};
     pad.connected = connected;
+    // A match found while the game is paused (its pause menu, a moves list, the practice options over it): the
+    // player must see it, so the game is taken out of its pause: B, then START, in turn (B leaves a page under the
+    // pause menu, START resumes), until it runs again. The owner's matches found from there went unanswered.
+    if (port == 0 && g_capture.load() && record::GamePaused()) {
+        const auto ms = std::chrono::duration_cast<std::chrono::milliseconds>(Clock::now().time_since_epoch()).count();
+        const int step = int((ms / 220) % 4);
+        if (step == 0) pad.analog[1] = 0xFF;  // B
+        if (step == 2) pad.buttons |= 0x10;   // START
+        static Clock::time_point told;
+        if (Since(told) > 5.0) {
+            told = Clock::now();
+            LOGR("online: a match found while the game is paused: out of the pause for it");
+        }
+    }
 }
 
 void Ui() {
@@ -863,7 +878,7 @@ void Ui() {
         const uilink::Reading r = uilink::Now();
         std::vector<Text> out;
         OverPractice(out, *r.ui);
-        if (!g_has_ui) {
+        if (!g_has_ui || (g_ui.ready && !g_ui.ready())) {
             if (g_capture.load()) menu::Veil(0.55f);
             for (const Text& t : out)
                 menu::Text(t.s, t.x, t.y, t.align, t.style == 2 ? 26.0f : t.style == 1 ? 14.0f : 19.0f, t.argb);
