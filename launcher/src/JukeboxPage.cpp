@@ -5,6 +5,7 @@
 #include "TitleImage.h"
 
 #include <QApplication>
+#include <QCheckBox>
 #include <QCursor>
 #include <QDesktopServices>
 #include <QDir>
@@ -361,6 +362,8 @@ QString kindNote(const QString& kind) {
     if (kind == QLatin1String("theme")) return QObject::tr("theme");
     if (kind == QLatin1String("stinger")) return QObject::tr("sting");
     if (kind == QLatin1String("variant")) return QObject::tr("variant");
+    if (kind == QLatin1String("finish")) return QObject::tr("finish him");
+    if (kind == QLatin1String("roundend")) return QObject::tr("round end");
     return {};
 }
 
@@ -502,6 +505,14 @@ JukeboxPage::JukeboxPage(QWidget* parent) : Page(parent) {
     notes_->setWordWrap(true);
     notes_->hide();
     root->addWidget(notes_);
+    // the option: a stage's rounds and its match end on its song's own round-end music (off: on the game's own)
+    roundEnd_ = new QCheckBox(tr("Round-end and match-end music from the stage's song (off: the game's own, as before)"));
+    roundEnd_->setToolTip(tr("On: a stage that plays a song with round-end music of its own (the \"round over\" music of "
+                             "the old arcade games, in its soundtrack's Round End folder) ends each round and the match "
+                             "on that.\nOff: every round and match ends on the game's own music.\nSongs without "
+                             "round-end music of their own always end on the game's own. For all three games."));
+    roundEnd_->setChecked(jukebox::roundEndOption());
+    root->addWidget(roundEnd_);
     auto* bottom = new QHBoxLayout;
     folder_ = ui::label(QString(), "Muted");
     folder_->setTextInteractionFlags(Qt::TextSelectableByMouse);
@@ -605,6 +616,11 @@ JukeboxPage::JukeboxPage(QWidget* parent) : Page(parent) {
     });
     connect(rescanButton, &QPushButton::clicked, this, [this] {
         rescan();
+        changed();
+    });
+    connect(roundEnd_, &QCheckBox::toggled, this, [this](bool on) {
+        jukebox::setRoundEndOption(on);  // one option for the three games; the others take it when they next start
+        config_.roundEnd = on;
         changed();
     });
     connect(apply_, &QPushButton::clicked, this, [this] {
@@ -809,10 +825,15 @@ void JukeboxPage::fillTracks() {
             item->setData(kFileRole, t.file);
             item->setData(kGameRole, s->shortTitle);
             item->setData(kLengthRole, lengthText(t.seconds));
-            item->setData(kNoteRole, kindNote(t.kind));
+            // a stage song with finish him music of its own: its stage plays that when the fight comes to Finish Him
+            item->setData(kNoteRole, t.finish.isEmpty() ? (t.roundEnd.isEmpty() ? kindNote(t.kind) : tr("+ round end"))
+                                                        : t.roundEnd.isEmpty() ? tr("+ finish him") : tr("+ finish him, round end"));
             item->setData(kAssignedRole, choice.compare(chosen, Qt::CaseInsensitive) == 0);
             item->setData(kPlayingRole, preview_.file() == t.file);
-            item->setToolTip(QDir::toNativeSeparators(t.file));
+            QString tip = QDir::toNativeSeparators(t.file);
+            if (!t.finish.isEmpty()) tip += tr("\nIts Finish Him music: %1").arg(QDir::toNativeSeparators(t.finish));
+            if (!t.roundEnd.isEmpty()) tip += tr("\nIts round-end music: %1").arg(QDir::toNativeSeparators(t.roundEnd));
+            item->setToolTip(tip);
         }
     }
     for (int i = 0; i < tracks_->count(); i++)
@@ -887,20 +908,36 @@ void JukeboxPage::refresh() {
     overview_->setToolTip(list >= 0 ? tr("Click a stage or menu to pick its song") : tr("Click one to hear its song"));
     editorTitle_->setText(list >= 0 ? tr("MY PLAYLIST %1").arg(list + 1) : QString());
 
-    // what each stage and menu plays
+    // what each stage and menu plays; a stage whose song has finish him music of its own plays that at Finish Him (the
+    // Finish Him slot's song plays on the others)
+    const bool ownFinish = std::any_of(plan_.picks.cbegin(), plan_.picks.cend(), [](const jukebox::Pick& p) { return p.finishOwn; });
     for (QListWidget* view : {slots_, overview_})
         for (int i = 0; i < view->count(); i++) {
             QListWidgetItem* item = view->item(i);
             if (item->data(kHeaderRole).toBool()) continue;
             const jukebox::Pick* p = plan_.pick(item->data(kRole).toString());
+            const bool finishSlot = p && p->screen == QLatin1String("finish");
             QString sub;
             if (!item->data(kChangeableRole).toBool()) {
                 sub = tr("Original music (cannot be changed yet)");
             } else if (!p || p->file.isEmpty()) {
-                sub = tr("Original music");
+                sub = finishSlot && ownFinish ? tr("Each song's own, else original") : tr("Original music");
             } else {
                 const jukebox::Soundtrack* s = jukebox::find(library_, p->soundtrack);
                 sub = QStringLiteral("%1 / %2").arg(p->title, s ? s->shortTitle : p->soundtrack);
+            }
+            if (p && item->data(kChangeableRole).toBool()) {
+                if (p->finishOwn || !p->endFile.isEmpty()) {
+                    QString tip = item->text();
+                    if (p->finishOwn) tip += tr("\nFinish Him: %1 (its song's own)").arg(p->finishTitle);
+                    if (!p->endFile.isEmpty()) tip += tr("\nRound end and match end: %1 (its song's own)").arg(p->endTitle);
+                    item->setToolTip(tip);
+                } else if (finishSlot)
+                    item->setToolTip(ownFinish ? tr("Finish Him: a stage whose song has finish him music of its own plays "
+                                                    "that; the other stages play this")
+                                               : tr("Finish Him: what every stage plays when the fight comes to Finish Him"));
+                else
+                    item->setToolTip(item->text());
             }
             item->setData(kSubRole, sub);
             item->setData(kSlotFileRole, p ? p->file : QString());

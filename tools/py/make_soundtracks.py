@@ -2,7 +2,9 @@
 """The jukebox's soundtrack.json for the soundtracks downloaded on 2026-11-11 and 2026-11-12 (the three 3D games'),
 (tools/py/msxbank.py's companion):
 each folder under the music library gets a file naming the soundtrack, its select-screen track and each track's kind
-(stage, select, menu, stinger, theme, variant) and keywords, which the launcher's automatic song-per-stage picks use.
+(stage, select, menu, stinger, theme, variant) and keywords, which the launcher's automatic song-per-stage picks use,
+and the stage songs whose "finish him" music (in the folder's Finish Him folder) and round-end music (its Round End
+folder) their names do not give (FINISH, ROUND_END).
 Also writes a copy of each into launcher/data/soundtracks (compiled into the launcher: a folder without its own file
 but with one of these names gets the built-in one).
 
@@ -139,6 +141,26 @@ EXTRA = {
     ('mka', 20): ['spire', 'outworld', 'tower', 'throne'], ('mka', 21): ['arctika', 'ice', 'snow', 'lin kuei', 'mountain'],
 }
 
+# a stage song's own "finish him" music, a file of the soundtrack's Finish Him folder, where the names do not pair them
+# (the launcher pairs the rest by stage name, Jukebox.cpp finishThemeFor): MK1's songs here are named otherwise than
+# its game rip's (matched by sound: this Courtyard is the rip's Temple Gate, this Temple Gate (Palace Gates) the rip's
+# Palace Gates); MK3's church stage is the rip's Temple (UMK3's stage music is MK3's)
+FINISH = {
+    ('mk1', 3): 'Finish Him/07 The Temple Gate - Loop.mp3', ('mk1', 4): 'Finish Him/10 The Palace Gates - Loop.mp3',
+    ('mk1', 5): 'Finish Him/13 The Bridge - Loop.mp3', ('mk1', 6): 'Finish Him/16 The Throne Room - Loop.mp3',
+    ('mk1', 9): 'Finish Him/19 The Cavern - Loop.mp3',
+    ('mk3', 9): 'Finish Him/07 - The Temple Finish Theme.mp3', ('umk3', 5): 'Finish Him/07 - The Temple Finish Theme.mp3',
+}
+
+# a stage song's own round-end music (what its round and its match end on), a file of the soundtrack's Round End
+# folder, for the same songs (the launcher pairs the rest by stage name, Jukebox.cpp roundEndFor)
+ROUND_END = {
+    ('mk1', 3): 'Round End/08 The Temple Gate - End.mp3', ('mk1', 4): 'Round End/11 The Palace Gates - End.mp3',
+    ('mk1', 5): 'Round End/14 The Bridge - End.mp3', ('mk1', 6): 'Round End/17 The Throne Room - End.mp3',
+    ('mk1', 9): 'Round End/20 The Cavern - End.mp3',
+    ('mk3', 9): 'Round End/17 - The Temple Round Over.mp3', ('umk3', 5): 'Round End/17 - The Temple Round Over.mp3',
+}
+
 PREFIXES = [
     r'^\d+\.\s*', r'(?i)^(ultimate )?mortal kombat[^-|:]*[-|:]\s*', r'(?i)^mk 1 soundtrack \| ',
     r'(?i)^original music soundtrack - ', r'(?i)^ost music soundtrack - ', r'(?i)^arcade ost - ',
@@ -200,6 +222,12 @@ def main():
             tags = tags_of(t) + EXTRA.get((sid, idx), [])
             seconds = file_seconds(os.path.join(folder, name)) or (float(secs) if secs not in ('NA', '') else 0.0)
             tracks[idx] = dict(file=name, title=t, seconds=seconds, kind=kind, tags=sorted(set(tags)))
+            finish = FINISH.get((sid, idx))
+            if finish and os.path.exists(os.path.join(folder, finish)):
+                tracks[idx]['finish'] = finish
+            round_end = ROUND_END.get((sid, idx))
+            if round_end and os.path.exists(os.path.join(folder, round_end)):
+                tracks[idx]['round_end'] = round_end
         select = tracks[m['select']]['file'] if m['select'] and m['select'] in tracks else ''
         out = dict(id=sid, title=m['title'], year=YEAR[sid], select=select, tracks=[tracks[i] for i in sorted(tracks)])
         text = json.dumps(out, indent=1, ensure_ascii=False)

@@ -45,7 +45,7 @@ namespace {
 constexpr double kMaxSongSeconds = 600;  // a song longer than this is cut (the game loops what it gets)
 constexpr double kStingerSeconds = 40;   // a track shorter than this is no stage music (a fatality sting)
 constexpr double kMenuSeconds = 45;      // a menu theme shorter than this is an intro, not the menu's music
-constexpr char kCacheVersion[] = "v6";   // in the cache key: bump when the banks are made differently (v4: loudness, v5: cues, v6: loops)
+constexpr char kCacheVersion[] = "v7";   // in the cache key: bump when the banks are made differently (v4: loudness, v5: cues, v6: loops, v7: a looped cue's timed end kept)
 constexpr qint64 kCacheBudget = qint64(3) * 1024 * 1024 * 1024;  // the cache is trimmed to this, the oldest first
 
 QString lower(const QString& s) { return s.toLower(); }
@@ -67,6 +67,50 @@ QString titleFromFile(const QString& file) {
     QString t = QFileInfo(file).completeBaseName();
     t.remove(QRegularExpression(QStringLiteral("^\\d+\\s*[-.]\\s*")));
     return t;
+}
+
+// a soundtrack's folder of "finish him" music ("Finish Him", "Finish themes", ...)
+bool isFinishFolder(const QString& name) { return lower(name).startsWith(QLatin1String("finish")); }
+
+// a title that says it is a stage's "finish him" music ("The Dead Pool Finish Theme", "The Well (Finish Him)"; not
+// "The Well (Finish)", the sting the round ends on)
+bool isFinishTitle(const QString& title) {
+    static const QRegularExpression re(QStringLiteral("(?i)\\bfinish\\s+(him|theme)\\b"));
+    return re.match(title).hasMatch();
+}
+
+// a soundtrack's folder of round-end music ("Round End", "Round Over")
+bool isRoundEndFolder(const QString& name) { return lower(name).startsWith(QLatin1String("round")); }
+
+// a title that says it is the music a stage's round ends on ("The Dead Pool Round Over")
+bool isRoundEndTitle(const QString& title) {
+    static const QRegularExpression re(QStringLiteral("(?i)\\bround\\s+(over|end)\\b"));
+    return re.match(title).hasMatch();
+}
+
+// a stage name compared: lower case, no punctuation, no "the", Roman numerals as digits, no plural s, Khan as Kahn
+QString normalName(QString n) {
+    n = lower(n);
+    n.remove(QLatin1Char('\''));
+    n.replace(QRegularExpression(QStringLiteral("[^a-z0-9]+")), QStringLiteral(" "));
+    static const QMap<QString, QString> numerals = {{QStringLiteral("ii"), QStringLiteral("2")},
+                                                    {QStringLiteral("iii"), QStringLiteral("3")},
+                                                    {QStringLiteral("iv"), QStringLiteral("4")},
+                                                    {QStringLiteral("khan"), QStringLiteral("kahn")}};
+    QStringList words;
+    for (QString w : n.split(QLatin1Char(' '), Qt::SkipEmptyParts)) {
+        if (w == QLatin1String("the")) continue;
+        w = numerals.value(w, w);
+        if (w.size() > 3 && w.endsWith(QLatin1Char('s')) && !w.endsWith(QLatin1String("ss"))) w.chop(1);
+        words << numerals.value(w, w);
+    }
+    return words.join(QLatin1Char(' '));
+}
+
+// b's words in a, in a row (b shorter)
+bool holdsWords(const QString& a, const QString& b) {
+    if (b.isEmpty() || b.size() >= a.size()) return false;
+    return (QLatin1Char(' ') + a + QLatin1Char(' ')).contains(QLatin1Char(' ') + b + QLatin1Char(' '));
 }
 
 // when the game came out, for the order of the soundtracks (a soundtrack.json's "year" first; others after these)
@@ -115,6 +159,12 @@ void readSoundtrackJson(const QByteArray& json, Soundtrack& s, const QDir& dir) 
         tr.seconds = t.value(QStringLiteral("seconds")).toDouble();
         for (const QJsonValue& tag : t.value(QStringLiteral("tags")).toArray()) tr.tags << lower(tag.toString());
         if (tr.tags.isEmpty()) tr.tags = tagsOf(tr.title);
+        // its own finish him music, a file of the soundtrack ("Finish Him/07 The Temple Gate - Loop.mp3"), when there
+        const QString finish = t.value(QStringLiteral("finish")).toString();
+        if (!finish.isEmpty() && QFileInfo::exists(dir.filePath(finish))) tr.finish = QFileInfo(dir.filePath(finish)).absoluteFilePath();
+        // and its own round-end music ("Round End/08 The Temple Gate - End.mp3")
+        const QString roundEnd = t.value(QStringLiteral("round_end")).toString();
+        if (!roundEnd.isEmpty() && QFileInfo::exists(dir.filePath(roundEnd))) tr.roundEnd = QFileInfo(dir.filePath(roundEnd)).absoluteFilePath();
         listed << tr;
     }
     // files the json does not know are still tracks
@@ -168,15 +218,39 @@ QList<Soundtrack> scanLibrary(const QString& folder) {
             Track t;
             t.file = f.absoluteFilePath();
             t.title = titleFromFile(t.file);
-            t.kind = QStringLiteral("stage");
+            t.kind = isFinishTitle(t.title)     ? QStringLiteral("finish")
+                     : isRoundEndTitle(t.title) ? QStringLiteral("roundend")
+                                                : QStringLiteral("stage");
             t.tags = tagsOf(t.title);
             s.tracks << t;
+        }
+        // its stages' "finish him" music and round-end music: every audio file of its Finish Him and Round End folders
+        for (const QFileInfo& sub2 : dir.entryInfoList(QDir::Dirs | QDir::NoDotAndDotDot, QDir::Name)) {
+            const bool finishFolder = isFinishFolder(sub2.fileName());
+            if (!finishFolder && !isRoundEndFolder(sub2.fileName())) continue;
+            for (const QFileInfo& f : QDir(sub2.absoluteFilePath()).entryInfoList(filters, QDir::Files, QDir::Name)) {
+                Track t;
+                t.file = f.absoluteFilePath();
+                t.title = titleFromFile(t.file);
+                t.kind = finishFolder ? QStringLiteral("finish") : QStringLiteral("roundend");
+                t.tags = tagsOf(t.title);
+                s.tracks << t;
+            }
         }
         if (s.tracks.isEmpty()) continue;
         QFile own(dir.filePath(QStringLiteral("soundtrack.json")));
         QFile builtIn(QStringLiteral(":/soundtracks/%1.json").arg(s.id.toLower()));
         if (own.open(QIODevice::ReadOnly)) readSoundtrackJson(own.readAll(), s, dir);
         else if (builtIn.open(QIODevice::ReadOnly)) readSoundtrackJson(builtIn.readAll(), s, dir);
+        // each stage song's own finish him music: the soundtrack.json's pick, else the one named after its stage
+        // (and its own round-end music likewise)
+        for (Track& t : s.tracks) {
+            if (t.kind != QLatin1String("stage") && t.kind != QLatin1String("other")) continue;
+            if (t.finish.isEmpty())
+                if (const Track* f = finishThemeFor(s, t)) t.finish = f->file;
+            if (t.roundEnd.isEmpty())
+                if (const Track* f = roundEndFor(s, t)) t.roundEnd = f->file;
+        }
         if (s.shortTitle.isEmpty()) s.shortTitle = shortTitleFor(s.id, s.title);
         for (const char* name : {"cover.jpg", "cover.png", "cover.jpeg", "folder.jpg", "folder.png"}) {
             const QString p = dir.filePath(QString::fromLatin1(name));
@@ -218,6 +292,69 @@ const Track* trackByChoice(const QString& choice, const QList<Soundtrack>& libra
 }
 
 QString choiceOf(const Soundtrack& s, const Track& t) { return s.id + QLatin1Char('/') + QFileInfo(t.file).fileName(); }
+
+QStringList stageNamesOf(const QString& title, bool finishTheme) {
+    QString t = title;
+    for (const QChar slash : {QChar(0x29F8), QChar(0x2215), QChar(0x2044), QChar(0xFF0F)}) t.replace(slash, QLatin1Char('/'));
+    t.replace(QChar(0x2019), QLatin1Char('\''));
+    // a name in brackets is one more ("Reptile's Lair (The Snake)"); names part at "/", "," and " - "
+    QStringList raw;
+    static const QRegularExpression bracket(QStringLiteral("[(\\[]([^)\\]]*)[)\\]]"));
+    for (auto it = bracket.globalMatch(t); it.hasNext();) raw << it.next().captured(1);
+    t.remove(bracket);
+    raw += t.split(QRegularExpression(QStringLiteral("\\s*(/|,|\\s-\\s)\\s*")), Qt::SkipEmptyParts);
+    // a finish theme's or a round end's words for what it is go ("Finish Theme", "(Finish Him)", "- Loop", "(no
+    // loop)"; "Round Over", "- End", "(Finish)")
+    static const QRegularExpression what(
+        QStringLiteral("(?i)\\b(finish\\s+(him|theme|music)|round\\s+(over|end)|finish|theme|no\\s+loop|loop|end)\\b"));
+    QStringList out;
+    for (QString n : raw) {
+        if (finishTheme) n.remove(what);
+        n = normalName(n);
+        if (!n.isEmpty() && !out.contains(n)) out << n;
+    }
+    return out;
+}
+
+namespace {
+
+// the track of a kind (finish, roundend) named after a stage song's stage
+const Track* stagePieceFor(const Soundtrack& s, const Track& song, QLatin1String kind);
+
+}  // namespace
+
+const Track* finishThemeFor(const Soundtrack& s, const Track& song) { return stagePieceFor(s, song, QLatin1String("finish")); }
+
+const Track* roundEndFor(const Soundtrack& s, const Track& song) { return stagePieceFor(s, song, QLatin1String("roundend")); }
+
+bool roundEndOption() { return cfg::get(QStringLiteral("jukebox/round_end"), true).toBool(); }
+
+void setRoundEndOption(bool on) { cfg::set(QStringLiteral("jukebox/round_end"), on); }
+
+namespace {
+
+const Track* stagePieceFor(const Soundtrack& s, const Track& song, QLatin1String kind) {
+    const QStringList mine = stageNamesOf(song.title, false);
+    if (mine.isEmpty()) return nullptr;
+    const Track* best = nullptr;
+    int bestScore = 0;
+    for (const Track& f : s.tracks) {
+        if (f.kind != kind || &f == &song) continue;
+        int score = 0;
+        for (const QString& n : stageNamesOf(f.title, true))
+            for (const QString& m : mine) {
+                if (n == m) score = std::max(score, 2);
+                else if (holdsWords(m, n) || holdsWords(n, m)) score = std::max(score, 1);
+            }
+        if (score > bestScore) {
+            best = &f;
+            bestScore = score;
+        }
+    }
+    return best;
+}
+
+}  // namespace
 
 // --- the games' stages and screens ------------------------------------------------------------------------------
 
@@ -465,6 +602,7 @@ QString describeSet(const QString& set, const QList<Soundtrack>& library) {
 
 Config loadConfig(const QString& gameId) {
     Config c;
+    c.roundEnd = roundEndOption();
     const QString p = QStringLiteral("jukebox/%1/").arg(gameId);
     const QString set = cfg::get(p + QStringLiteral("set")).toString();
     if (!set.isEmpty()) {
@@ -535,7 +673,8 @@ Plan resolve(const QString& gameId, const Config& config, const QList<Soundtrack
     } else if (list >= 0) {
         choices = config.playlists[list];
     }
-    // the Finish Him slot: no bank of its own, its song goes into every stage's (finishStreams)
+    // the Finish Him slot: no bank of its own, its song goes into every stage's (finishStreams), but for a stage whose
+    // song has finish him music of its own (Track::finish), which that stage plays
     QString finishFile, finishTitle;
     for (const Slot& s : gm->places) {
         const QString c = choices.value(s.key);
@@ -568,6 +707,22 @@ Plan resolve(const QString& gameId, const Config& config, const QList<Soundtrack
                 p.soundtrack = tsid;
                 p.file = t->file;
                 p.title = t->title;
+                if (s.isStage() && !t->finish.isEmpty()) {
+                    p.finishFile = t->finish;
+                    p.finishTitle = titleFromFile(t->finish);
+                    if (const Soundtrack* st = find(library, tsid))
+                        for (const Track& f : st->tracks)
+                            if (f.file.compare(t->finish, Qt::CaseInsensitive) == 0) p.finishTitle = f.title;
+                    p.finishOwn = true;
+                }
+                // its rounds and its match end on its song's own round-end music (the option; off: the game's own)
+                if (s.isStage() && config.roundEnd && !t->roundEnd.isEmpty()) {
+                    p.endFile = t->roundEnd;
+                    p.endTitle = titleFromFile(t->roundEnd);
+                    if (const Soundtrack* st = find(library, tsid))
+                        for (const Track& f : st->tracks)
+                            if (f.file.compare(t->roundEnd, Qt::CaseInsensitive) == 0) p.endTitle = f.title;
+                }
             }
         }
         plan.picks << p;
@@ -1107,7 +1262,7 @@ double waveCorr(const std::vector<float>& x, qsizetype a, qsizetype b, qsizetype
 
 }  // namespace
 
-LoopInfo findLoop(const QVector<int16_t>& pcm, int channels, int rate) {
+LoopInfo findLoop(const QVector<int16_t>& pcm, int channels, int rate, bool shortLoops) {
     LoopInfo li;
     const QVector<int16_t> mono = convertPcm(pcm, channels, rate, 1, kLoopRate);
     std::vector<float> x(size_t(mono.size()));
@@ -1150,100 +1305,119 @@ LoopInfo findLoop(const QVector<int16_t>& pcm, int channels, int rate) {
     qsizetype frames = 0;
     const std::vector<float> f = loopFeatures(x, frames);
     const qsizetype endF = std::min<qsizetype>(frames, qsizetype((dur - silence) / kLoopHop));
-    const qsizetype lo = qsizetype(8 / kLoopHop), gap = qsizetype(1.0 / kLoopHop), minRun = qsizetype(20 / kLoopHop);
-    if (endF < 3 * lo) return li;
-    std::vector<float> d(static_cast<size_t>(endF), 0.0f);
-    for (qsizetype lag = lo; lag <= qsizetype(double(endF) / 1.5); lag++) {
-        const qsizetype n = endF - lag;
-        if (n < lo) break;
-        qsizetype bestStart = 0, bestLen = 0, runStart = -1, last = -(gap + 2);
-        for (qsizetype t = 0; t < n; t++) {
-            const float* u = &f[size_t(t) * kLoopBands];
-            const float* v = &f[size_t(t + lag) * kLoopBands];
-            float s = 0;
-            for (int b = 0; b < kLoopBands; b++) s += u[b] * v[b];
-            d[size_t(t)] = s;
-            if (s > 0.7f) {
-                if (t - last > gap + 1) runStart = t;
-                last = t;
-                if (last - runStart + 1 > bestLen) {
-                    bestLen = last - runStart + 1;
-                    bestStart = runStart;
+    const qsizetype gap = qsizetype(1.0 / kLoopHop);
+    std::vector<float> d(static_cast<size_t>(std::max<qsizetype>(endF, 0)), 0.0f);
+    // a game's loop: 8 s or more, verified over 20 s; a finish him theme's (shortLoops), when there is none of those:
+    // 1.5 s or more over 3 s (a phrase of a few bars, played twice or three times before the rip fades out). There a
+    // musical repeat is kept only when no exact one comes within four times its length (a bar that comes back varied,
+    // in a phrase that comes back sample for sample)
+    LoopInfo musical;
+    qsizetype musicalLag = 0;
+    for (int pass = 0; pass < (shortLoops ? 2 : 1) && !li.found; pass++) {
+        const qsizetype lo = qsizetype((pass ? 1.5 : 8) / kLoopHop), minRun = qsizetype((pass ? 3 : 20) / kLoopHop);
+        if (endF < 3 * lo) continue;
+        for (qsizetype lag = lo; lag <= qsizetype(double(endF) / 1.5); lag++) {
+            if (musicalLag && lag > 4 * musicalLag) break;
+            const qsizetype n = endF - lag;
+            if (n < lo) break;
+            qsizetype bestStart = 0, bestLen = 0, runStart = -1, last = -(gap + 2);
+            for (qsizetype t = 0; t < n; t++) {
+                const float* u = &f[size_t(t) * kLoopBands];
+                const float* v = &f[size_t(t + lag) * kLoopBands];
+                float s = 0;
+                for (int b = 0; b < kLoopBands; b++) s += u[b] * v[b];
+                d[size_t(t)] = s;
+                if (s > 0.7f) {
+                    if (t - last > gap + 1) runStart = t;
+                    last = t;
+                    if (last - runStart + 1 > bestLen) {
+                        bestLen = last - runStart + 1;
+                        bestStart = runStart;
+                    }
                 }
             }
-        }
-        if (bestLen < std::max<qsizetype>(qsizetype(0.8 * double(lag)), minRun) || double(bestStart) * kLoopHop > 0.5 * dur) continue;
-        double mean = 0;
-        for (qsizetype t = bestStart; t < bestStart + bestLen; t++) mean += d[size_t(t)];
-        mean /= double(bestLen);
-        if (mean < 0.8) continue;
-        // the shortest such lag: the loop itself (a longer one would be two of it)
-        const double start = double(bestStart) * kLoopHop + 0.3, lagS = double(lag) * kLoopHop;
-        // the period to the sample: where a 3 s stretch inside the repeat matches best, within 0.15 s of the lag
-        const qsizetype w = 3 * kLoopRate, a = qsizetype((start + std::min(lagS / 2, 6.0)) * kLoopRate);
-        double best = -1;
-        qsizetype bestOff = qsizetype(lagS * kLoopRate);
-        if (a + w < qsizetype(x.size())) {
-            double aa = 0;
-            for (qsizetype i = 0; i < w; i++) aa += double(x[size_t(a + i)]) * x[size_t(a + i)];
-            const qsizetype from = qsizetype((lagS - 0.15) * kLoopRate), to = qsizetype((lagS + 0.15) * kLoopRate);
-            double bb = 0;
-            bool primed = false;
-            for (qsizetype off = from; off <= to && a + off + w <= qsizetype(x.size()); off++) {
-                if (!primed) {
-                    for (qsizetype i = 0; i < w; i++) bb += double(x[size_t(a + off + i)]) * x[size_t(a + off + i)];
-                    primed = true;
-                } else {
-                    const double out = x[size_t(a + off - 1)], in = x[size_t(a + off + w - 1)];
-                    bb += in * in - out * out;
-                }
-                double ab = 0;
-                for (qsizetype i = 0; i < w; i++) ab += double(x[size_t(a + i)]) * x[size_t(a + off + i)];
-                const double c = aa > 1e-9 && bb > 1e-9 ? ab / std::sqrt(aa * bb) : 0;
-                if (c > best) {
-                    best = c;
-                    bestOff = off;
+            if (bestLen < std::max<qsizetype>(qsizetype(0.8 * double(lag)), minRun) || double(bestStart) * kLoopHop > 0.5 * dur) continue;
+            double mean = 0;
+            for (qsizetype t = bestStart; t < bestStart + bestLen; t++) mean += d[size_t(t)];
+            mean /= double(bestLen);
+            if (mean < 0.8) continue;
+            // the shortest such lag: the loop itself (a longer one would be two of it)
+            const double start = double(bestStart) * kLoopHop + 0.3, lagS = double(lag) * kLoopHop;
+            // the period to the sample: where a 3 s stretch inside the repeat matches best, within 0.15 s of the lag
+            const qsizetype w = 3 * kLoopRate, a = qsizetype((start + std::min(lagS / 2, 6.0)) * kLoopRate);
+            double best = -1;
+            qsizetype bestOff = qsizetype(lagS * kLoopRate);
+            if (a + w < qsizetype(x.size())) {
+                double aa = 0;
+                for (qsizetype i = 0; i < w; i++) aa += double(x[size_t(a + i)]) * x[size_t(a + i)];
+                const qsizetype from = qsizetype((lagS - 0.15) * kLoopRate), to = qsizetype((lagS + 0.15) * kLoopRate);
+                double bb = 0;
+                bool primed = false;
+                for (qsizetype off = from; off <= to && a + off + w <= qsizetype(x.size()); off++) {
+                    if (!primed) {
+                        for (qsizetype i = 0; i < w; i++) bb += double(x[size_t(a + off + i)]) * x[size_t(a + off + i)];
+                        primed = true;
+                    } else {
+                        const double out = x[size_t(a + off - 1)], in = x[size_t(a + off + w - 1)];
+                        bb += in * in - out * out;
+                    }
+                    double ab = 0;
+                    for (qsizetype i = 0; i < w; i++) ab += double(x[size_t(a + i)]) * x[size_t(a + off + i)];
+                    const double c = aa > 1e-9 && bb > 1e-9 ? ab / std::sqrt(aa * bb) : 0;
+                    if (c > best) {
+                        best = c;
+                        bestOff = off;
+                    }
                 }
             }
-        }
-        const double period = double(bestOff) / kLoopRate;
-        // exact: 80% or more of its 1 s windows, over the verified stretch, match one period later sample for sample
-        qsizetype good = 0, total = 0;
-        const qsizetype until = qsizetype((double(bestStart + bestLen) * kLoopHop + period) * kLoopRate);
-        for (qsizetype t = qsizetype(start * kLoopRate); t + bestOff + kLoopRate <= std::min<qsizetype>(qsizetype(x.size()), until); t += kLoopRate) {
-            total++;
-            if (waveCorr(x, t, t + bestOff, kLoopRate) >= 0.9) good++;
-        }
-        li.found = true;
-        li.exact = total && double(good) / double(total) >= 0.8;
-        li.period = period;
-        // the loop start to the waveform: the first moment (0.05 s steps, from 3 s before the frames' start to 15 s
-        // after) from which 0.25 s windows match one period later (0.9 or more) for 1.5 s on, so that the loop never
-        // takes a moment of the intro with it (the frames' start can be early by seconds); a little after it. A
-        // musical repeat (not sample for sample) starts 1 s after the frames' start.
-        li.start = double(bestStart) * kLoopHop + 1.0;
-        if (li.exact) {
-            const qsizetype w = kLoopRate / 4, step = kLoopRate / 20, hold = 30;
-            const qsizetype from = std::max<qsizetype>(0, qsizetype((double(bestStart) * kLoopHop - 3) * kLoopRate));
-            const qsizetype to = qsizetype((double(bestStart) * kLoopHop + 15) * kLoopRate);
-            std::vector<char> ok;
-            for (qsizetype t = from; t <= to; t += step) ok.push_back(waveCorr(x, t, t + bestOff, w) >= 0.9);
-            qsizetype found = -1;
-            for (qsizetype i = 0; i + hold <= qsizetype(ok.size()) && found < 0; i++) {
-                bool all = true;
-                for (qsizetype k = 0; k < hold && all; k++) all = ok[size_t(i + k)];
-                if (all) found = i;
+            const double period = double(bestOff) / kLoopRate;
+            // exact: 80% or more of its 1 s windows, over the verified stretch, match one period later sample for sample
+            qsizetype good = 0, total = 0;
+            const qsizetype until = qsizetype((double(bestStart + bestLen) * kLoopHop + period) * kLoopRate);
+            for (qsizetype t = qsizetype(start * kLoopRate); t + bestOff + kLoopRate <= std::min<qsizetype>(qsizetype(x.size()), until); t += kLoopRate) {
+                total++;
+                if (waveCorr(x, t, t + bestOff, kLoopRate) >= 0.9) good++;
             }
-            if (found >= 0) li.start = double(from + found * step) / kLoopRate + 0.1;
-            else li.exact = false;  // no stretch repeats sample for sample: a musical repeat after all
+            li.found = true;
+            li.exact = total && double(good) / double(total) >= 0.8;
+            li.period = period;
+            // the loop start to the waveform: the first moment (0.05 s steps, from 3 s before the frames' start to 15 s
+            // after) from which 0.25 s windows match one period later (0.9 or more) for 1.5 s on, so that the loop never
+            // takes a moment of the intro with it (the frames' start can be early by seconds); a little after it. A
+            // musical repeat (not sample for sample) starts 1 s after the frames' start.
+            li.start = double(bestStart) * kLoopHop + 1.0;
+            if (li.exact) {
+                const qsizetype w = kLoopRate / 4, step = kLoopRate / 20, hold = 30;
+                const qsizetype from = std::max<qsizetype>(0, qsizetype((double(bestStart) * kLoopHop - 3) * kLoopRate));
+                const qsizetype to = qsizetype((double(bestStart) * kLoopHop + 15) * kLoopRate);
+                std::vector<char> ok;
+                for (qsizetype t = from; t <= to; t += step) ok.push_back(waveCorr(x, t, t + bestOff, w) >= 0.9);
+                qsizetype found = -1;
+                for (qsizetype i = 0; i + hold <= qsizetype(ok.size()) && found < 0; i++) {
+                    bool all = true;
+                    for (qsizetype k = 0; k < hold && all; k++) all = ok[size_t(i + k)];
+                    if (all) found = i;
+                }
+                if (found >= 0) li.start = double(from + found * step) / kLoopRate + 0.1;
+                else li.exact = false;  // no stretch repeats sample for sample: a musical repeat after all
+            }
+            // a musical repeat must show more: its stretch comes back at least two and a half times, or the loop covers
+            // most of the song (else it may be one section of a song that moves on: a longer lag, or the whole song)
+            if (!li.exact && double(bestLen) * kLoopHop < 1.5 * period && li.start + 2 * period < 0.75 * li.end) {
+                li.found = false;
+                continue;
+            }
+            if (pass == 1 && !li.exact) {
+                if (!musicalLag) {
+                    musical = li;
+                    musicalLag = lag;
+                }
+                li.found = false;
+                continue;
+            }
+            break;
         }
-        // a musical repeat must show more: its stretch comes back at least two and a half times, or the loop covers
-        // most of the song (else it may be one section of a song that moves on: a longer lag, or the whole song)
-        if (!li.exact && double(bestLen) * kLoopHop < 1.5 * period && li.start + 2 * period < 0.75 * li.end) {
-            li.found = false;
-            continue;
-        }
-        break;
+        if (pass == 1 && !li.found && musicalLag) li = musical;
     }
     return li;
 }
@@ -1501,6 +1675,10 @@ bool replaceStreamsMany(const QByteArray& bank, const QList<StreamSong>& songs, 
             bool found = false;
             for (const BankEntry& e : b.entries) {
                 if (id != -1 && e.id != id) continue;
+                if (id == -1 && songs[si].except.contains(e.id)) {
+                    found = true;  // left as the game has it
+                    continue;
+                }
                 if (e.tag != 0x69) {
                     if (id == -1) continue;  // every music stream: a sound of another format stays
                     break;
@@ -1547,7 +1725,9 @@ bool replaceStreamsMany(const QByteArray& bank, const QList<StreamSong>& songs, 
         int rate = 0, channels = 0;
         QVector<int16_t> pcm;
         if (!decodeAudio(songs[si].file, rate, channels, pcm, error, maxSeconds)) return false;
-        const LoopInfo li = findLoop(pcm, channels, rate);
+        // a round-end sting plays as it is, once: no loop is looked for, every stream it fills holds all of it
+        const bool whole = songs[si].whole;
+        const LoopInfo li = whole ? LoopInfo() : findLoop(pcm, channels, rate, songs[si].finish);
         if (loops) (*loops)[si] = li;
         const qsizetype measured = std::min<qsizetype>(longest.dataSize, qsizetype(kLevelSeconds * longest.rate / 64 + 1) * 36 * longest.channels);
         const QVector<int16_t> game = decodeXboxAdpcm(bank.constData() + longest.data, measured, longest.channels);
@@ -1569,12 +1749,34 @@ bool replaceStreamsMany(const QByteArray& bank, const QList<StreamSong>& songs, 
                 applyGain(made, f.first, f.second, gainDb);
             }
             if (gainsDb) (*gainsDb)[si] = gainDb;
-            const SongPieces pieces = cutSong(made, f.first, f.second, li);
+            SongPieces pieces;
+            if (whole) {
+                // all of it, from its first sound, with a short fade at its very end (whole blocks: the tail that
+                // fills none would be dropped, so silence fills the last one)
+                const int ch = f.first;
+                qsizetype frames = made.size() / ch, first = 0;
+                const auto quiet = [&](qsizetype i) {
+                    for (int c = 0; c < ch; c++)
+                        if (std::abs(int(made[i * ch + c])) > 64) return false;
+                    return true;
+                };
+                while (first < frames && quiet(first)) first++;
+                while (frames > first && quiet(frames - 1)) frames--;
+                QVector<int16_t> sting = made.mid(first * ch, (frames - first) * ch);
+                const qsizetype n = sting.size() / ch, fade = std::min<qsizetype>(n, f.second / 50);
+                for (qsizetype i = 0; i < fade; i++)
+                    for (int c = 0; c < ch; c++)
+                        sting[(n - 1 - i) * ch + c] = int16_t(sting[(n - 1 - i) * ch + c] * double(i) / double(fade));
+                sting.resize(std::max<qsizetype>(1, (n + 63) / 64) * 64 * ch);
+                pieces.intro = pieces.loop = pieces.once = pieces.silence = sting;
+            } else {
+                pieces = cutSong(made, f.first, f.second, li);
+            }
             for (const BankEntry& e : b.entries) {
                 if (songOf.value(e.index, -1) != si || e.channels != f.first || e.rate != f.second) continue;
                 const BlockKey key = keyOf(si, e);
                 if (blocks.contains(key)) continue;
-                const SongPart part = partOf(e);
+                const SongPart part = whole ? SongPart::Once : partOf(e);
                 const QVector<int16_t>& piece = part == SongPart::Intro  ? pieces.intro
                                                 : part == SongPart::Once  ? pieces.once
                                                 : part == SongPart::Silence ? pieces.silence
@@ -1776,6 +1978,30 @@ QList<int> finishStreams(const QByteArray& mbx, const QMap<int, double>& seconds
     return out;
 }
 
+QList<int> endStreams(const QByteArray& mbx, const QMap<int, double>& seconds) {
+    const QList<int> round = roundMusicStreams(mbx, seconds), finish = finishStreams(mbx, seconds);
+    QList<QList<CueElement>> cues(1);
+    for (const CueElement& e : cueElements(mbx)) {
+        if (e.kind == CueElement::Stream) cues.last() << e;
+        if (e.kind == CueElement::End && !cues.last().isEmpty()) cues << QList<CueElement>();
+    }
+    // a stream some cue loops, or plays before a loop, is no sting (Armageddon's jukebox bank has cues of every kind)
+    QSet<int> inLoopCue;
+    for (const auto& cue : cues) {
+        const bool loops = std::any_of(cue.cbegin(), cue.cend(), [](const CueElement& e) { return e.loop; });
+        if (loops)
+            for (const CueElement& e : cue) inLoopCue.insert(e.id);
+    }
+    QList<int> out;
+    for (const auto& cue : cues) {
+        if (cue.size() != 1) continue;
+        const int id = cue.first().id;
+        if (!seconds.contains(id) || round.contains(id) || finish.contains(id) || inLoopCue.contains(id)) continue;
+        if (!out.contains(id)) out << id;
+    }
+    return out;
+}
+
 QMap<int, SongPart> streamParts(const QByteArray& mbx) {
     // A looped piece plays the loop. The pieces a cue plays once before its looped one (a chain) must hold the song's
     // intro once between them: a chain of one is that piece; in a longer chain the piece that is already some cue's
@@ -1823,14 +2049,20 @@ QMap<int, SongPart> streamParts(const QByteArray& mbx) {
 QByteArray fitCueTimes(const QByteArray& mbx, const QMap<int, double>& newSeconds) {
     QByteArray out = mbx;
     double after = -1;  // the new length of the replaced stream the element before this one plays, or -1
+    bool looped = false;  // that element loops its stream
     for (const CueElement& e : cueElements(mbx)) {
         if (e.kind == CueElement::Stream) {
             if (after >= 0) putF32(out, e.secondsAt, float(after));
             after = newSeconds.value(e.id, -1);
+            looped = e.loop;
         } else {
+            // A looped stream goes round until its cue ends, so the end's own time stays: Deadly Alliance's drum arena
+            // (Dragonfly, Drum Arena, Palace Grounds) ends its round music 5000 s after the loop starts, not never; fitted
+            // to the loop's new length (until v7) the music stopped for good after one time round the song's loop.
             const bool timed = e.kind == CueElement::Next || (e.kind == CueElement::End && f32(mbx, e.secondsAt) >= 0);
-            if (timed && after >= 0) putF32(out, e.secondsAt, float(after));
+            if (timed && after >= 0 && !looped) putF32(out, e.secondsAt, float(after));
             after = -1;  // what follows a going-on marker is timed from it (0: at once)
+            looped = false;
         }
     }
     return out;
@@ -1851,6 +2083,13 @@ QString cacheKey(const QString& bank, const QList<StreamSong>& songs) {
         QStringList ids;
         for (int id : s.streams) ids << QString::number(id);
         h.addData(ids.join(QLatin1Char(',')).toUtf8());
+        if (s.finish) h.addData(QByteArrayLiteral("finish:short-loops"));  // its loop found as a finish him theme's
+        if (s.whole) h.addData(QByteArrayLiteral("whole"));  // a round-end sting, as it is
+        if (!s.except.isEmpty()) {
+            QStringList left;
+            for (int id : s.except) left << QString::number(id);
+            h.addData(QByteArrayLiteral("except:") + left.join(QLatin1Char(',')).toUtf8());
+        }
         h.addData(QByteArrayLiteral("|"));
     }
     h.addData(QByteArray::number(kMaxSongSeconds));
@@ -1941,7 +2180,8 @@ bool Applier::apply(const QString& gameId, const Plan& plan) {
         // their own streams of the one copy; picks that would give a stream two songs (stages whose music is the
         // same bank: Deadly Alliance's shared tunes, Armageddon's jukebox bank, all of its streams) get a copy each
         // A stage's copy is the whole bank its arena loads: a stage shares one only with stages that want the very same
-        // songs on the same streams (its own song, the Finish Him slot's in the bank's finish him loop)
+        // songs on the same streams (its own song, and in the bank's finish him loop its song's own finish him music
+        // or the Finish Him slot's song)
         struct Job {
             QString bank;
             QList<StreamSong> songs;
@@ -1989,11 +2229,23 @@ bool Applier::apply(const QString& gameId, const Plan& plan) {
             if (!p.finishFile.isEmpty()) {
                 const QList<int> finish = finishStreams(mbxData, lengths);
                 if (!finish.isEmpty()) {  // a bank with no finish him loop keeps the game's own
-                    songs << StreamSong{finish, p.finishFile};
+                    songs << StreamSong{finish, p.finishFile, true};
                     titles << p.finishTitle;
                 }
             }
+            if (!p.endFile.isEmpty()) {
+                const QList<int> end = endStreams(mbxData, lengths);
+                if (!end.isEmpty()) {  // a bank with no round-end sting keeps the game's own
+                    songs << StreamSong{end, p.endFile, false, true};
+                    titles << p.endTitle;
+                }
+            }
             if (songs.isEmpty()) continue;
+            // A stage's song on every stream of its bank (Armageddon's jukebox bank) leaves the round-end stings the
+            // game's own, as the stage banks of the other two games do, unless its own round-end music fills them:
+            // until v7 they held the song from its start, which a round's end played a few seconds of.
+            if (p.stage >= 0 && !p.file.isEmpty() && p.endFile.isEmpty() && songs.first().streams.contains(-1))
+                songs.first().except = endStreams(mbxData, lengths);
             const bool all = songs.first().streams.contains(-1);
             const bool stage = p.stage >= 0;
             const auto same = [](const QList<StreamSong>& a, const QList<StreamSong>& b) {
@@ -2086,7 +2338,7 @@ bool Applier::apply(const QString& gameId, const Plan& plan) {
                                     .arg(ids.join(QLatin1Char(',')))
                                     .arg(gains.value(i) >= 0 ? QStringLiteral("+%1").arg(gains.value(i), 0, 'f', 1)
                                                              : QString::number(gains.value(i), 'f', 1))
-                                    .arg(describeLoop(loops.value(i)));
+                                    .arg(j.songs[i].whole ? QStringLiteral("round end: once, as it is") : describeLoop(loops.value(i)));
                     }
                     n.write(text.toUtf8());
                 }

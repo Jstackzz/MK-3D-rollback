@@ -36,7 +36,9 @@
     "courtyard",
     "palace grounds",
     "wu shi"
-   ]
+   ],
+   "finish": "Finish Him/07 The Temple Gate - Loop.mp3",
+   "round_end": "Round End/08 The Temple Gate - End.mp3"
   },
   {
    "file": "04 - Mortal Kombat 1 Arcade OST - Original Music Soundtrack - The Temple Gate (Palace Gates).m4a",
@@ -49,7 +51,9 @@
     "grounds",
     "palace",
     "temple"
-   ]
+   ],
+   "finish": "Finish Him/10 The Palace Gates - Loop.mp3",
+   "round_end": "Round End/11 The Palace Gates - End.mp3"
   },
   {
    "file": "05 - Mortal Kombat 1 Arcade OST - Original Music Soundtrack - The Bridge (The Pit).m4a",
@@ -60,7 +64,9 @@
     "bridge",
     "cliffs",
     "pit"
-   ]
+   ],
+   "finish": "Finish Him/13 The Bridge - Loop.mp3",
+   "round_end": "Round End/14 The Bridge - End.mp3"
   },
   {
    "file": "06 - Mortal Kombat 1 Arcade OST - Original Music Soundtrack - Throne Room.m4a",
@@ -73,7 +79,9 @@
     "room",
     "shang tsung",
     "throne"
-   ]
+   ],
+   "finish": "Finish Him/16 The Throne Room - Loop.mp3",
+   "round_end": "Round End/17 The Throne Room - End.mp3"
   },
   {
    "file": "07 - Mortal Kombat 1 Arcade OST - Original Music Soundtrack - Goro's Lair.m4a",
@@ -108,7 +116,9 @@
     "cavern",
     "shrine",
     "warrior"
-   ]
+   ],
+   "finish": "Finish Him/19 The Cavern - Loop.mp3",
+   "round_end": "Round End/20 The Cavern - End.mp3"
   },
   {
    "file": "10 - Mortal Kombat 1 Arcade - OST Music Soundtrack - Fatality.m4a",

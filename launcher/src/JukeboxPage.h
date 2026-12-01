@@ -77,4 +77,5 @@ private:
     QLabel* notes_ = nullptr;
     QLabel* status_ = nullptr;
     QPushButton* apply_ = nullptr;
+    class QCheckBox* roundEnd_ = nullptr;  // rounds and the match end on the stage song's own round-end music
 };

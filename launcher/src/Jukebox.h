@@ -24,9 +24,16 @@ namespace jukebox {
 struct Track {
     QString file;      // full path
     QString title;     // "Dead Pool"
-    QString kind;      // stage, select, menu, stinger, theme, variant, other
+    QString kind;      // stage, select, menu, stinger, theme, variant, finish (a stage's "finish him" music), roundend
+                       // (the music a stage's round ends on), other
     QStringList tags;  // lower case keywords
     double seconds = 0;
+    // a stage song's own "finish him" music (full path of a finish track of its soundtrack; empty: none): the one the
+    // soundtrack.json names ("finish"), else the finish track named after the song's stage (finishThemeFor)
+    QString finish;
+    // a stage song's own round-end music, likewise (a roundend track of its soundtrack: the json's "round_end", else
+    // the one named after the song's stage); empty: none
+    QString roundEnd;
 };
 
 struct Soundtrack {
@@ -69,6 +76,9 @@ struct Config {
     QString set = QStringLiteral("own");
     QMap<QString, QString> playlists[kPlaylists];
     quint32 shuffleDraw = 1;  // the current shuffle (a new one each time the game starts)
+    // a stage that plays a song with round-end music of its own ends its rounds and its match on that (the option
+    // "jukebox/round_end", one for the three games, on unless switched off); false: on the game's own, as before
+    bool roundEnd = true;
     int playlistIndex() const;  // 0..2 for a playlist set, else -1
     QString setSoundtrack() const;  // the soundtrack of a preset or shuffle set ("*" for all), else empty
 };
@@ -83,9 +93,15 @@ struct Pick {
     QString soundtrack;  // empty: the game's own
     QString file;        // the track (full path)
     QString title;
-    // a stage's "finish him" loop: the Finish Him slot's song (empty: the game's own), in the stage's bank
+    // a stage's "finish him" loop, in the stage's bank: its song's own finish music, else the Finish Him slot's song
+    // (empty: the game's own)
     QString finishFile;
     QString finishTitle;
+    bool finishOwn = false;  // finishFile is the stage song's own finish music
+    // the music a stage's rounds and its match end on, in the stage's bank: its song's own round-end music (empty: the
+    // game's own, or what the stage's song makes of it where the song fills every stream, Armageddon)
+    QString endFile;
+    QString endTitle;
 };
 struct Plan {
     QList<Pick> picks;  // one a slot, in the game's slot order
@@ -100,6 +116,23 @@ QList<Soundtrack> scanLibrary(const QString& folder);
 const Soundtrack* find(const QList<Soundtrack>& library, const QString& id);
 const Track* trackByChoice(const QString& choice, const QList<Soundtrack>& library, QString* soundtrackId = nullptr);
 QString choiceOf(const Soundtrack& s, const Track& t);  // "<soundtrack>/<file>"
+// A soundtrack's "finish him" music: the audio files in its "Finish Him" folder (kind finish), and files elsewhere in
+// it the soundtrack.json does not name whose title says Finish Theme or Finish Him. Each names the stages it is for
+// ("The Dead Pool Finish Theme", "Wasteland Finish Theme, The Pit II Finish Theme", "The Well (Finish Him)", "The
+// Temple Gate - Loop"); a stage song (its title's stage names: "The Portal/Khan's Arena", "Reptile's Lair (The
+// Snake)") gets the one whose stage names are its own, else one that holds or is held by one of them word for word
+// ("Elder Gods" in "Elder Gods' Arena"). Names compare without "the", case, punctuation, a plural s or Roman numerals
+// (II, III). Null for none.
+const Track* finishThemeFor(const Soundtrack& s, const Track& song);
+// A soundtrack's round-end music, found the same way: the audio files of its "Round End" folder (kind roundend; any
+// folder whose name starts with "round"), and unlisted files titled "... Round Over" or "... Round End". Each names its
+// stages ("The Dead Pool Round Over", "The Portal, Kahn's Arena Round Over", "The Temple Gate - End", "The Well
+// (Finish)"). Null for none.
+const Track* roundEndFor(const Soundtrack& s, const Track& song);
+// the option: a stage's rounds and match end on its song's own round-end music (jukebox/round_end; on by default)
+bool roundEndOption();
+void setRoundEndOption(bool on);
+QStringList stageNamesOf(const QString& title, bool finishTheme);  // the names compared (normalised)
 const GameMusic* gameMusic(const QString& gameId);  // from data/jukebox.json; null for an unknown game
 
 Config loadConfig(const QString& gameId);
@@ -126,6 +159,9 @@ QByteArray encodeXboxAdpcm(const QVector<int16_t>& pcm, int channels);
 struct StreamSong {
     QList<int> streams;
     QString file;
+    bool finish = false;  // for the "finish him" loop: its loop may be short (findLoop's shortLoops)
+    bool whole = false;   // a round-end sting: the file as it is, once, in every stream it fills (no loop looked for)
+    QList<int> except;    // with {-1}: streams the song leaves as the game has them (Armageddon's round-end stings)
 };
 // Where a song loops (findLoop, the method described in Jukebox.cpp): played as game music is, its intro [0, start)
 // once and then [start, start + period) over and over; exact when the repeat is sample for sample. A song that does not
@@ -135,7 +171,9 @@ struct LoopInfo {
     double start = 0, period = 0;
     double begin = 0, end = 0;
 };
-LoopInfo findLoop(const QVector<int16_t>& pcm, int channels, int rate);
+// shortLoops: a "finish him" theme, whose rip is often a short phrase played twice and faded (Mortal Kombat's 2 to
+// 10 s loops in 14 to 30 s files): when no loop of 8 s or more is found, one of 1.5 s or more is looked for
+LoopInfo findLoop(const QVector<int16_t>& pcm, int channels, int rate, bool shortLoops = false);
 QString describeLoop(const LoopInfo& li);
 // what a replaced stream plays of its song, from the descriptor's cues (streamParts): a stream the game loops its loop;
 // of the streams a cue plays once before its looped one, one the intro and the others a moment of silence; one played
@@ -168,8 +206,13 @@ QList<int> roundMusicStreams(const QByteArray& mbx, const QMap<int, double>& sec
 // round music; Moloch's Lair's other loop is 28.6 s; Armageddon's jukebox bank has one such cue for each of its stage
 // tunes). Empty when the descriptor has none.
 QList<int> finishStreams(const QByteArray& mbx, const QMap<int, double>& seconds);
+// The streams of a stage's round-end music (the sting a round and the match end on): every cue that plays one stream,
+// once, and none of the round music's or the finish him music's (Deadly Alliance's and Deception's stage banks have
+// one; Armageddon's jukebox bank one for each of its stage tunes). Empty when the descriptor has none.
+QList<int> endStreams(const QByteArray& mbx, const QMap<int, double>& seconds);
 // the descriptor with its cues fitted to replaced streams: an element after a replaced stream starts once that stream's
-// new length has passed, and a cue that ends after one ends then, so a song never plays over itself
+// new length has passed, and a cue that ends after one played once ends then, so a song never plays over itself; the
+// end of a cue whose last stream loops keeps its own time (the loop goes round until then)
 QByteArray fitCueTimes(const QByteArray& mbx, const QMap<int, double>& newSeconds);
 // the streams of a bank: (id, seconds) for every sound that is not resident
 QList<QPair<int, double>> bankStreams(const QByteArray& bank);

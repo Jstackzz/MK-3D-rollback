@@ -670,6 +670,45 @@ Tested with tools/koth-e2e.ps1's rotation (-Passive a,c, 7 matches, every game's
 main's 1.0.8 game never parted (14 matches, 14 watches, 12 by the last loser); with the margin, 14 matches and 14
 watches alike (the spectators' own counters were -74 to +4 from the players' larger, none +1 in that run).
 
+## Motor Kombat's controls and the analog stick (2026-11-20)
+
+Asked to make Motor Kombat take the analog stick of the players' controllers (the user: "could you make it so in motor
+kombat it recognizes the analog stick of the controller that people are using"). The race already steers from the left
+stick, as on the Xbox, offline and online; it never steers from the d-pad. Nothing was changed.
+
+- Controls: the race setup sub_000E9F60 gives each human kart its port and controls with sub_000EA580(kart, port, 0):
+  kart +0x1BC the port, +0x1C4 = 0 the steering stick (0 left, 1 right), +0x1E8 = 1 the side hop's stick, and the
+  actions, entries of the pad update's physical inputs 0x59C828 read through the port's button table (+4): +0x1C8 1
+  RT, +0x1CC 2 LT, +0x1D0 7 X, +0x1D4 5 B, +0x1D8 6 A, +0x1DC 4 Y, +0x1E0 0 WHITE, +0x1E4 3 BLACK, +0x1EC 8. Its
+  other branch (ten words from a table, the port's button table rewritten to one bit an action) has no caller: no
+  profile or option changes a kart's controls. The physical inputs in order: WHITE RT LT BLACK Y B A X (analog, pressed
+  past 8), BACK LS RS START UP RIGHT DOWN LEFT (digital); the default table 0x54CCA0 gives them the bits 1, 2, 4 ...
+  0x8000.
+- Steering: the drive function sub_000FBE50 reads sub_000E4270(port, kart +0x1C4, &x, &y) -> sub_000A1270(port,
+  stick, &x, &y): the block's sticks word +0x18 (left stick x byte +0x1B, y +0x1A; right +0x19, +0x18) less 0x7F, zero
+  below the deadzone [0x54E5EC] (48), over 127 or 128, clamped to -1..1. It answers nothing while 0x831A40 bit 14 is
+  set (the input lock: sub_000A0B60 sets it, sub_000A0C30 clears it; the race load locks, the countdown sub_000EFF00
+  unlocks) or while the word is 0, and sub_000E4270 gives 0, 0 while bit 24 is set. sub_000F5DB0(kart, x, ...) turns x
+  into the kart's turn (kart +0x2A0 follows x, +0x2B8 the turn rate), stored at race +0x1CC + slot * 4. The side hop
+  sub_000F9840: X or B, or the right stick's x past +/-[race stats +0x170]. The logical d-pad bits (0x1000 up, 0x2000
+  right, 0x4000 down, 0x8000 left, which sub_0007B9F0 also sets from the left stick) are none of a kart's actions: in a
+  race the d-pad does nothing.
+- The stick's way in: SDL's axis (runtime core/input.cpp Poll, y negated) -> pads.cpp PadHook -> XInputGetState -> the
+  pad update sub_0026A9C0 packs it into the block's +0x18 (x 0x80 + x / 256, y 0x7F - y / 256). Online each game sends
+  its player's word (netplay.cpp SteadySticks centres only bytes within 48 of 0x7F, which the game reads as centred
+  anyway) and writes both players' words into their ports (game::WritePort).
+- Tests (release HEAD 1.0.15, games on a desktop of their own, controllers and keyboard off, sticks from MKA_INPUT):
+  offline (MKA_AUTOPILOT=motor) LSLEFT gave the word 007F807F, kart +0x2A0 -1.0 and +0x2B8 +0.4; LSRIGHT FF7F807F,
+  +1.0 and -0.375; d-pad LEFT and RIGHT (current 0x8000 / 0x2000, the word centred) left +0x2A0 at 0. Two games over
+  UDP (netplay from the environment, delay 2), each player's stick at other moments: both karts turned in both games,
+  P2's from the word netplay brought, 5293 frames equal, no rollback. Through the
+  launchers (tools\online-e2e.ps1 -Game mka -Mode motor, a local server, delay 2), sticks pushed all race long (P1's
+  in 5218 frames, P2's in 3312): each game's net log had the other's words exactly, 15593 frames equal, and both games
+  and the server had the same result.
+- So a player steers with the left stick (a fight stick's lever too when it is switched to LS); a d-pad, a lever on DP
+  and the keyboard's arrows cannot steer at all. D-pad steering for Motor Kombat (the pad hook pushing the left stick
+  from LEFT / RIGHT during a race, which netplay carries as any stick) was not built: the user's call.
+
 ## Everything unlocked whenever the game runs (2026-11-24)
 
 The user asked for every fighter, costume and arena unlocked in all three games, and in the game the launcher's PLAY

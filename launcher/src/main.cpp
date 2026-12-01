@@ -36,7 +36,11 @@ static int jukeboxCommand(const QString& game, const QString& set) {
     out << "set " << config.set << ": " << jukebox::describeSet(config.set, library) << "\n";
     for (const jukebox::Pick& p : plan.picks)
         out << p.slot << " (" << (p.bank.isEmpty() ? QStringLiteral("no bank") : p.bank) << "): "
-            << (p.file.isEmpty() ? QStringLiteral("the game's own") : p.soundtrack + ": " + p.title) << "\n";
+            << (p.file.isEmpty() ? QStringLiteral("the game's own") : p.soundtrack + ": " + p.title)
+            << (p.finishFile.isEmpty() ? QString()
+                                       : QStringLiteral("; finish him: %1%2").arg(p.finishTitle, p.finishOwn ? QStringLiteral(" (its own)") : QString()))
+            << (p.endFile.isEmpty() ? QString() : QStringLiteral("; round end: %1").arg(p.endTitle))
+            << "\n";
     for (const QString& n : plan.notes) out << "note: " << n << "\n";
     out.flush();
     jukebox::Applier applier;
@@ -59,7 +63,7 @@ static int jukeboxCommand(const QString& game, const QString& set) {
     return ok ? 0 : 1;
 }
 // --jukebox-loops <folder>: every song under the folder (the music folder's soundtracks, or one of them) with the loop
-// the jukebox finds for it (Jukebox.cpp findLoop), one line each
+// the jukebox finds for it (Jukebox.cpp findLoop), one line each; a song in a Finish Him folder as a finish him theme
 static int jukeboxLoopsCommand(const QString& folder) {
     QTextStream out(stdout);
     out.setEncoding(QStringConverter::Utf8);
@@ -81,7 +85,8 @@ static int jukeboxLoopsCommand(const QString& folder) {
             out << QFileInfo(f).dir().dirName() << "/" << QFileInfo(f).fileName() << "\t" << error << "\n";
             continue;
         }
-        const jukebox::LoopInfo li = jukebox::findLoop(pcm, channels, rate);
+        const bool finish = QFileInfo(f).dir().dirName().startsWith(QLatin1String("finish"), Qt::CaseInsensitive);
+        const jukebox::LoopInfo li = jukebox::findLoop(pcm, channels, rate, finish);
         out << QFileInfo(f).dir().dirName() << "/" << QFileInfo(f).fileName() << "\t"
             << QString::number(double(pcm.size() / channels) / rate, 'f', 1) << " s\t" << jukebox::describeLoop(li) << "\n";
         out.flush();

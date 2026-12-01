@@ -28,7 +28,48 @@ other loop is 28.6 s), beside the stage's own song when it has one. So a Finish 
 bank; a stage shares a copy only with stages that want the very same songs (one with its own music never gets
 another's through a shared bank), and on Armageddon's jukebox bank, where a stage's song fills every stream, the song on
 named streams takes them over (`replaceStreamsMany`): the stage's song everywhere but the 20 finish him loops (6 to
-16 s, one a stage tune). Presets and shuffles leave it the game's own. **Fatality** (Deadly Alliance and Deception: the
+16 s, one a stage tune). Presets and shuffles leave it the game's own.
+
+**A song's own finish him music**: a stage that plays an old Mortal Kombat song plays that song's own "finish him"
+music when the fight comes to Finish Him (MK II's Dead Pool, then The Dead Pool's finish theme), in a playlist, a
+preset or a shuffle alike, over the Finish Him slot's song (which the other stages play). The finish music is the
+player's own too: the audio files of a soundtrack's `Finish Him` folder (kind `finish`; a file elsewhere in it whose
+title says Finish Theme or Finish Him, and that its soundtrack.json does not name, counts too). Each names the stages it
+is for: "The Dead Pool Finish Theme", "Wasteland Finish Theme, The Pit II Finish Theme", "The Well (Finish Him)", "The
+Temple Gate - Loop" (MK1's rip). A stage song gets the one whose stage names are its own ("The Portal/Khan's Arena",
+"Reptile's Lair (The Snake)": the parts at `/`, `,` and ` - ` and in brackets), else one that holds or is held by one
+of them word for word ("Elder Gods" in "Elder Gods' Arena"); names compare without "the", case, punctuation, a plural
+s or Roman numerals, Khan as Kahn (`finishThemeFor`). A soundtrack.json can name a song's finish music itself
+(`"finish": "Finish Him/<file>"`), for songs named otherwise than their finish music: MK1's songs here are named
+otherwise than its game rip's (paired by sound: this Courtyard is the rip's Temple Gate), MK3's and UMK3's church is the
+rip's Temple (`FINISH` in make_soundtracks.py). The page marks such a song "+ finish him" and the finish music itself
+"finish him". Older launchers never look in the `Finish Him` folder and skip the field. A finish rip is often a short
+phrase played twice and faded (MK1's are 2 to 10 s): its loop is found with a second pass for loops of 1.5 s or more
+over 3 s when there is none of 8 s or more (`findLoop`'s `shortLoops`; a musical repeat only when no sample-exact one
+comes within four times its length). Checked in a Deadly Alliance fight (2026-11-14, audio dump and stream reads):
+MK II's The Tower on its stage, at the knockout its round music stopped, The Tower's finish theme played (the copy's
+finish him loop, matched 0.92 to 0.94 in the dump), then the game's own round-end sting.
+
+**A song's own round-end music** (the option "Round-end and match-end music from the stage's song" on the page, one
+for the three games, `jukebox/round_end`, on unless switched off): a stage that plays an old Mortal Kombat song ends
+each round, and the match, on that song's own round-end music instead of the game's own sting (MK II's Dead Pool, then
+"The Dead Pool Round Over"). It is found as the finish music is: the audio files of a soundtrack's `Round End` folder
+(kind `roundend`; any folder whose name starts with "round", and unlisted files titled "... Round Over" or "... Round
+End"), each named after its stages ("Wasteland Round Over, The Pit II Round Over", "The Temple Gate - End", "The Well
+(Finish)": MK4's rip calls its round-end sting so), paired by stage name (`roundEndFor`) or by the soundtrack.json
+(`"round_end": "Round End/<file>"`, `ROUND_END` in make_soundtracks.py: MK1's and the MK3 church, as for the finish
+music). It goes into the stage bank's round-end sting (`endStreams`: every cue that plays one stream once and none of
+the round music's or the finish him music's; Deadly Alliance's and Deception's stage banks have one, Armageddon's
+jukebox bank 32, all 4 to 9 s), played once as it is (`StreamSong::whole`: no loop looked for, from its first sound,
+made as loud as the game's sting), and the cue's end is fitted to its length. The games have no other music for a
+round's or a match's end: the match ends on the same sting (or, after a fatality, on the Fatality slot's music). A
+song without round-end music of its own, and every song with the option off, ends on the game's own sting, as before
+(in Armageddon too, from cache v7: a stage's song fills every stream of the jukebox bank but its 32 round-end
+stings, `StreamSong::except`; until then the stings held the song from its start, and a round's end played a few
+seconds of that instead of the game's sting).
+The page marks such a song "+ round end".
+
+**Fatality** (Deadly Alliance and Deception: the
 `music_fatality` bank, every stream; Armageddon has none): a playlist's song, or a soundtrack's fatality song (MK1's,
 MK2's, MKX's) in its preset or a shuffle.
 
@@ -78,7 +119,11 @@ descriptor so that a piece after a replaced one starts once the song has ended (
 the song seamlessly), and a cue that ended after a replaced piece ends with the song. Checked in the games (file traces,
 `build/jukebox/stream-timeline.py`; audio dumps): Deadly Alliance's select screen and Acid Bath (one copy of the song,
 the loop starting at its end, 61 s in; the sting and "finish him" the game's own between rounds), Deception's main
-menu and Beetle Lair. `build/jukebox/round-cues.py <game>` prints every stage bank's cues and the round music chosen,
+menu and Beetle Lair. A cue's end after a LOOPED piece keeps its own time (cache v7): Deadly Alliance's drum arena
+bank (`music_drum_arena`: Dragonfly, Drum Arena, Palace Grounds) ends its round music 5000 s after the loop starts
+instead of never, the only such cue in the three games; fitted to the loop's new length as an end after a once-played
+piece is, the music stopped for good after one time round the song's loop (MK1's Courtyard: silent from 38 s into
+every round, 2026-11-30). `build/jukebox/round-cues.py <game>` prints every stage bank's cues and the round music chosen,
 `--copy <folder>` a made copy's fitted cues.
 
 **Songs loop as game music does** (from test 19). A song no longer goes into every piece whole: the launcher finds its
@@ -152,8 +197,8 @@ The soundtrack folders downloaded on 2026-11-11 (the arcade games, MK4, MK vs DC
 minutes, and the player's own file for its select screen, a `local` line in its `downloaded.txt`) carry a
 `soundtrack.json` (`tools/py/make_soundtracks.py` writes them, and copies into `launcher/data/soundtracks`, compiled
 in): each track's kind (stage, select, menu, stinger, theme, variant), keywords for the picks, its length (from the
-file), the select-screen track and the year the game came out (the page's order). A folder without one is read from
-its file names.
+file), the select-screen track, the year the game came out (the page's order) and, for some stage songs, their finish
+music and round-end music. A folder without one is read from its file names.
 
 Verified 2026-11-12 in all three games with launcher-made banks, by audio dumps and a test tone where a stage's own
 sounds drown the comparison: Deadly Alliance's main menu, select screen, Acid Bath and Palace Grounds; Deception's
@@ -161,7 +206,9 @@ main menu (made streamed), select screen and two stages; Armageddon's main menu,
 Subway and Sky Temple; and from a fresh unzip of the test package, whose own launcher made the banks.
 
 Development: `MK3DLauncher --jukebox <game> [--jukebox-set <set>]` prepares the banks from the saved settings (the set
-given first) and prints the plan; `MK3D_TEST_ARENA=<id>` makes every offline versus fight load that arena;
+given first) and prints the plan (each stage's finish him and round-end music too); `--jukebox-loops <folder>` prints the loop found
+for every song under it (a song in a `Finish Him` folder as finish music); `MK3D_TEST_ARENA=<id>` makes every offline
+versus fight load that arena;
 `XBE_FILE_TRACE` and `XBE_DSOUND_TRACE` (patch 0047) show what a game reads and plays.
 
 ## The offline versus
