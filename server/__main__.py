@@ -37,6 +37,8 @@ def build_parser() -> argparse.ArgumentParser:
     ap.add_argument("--allow-same-ip", action="store_true",
                     help="let ranked pair two players from the same public IP (LAN events, development)")
     ap.add_argument("--accept-timeout", type=float, default=20.0, help="seconds to accept a found match")
+    ap.add_argument("--apart-after-decline", type=float, default=90.0,
+                    help="seconds two players are not matched again after one declined the other (default 90)")
     ap.add_argument("--no-relay", action="store_true",
                     help="cancel a match whose players cannot reach each other instead of relaying it")
     ap.add_argument("--upnp", action="store_true",
@@ -70,7 +72,7 @@ def config_from_args(args: argparse.Namespace) -> ServerConfig:
         min_client=args.min_client,
         update_file=args.update_file or os.path.join(base, "update.json"),
         reports_dir=os.path.join(base, "reports"),
-        accept_timeout=args.accept_timeout,
+        accept_timeout=args.accept_timeout, apart_after_decline=args.apart_after_decline,
         relay=not args.no_relay,
         upnp=args.upnp,
         relay_only=args.relay_only,

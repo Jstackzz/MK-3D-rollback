@@ -141,18 +141,52 @@ void Draw(const Menu& menu) {
     const float size = std::max(14.0f, frame.h / 21.0f) * (menu.scale > 0 ? menu.scale : 1.0f);  // an item's letters
     const float tracking = size * 0.13f, line = size * 1.5f;
     const float small = size * 0.6f, small_line = small * 1.6f, title_size = size * 1.25f;
-    const float height = (menu.title.empty() ? 0 : title_size * 1.9f) + line * float(menu.items.size()) +
+    // the scoreboard: big gold numbers either side of a dash, the names beside them, a small line under
+    const bool score = menu.score_left >= 0 && menu.score_right >= 0;
+    const float num_size = size * 1.55f, name_size = size * 0.8f, gap = size * 0.9f;
+    const std::string left_num = std::to_string(menu.score_left), right_num = std::to_string(menu.score_right);
+    const float score_h = !score ? 0 : num_size * 1.25f + (menu.score_note.empty() ? 0 : small_line) + size * 0.7f;
+    const float height = score_h + (menu.title.empty() ? 0 : title_size * 1.9f) + line * float(menu.items.size()) +
                          (menu.footer.empty() ? 0 : size * 0.5f + small_line * float(menu.footer.size()));
     const float cx = frame.x + frame.w / 2;
     float y = std::floor(frame.y + frame.h * 0.94f - height);
     // a dark band behind the lot, fading out to the sides
     float widest = TrackedWidth(font, title_size, tracking, menu.title);
+    if (score) {
+        const float side = std::max(TrackedWidth(font, name_size, tracking, menu.score_left_name) +
+                                        TrackedWidth(font, num_size, 0, left_num),
+                                    TrackedWidth(font, name_size, tracking, menu.score_right_name) +
+                                        TrackedWidth(font, num_size, 0, right_num));
+        widest = std::max(widest, 2 * (side + gap + size));
+    }
     for (const Item& it : menu.items)
         widest = std::max(widest, TrackedWidth(font, size, tracking, it.value.empty() ? it.label : it.label + "   " + it.value));
     const float half = widest / 2 + size * 3.5f, top = y - size * 0.6f, bottom = y + height + size * 0.5f;
     const ImU32 dark = IM_COL32(0, 0, 0, 175), clear = IM_COL32(0, 0, 0, 0);
     draw->AddRectFilledMultiColor(ImVec2(cx - half, top), ImVec2(cx, bottom), clear, dark, dark, clear);
     draw->AddRectFilledMultiColor(ImVec2(cx, top), ImVec2(cx + half, bottom), dark, clear, clear, dark);
+    if (score) {
+        const ImU32 gold = IM_COL32(236, 196, 96, 255), names = IM_COL32(236, 228, 210, 255);
+        const float lw = TrackedWidth(font, num_size, 0, left_num), name_y = y + (num_size - name_size) * 0.55f;
+        DrawTracked(draw, font, num_size, 0, std::floor(cx - gap - lw), y, gold, left_num);
+        DrawTracked(draw, font, num_size, 0, std::floor(cx + gap), y, gold, right_num);
+        const float dash_y = y + num_size * 0.58f, dash = size * 0.32f;
+        draw->AddRectFilled(ImVec2(cx - dash, dash_y), ImVec2(cx + dash, dash_y + std::max(2.0f, size * 0.07f)), gold);
+        const float ln = TrackedWidth(font, name_size, tracking, menu.score_left_name);
+        DrawTracked(draw, font, name_size, tracking, std::floor(cx - gap - lw - size - ln), name_y, names,
+                    menu.score_left_name);
+        DrawTracked(draw, font, name_size, tracking,
+                    std::floor(cx + gap + TrackedWidth(font, num_size, 0, right_num) + size), name_y, names,
+                    menu.score_right_name);
+        y += num_size * 1.25f;
+        if (!menu.score_note.empty()) {
+            const float w = TrackedWidth(font, small, small * 0.08f, menu.score_note);
+            DrawTracked(draw, font, small, small * 0.08f, std::floor(cx - w / 2), y, IM_COL32(200, 192, 176, 255),
+                        menu.score_note);
+            y += small_line;
+        }
+        y += size * 0.7f;
+    }
     if (!menu.title.empty()) {
         const float w = TrackedWidth(font, title_size, tracking, menu.title);
         DrawTracked(draw, font, title_size, tracking, std::floor(cx - w / 2), y, IM_COL32(236, 196, 96, 255), menu.title);

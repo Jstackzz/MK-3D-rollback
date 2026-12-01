@@ -38,6 +38,10 @@ struct Menu {
     float veil = 0.7f;                // how dark the game's picture is behind the menu, 0 (as it is) to 1 (black)
     bool locked = false;              // a choice was made: the cursor stays, its item pulses
     float scale = 1.0f;               // the lettering's size against the after-match menu's (a long options list: less)
+    // a scoreboard above the title and items (the after-match menu: the series so far): two names, each with a number
+    // beside it facing the other's, and a small line under them. Shown when `score_left` >= 0.
+    std::string score_left_name, score_right_name, score_note;
+    int score_left = -1, score_right = -1;
 };
 
 // what was pressed: one bit a control, set on the frame it went down

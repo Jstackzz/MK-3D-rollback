@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import asyncio
+
 import pytest
 
 from server.client import ServerError
@@ -196,7 +198,9 @@ async def test_queue_validation_and_leave(server, connect):
     assert left["reason"] == "left" and server.queue == {}
 
 
-async def test_decline_requeues_only_the_other_player(server, connect, udp_peers):
+async def test_decline_puts_both_back_in_the_search_kept_apart(server, connect, udp_peers):
+    # the owner's rule (App._requeues): declining is not leaving the search; the two are kept apart a while
+    server.cfg.apart_after_decline = 1.0
     a = await connect("Kitana")
     b = await connect("Jade")
     await a.request(queue_msg())
@@ -205,10 +209,21 @@ async def test_decline_requeues_only_the_other_player(server, connect, udp_peers
     a.send({"type": "match_decline", "match": fa["match"]})
     ca, cb = await a.expect("match_cancelled"), await b.expect("match_cancelled")
     assert ca["reason"] == cb["reason"] == "declined"
-    assert ca["requeued"] is False and cb["requeued"] is True
-    assert (await a.expect("queue_left"))["reason"] == "removed"
-    jade_id = server.db.account_by_name("Jade")["id"]
-    assert list(server.queue) == [jade_id]
+    assert ca["requeued"] is True and cb["requeued"] is True
+    ids = {server.db.account_by_name(n)["id"] for n in ("Kitana", "Jade")}
+    assert set(server.queue) == ids
+    await asyncio.sleep(0.6)
+    assert set(server.queue) == ids and not server.matches  # not offered to each other again at once
+    # a third player is matched with the one who declined (the longest waiting) straight away
+    c = await connect("Mileena")
+    await c.request(queue_msg())
+    fc = await c.expect("match_found")
+    assert fc["opponent"]["name"] == "Kitana"
+    c.send({"type": "match_decline", "match": fc["match"]})
+    await c.expect("match_cancelled")
+    # once the time apart is over, the first two meet again
+    f2 = await b.expect("match_found", timeout=3)
+    assert f2["opponent"]["name"] in ("Kitana", "Mileena")
 
 
 async def test_accept_window_timeout(server, connect, udp_peers):
@@ -222,8 +237,9 @@ async def test_accept_window_timeout(server, connect, udp_peers):
     a.send({"type": "match_accept", "match": fa["match"]})
     ca, cb = await a.expect("match_cancelled", timeout=3), await b.expect("match_cancelled", timeout=3)
     assert ca["reason"] == "accept_timeout"
-    assert ca["requeued"] is True and cb["requeued"] is False
-
+    # the one who did not accept goes back in the search too (only a cancel ends it), kept apart from Baraka
+    assert ca["requeued"] is True and cb["requeued"] is True
+    assert len(server.queue) == 2 and len(server.apart) == 1
 
 
 async def test_match_found_tells_each_player_the_others_connection(server, connect):
