@@ -306,6 +306,20 @@ void Agree(X86Context&, int side, const std::vector<uint32_t>& mine, const std::
          port0, port1);
     if (log) std::fprintf(log, "# P1 plays from port %u, P2 from port %u (ports 0 and 1 drive %08X and %08X)\n",
                           p1_port, p2_port, port0, port1);
+    // The engine's two input event rings (P1's at 0x6200A0, P2's at 0x61FE40, 30 events each) are what some of the
+    // fighters' states ask for a button press (sub_00070480: the event after the reader's place, 0x3EBB38 / 0x3EBB3C,
+    // while that is not the writer's, 0x3EBB28 / 0x3EBB2C). What was pressed before the match (the menus, a practice
+    // fight) leaves events unread, another number in each game, and a state that asks then finds a press in one game
+    // and none in the other: a game that had practised counted one at a match's end (the fighter's +0x698) where the
+    // other game did not, a desync. Both games start the match with nothing unread.
+    constexpr uint32_t kRingWriter[2] = {0x3EBB28, 0x3EBB2C}, kRingReader[2] = {0x3EBB38, 0x3EBB3C};
+    uint32_t unread[2];
+    for (int i = 0; i < 2; i++) {
+        const uint32_t w = kernel::R32(kRingWriter[i]), r = kernel::R32(kRingReader[i]);
+        unread[i] = w < 30 && r < 30 ? (w + 30 - r) % 30 : 0;
+        kernel::W32(kRingReader[i], w);
+    }
+    LOGR("netplay: input events unread before the match: %u and %u (now none)", unread[0], unread[1]);
 }
 
 // the engine's random generator (a Mersenne Twister variant, state 0x5FE9F4 + 0x5FEA00) drew differently in the two

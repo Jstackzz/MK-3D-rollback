@@ -193,7 +193,7 @@ std::string FighterWord(int character, int64_t costume) {
 void Park();
 
 // The game's own practice while a search runs (BeginSearchPractice)
-bool g_search_practice = false;  // in it: "ready at=practice"
+std::atomic<bool> g_search_practice{false};  // in it: "ready at=practice"
 std::chrono::steady_clock::time_point g_practice_since;
 bool g_practice_off_menu = false;  // the game has left its main menu for practice's screens
 bool g_have_pending = false;     // a match's start taken there: begun once the game is at its main menu
@@ -726,6 +726,8 @@ const bool g_registered = [] {
 }  // namespace
 
 bool Active() { return g_on; }
+
+bool InSearchPractice() { return g_search_practice.load(); }
 
 bool BeginSearchPractice() {
     std::lock_guard<std::mutex> lock(g_lock);

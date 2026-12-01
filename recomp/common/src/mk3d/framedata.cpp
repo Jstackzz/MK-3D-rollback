@@ -182,7 +182,9 @@ void Notice(const char* what, const char* text) {
 
 bool Allowed() {
     // never in a game the launcher drives or with netplay configured: only a practice fight on this PC alone
-    return g_installed && !link::Active() && !net::Enabled() && g_game.practice && g_game.practice();
+    // (the game's own practice while a search runs, in a game with its own online menu, is such a fight too)
+    return g_installed && (!link::Active() || link::InSearchPractice()) && !net::Enabled() && g_game.practice &&
+           g_game.practice();
 }
 
 // Online Practice in sync, this PC a player in it

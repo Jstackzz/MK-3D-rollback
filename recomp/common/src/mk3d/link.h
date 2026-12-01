@@ -31,6 +31,7 @@ bool Active();
 // says "ready at=practice", and a match's start taken there leaves practice behind a curtain, by the main menu, for
 // the match's own select screen. False when it cannot start from here.
 bool BeginSearchPractice();
+bool InSearchPractice();  // in that practice now (any thread)
 // the launcher's game is still on its way to its hold point the first time (booting): its window is black meanwhile
 bool Booting();
 // the player's own controller is kept from the game (menus are the autopilot's, the player plays the match)

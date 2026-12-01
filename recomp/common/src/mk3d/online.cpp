@@ -57,7 +57,6 @@ int g_scroll = 0;                  // a list's first row shown
 std::string g_mode;                // the mode to search and to list ("" until the launcher said)
 std::map<std::string, std::pair<std::string, Clock::time_point>> g_chosen;  // a setting just changed here, until it echoes
 std::map<std::string, std::string> g_create;                                // the lobby being made: its options
-bool g_want_practice = false;      // this search: practice meanwhile (the setting, when the search began)
 bool g_stay_panel = false;         // the player left that practice: the searching panel until the search is over
 int64_t g_message_id = 0;
 std::string g_message;
@@ -275,7 +274,6 @@ void Top(uint32_t pressed, std::vector<Text>& out, const Json& ui, bool usable, 
         Play(kSoundConfirm);
         if (at.id == "ranked" || at.id == "casual") {
             uilink::Ask("queue", {{"kind", at.id}, {"mode", g_mode}});
-            g_want_practice = PracticeWait(ui);
             g_stay_panel = false;
             Go(Screen::Search);
         } else if (at.id == "lobbies") {
@@ -323,9 +321,14 @@ void Search(uint32_t pressed, std::vector<Text>& out, const Json& ui) {
         lines.push_back(Time(int(q["secs"].Int())));
         rows = {{"cancel", "CANCEL"}};
     }
-    // the search runs (the launcher said so): the game's own practice meanwhile, unless the player came back from it
-    if (state == "searching" && g_want_practice && !g_stay_panel && Since(g_screen_since) > 0.8) {
-        g_want_practice = false;
+    // the search runs (the launcher has said so for a moment): the game's own practice meanwhile, when the setting
+    // says so, unless the player came back from it by hand. Again after a match found was declined or ran out, and
+    // after a series, when the launcher searches on.
+    static Clock::time_point searching_since, tried;
+    if (state != "searching") searching_since = Clock::now();
+    if (state == "searching" && PracticeWait(ui) && !g_stay_panel && Since(searching_since) > 0.8 &&
+        Since(g_screen_since) > 0.8 && Since(tried) > 1.0) {
+        tried = Clock::now();
         if (link::BeginSearchPractice()) return;
     }
     const std::string text = Upper(Plain(q["text"].Str(), 60));
@@ -641,7 +644,6 @@ void Follow(const Json& ui, bool usable) {
     if (in_lobby && g_screen != Screen::Room && !left_now) Go(Screen::Room);
     else if (!in_lobby && g_screen == Screen::Room && !new_screen) Go(Screen::Lobbies);
     else if (searching && !in_lobby && g_screen != Screen::Search && !left_now) {
-        g_want_practice = PracticeWait(ui);  // the launcher searches again (after a series): as the first search
         Go(Screen::Search);
     }
     else if (!searching && g_screen == Screen::Search && !new_screen) Go(Screen::Top);
@@ -791,7 +793,9 @@ void SetMatch(bool on) {
 }
 
 void Pad(int port, input::Pad& pad) {
-    if (!Visible() && !g_capture.load()) {
+    // the after-match menu too (rematch.h), in a game with this menu: its choice is made with the controllers, and
+    // the select screen the game holds on behind it gets none of it
+    if (!Visible() && !g_capture.load() && !(Enabled() && rematch::Up())) {
         menu::FeedMore(port, input::Pad{});
         return;
     }
