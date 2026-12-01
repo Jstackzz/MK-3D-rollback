@@ -11,7 +11,14 @@
 #include <map>
 #include <mutex>
 
+#include <filesystem>
+#include <fstream>
+
 #include "core/input.h"
+#include "gpu/backend.h"
+#include "gpu/state.h"
+#include "gpu/texture.h"
+#include "xdk/d3d8.h"
 #include "core/log.h"
 #include "mk3d/game.h"
 #include "mk3d/link.h"
@@ -46,6 +53,19 @@ std::vector<Text> g_view;          // what the menu shows now (render path write
 bool g_view_new = false;
 std::vector<int> g_sounds;         // to play on the main thread
 bool g_shown = false;              // main thread: the game's text is up
+
+// the dark picture under a match found over a fight (TextDrawBegins, OnDraw): 4 x 4 pixels of near black, two
+// thirds opaque
+constexpr uint32_t kVeilPicture = 0x3F0;  // the renderer's picture id (the rank badges' start at 0x100)
+const unsigned char kVeilPng[] = {
+    0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0x00, 0x00, 0x00, 0x0D, 0x49, 0x48, 0x44, 0x52, 0x00, 0x00,
+    0x00, 0x04, 0x00, 0x00, 0x00, 0x04, 0x08, 0x06, 0x00, 0x00, 0x00, 0xA9, 0xF1, 0x9E, 0x7E, 0x00, 0x00, 0x00,
+    0x12, 0x49, 0x44, 0x41, 0x54, 0x78, 0xDA, 0x63, 0x60, 0x63, 0xE3, 0x58, 0x8A, 0x8C, 0x19, 0x48, 0x17, 0x00,
+    0x00, 0x7A, 0x7B, 0x0B, 0x91, 0x53, 0xC7, 0xD5, 0xA6, 0x00, 0x00, 0x00, 0x00, 0x49, 0x45, 0x4E, 0x44, 0xAE,
+    0x42, 0x60, 0x82};
+DrawSpy g_spy = nullptr;
+std::atomic<bool> g_veil_armed{false};  // wanted this frame and not in it yet
+std::atomic<bool> g_veil_next{false};   // before the game's next draw
 
 // ---- render path only: the menu's state ----
 
@@ -717,6 +737,7 @@ void FrameStart(uint64_t frame) {
     }
     if (g_ui.sound)
         for (int s : sounds) g_ui.sound(*ctx, s);
+    g_veil_armed = g_capture.load();  // a match found over a fight: the fight dimmed behind it
     static std::vector<Text> last;  // what the game was last asked to show
     static bool backdrop = false, again = false;
     if (fresh) last = std::move(view);
@@ -774,6 +795,33 @@ void Enter() {
 }
 
 bool Open() { return g_open.load(); }
+
+void TextDrawBegins() {
+    if (g_veil_armed.exchange(false)) g_veil_next = true;
+}
+
+void SetDrawSpy(DrawSpy spy) { g_spy = spy; }
+
+void OnDraw(const gpu::State& s, uint32_t prim, uint32_t count, const uint8_t* vertices, uint32_t stride) {
+    if (g_spy) g_spy(s, prim, count, vertices, stride);
+    if (!g_veil_next.load(std::memory_order_relaxed)) return;
+    g_veil_next = false;
+    static const bool made = [] {
+        // the picture as a file of the session's (the renderer reads pictures from files)
+        std::error_code ec;
+        std::filesystem::path dir;
+        if (const wchar_t* d = _wgetenv(L"MK3D_SESSION_DIR"); d && *d) dir = d;
+        else dir = std::filesystem::temp_directory_path(ec);
+        const std::filesystem::path file = dir / "online-veil.png";
+        std::ofstream(file, std::ios::binary).write(reinterpret_cast<const char*>(kVeilPng), sizeof kVeilPng);
+        gpu::SetPicture(kVeilPicture, file);
+        return true;
+    }();
+    (void)made;
+    uint32_t w = 0, h = 0;
+    gpu::SurfaceSize(s.rt, w, h);
+    if (w && h) d3d::DrawPicture(kVeilPicture, 0, 0, float(w), float(h));
+}
 
 void SetPractice(bool on) {
     g_practice = on;

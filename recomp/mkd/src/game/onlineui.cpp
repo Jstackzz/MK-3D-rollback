@@ -157,6 +157,14 @@ X86_FUNC(sub_0014DE20) {
     mkd::onlineui::g_taken = false;
 }
 
+// a text object is drawn (object): ours tells the menu, which may want the picture dimmed behind it
+X86_EXTERN_FUNC(__imp__sub_0007F410);
+X86_FUNC(sub_0007F410) {
+    const uint32_t obj = kernel::R32(ctx.esp + 4);
+    if (obj && mem::IsCommitted(obj + 8) && kernel::R32(obj + 8) == mkd::onlineui::kTextId) mk3d::online::TextDrawBegins();
+    __imp__sub_0007F410(ctx, base);
+}
+
 // the fade a confirmed menu action starts (cdecl)
 X86_FUNC(sub_001BD340) {
     if (mkd::onlineui::g_taken) {

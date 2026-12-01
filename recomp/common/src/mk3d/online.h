@@ -15,6 +15,10 @@
 
 struct X86Context;
 
+namespace gpu {
+struct State;
+}
+
 namespace input {
 struct Pad;
 }
@@ -64,6 +68,15 @@ void SetPractice(bool on);
 void LeftPractice();
 // the player is in a lobby (the launcher's word, as last read; any thread)
 bool InLobby();
+// A game's hook on its text drawing: one of the menu's own texts is about to be drawn (main thread). A match found
+// over a fight has the picture behind it dimmed: a dark picture goes into the frame before the menu's first text
+// of the frame (OnDraw), so what was drawn until then is under it and the menu's text over it.
+void TextDrawBegins();
+// the renderer's draw filter (ranks.cpp's, the one a game can install), before each of the game's draws
+void OnDraw(const gpu::State& s, uint32_t prim, uint32_t count, const uint8_t* vertices, uint32_t stride);
+// a game's own look at each of its draws, from there (Deadly Alliance: its ONLINE label, made of its labels' art)
+using DrawSpy = void (*)(const gpu::State& s, uint32_t prim, uint32_t count, const uint8_t* vertices, uint32_t stride);
+void SetDrawSpy(DrawSpy spy);
 // render path, once a frame (names.cpp Ui)
 void Ui();
 

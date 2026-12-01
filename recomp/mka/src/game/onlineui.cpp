@@ -49,6 +49,7 @@ constexpr uint32_t kSlots = 96, kSlotBytes = 192;
 constexpr uint32_t kMenuConfirm = 0x1389;  // the screen script's event: a menu action
 constexpr uint32_t kActionLive = 0x13;     // the XBOX LIVE entry's
 
+std::vector<uint32_t> g_objects;  // our text objects, as made (main thread)
 uint32_t g_pool = 0;     // guest memory for the texts
 uint32_t g_strings = 0;  // and for the entry's label
 constexpr uint32_t kLiveVariable = 0x1FA9;  // the main menu script's variable: Xbox Live can be entered
@@ -71,12 +72,16 @@ uint32_t Label(int slot, const char* text) {
     return at + uint32_t(slot) * 128;
 }
 
-void Hide(X86Context& ctx) { kernel::CallGuest(ctx, kDeleteTexts, {kGroup}); }
+void Hide(X86Context& ctx) {
+    kernel::CallGuest(ctx, kDeleteTexts, {kGroup});
+    g_objects.clear();
+}
 
 void Show(X86Context& ctx, const std::vector<mk3d::online::Text>& lines) {
     if (!Guest(g_pool, kSlots * kSlotBytes)) return;
     static const int test_flip = std::getenv("MKA_TEST_ONLINE_Y") ? std::atoi(std::getenv("MKA_TEST_ONLINE_Y")) : 1;
     kernel::CallGuest(ctx, kDeleteTexts, {kGroup});
+    g_objects.clear();
     const int shift = (int(kernel::R32(kScreenWidth)) - 640) / 2;
     const size_t n = std::min<size_t>(lines.size(), kSlots);
     for (size_t i = 0; i < n; i++) {
@@ -89,6 +94,7 @@ void Show(X86Context& ctx, const std::vector<mk3d::online::Text>& lines) {
             kernel::CallGuest(ctx, make, {kGroup, kFontMenu, at, uint32_t(int(t.x) + shift), uint32_t(y), 1});
         // the object's text layout is at +0x3C; its word 0x2D (set to white as it is made, sub_00369DB0) is the colour
         if (obj && mem::IsCommitted(obj + kColour)) kernel::W32(obj + kColour, t.argb);
+        if (obj) g_objects.push_back(obj);
     }
 }
 
@@ -129,6 +135,42 @@ X86_FUNC(sub_001D9780) {
     if (k == "XBOX_LIVE") {
         if (const uint32_t ours = mka::onlineui::Label(0, "ONLINE")) ctx.eax = ours;
     }
+}
+
+// a text object is drawn: ours tells the menu, which may want the picture dimmed behind it (the object comes on
+// the stack or in a register: whichever is one of ours)
+X86_EXTERN_FUNC(__imp__sub_00093F50);
+X86_FUNC(sub_00093F50) {
+    const std::vector<uint32_t>& ours = mka::onlineui::g_objects;
+    if (!ours.empty()) {
+        const uint32_t seen[] = {kernel::R32(ctx.esp + 4), ctx.ecx, ctx.esi, ctx.eax, ctx.edi};
+        for (uint32_t obj : seen)
+            if (obj && std::find(ours.begin(), ours.end(), obj) != ours.end()) {
+                mk3d::online::TextDrawBegins();
+                break;
+            }
+    }
+    __imp__sub_00093F50(ctx, base);
+}
+
+// The screen engine's text fields are text objects too: made by sub_000936A0 (group, font record, text, x, y, ...),
+// their text set again by sub_00093A90 (object, font record, text). While the main menu's screen is made with
+// nothing written in it (the online menu's backdrop), what its script writes by itself is empty as well: the
+// profile's name stood under the menu otherwise.
+X86_EXTERN_FUNC(__imp__sub_000936A0);
+X86_FUNC(sub_000936A0) {
+    if (mka::onlineui::g_blank && mk3d::online::Enabled() && kernel::R32(mka::kMainTask) == mka::kMainMenuTask &&
+        kernel::R32(ctx.esp + 4) != mka::onlineui::kGroup)
+        kernel::W32(ctx.esp + 12, mka::onlineui::Label(3, " ") + 1);
+    __imp__sub_000936A0(ctx, base);
+}
+X86_EXTERN_FUNC(__imp__sub_00093A90);
+X86_FUNC(sub_00093A90) {
+    const std::vector<uint32_t>& ours = mka::onlineui::g_objects;
+    if (mka::onlineui::g_blank && mk3d::online::Enabled() && kernel::R32(mka::kMainTask) == mka::kMainMenuTask &&
+        std::find(ours.begin(), ours.end(), kernel::R32(ctx.esp + 4)) == ours.end())
+        kernel::W32(ctx.esp + 12, mka::onlineui::Label(3, " ") + 1);
+    __imp__sub_00093A90(ctx, base);
 }
 
 // the scripts' comparison (a, how, b; cdecl): 0 equal, 1 not, 2 greater, 3 not less, 4 less, 5 not greater

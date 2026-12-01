@@ -23,6 +23,7 @@
 #include "gpu/state.h"
 #include "gpu/texture.h"
 #include "mk3d/game.h"
+#include "mk3d/online.h"
 #include "xdk/d3d8.h"
 
 namespace mk3d::ranks {
@@ -198,7 +199,8 @@ void FrameStart(uint64_t) {
     g_armed = f.picture[0] || f.picture[1];
 }
 
-int Filter(const gpu::State& s, uint32_t prim, uint32_t count, const uint8_t*, uint32_t) {
+int Filter(const gpu::State& s, uint32_t prim, uint32_t count, const uint8_t* vertices, uint32_t stride) {
+    online::OnDraw(s, prim, count, vertices, stride);  // the online menu's own pictures in the frame (online.h)
     if (!g_armed.load(std::memory_order_relaxed) || prim != kQuadList || count != 4 || !s.textures[0])
         return d3d::kDrawAsIs;
     const uint32_t texture = s.textures[0];
