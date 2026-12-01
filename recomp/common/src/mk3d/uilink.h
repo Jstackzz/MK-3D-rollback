@@ -49,6 +49,8 @@ Reading Now();  // any thread
 // one ask: `verb` and its keys (a value's bytes other than [A-Za-z0-9_.-] go as %XX), queued and written in turn
 void Ask(const std::string& verb, const std::vector<std::pair<std::string, std::string>>& keys = {});
 int AsksSent();
+// every ask queued so far has been written and taken by the launcher (any thread)
+bool Settled();
 std::string Encode(const std::string& text);
 
 }  // namespace mk3d::uilink

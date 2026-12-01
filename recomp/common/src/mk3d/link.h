@@ -32,6 +32,12 @@ bool Active();
 // the match's own select screen. False when it cannot start from here.
 bool BeginSearchPractice();
 bool InSearchPractice();  // in that practice now (any thread)
+// the player's game is theirs: no match being set up, played, left or waited on between two (the after-match
+// menu's hold), nothing of the autopilot's walk; the LAUNCHER OPTIONS menu (online.h) may come up (any thread)
+bool PlayerFree();
+// that practice left for the online menu (the LAUNCHER OPTIONS menu's ONLINE MENU): its searching panel when a search
+// still runs (any thread)
+void LeaveSearchPractice();
 // the launcher's game is still on its way to its hold point the first time (booting): its window is black meanwhile
 bool Booting();
 // the player's own controller is kept from the game (menus are the autopilot's, the player plays the match)

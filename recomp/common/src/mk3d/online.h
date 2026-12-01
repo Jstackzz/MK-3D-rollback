@@ -69,6 +69,8 @@ void Pad(int port, input::Pad& pad);
 void SetPractice(bool on);
 // ... ended by the player's own leaving (not by a match): the searching panel, not practice again
 void LeftPractice();
+// the LAUNCHER OPTIONS menu (BACK, when the player's game is not in a match): up now
+bool OptionsOpen();
 // the player is in a lobby (the launcher's word, as last read; any thread)
 bool InLobby();
 // A game's hook on its text drawing: one of the menu's own texts is about to be drawn (main thread). A match found

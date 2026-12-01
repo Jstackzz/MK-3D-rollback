@@ -353,6 +353,11 @@ void Ask(const std::string& verb, const std::vector<std::pair<std::string, std::
     WriteAsk();
 }
 
+bool Settled() {
+    std::lock_guard<std::mutex> lock(g_lock);
+    return g_queue.empty() && GetFileAttributesW(g_ask.c_str()) == INVALID_FILE_ATTRIBUTES;
+}
+
 int AsksSent() {
     std::lock_guard<std::mutex> lock(g_lock);
     return g_count;

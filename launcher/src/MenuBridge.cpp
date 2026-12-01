@@ -1,6 +1,8 @@
 #include "MenuBridge.h"
 
+#include <QApplication>
 #include <QDateTime>
+#include <QWidget>
 #include <QDir>
 #include <QFileInfo>
 #include <QJsonDocument>
@@ -787,6 +789,18 @@ void MenuBridge::ask(const QString& line) {
     else if (verb == QLatin1String("lobby_join")) askLobbyJoin(keys);
     else if (verb == QLatin1String("lobby_act")) askLobbyAct(keys.value(QStringLiteral("what")), keys.value(QStringLiteral("value")));
     else if (verb == QLatin1String("leaderboard")) askLeaderboard(keys.value(QStringLiteral("mode")));
+    else if (verb == QLatin1String("quit")) {
+        // the game's LAUNCHER OPTIONS: CHANGE GAME (then=picker) or CLOSE GAME; the game closes itself once this is
+        // taken, and its end leaves the search, the series and the lobby as any closing does (onGameEnded).
+        // CHANGE GAME: the game picker in front
+        if (keys.value(QStringLiteral("then")) == QLatin1String("picker"))
+            for (QWidget* w : QApplication::topLevelWidgets())
+                if (w->isWindow() && w->isVisible() && !w->parentWidget()) {
+                    if (w->isMinimized()) w->showNormal();
+                    winutil::bringToFront(w);
+                    break;
+                }
+    }
     else refuse(verb, tr("The launcher does not know \"%1\": update MK3D Online.").arg(verb.left(20)));
     markDirty();
 }

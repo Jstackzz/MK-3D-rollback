@@ -735,6 +735,24 @@ bool Active() { return g_on; }
 
 bool InSearchPractice() { return g_search_practice.load(); }
 
+bool PlayerFree() {
+    if (!g_on || !online::Enabled() || !g_reached_hold) return false;
+    std::lock_guard<std::mutex> lock(g_lock);
+    const bool match = g_in_match && !g_search_practice;
+    return !match && !g_select_hold && !g_park_after_end && !g_have_pending && !g_park.load() && !g_curtain &&
+           !g_curtain_in && !game::AutopilotActive() && !rematch::Up();
+}
+
+void LeaveSearchPractice() {
+    std::lock_guard<std::mutex> lock(g_lock);
+    if (!g_search_practice) return;
+    LOGR("link: the player left practice from the LAUNCHER OPTIONS menu: the online menu");
+    g_search_practice = false;
+    online::SetPractice(false);
+    online::LeftPractice();
+    Park();
+}
+
 bool BeginSearchPractice() {
     std::lock_guard<std::mutex> lock(g_lock);
     if (!g_on || !online::Enabled() || g_in_match || g_select_hold || g_have_pending || g_park.load() ||

@@ -377,10 +377,14 @@ void Pad(int port, input::Pad& pad) {
     if (!paused) {
         g_release &= ~bit;
         // in the fight BACK stops a recording or a playback (a recording gives the dummy everything but START and BACK)
+        // (and BACK stays taken until it is let go: held on, it is no LAUNCHER OPTIONS press, online.h)
+        static bool used[4] = {};
         if (alone && back_new && record::Now().state) {
             record::Do(record::Ask::Stop);
-            pad.buttons &= ~kPadBack;
+            used[port] = true;
         }
+        if (!back) used[port] = false;
+        if (used[port]) pad.buttons &= ~kPadBack;
         if (port == 0) History(pad);
         return;
     }

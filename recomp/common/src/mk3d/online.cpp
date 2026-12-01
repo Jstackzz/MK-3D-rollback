@@ -1,6 +1,10 @@
 // The game's own online menu (online.h).
 #include "mk3d/online.h"
 
+#define NOMINMAX
+#define WIN32_LEAN_AND_MEAN
+#include <windows.h>
+
 #include <imgui.h>
 
 #include <algorithm>
@@ -49,7 +53,14 @@ std::atomic<bool> g_match{false};  // a match's game has the screen: the menu wa
 std::atomic<bool> g_practice{false};  // the game's own practice while a search runs: a line of the search over it
 std::atomic<bool> g_capture{false};   // ... and a match found there: its ACCEPT and DECLINE have the controllers
 std::atomic<bool> g_in_lobby{false};       // the launcher's state has a lobby
-std::atomic<bool> g_left_practice{false};  // the player left that practice by hand (the link's word, any thread)
+std::atomic<bool> g_left_practice{false};
+// The LAUNCHER OPTIONS menu: BACK (the controller's, its keyboard key) where the player's game is not in a match opens
+// it, over practice, the online menu or the game's own menus: CANCEL SEARCH, ONLINE MENU, CHANGE GAME, CLOSE GAME,
+// RESUME. While it is up the game gets no controls; a match found closes it.
+std::atomic<bool> g_opts{false};
+std::atomic<bool> g_opts_wanted{false};  // BACK went down (the pad hook): open it on the render path
+std::atomic<int> g_back_held{0};         // the ports whose BACK is down (a press is one going down)
+Clock::time_point g_quit_at;             // CHANGE GAME / CLOSE GAME: the game ends once its ask is taken, or then  // the player left that practice by hand (the link's word, any thread)
 std::vector<Text> g_view;          // what the menu shows now (render path writes, main thread shows)
 bool g_view_new = false;
 std::vector<int> g_sounds;         // to play on the main thread
@@ -713,10 +724,92 @@ void OverPractice(std::vector<Text>& out, const Json& ui) {
     } else if (state == "connecting" || state == "starting") {
         out.push_back({"NEW CHALLENGER   " + opponent, 320, kHintY, 1, kGold, 1});
     } else if (state == "searching") {
-        out.push_back({"SEARCHING FOR PLAYERS   " + Time(int(q["secs"].Int())), 320, kHintY, 1, kGold, 1});
+        out.push_back({"SEARCHING FOR PLAYERS   " + Time(int(q["secs"].Int())) + "      BACK  OPTIONS", 320, kHintY, 1,
+                       kGold, 1});
     } else if (Since(idle_since) > 2.0) {
-        out.push_back({"THE SEARCH HAS ENDED", 320, kHintY, 1, kSoft, 1});
+        out.push_back({"THE SEARCH HAS ENDED      BACK  OPTIONS", 320, kHintY, 1, kSoft, 1});
     }
+}
+
+// The LAUNCHER OPTIONS menu on the render path: true while it is up (nothing else of the online menu this frame)
+bool Options() {
+    if (g_quit_at != Clock::time_point{}) {
+        // CHANGE GAME / CLOSE GAME: once the launcher took the ask (it brings its game picker to the front for a
+        // CHANGE GAME), or after 3 s without it, the game ends
+        if (uilink::Settled() || Since(g_quit_at) > 3.0) {
+            LOGR("online: the game closes (LAUNCHER OPTIONS)");
+            ExitProcess(0);
+        }
+        menu::Menu m;
+        m.title = "CLOSING";
+        m.veil = 0.85f;
+        menu::Draw(m);
+        return true;
+    }
+    static Clock::time_point opened;
+    if (g_opts_wanted.exchange(false) && !g_opts.load()) {
+        g_opts = true;
+        opened = Clock::now();
+        menu::Rearm(0.3);
+        Play(kSoundConfirm);
+        LOGR("online: LAUNCHER OPTIONS opened");
+    }
+    if (!g_opts.load()) return false;
+    const uilink::Reading r = uilink::Now();
+    const Json& ui = *r.ui;
+    const std::string q = ui["queue"]["state"].Str();
+    if (q == "found" || !link::PlayerFree()) {  // a match found (or the game taken for one): it has the screen
+        g_opts = false;
+        LOGR("online: LAUNCHER OPTIONS closed for %s", q == "found" ? "a match found" : "a match");
+        return false;
+    }
+    struct Row {
+        const char* id;
+        const char* label;
+    };
+    std::vector<Row> rows;
+    if (q == "searching" || q == "accepted") rows.push_back({"cancel", "CANCEL SEARCH"});
+    if (link::InSearchPractice() || !g_open.load()) rows.push_back({"online", "ONLINE MENU"});
+    if (uilink::On() && r.fresh) rows.push_back({"change", "CHANGE GAME"});
+    rows.push_back({"close", "CLOSE GAME"});
+    rows.push_back({"resume", "RESUME"});
+    static menu::Menu m;
+    m.title = "LAUNCHER OPTIONS";
+    m.veil = 0.6f;
+    m.footer = {"A  SELECT      B  RESUME"};
+    const std::string at = m.cursor >= 0 && m.cursor < int(m.items.size()) ? m.items[size_t(m.cursor)].label : "";
+    m.items.clear();
+    for (const Row& row : rows) m.items.push_back({row.label});
+    m.cursor = 0;
+    // on the first row while the menu comes up (CANCEL SEARCH may come with the launcher's next word), then where
+    // the player moved it
+    if (Since(opened) > 0.5)
+        for (size_t i = 0; i < rows.size(); i++)
+            if (at == rows[i].label) m.cursor = int(i);
+    const uint32_t pressed = menu::Pressed();
+    const int chosen = menu::Navigate(m, pressed);
+    if (pressed & (menu::kUp | menu::kDown)) Play(kSoundMove);
+    const bool back = (pressed & menu::kBack) || g_opts_wanted.exchange(false);  // B, Escape, or BACK again
+    std::string id = chosen >= 0 ? rows[size_t(chosen)].id : back ? "resume" : "";
+    if (!id.empty()) {
+        Play(id == "resume" ? kSoundBack : kSoundConfirm);
+        LOGR("online: LAUNCHER OPTIONS: %s", id.c_str());
+        g_opts = false;
+        if (id == "cancel") {
+            uilink::Ask("cancel");
+            g_stay_panel = true;  // no practice again from the searching panel while the launcher still says searching
+        } else if (id == "online") {
+            if (link::InSearchPractice()) link::LeaveSearchPractice();
+            else Enter();
+        } else if (id == "change" || id == "close") {
+            uilink::Ask("quit", {{"then", id == "change" ? "picker" : "nothing"}});
+            g_quit_at = Clock::now();
+        }
+        menu::Rearm(0.3);
+        return true;
+    }
+    menu::Draw(m);
+    return true;
 }
 
 // main thread, the top of a frame: the game's own text and sounds
@@ -742,7 +835,7 @@ void FrameStart(uint64_t frame) {
     static std::vector<Text> last;  // what the game was last asked to show
     static bool backdrop = false, again = false;
     if (fresh) last = std::move(view);
-    const bool open = g_open.load(), visible = Visible() || g_practice.load();
+    const bool open = g_open.load(), visible = (Visible() || g_practice.load()) && !g_opts.load();
     if (!visible && g_shown) {
         g_ui.hide(*ctx);
         g_shown = false;
@@ -797,6 +890,8 @@ void Enter() {
 
 bool Open() { return g_open.load(); }
 
+bool OptionsOpen() { return g_opts.load(); }
+
 void TextDrawBegins() {
     if (g_veil_armed.exchange(false)) g_veil_next = true;
 }
@@ -842,6 +937,24 @@ void SetMatch(bool on) {
 }
 
 void Pad(int port, input::Pad& pad) {
+    if (Enabled() && port >= 0 && port < 4) {
+        const int bit = 1 << port;
+        const bool back = (pad.buttons & 0x20) != 0;
+        const bool was = (g_back_held.load() & bit) != 0;
+        if (back) g_back_held |= bit;
+        else g_back_held &= ~bit;
+        // what BACK did there before stays first: while paused in practice it opens PRACTICE OPTIONS, and in the
+        // practice fight it stops a recording or a playback (practice.h takes it out of the pad then)
+        if (back && !was && !g_capture.load() && link::PlayerFree()) g_opts_wanted = true;  // (again: closes it)
+        if (back && link::PlayerFree()) pad.buttons &= ~0x20u;
+        if (g_opts.load() || g_opts_wanted.load()) {
+            menu::FeedMore(port, pad);
+            const bool connected = pad.connected;
+            pad = input::Pad{};
+            pad.connected = connected;
+            return;
+        }
+    }
     // the after-match menu too (rematch.h), in a game with this menu: its choice is made with the controllers, and
     // the select screen the game holds on behind it gets none of it
     if (!Visible() && !g_capture.load() && !(Enabled() && rematch::Up())) {
@@ -870,8 +983,9 @@ void Pad(int port, input::Pad& pad) {
 
 void Ui() {
     if (!Enabled()) return;
-    uilink::Poll(Visible() || g_practice.load());
+    uilink::Poll(Visible() || g_practice.load() || g_opts.load());
     if (g_left_practice.exchange(false)) g_stay_panel = true;
+    if (Options()) return;
     g_in_lobby = (*uilink::Now().ui)["lobby"].kind == Json::kObject;
     if (g_practice.load()) {
         // over the game's own practice: the search's line, a match found
