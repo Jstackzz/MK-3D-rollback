@@ -1728,12 +1728,14 @@ class Server:
             if sess.closed or sess.account_id != p.account_id:
                 continue
             requeued = False
-            if m.from_queue and self._requeues(reason, p.side in blame) and p.entry is not None and sess.lobby is None:
+            mk3d = sess.product == P.DEFAULT_PRODUCT
+            if (m.from_queue and self._requeues(reason, p.side in blame, mk3d) and p.entry is not None
+                    and sess.lobby is None):
                 self.queue[p.account_id] = p.entry  # original join time is kept
                 sess.queue = p.entry
                 requeued = True
             sess.send({"type": "match_cancelled", "match": m.id, "reason": reason, "requeued": requeued})
-            if m.from_queue and not self._requeues(reason, p.side in blame):
+            if m.from_queue and not self._requeues(reason, p.side in blame, mk3d):
                 sess.send({"type": "queue_left", "reason": "removed"})
         if m.from_queue and reason in REQUEUE_ALL_REASONS:
             self._keep_apart(m, now)
@@ -1932,12 +1934,14 @@ class Server:
         return set()
 
     @staticmethod
-    def _requeues(reason: str, blamed: bool) -> bool:
+    def _requeues(reason: str, blamed: bool, mk3d: bool = True) -> bool:
         """THE RULE of who goes back in the search when a found queue match falls through: whoever was not at fault,
         and, when it was declined or not accepted in time, the one who declined or did not accept too (the owner's
         "keep searching until you tell it to stop": only the launcher's cancel, queue_leave, ends a search). A player
-        whose connection failed it (no UDP, no ping) is taken out."""
-        return not blamed or reason in REQUEUE_ALL_REASONS
+        whose connection failed it (no UDP, no ping) is taken out. Only MK3D Online's launchers (1.0.23 on) search on
+        after their own decline; another app's launcher (MK Arcade Online) shows its player out of the search then, so
+        its decliner is taken out as before."""
+        return not blamed or (mk3d and reason in REQUEUE_ALL_REASONS)
 
     def _keep_apart(self, m: Match, now: float) -> None:
         """A match one of them declined (or let run out) is not offered to the same two again at once: they are kept

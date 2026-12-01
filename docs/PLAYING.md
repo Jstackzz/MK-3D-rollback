@@ -55,8 +55,8 @@ Build a game (once for each game)
 ---------------------------------
 
 The first time, with no game built yet, the launcher opens on Build game. Once a
-game is ready it opens on its home screen instead: your games, the ways to play,
-the news. To add another game later, choose SET UP GAMES there.
+game is ready it opens on its home screen instead, where you choose a game. To
+add another game later, choose it there and press PLAY: that sets it up.
 
 1. Choose the game at the top of the launcher and open Build game.
 2. Browse to your disc image and press EXTRACT AND BUILD.
@@ -69,12 +69,41 @@ the news. To add another game later, choose SET UP GAMES there.
 Play
 ----
 
-The home screen is a menu like the games' own: the ways to play (Ranked, Kasual,
-Lobbies, King of the Hill, Online Practice, Single player), smaller words for the
-leaderboard, the jukebox, the controls, the settings, setting up games and
-support, your games to choose from, and the news. HOME at
-the top left of a screen (or Esc, or B on a controller) goes back to it. Your
-name, rank badge and Elo are at the top right.
+From 1.0.23 the launcher is where you choose a game, and playing online is
+inside the game itself.
+
+The home screen shows your three games (LB and RB, or the arrow keys, go from
+one to the next) and, under them, PLAY, VERSUS, CONTROLS, OPTIONS, JUKEBOX and
+QUIT. Your name, rank badge and Elo are at the top right.
+
+- **PLAY** opens the game with its own menus: arcade, practice and the rest as
+  on the console, and **ONLINE** in the game's main menu (where XBOX LIVE was
+  in Deception and Armageddon; the last entry in Deadly Alliance).
+- **VERSUS** is two players on this PC.
+- **CONTROLS**, **OPTIONS** (picture, sound, online options, your games) and
+  **JUKEBOX** are the launcher's own.
+
+ONLINE in the game opens the online menu: RANKED MATCH, KASUAL MATCH, LOBBIES,
+ONLINE PRACTICE, LEADERBOARD, MODE (Kombat, and Chess, Puzzle or Motor Kombat
+where the game has them), ONLINE SETTINGS and BACK. What the sections below call
+the Ranked page, the Kasual page or a box to tick is in that menu now, most of
+it under ONLINE SETTINGS.
+
+- Choose RANKED MATCH or KASUAL MATCH and the search starts. With "practice
+  while searching" on (ONLINE SETTINGS) you practise in the game meanwhile,
+  with SEARCHING on screen. When a match is found, ACCEPT and DECLINE come up
+  over whatever you are doing, and on ACCEPT the same game goes to character
+  select and the match: no second window opens.
+- After a match the game shows REMATCH, CHARACTER SELECT and MAIN MENU with the
+  score between you. In a ranked set the loser of the last match chooses; in
+  Kasual either player may take CHARACTER SELECT.
+- A search goes on until you stop it: after MAIN MENU, or after you decline a
+  match, the game keeps searching (two players who just declined each other are
+  not matched again for a minute and a half).
+- **BACK** (Backspace) on the game's main menu, in the online menu, or in
+  practice while a search runs opens LAUNCHER OPTIONS: CANCEL SEARCH, ONLINE
+  MENU, CHANGE GAME, CLOSE GAME, RESUME.
+- Every online fight in Deadly Alliance has rounds of 60 seconds.
 
 The launcher connects to the server this package was made for. The first time, it
 opens a window to create your account: a name and a password, kept on that

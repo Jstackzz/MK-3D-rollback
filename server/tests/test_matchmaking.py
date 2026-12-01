@@ -251,3 +251,15 @@ async def test_match_found_tells_each_player_the_others_connection(server, conne
     # B hides its address, so the match goes through the server: its ping is both ways to it
     assert fa["connection"] == {"link": "ethernet", "ping": 45, "estimate": 75, "measured": False}
     assert fb["connection"] == {"link": "wifi", "ping": 30, "estimate": 75, "measured": False}
+
+
+def test_only_mk3d_launchers_search_on_after_their_own_decline():
+    """MK Arcade Online's launcher shows its player out of the search after a decline: the server takes them out."""
+    from server.app import Server as App
+
+    assert App._requeues("declined", blamed=True, mk3d=True)
+    assert App._requeues("accept_timeout", blamed=True)
+    assert not App._requeues("declined", blamed=True, mk3d=False)
+    assert not App._requeues("accept_timeout", blamed=True, mk3d=False)
+    assert App._requeues("declined", blamed=False, mk3d=False)  # the one who was declined searches on, in any app
+    assert not App._requeues("no_udp", blamed=True, mk3d=True)
