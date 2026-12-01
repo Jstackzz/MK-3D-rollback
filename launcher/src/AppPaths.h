@@ -70,6 +70,10 @@ void writeDisplayFile();
 int localTestPort(int instance);
 bool udpLoopback();  // development: matches on loopback only (one-PC tests, no firewall prompt)
 bool udpBlocked();   // development: nothing goes to the server's UDP port, as from a PC whose UDP never gets there
+// development: the launcher's own online screens (Ranked, Kasual, the lobbies, the leaderboard, single player's
+// page) get a pill on the home again; the new layout leaves them out, online play being in the games' own menus.
+// dev/online_pages in the settings, or MK3D_ONLINE_PAGES in the environment
+bool devOnlinePages();
 bool devBackground();  // development: tests on a PC in use: games start minimized, no window comes to the front
 bool upnp();         // open the game UDP port on the router (UPnP)
 bool hideIp();       // matches through the server's relay: no opponent learns this player's address

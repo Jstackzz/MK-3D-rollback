@@ -111,6 +111,19 @@ ControlsPage::ControlsPage(QWidget* parent) : Page(parent) {
     outer->addLayout(across);
     outer->addStretch(1);
 
+    // versus: whose controller is player 2's
+    rows->header(tr("Versus"));
+    player2_ = new QComboBox;
+    player2_->setToolTip(tr("Which controller plays as player 2 in VERSUS (and on the second port anywhere). A running "
+                            "game follows it within a second."));
+    rows->choice(tr("Player 2's controller"), player2_);
+    connect(player2_, &QComboBox::activated, this, [this] {
+        map_.player2 = player2_->currentData().toString();
+        store();
+        showMap();
+        say(map_.player2.isEmpty() ? tr("Player 2: the second controller plugged in.") : tr("Player 2: %1.").arg(map_.player2));
+    });
+
     // keyboard: each Xbox button and its keys
     rows->header(tr("Keyboard"));
     keyboard_ = new QCheckBox(tr("Play with the keyboard as player 1 (while the game's window is in front)"));
@@ -228,6 +241,16 @@ void ControlsPage::showEvent(QShowEvent* event) {
 
 void ControlsPage::showMap() {
     using namespace controls;
+    {  // the controllers plugged in now, and the saved choice even when it is not (it takes its port when it is)
+        const QSignalBlocker block(player2_);
+        player2_->clear();
+        player2_->addItem(tr("The second controller plugged in"), QString());
+        const QStringList names = connectedControllers();
+        if (!map_.player2.isEmpty() && !names.contains(map_.player2))
+            player2_->addItem(tr("%1 (not plugged in)").arg(map_.player2), map_.player2);
+        for (const QString& n : names) player2_->addItem(n, n);
+        player2_->setCurrentIndex(qMax(0, player2_->findData(map_.player2)));
+    }
     {
         const QSignalBlocker block(keyboard_);
         keyboard_->setChecked(map_.keyboard);

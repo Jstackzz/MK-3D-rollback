@@ -98,7 +98,7 @@ void LoginDialog::askForNewAccount() {
     setRegistering(true);
     intro_->setText(tr("Welcome! To play online you need an account on this server: choose a name and a password. "
                        "Have one already? Choose \"I already have an account\". You can also do this later, from "
-                       "ONLINE or SETTINGS."));
+                       "OPTIONS, ACCOUNT."));
     intro_->show();
     if (firstRow_) firstRow_->setFocus();
 }

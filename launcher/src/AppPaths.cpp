@@ -175,6 +175,9 @@ void writeDisplayFile() {
 }
 bool udpLoopback() { return get(QStringLiteral("dev/udp_loopback"), false).toBool(); }
 bool udpBlocked() { return get(QStringLiteral("dev/udp_blocked"), false).toBool(); }
+bool devOnlinePages() {
+    return get(QStringLiteral("dev/online_pages"), false).toBool() || qEnvironmentVariableIsSet("MK3D_ONLINE_PAGES");
+}
 bool devBackground() { return get(QStringLiteral("dev/background"), false).toBool(); }
 bool upnp() { return get(QStringLiteral("online/upnp"), true).toBool(); }
 bool hideIp() { return get(QStringLiteral("online/hide_ip"), false).toBool(); }

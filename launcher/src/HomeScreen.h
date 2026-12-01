@@ -2,7 +2,7 @@
 // The home, after MK Arcade Online's: the chosen game's title, year, a line about it and whether it is ready; the
 // three games as a carousel of cards, the chosen one in the middle in a gold frame showing pictures of the player's own
 // game (GameArt.h), its neighbours dimmed at the sides; and under them one row of pills for what to do with it:
-// ONLINE, SINGLE PLAYER, PRACTICE, JUKEBOX, SETTINGS, QUIT. LB / RB (Page Up / Page Down) change the game from
+// PLAY, VERSUS, CONTROLS, OPTIONS, JUKEBOX, QUIT. LB / RB (Page Up / Page Down) change the game from
 // anywhere. It decides nothing itself: MainWindow opens what a pill names.
 
 #include <QElapsedTimer>
@@ -78,7 +78,7 @@ public:
 
 signals:
     void gamePicked(const QString& gameId);
-    // a pill: "online", "single", "practice", "jukebox", "options", "quit"
+    // a pill: "play", "versus", "controls", "options", "jukebox", "quit" (development: "online")
     void open(const QString& what);
     void artChanged();
 

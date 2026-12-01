@@ -156,28 +156,40 @@ two looks around the same pages:
     gold, its year, a line about it and whether it is READY (with the
     server's count of who plays it); the three games as a **carousel**, the
     chosen one in the middle in a gold frame, its neighbours dimmed at the
-    sides; and one row of **pills**: ONLINE, SINGLE PLAYER, PRACTICE, JUKEBOX,
-    SETTINGS, QUIT. A game that is not set up says so on its card, and its
-    pills lead to its set-up.
+    sides; and one row of **pills**: PLAY, VERSUS, CONTROLS, OPTIONS, JUKEBOX,
+    QUIT. You choose the game, then PLAY.
+  - **PLAY** starts the chosen game with its own menus, as on the console
+    (practice is in the game); **VERSUS** goes straight to its two-player
+    select screen. Both go through `MainWindow::playGame`, the one place the
+    layout starts a game. The launcher stays open behind the game, connected
+    and signed in: online play is reached from the games' own main menu, and
+    that link goes in at `playGame`. A game not set up yet opens its set-up.
   - **Every other screen** is a small line over a big gold title top left, the
     account chip top right (the server's state, the player's rank badge, name
     and Elo, how many are online; a press signs in or out), and a centred dark
     **panel of rows**: label on the left, value in gold on the right, the
-    chosen row in a gold outline, a help line under the panel. ONLINE
-    (`docs/img/launcher-online.png`) leads to Ranked and Kasual
-    (`launcher-ranked.png`; a search shows as SEARCHING in big letters,
-    `launcher-searching.png`, then the series), Lobbies, King of the Hill and
-    Online Practice (`launcher-lobby.png`), and the leaderboard. SETTINGS
-    (`launcher-settings.png`) leads to its groups (Display, Sound, Online,
-    Server, Game folders), the controls, the games' set-up, the account, the
-    support links and the update. The Jukebox (`launcher-jukebox.png`) and the
-    set-up screen keep their own layout, in a panel.
+    chosen row in a gold outline, a help line under the panel. CONTROLS
+    (`launcher-controls.png`) is player 2's controller for versus, the
+    keyboard's keys and what each controller button presses (the same
+    controls file as before). OPTIONS (`launcher-options.png`,
+    `launcher-options-sound.png`) leads to Display, Sound (the volume
+    sliders), Online (region, max ping, input delay, the game port, hiding
+    the IP address), Account (sign in, create an account, sign out), Set up
+    games, Game folders, Server, Update and Support. The Jukebox
+    (`launcher-jukebox.png`) and the set-up screen keep their own layout, in a
+    panel.
+  - The launcher's own online screens (Ranked, Kasual, the lobbies, King of
+    the Hill, Online Practice, the leaderboard, single player's page) are not
+    in the layout: they are still in the launcher for the command line's tests
+    (`--queue`, `--lobby` ...), and a developer switch shows an ONLINE pill on
+    the home that opens them (`dev/online_pages=true` in the settings, or
+    `MK3D_ONLINE_PAGES=1`).
   - Text is typed on an **on-screen keyboard** (`launcher-signin-keyboard.png`):
     the d-pad moves over the keys, A types, Y deletes, START is done, B
     cancels; a real keyboard types into it directly (Ctrl+V pastes). A value
     with many choices (a fighter, a resolution) opens as a list.
   - Every **popup is an overlay** in the same style
-    (`launcher-match-found.png`): MATCH FOUND, the rematch prompt, sign-in and
+    (`launcher-signin.png`): MATCH FOUND, the rematch prompt, sign-in and
     create account, an update, Create lobby, every message and question.
     `scene::install` dresses each dialog as it is first shown (no frame, a
     gold-edged panel, the launcher dimmed under it); MATCH FOUND still comes
@@ -201,7 +213,7 @@ stand for buttons and labels the same way. Nothing in `MatchController`,
 **Controller, keyboard, mouse.** The d-pad or the stick moves the choice (left
 and right change a row's value), A presses, B goes back a screen, LB / RB
 change the game from anywhere, START finds a match on a queue's screen and
-readies up in a lobby, Y opens the settings from the home (`GamepadNav`). The
+readies up in a lobby, Y opens OPTIONS from the home (`GamepadNav`). The
 arrow keys, Enter, Esc, Page Up / Page Down, F5 and F2 do the same on a
 keyboard; the mouse chooses what it points at.
 
@@ -233,8 +245,8 @@ through popups too), the log saying where each press left the choice
 screen directly.
 
 The notes below describe each part of the launcher. In the new layout Ranked,
-Kasual, the Lobby and the Leaderboard are under ONLINE; Build game, Controls
-and Support under SETTINGS; a page's own *Refresh* or log may be a row or a
+Kasual, the Lobby and the Leaderboard are reached from the games' own menus
+(and the developer switch above); Build game and Support are under OPTIONS; a page's own *Refresh* or log may be a row or a
 line of the panel instead of a button or a box.
 
 1. **Settings**: server address (`host:7777`) and the fingerprint the server

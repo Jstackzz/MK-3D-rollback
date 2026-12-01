@@ -318,10 +318,12 @@ HomeScreen::HomeScreen(ServerClient* server, MatchController* controller, QWidge
     carousel_ = new Carousel;
     v->addWidget(carousel_, 1);
     pills_ = new PillRow;
-    const struct { const char* what; QString label; QString tag; } pills[] = {
-        {"online", tr("ONLINE"), QString()},      {"single", tr("SINGLE PLAYER"), QStringLiteral("1P · 2P")},
-        {"practice", tr("PRACTICE"), QString()},  {"jukebox", tr("JUKEBOX"), QString()},
-        {"options", tr("SETTINGS"), QString()},   {"quit", tr("QUIT"), QString()}};
+    struct PillSpec { const char* what; QString label; QString tag; };
+    QList<PillSpec> pills = {{"play", tr("PLAY"), QString()},        {"versus", tr("VERSUS"), QStringLiteral("2P")},
+                             {"controls", tr("CONTROLS"), QString()}, {"options", tr("OPTIONS"), QString()},
+                             {"jukebox", tr("JUKEBOX"), QString()},   {"quit", tr("QUIT"), QString()}};
+    // development: the launcher's own online screens (the tests' and the transition's; online play is in the games)
+    if (cfg::devOnlinePages()) pills.insert(pills.size() - 1, {"online", tr("ONLINE"), QStringLiteral("DEV")});
     for (const auto& s : pills) {
 #ifndef MK3D_JUKEBOX
         if (QLatin1String(s.what) == QLatin1String("jukebox")) continue;
@@ -411,7 +413,7 @@ void HomeScreen::paintEvent(QPaintEvent*) {
     p.drawText(QRectF(x, y, w, pxf(30)), Qt::AlignLeft | Qt::AlignVCenter, blurbOf(g->id));
     y += pxf(30 + 10);
     const bool ready = cfg::gameReady(g->id);
-    QString status = ready ? tr("READY") : tr("NOT SET UP ON THIS PC  ·  CHOOSE IT TO SET IT UP");
+    QString status = ready ? tr("READY") : tr("NOT SET UP ON THIS PC  ·  PLAY SETS IT UP");
     // who plays it right now, as the server counts them
     const QJsonObject counts = online_.value(QStringLiteral("games")).toObject().value(g->id).toObject();
     if (ready && server_->isOnline() && !counts.isEmpty())

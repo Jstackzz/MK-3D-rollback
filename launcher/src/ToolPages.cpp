@@ -358,20 +358,19 @@ SettingsPage::SettingsPage(ServerClient* server, QWidget* parent) : Page(parent)
     const auto ask = [this](const char* what) { return [this, what] { emit open(QString::fromLatin1(what)); }; };
     hub->action(tr("Display"), go(1), tr("The games' window, resolution, v-sync, brightness, and frame data in practice."));
     hub->action(tr("Sound"), go(2), tr("The games' music, effects, voices and announcer, each its own level."));
-    hub->action(tr("Controls"), ask("controls"), tr("Which keys and which controller buttons press what in the games."));
     hub->action(tr("Online"), go(3), tr("Region, max ping, input delay, the game port, hiding your IP address."));
+    hub->action(tr("Account"), ask("account"), tr("Sign in, create an account, or sign out."))->value = [this] {
+        return server_->isLoggedIn() ? server_->accountName().toUpper() : tr("NOT SIGNED IN");
+    };
     hub->action(tr("Set up games"), ask("build"), tr("Build a game from your own disc image, or build one again."));
     hub->action(tr("Game folders"), go(5), tr("Where each game is on this PC."));
     hub->action(tr("Server"), go(4), tr("The server's address and certificate; connect and disconnect."))->value = [this] {
         return serverState_->text().toUpper();
     };
-    hub->action(tr("Account"), ask("account"), tr("Sign in, create an account, or sign out."))->value = [this] {
-        return server_->isLoggedIn() ? server_->accountName().toUpper() : tr("NOT SIGNED IN");
-    };
-    hub->action(tr("Support"), ask("support"), tr("Where to follow ImTheBlindGuy: YouTube and Twitch."));
     hub->action(tr("Update"), ask("update"), tr("The launcher updates itself when the server names a newer release."))->value = [this] {
         return updateText_.isEmpty() ? tr("VERSION %1").arg(QStringLiteral(MK3D_LAUNCHER_VERSION)) : updateText_;
     };
+    hub->action(tr("Support"), ask("support"), tr("Where to follow ImTheBlindGuy: YouTube and Twitch."));
     if (!paths::isPackage()) hub->action(tr("Development"), go(6), tr("Python, the repository, the local test's ports."));
     hub->setHelp(tr("Saved to %1").arg(native(paths::configFile())));
 

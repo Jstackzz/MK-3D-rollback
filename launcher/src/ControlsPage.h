@@ -35,4 +35,5 @@ private:
     QList<QComboBox*> pressBoxes_;
     QLabel* unpressed_ = nullptr;
     QLabel* status_ = nullptr;
+    QComboBox* player2_ = nullptr;  // versus: player 2's controller (controls::Map::player2)
 };

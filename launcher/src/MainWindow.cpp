@@ -106,7 +106,7 @@ QString pageTitle(int index) {
 #ifdef MK3D_JUKEBOX
                                   "JUKEBOX",
 #endif
-                                  "LEADERBOARD", "SET UP GAMES", "CONTROLS", "SETTINGS", "SUPPORT", "HOME", "ONLINE"};
+                                  "LEADERBOARD", "SET UP GAMES", "CONTROLS", "OPTIONS", "SUPPORT", "HOME", "ONLINE"};
     return index >= 0 && index < int(std::size(names)) ? QString::fromLatin1(names[index]) : QString();
 }
 }  // namespace
@@ -783,6 +783,12 @@ void MainWindow::ensureChoice() {
 void MainWindow::openActivity() {
     const MatchController::Phase p = controller_->phase();
     auto* lobby = qobject_cast<LobbyPage*>(pages_[kLobby]);
+    // the new layout has no screen for it (online play is in the games' own menus): the game in front again
+    if (!cfg::devOnlinePages()) {
+        GameProcess* game = controller_->solo() ? controller_->solo() : controller_->game();
+        if (game && game->pid()) winutil::bringProcessToFront(game->pid());
+        return;
+    }
     if (p == MatchController::Phase::Solo || p == MatchController::Phase::LocalTest) openPage(kSingle);
     else if (lobby && lobby->inLobby()) openPage(kLobby);
     else openPage(controller_->lastRequest().ranked ? kRanked : kCasual);
@@ -825,8 +831,9 @@ void MainWindow::updateTitles() {
     QString over = game;
     if (cur == kRanked || cur == kCasual || cur == kLeaderboard) over = game + tr("  ·  ONLINE");
     else if (cur == kLobby) over = game + (inside ? tr("  ·  ONLINE  ·  LOBBY") : tr("  ·  ONLINE"));
-    else if (cur == kControls || cur == kSupport) over = tr("MK3D ONLINE  ·  SETTINGS");
-    else if (cur == kSettings) over = inside ? tr("MK3D ONLINE  ·  SETTINGS") : tr("MK3D ONLINE  ·  v%1").arg(QStringLiteral(MK3D_LAUNCHER_VERSION));
+    else if (cur == kSupport) over = tr("MK3D ONLINE  ·  OPTIONS");
+    else if (cur == kBuild) over = game + tr("  ·  OPTIONS");
+    else if (cur == kSettings) over = inside ? tr("MK3D ONLINE  ·  OPTIONS") : tr("MK3D ONLINE  ·  v%1").arg(QStringLiteral(MK3D_LAUNCHER_VERSION));
     top_->setTitles(over, inside ? title : pageTitle(cur));
     updatePrompts();
 }
@@ -841,8 +848,8 @@ void MainWindow::updatePrompts() {
     if (GamepadNav::scopeIn(this)) {
         p = {{G::Accept, tr("Select")}, {G::Back, tr("Cancel")}};
     } else if (cur == kHome) {
-        if (qobject_cast<Carousel*>(f)) p = {{G::LeftRight, tr("Game")}, {G::Accept, tr("Choose")}, {G::Option, tr("Settings")}};
-        else p = {{G::TabLeft, tr("Prev game")}, {G::TabRight, tr("Next game")}, {G::Accept, tr("Select")}, {G::Option, tr("Settings")}};
+        if (qobject_cast<Carousel*>(f)) p = {{G::LeftRight, tr("Game")}, {G::Accept, tr("Choose")}, {G::Option, tr("Options")}};
+        else p = {{G::TabLeft, tr("Prev game")}, {G::TabRight, tr("Next game")}, {G::Accept, tr("Select")}, {G::Option, tr("Options")}};
     } else {
         if (auto* row = qobject_cast<Row*>(f)) {
             const Row::Kind k = row->kind();
@@ -855,7 +862,7 @@ void MainWindow::updatePrompts() {
         if (theme::pads() > 0 && (cur == kRanked || cur == kCasual))
             p << Prompt{G::Start, controller_->phase() == MatchController::Phase::Searching ? tr("Cancel search") : tr("Find match")};
         if (theme::pads() > 0 && cur == kLobby && lobby && lobby->inLobby()) p << Prompt{G::Start, tr("Ready")};
-        if (cur != kSettings && cur != kSupport) p << Prompt{G::TabLeft, QString()} << Prompt{G::TabRight, tr("Game")};
+        if (cur != kSettings && cur != kSupport && cur != kControls) p << Prompt{G::TabLeft, QString()} << Prompt{G::TabRight, tr("Game")};
         p << Prompt{G::Back, tr("Back")};
     }
     prompts_->setPrompts(p);
@@ -892,7 +899,7 @@ void MainWindow::goBack() {
     }
     if (setupMode_ || cur == kHome) return;
     const bool online = cur == kRanked || cur == kCasual || cur == kLobby || cur == kLeaderboard;
-    const bool options = cur == kControls || cur == kBuild || cur == kSupport;
+    const bool options = cur == kBuild || cur == kSupport;
     selectPage(parent_.value(cur, online ? int(kOnline) : options ? int(kSettings) : int(kHome)));
 }
 
@@ -970,40 +977,59 @@ void MainWindow::checkSetupDone(bool goHome) {
     if (!cfg::gameReady(gameId_)) selectGame(ready->id);
     if (goHome) selectPage(kHome);
     else applyShell();
-    showNotice(tr("%1 is ready. This is the launcher's home from now on; SETTINGS, SET UP GAMES adds another game or "
+    showNotice(tr("%1 is ready. This is the launcher's home from now on; OPTIONS, SET UP GAMES adds another game or "
                   "builds one again.").arg(ready->title),
                false);
 }
 
 // a pill of the home
 void MainWindow::openFromHome(const QString& what) {
-    const Game* g = GameData::instance().game(gameId_);
-    const bool ready = cfg::gameReady(gameId_);
-    const auto setUpFirst = [this, g] {
-        showNotice(tr("%1 is not set up on this PC yet. Build it here from your own disc image.").arg(g ? g->title : gameId_), false);
-        openPage(kBuild);
-    };
     if (what == QLatin1String("quit")) {
         close();
+    } else if (what == QLatin1String("play")) {
+        playGame(gameId_, false);
+    } else if (what == QLatin1String("versus")) {
+        playGame(gameId_, true);
     } else if (what == QLatin1String("options")) {
         settings_->showSection(0);
         openPage(kSettings);
-    } else if (what == QLatin1String("online")) {
-        if (!ready) return setUpFirst();
+    } else if (what == QLatin1String("online")) {  // the developer switch's pill (cfg::devOnlinePages)
         if (server_->state() == ServerClient::State::Offline) connectServer();
         openPage(kOnline);
-    } else if (what == QLatin1String("single")) {
-        if (!ready) return setUpFirst();
-        openPage(kSingle);
-    } else if (what == QLatin1String("practice")) {
-        if (!ready) return setUpFirst();
-        auto* single = qobject_cast<SinglePlayerPage*>(pages_[kSingle]);
-        const QString why = single ? single->press(QStringLiteral("practice")) : QString();
-        showNotice(why.isEmpty() ? tr("Practice is starting: pick your fighter, then the dummy.") : why, !why.isEmpty());
     } else {
         for (int i = 0; i < pages_.size(); ++i)
             if (what == QLatin1String(kPageNames[i])) openPage(i);
     }
+}
+
+// PLAY and VERSUS: the game with its own menus, as on the console (versus: straight to its two-player select
+// screen). The launcher stays open behind it, connected and signed in, for the game's own ONLINE menu to talk to: this
+// is the one place the new layout starts a game from, and where that link goes in. True: the game is starting.
+bool MainWindow::playGame(const QString& gameId, bool versus) {
+    const Game* g = GameData::instance().game(gameId);
+    if (!cfg::gameReady(gameId)) {  // not on this PC yet: its set-up
+        showNotice(tr("%1 is not set up on this PC yet. Build it here from your own disc image.").arg(g ? g->title : gameId), false);
+        openPage(kBuild);
+        return false;
+    }
+    if (controller_->soloRunning()) {  // one game at a time: the one that is open, in front again
+        GameProcess* solo = controller_->solo();
+        if (solo) winutil::bringProcessToFront(solo->pid());
+        showNotice(tr("A game is open already: it is in front again. Close it to start another."), false);
+        return false;
+    }
+    // online play needs the launcher connected and signed in while the game runs
+    if (server_->state() == ServerClient::State::Offline && cfg::get(QStringLiteral("server/auto_connect"), true).toBool())
+        connectServer();
+    QString error;
+    if (!controller_->startSolo(gameId, &error, false, versus)) {
+        showNotice(error, true);
+        return false;
+    }
+    applog::write(QStringLiteral("play: %1 started from the home%2").arg(gameId, versus ? QStringLiteral(" (versus)") : QString()));
+    showNotice(versus ? tr("%1 is starting: versus, player 2 on the controller chosen in CONTROLS.").arg(g ? g->title : gameId)
+                      : tr("%1 is starting.").arg(g ? g->title : gameId), false);
+    return true;
 }
 
 // a row of ONLINE
@@ -1330,7 +1356,7 @@ void MainWindow::offerUpdate(const QJsonValue& value, bool required) {
     update_ = release;
     prompts_->setUpdate(tr("UPDATE TO %1").arg(version));
     settings_->setUpdateText(tr("UPDATE TO %1").arg(version));
-    home_->setNews(tr("MK3D Online %1 is out: UPDATE, at the bottom left, or SETTINGS.").arg(version));
+    home_->setNews(tr("MK3D Online %1 is out: UPDATE, at the bottom left, or OPTIONS.").arg(version));
     updateButton_->setText(tr("UPDATE TO %1").arg(version));
     updateButton_->show();
     if (updater_->busy()) return;
