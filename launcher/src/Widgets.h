@@ -19,6 +19,14 @@ public:
     using QWidget::QWidget;
     virtual void setGame(const QString& gameId) { gameId_ = gameId; }
     QString gameId() const { return gameId_; }
+    // the new layout: the big title over the page while one of its own screens shows (empty: the page's name),
+    // B / Esc inside it (true: the page took it, a screen of its own closed), and where the focus goes when it opens
+    virtual QString screenTitle() const { return {}; }
+    virtual bool back() { return false; }
+    virtual void focusFirst();
+
+signals:
+    void screenChanged();  // its title or its screen changed
 
 protected:
     QString gameId_ = QStringLiteral("mkd");
@@ -52,4 +60,8 @@ class LogView : public QPlainTextEdit {
 public:
     explicit LogView(QWidget* parent = nullptr);
     void line(const QString& text);
+    QString lastLine() const { return last_; }  // without its time: what a screen with no room for the log shows
+
+private:
+    QString last_;
 };

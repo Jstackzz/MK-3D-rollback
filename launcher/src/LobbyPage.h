@@ -19,6 +19,9 @@ class QTableWidget;
 class QStackedWidget;
 class QTimer;
 class MatchController;
+class Pill;
+class Row;
+class RowPanel;
 class ServerClient;
 
 class LobbyPage : public Page {
@@ -36,6 +39,8 @@ public:
     void focusReady();
     // the lobby's mode is lobby-only (Online Practice): its next match comes by itself, nothing to ready up for
     bool lobbyOnly() const;
+    QString screenTitle() const override;  // in a lobby: its name
+    void focusFirst() override;
 
 protected:
     void showEvent(QShowEvent* event) override;
@@ -49,7 +54,8 @@ private:
     void updateRating(qint64 now);  // the rating row, while this spectator may rate the last match's winner
     void rate(int score);
     void leftLobby(bool keepWatching = false);
-    void join(const QString& code, bool locked, bool spectate = false);
+    void join(const QString& code, bool locked, bool spectate = false, const QString& password = {});
+    void showView(int index);
     bool spectating() const;  // this player watches in the lobby they are in
     QJsonObject me() const;   // this player's entry in the lobby's members
     bool koth() const;
@@ -88,5 +94,9 @@ private:
     QJsonObject lobby_;
     QTimer* rejoinGrace_;  // a spectator's dropped connection: back in the lobby within this, or the watching stops
     QString createKind_;  // openCreate's, for the window createLobby opens next
+    RowPanel* listRows_ = nullptr;  // the new layout (Rows.h): the lobbies' rows, the lobby's rows
+    RowPanel* roomRows_ = nullptr;
+    Row* readyRow_ = nullptr;
+    QList<Pill*> ratePills_;
     bool watchingHere_ = false;  // a spectator in the lobby shown (kept: the account's name is gone with the connection)
 };

@@ -134,79 +134,108 @@ Windows Schannel backend; no OpenSSL DLLs are needed).
 
 ### Use it
 
-**The home, the scene and the first run** (the new launcher: `src/HomePage.cpp`,
-`src/Scene.cpp`, `MainWindow::applyShell`). The window has two looks around
-the same pages:
+**The layout and the first run** (`src/HomeScreen.cpp`, `src/Rows.cpp`,
+`src/Shell.cpp`, `src/Theme.cpp`, `MainWindow::applyShell`). The window has
+two looks around the same pages:
 
 - **No game set up yet** (a first run; `cfg::gameReady` is false for every
   game: no executable, or no extracted disc where the game looks for it): the
   classic launcher exactly as it was (`style::sheet`, its header, the game
   selector and the tab row), opened on *Build game* with a line saying what to
-  do (`docs/img/launcher-first-run.png`). Every tab works as before. The
-  moment a game is ready (its build finishes, or its folder is set in
-  Settings: `MainWindow::checkSetupDone`, the log's `launcher: <game> is set
-  up, the new launcher from here`) the new launcher takes over, and every
-  later start opens it directly.
-- **A game is ready**: the new launcher, made to look like a part of the
-  games (the owner's reference: Mortal Kombat 1's after-match menu). Behind
-  everything is a **scene** (`EmberLayer`: a dark, greyed place, a fire's
-  light low on the right, embers drifting up through it; they hold still
-  while a game runs or the window is not in front, so they cost a game
-  nothing). There are no window frames and no boxed buttons
-  (`style::sceneSheet`): menus are words in spaced serif capitals, grey until
-  pointed at or focused, then white over a glowing gold line
-  (`scene::glowLine`); panels are a darker patch of the scene under a faint
-  gold line; fields are a line to write on.
-  - The **home** (`docs/img/launcher-home.png`) is a game's main menu: the
-    ways to play as a menu of large words (RANKED, KASUAL, LOBBIES, KING OF
-    THE HILL, ONLINE PRACTICE, SINGLE PLAYER, each with a line from the
-    server's counts and the player's record, and what the one chosen is
-    under the menu), the rest of the launcher as small words (LEADERBOARD,
-    JUKEBOX, CONTROLS, SETTINGS, SET UP GAMES, SUPPORT), the three games to
-    choose from (each one's logo read from the player's own disc,
-    `TitleImage`; a game not set up says so and opens *Build game*) and the
-    news (an update's notes, the server's message of the day, its notices of
-    this run, its online counts). KING OF THE HILL and ONLINE PRACTICE open
-    the Lobby page and its *Create lobby* overlay for that kind
-    (`LobbyPage::openCreate`, `CreateLobbyDialog::preset`).
-  - The **top bar** keeps the player in view (`PlayerCard`: the rank badge,
-    the name, the rank and Elo of Ranked Kombat in the game chosen; a press
-    opens the account menu or the sign-in overlay). While something is going
-    on (a search, a match, a game running) the home says so there; a press
-    opens its page.
-  - Inside a **section** (`docs/img/launcher-lobby.png`) the top bar gets the
-    game selector and a strip under it leads back (**HOME**, Esc, or B on a
-    controller) and across the sections. The pages are the classic
-    launcher's own, dressed by the sheet from outside (the Jukebox too).
-  - Every **popup is an overlay in the scene** (`docs/img/launcher-overlays.png`):
-    MATCH FOUND, the rematch prompt, sign-in and create account, an update,
-    Create lobby, every message and question. `scene::install` puts an
-    application event filter in place that dresses each dialog as it is first
-    shown (no frame, the scene behind its contents, its title drawn in the
-    scene when it has no heading of its own, a message box's Windows sign
-    hidden) and dims the launcher under it. The dialogs' own code is
-    untouched, so MATCH FOUND still comes up in front of a running game as
-    before.
+  do (`docs/img/launcher-first-run.png`). The moment a game is ready (its
+  build finishes, or its folder is set in Settings:
+  `MainWindow::checkSetupDone`, the log's `launcher: <game> is set up, the new
+  launcher from here`) the new layout takes over, and every later start opens
+  it directly.
+- **A game is ready**: the new layout, after the launcher of MK Arcade Online
+  (the same owner's; its QML was the reference, its colours and sizes are in
+  `Theme.h`). It is built in Qt Widgets, painted by the launcher itself, so
+  the package gains no Qt module.
+  - The **home** (`docs/img/launcher-home-mkd.png`, `-mkda`, `-mka`): the
+    brand top left, the account chip top right; the chosen game's title in
+    gold, its year, a line about it and whether it is READY (with the
+    server's count of who plays it); the three games as a **carousel**, the
+    chosen one in the middle in a gold frame, its neighbours dimmed at the
+    sides; and one row of **pills**: ONLINE, SINGLE PLAYER, PRACTICE, JUKEBOX,
+    SETTINGS, QUIT. A game that is not set up says so on its card, and its
+    pills lead to its set-up.
+  - **Every other screen** is a small line over a big gold title top left, the
+    account chip top right (the server's state, the player's rank badge, name
+    and Elo, how many are online; a press signs in or out), and a centred dark
+    **panel of rows**: label on the left, value in gold on the right, the
+    chosen row in a gold outline, a help line under the panel. ONLINE
+    (`docs/img/launcher-online.png`) leads to Ranked and Kasual
+    (`launcher-ranked.png`; a search shows as SEARCHING in big letters,
+    `launcher-searching.png`, then the series), Lobbies, King of the Hill and
+    Online Practice (`launcher-lobby.png`), and the leaderboard. SETTINGS
+    (`launcher-settings.png`) leads to its groups (Display, Sound, Online,
+    Server, Game folders), the controls, the games' set-up, the account, the
+    support links and the update. The Jukebox (`launcher-jukebox.png`) and the
+    set-up screen keep their own layout, in a panel.
+  - Text is typed on an **on-screen keyboard** (`launcher-signin-keyboard.png`):
+    the d-pad moves over the keys, A types, Y deletes, START is done, B
+    cancels; a real keyboard types into it directly (Ctrl+V pastes). A value
+    with many choices (a fighter, a resolution) opens as a list.
+  - Every **popup is an overlay** in the same style
+    (`launcher-match-found.png`): MATCH FOUND, the rematch prompt, sign-in and
+    create account, an update, Create lobby, every message and question.
+    `scene::install` dresses each dialog as it is first shown (no frame, a
+    gold-edged panel, the launcher dimmed under it); MATCH FOUND still comes
+    up in front of a running game as before.
+  - Along the bottom, the **prompt bar** says what the buttons do for what is
+    chosen, as the controller in hand names them (or the keys when none is
+    plugged in); a click on a hint presses it. While something is going on (a
+    search, a match, a game running) a chip beside the account says so on
+    every screen; a press opens its screen.
 
-A controller reaches everything on the home as on the pages (`GamepadNav`):
-the d-pad or the stick moves from word to word, A chooses, B goes back to the
-home, LB / RB step through the screens (the home is one of them).
+**How the screens are made** (`Rows.h`). The pages keep the controls and the
+logic they always had (`PlayPages.cpp`, `LobbyPage.cpp`, `ToolPages.cpp`,
+`ControlsPage.cpp`, `Dialogs.cpp`): a combo box, a check box, a button, a line
+edit, a label. None of them is shown. A **row** stands for one control: it
+shows what the control says and does what a press on it would, and looks at it
+again every 120 ms, so whatever a page does to a control (its text, enabled,
+hidden) shows without the page knowing about rows. Pills and status panels
+stand for buttons and labels the same way. Nothing in `MatchController`,
+`ServerClient` or the server changed for the layout.
 
-The new launcher's headings are set in **Cinzel** (`launcher/data/fonts`, SIL
-Open Font License 1.1, its licence beside it and in `launcher/licenses`),
-loaded from the launcher's resources (`style::headingFamily`); text stays
-Segoe UI. No game art is in the repository: the game logos on the home come
-from the player's own disc files at run time, and the scene is drawn by code.
+**Controller, keyboard, mouse.** The d-pad or the stick moves the choice (left
+and right change a row's value), A presses, B goes back a screen, LB / RB
+change the game from anywhere, START finds a match on a queue's screen and
+readies up in a lobby, Y opens the settings from the home (`GamepadNav`). The
+arrow keys, Enter, Esc, Page Up / Page Down, F5 and F2 do the same on a
+keyboard; the mouse chooses what it points at.
+
+**Game pictures** (`GameArt.h`). No game art is in the repository or the
+package. The cards and the backdrop show the player's own game: while a game
+the launcher started runs, the launcher takes a picture of its window now and
+then (after its first half minute; one every 20 s until a game has 8, then one
+every 5 minutes in place of the oldest) and keeps them in `art\<game>` beside
+its settings. The chosen game's card shows them one after the other, each
+drifting slowly closer, and the backdrop is the same picture across the whole
+window, blurred and darkened, over a drawn dark scene with embers. Until a
+game has been played, its card shows the logo from the player's own disc
+(`TitleImage`), and before the disc is extracted, the game's short name.
+`MK3D_NO_ART_GRAB=1` turns the pictures off; `MK3D_ART_DIR=<folder>` reads them
+from another folder (tests; the pictures in `docs/img` use drawn stand-ins).
+
+**Type.** Bahnschrift, the typeface Windows 10 and 11 ship, asked for by name
+(`theme::family`; Segoe UI where it is missing). No font file is in the
+repository or the package.
 
 For tests: `MK3D_SNAP_EVERY=<ms>` with `--snap-dir` saves a picture of the
-window that often (`tick-NN.png`, and `tick-NN-dialog.png` for a popup open
-over it), `MK3D_SNAP_SIZE=1120x720` sizes the window first, and
-`MK3D_PAD_SCRIPT=down,right,a,b,lb,rb,start,...` presses those controller
+window that often (`tick-NN.png`, a popup open over it drawn in its place),
+`MK3D_SNAP_SIZE=1120x720` sizes the window first, and
+`MK3D_PAD_SCRIPT=down,right,a,b,lb,rb,start,y,...` presses those controller
 buttons one every 800 ms from 5 s after the start (with
-`MK3D_PAD_ANY_WINDOW=1` on the offscreen platform), the log saying where each
-press left the focus (`pad: ...`). On the offscreen platform no window is
-active once a popup has closed, so a script cannot go on after one.
-`--page home` opens the home.
+`MK3D_PAD_ANY_WINDOW=1` on the offscreen platform, where the script goes on
+through popups too), the log saying where each press left the choice
+(`pad: ...`). `--page home`, `--page online` and the other page names open a
+screen directly.
+
+The notes below describe each part of the launcher. In the new layout Ranked,
+Kasual, the Lobby and the Leaderboard are under ONLINE; Build game, Controls
+and Support under SETTINGS; a page's own *Refresh* or log may be a row or a
+line of the panel instead of a button or a box.
 
 1. **Settings**: server address (`host:7777`) and the fingerprint the server
    operator published, then *Connect*. With an empty fingerprint the launcher

@@ -12,8 +12,14 @@ class QCheckBox;
 class QComboBox;
 class QLabel;
 class QPushButton;
+class QStackedWidget;
 class QTableWidget;
+class InfoCard;
+class Pill;
+class Row;
+class RowPanel;
 class ServerClient;
+class StatusPanel;
 
 class QueuePage : public Page {
     Q_OBJECT
@@ -26,6 +32,8 @@ public:
     void choose(const QString& choice);
     void leaveSeries();
     void pressFind();  // FIND MATCH (or cancelling the search) as a click would, for a controller's START
+    bool back() override;  // B on what is going on, with nothing going on any more: the set-up again
+    void focusFirst() override;
 
 signals:
     // the series card's state at every change (series {}: none any more), mirrored by the rematch prompt
@@ -41,6 +49,7 @@ private:
     void updateStats();
     void updatePlayers();
     void updateButton();
+    void updateView();  // the set-up, or what is going on (a search, a match, a series)
     void onPhase(MatchController::Phase phase, const QString& text);
     // the series after a match: a Kasual rematch, or the ranked set's score and its next match
     void onSeries(const QJsonObject& series);
@@ -92,6 +101,13 @@ private:
     QJsonObject online_;      // the server's last online counts
     QJsonObject series_;      // this page's series (Kasual or ranked), {} when none
     QString chosen_;  // "rematch" pressed, not seen by the server yet (sent once the game is ready)
+    // the new layout (Rows.h): the set-up's rows and what is going on, one of them showing
+    QStackedWidget* views_ = nullptr;
+    RowPanel* rows_ = nullptr;
+    Row* findRow_ = nullptr;
+    StatusPanel* panel_ = nullptr;
+    Pill* setupPill_ = nullptr;
+    bool stay_ = false;  // what is going on stays up after it ended, until B
 };
 
 // the whole game with its own menus (arcade, its practice mode, the side modes), straight to practice with every
@@ -101,6 +117,8 @@ class SinglePlayerPage : public Page {
 public:
     explicit SinglePlayerPage(MatchController* controller, QWidget* parent = nullptr);
     void setGame(const QString& gameId) override;
+    // the home's pills: "play", "practice" or "versus" as a press on its button; why not, when it cannot ("": started)
+    QString press(const QString& what);
 
 private:
     void refreshTestRoster();
@@ -119,6 +137,7 @@ private:
     QLabel* exeInfo_;
     QLabel* status_;
     LogView* log_;
+    RowPanel* rows_ = nullptr;
 };
 
 class LeaderboardPage : public Page {

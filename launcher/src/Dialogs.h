@@ -4,6 +4,7 @@
 
 #include <QDialog>
 #include <QJsonObject>
+#include <QPointer>
 #include <QTimer>
 
 #include "GameData.h"
@@ -42,6 +43,7 @@ private:
     QPushButton* switch_;
     bool registering_ = false;
     int pendingId_ = -1;
+    QPointer<QWidget> firstRow_;  // the name's row
 };
 
 class MatchFoundDialog : public QDialog {
@@ -101,6 +103,7 @@ private:
     QPushButton* now_;
     QPushButton* later_;
     bool running_ = false;
+    bool barShown_ = false;  // the progress bar shows (the status panel draws it)
 };
 
 class CreateLobbyDialog : public QDialog {

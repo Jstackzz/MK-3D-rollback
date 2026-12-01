@@ -1,6 +1,8 @@
 #pragma once
 // "Build game" (disc image -> assets folder -> first launch) and Settings.
 
+#include <QPointer>
+#include <QStringList>
 #include <QTimer>
 
 #include <atomic>
@@ -17,6 +19,8 @@ class QLineEdit;
 class QProgressBar;
 class QPushButton;
 class QSpinBox;
+class QStackedWidget;
+class RowPanel;
 class QThread;
 class GameProcess;
 class ServerClient;
@@ -82,9 +86,15 @@ public:
     explicit SettingsPage(ServerClient* server, QWidget* parent = nullptr);
     void setGame(const QString& gameId) override;
     void setUpnp(UpnpMapper* upnp);  // the router's state on the page; the game port's changes go to it
+    QString screenTitle() const override;  // inside a group of settings: its name
+    bool back() override;                  // ... and B goes back to the groups
+    void focusFirst() override;
+    void showSection(int index);           // 0 the groups, then Display, Sound, Online, Server, Game folders, Development
+    void setUpdateText(const QString& text);  // the Update row's value: "UPDATE TO 1.0.23" ("": this version)
 
 signals:
     void reconnectRequested();
+    void open(const QString& what);  // a row that leads elsewhere: "controls", "build", "support", "update", "account"
 
 private:
     void reloadServer();
@@ -97,4 +107,9 @@ private:
     QLabel* routerState_;
     QLabel* hideIpCost_;  // the ping hiding the IP address costs from here (shown while it is on)
     UpnpMapper* upnp_ = nullptr;
+    QStackedWidget* stack_ = nullptr;
+    QList<RowPanel*> panels_;
+    QStringList titles_;
+    QString updateText_;
+    QPointer<QWidget> cameFrom_;  // the row that opened a group: B puts the focus back on it
 };

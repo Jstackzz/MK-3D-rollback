@@ -49,7 +49,12 @@ qt_add_executable(MK3DLauncher WIN32
     src/Upnp.cpp src/Upnp.h
     src/Updater.cpp src/Updater.h
     src/Scene.cpp src/Scene.h
-    src/HomePage.cpp src/HomePage.h
+    src/Theme.cpp src/Theme.h
+    src/Rows.cpp src/Rows.h
+    src/Shell.cpp src/Shell.h
+    src/GameArt.cpp src/GameArt.h
+    src/HomeScreen.cpp src/HomeScreen.h
+    src/OnlinePage.cpp src/OnlinePage.h
     src/MainWindow.cpp src/MainWindow.h
     data/logo/MK3DLauncher.rc  # the exe's icon
 )
@@ -93,12 +98,6 @@ qt_add_resources(MK3DLauncher "ranks"
           data/ranks/eldest-god-big.png
 )
 
-# the new launcher's headings: Cinzel, SIL Open Font License 1.1 (data/fonts/OFL.txt)
-qt_add_resources(MK3DLauncher "fonts"
-    PREFIX "/fonts"
-    BASE data/fonts
-    FILES data/fonts/Cinzel-Regular.ttf data/fonts/Cinzel-Bold.ttf
-)
 qt_add_resources(MK3DLauncher "sounds"
     PREFIX "/sounds"
     BASE data/sounds
