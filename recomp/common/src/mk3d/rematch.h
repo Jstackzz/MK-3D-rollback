@@ -8,7 +8,8 @@
 //   CHARACTER SELECT  the next match goes to the select screen; greyed out for a player who may not ask for it (the
 //                     server's rule: server/app.py _may_select, the last match's loser)
 //   MAIN MENU         leaves the series
-// Under the items: what the other player took, and the time left. Nothing here touches the game's state: it runs while
+// Above the items: the scoreboard (both names, the series' wins). Under them: what the other player took, and the time
+// left. Nothing here touches the game's state: it runs while
 // no match is in sync.
 #include <string>
 
@@ -23,6 +24,12 @@ struct Prompt {
     std::string fallback;   // what is taken when the time runs out ("": nothing, the server ends the wait)
     bool ranked = false;    // a ranked set: leaving loses it, and the menu says so
     std::string test;       // tests: taken by itself after two seconds on screen ("": no)
+    bool they_wait = false;  // the other player has no say (a ranked winner): they wait for this player's choice
+    bool can_choose = true;  // false: no say (a ranked set's winner, server/app.py _may_choose): REMATCH and
+                             // CHARACTER SELECT greyed while the other player chooses; MAIN MENU still leaves
+    // the scoreboard over the menu: both names and the series' wins (`need` > 0: a ranked set, first to `need`)
+    std::string me;
+    int my_wins = -1, their_wins = -1, need = 0;
 };
 
 // link thread: the launcher's `ask`, and its end

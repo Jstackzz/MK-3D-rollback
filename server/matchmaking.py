@@ -9,6 +9,7 @@ search: any two meet); the longest-waiting player gets the closest-rated compati
 from __future__ import annotations
 
 from dataclasses import dataclass, field
+from typing import Collection
 
 UNREACHABLE = -1
 
@@ -137,9 +138,15 @@ def estimated_ping(a: QueueEntry, b: QueueEntry) -> int:
     return a.server_rtt + b.server_rtt
 
 
+def pair_key(a: int, b: int) -> tuple[int, int]:
+    return (a, b) if a < b else (b, a)
+
+
 def compatible(a: QueueEntry, b: QueueEntry, now: float, cfg: MatchmakingConfig, cache: PingCache,
-               relayed: bool = False) -> bool:
+               relayed: bool = False, apart: Collection[tuple[int, int]] = ()) -> bool:
     if a.account_id == b.account_id or a.key != b.key:
+        return False
+    if pair_key(a.account_id, b.account_id) in apart:  # one of them just declined the other (App._keep_apart)
         return False
     if a.ranked and not cfg.allow_same_ip and a.public_ip and a.public_ip == b.public_ip:
         return False
@@ -166,7 +173,8 @@ def compatible(a: QueueEntry, b: QueueEntry, now: float, cfg: MatchmakingConfig,
 
 
 def find_pairs(
-    entries: list[QueueEntry], now: float, cfg: MatchmakingConfig, cache: PingCache, relayed: bool = False
+    entries: list[QueueEntry], now: float, cfg: MatchmakingConfig, cache: PingCache, relayed: bool = False,
+    apart: Collection[tuple[int, int]] = (),
 ) -> list[tuple[QueueEntry, QueueEntry]]:
     """Pairs to start, longest-waiting players first. Each entry appears in at most one pair."""
     ordered = sorted(entries, key=lambda e: (e.since, e.account_id))
@@ -176,7 +184,7 @@ def find_pairs(
         if a.account_id in taken:
             continue
         candidates = [
-            b for b in ordered if b.account_id not in taken and compatible(a, b, now, cfg, cache, relayed)
+            b for b in ordered if b.account_id not in taken and compatible(a, b, now, cfg, cache, relayed, apart)
         ]
         if not candidates:
             continue

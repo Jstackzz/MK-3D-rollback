@@ -275,7 +275,7 @@ S: {"type":"queue_left","reason":"left"}
   be empty or `-` for modes where the team is picked in the game (`chess`).
 - One queue entry per account; joining again replaces the entry. A player in
   a lobby or a match gets `busy`. `queue_left.reason` is `left` or
-  `removed` (declined or let the accept window run out).
+  `removed` (its connection failed a found match: no UDP, no ping).
 - **Casual pairing (first come, first served).** The queue is scanned in join
   order; each waiting player is paired with the earliest-joined compatible
   player. Compatible = same game and mode, both casual, different accounts,
@@ -329,9 +329,14 @@ S: {"type":"queue_left","reason":"left"}
    C: {"type":"match_accept","match":"5f2c9a01d4e3"}
    C: {"type":"match_decline","match":"5f2c9a01d4e3"}
    ```
-   A decline or a missing accept cancels the match. The player who declined
-   or did not answer leaves the queue (`queue_left{reason:"removed"}`); the
-   other goes back with their original join time (`requeued:true`).
+   A decline or a missing accept cancels the match. Both players go back in
+   the queue with their original join time (`requeued:true`), the one who
+   declined or did not answer too (1.0.23, `server/app.py` `_requeues`: only
+   `queue_leave` ends a search), and those two are not matched with each
+   other again for `apart_after_decline` (90 s). A player whose connection
+   failed a match (`no_udp`, `ping_timeout`, ...) leaves the queue
+   (`queue_left{reason:"removed"}`). The launcher that declined goes on
+   searching; its Cancel sends the decline and then `queue_leave`.
 3. **UDP endpoints.** On `match_found` the launcher binds its game UDP port
    and sends UDP `hello` packets (section 2) until `hello_ack` arrives. The
    server needs a hello from each side received after `match_found`; when
@@ -516,7 +521,17 @@ S: {"type":"series","series":"8d01c3e2a9f4", ...,"state":"over","outcome":"won",
   may not ask counts as `rematch`. `you_choice` / `them_choice` show each
   player what the other took. A ranked player who does not answer in 15 s
   takes `rematch`; in Kasual the rematch time runs out and the series ends
-  (`timeout`). No `choice` in `series_ready` is `rematch`.
+  (`timeout`). No `choice` in `series_ready` is `rematch`. In Kasual a
+  `select` from the loser wins over the winner's `rematch`, whichever came
+  first.
+- Who has a say at all is `_may_choose` (1.0.23): in a ranked set after a
+  match someone lost, the loser alone; `can_choose` false tells the winner,
+  whose menu greys REMATCH and CHARACTER SELECT (MAIN MENU still leaves and
+  forfeits) and whose launcher sends `series_ready` (counted as `rematch`,
+  "there") once its game is back at its hold point. Kasual: both.
+- After a series is over (any outcome, MAIN MENU included) the launcher
+  starts the same search again (its setting "Search again", on by default)
+  until the player cancels it.
 - `match_result` carries `hold` (true or false, per player): this player's
   game waits on its character select screen for its next match (3.3 `hold`)
   rather than at its main menu. True for both players of an agreed `kombat`
@@ -1258,11 +1273,16 @@ mode, a match that ended without a result, or a select screen that is not up
 within 20 s: `hold` is a `park`. `<PREFIX>_NET_TEST_NO_HOLD=1` makes every
 hold a park (tests).
 
-`ask id=<series>/<played> select=0|1 secs=<n> opponent=<name> ranked=0|1 [them=rematch|select] [default=rematch] [test=<choice>]`
+`ask id=<series>/<played> select=0|1 secs=<n> opponent=<name> ranked=0|1 me=<name> wins=<mine>-<theirs> need=<n> [choose=0] [waits=1] [them=rematch|select] [default=rematch] [test=<choice>]`
 (1.0.23): the after-match menu, drawn in the game's picture over the darkened
 game from the moment the match's end has played (`mk3d/rematch.cpp` on the
 shared menu piece `mk3d/menu.h`): REMATCH, CHARACTER SELECT (greyed out with
-`select=0`) and MAIN MENU, steered with the player's controller (d-pad or
+`select=0`; REMATCH too with `choose=0`, a ranked winner, who sees "<opponent>
+IS CHOOSING" and only reaches MAIN MENU with UP/DOWN first; `waits=1` tells the
+loser the other has no say, "<opponent> WAITS FOR YOUR CHOICE", series message
+`them_can_choose`) and MAIN MENU,
+under a scoreboard (both names, `wins`, and "RANKED SET - FIRST TO <need>" or
+"KASUAL SERIES"), steered with the player's controller (d-pad or
 stick, A) or the keyboard (arrows, Enter). A press counts once the menu was
 up a moment with every button let go. The answer comes back in the status:
 `ready [at=select] choice=rematch|select|leave` (leave: MAIN MENU). Under the

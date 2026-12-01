@@ -416,6 +416,15 @@ void Ask(const Command& c) {
     p.fallback = Key(c, "default");
     p.ranked = Key(c, "ranked") == "1";
     p.test = Key(c, "test");
+    p.can_choose = Key(c, "choose", "1") == "1";
+    p.they_wait = Key(c, "waits") == "1";
+    p.me = Key(c, "me");
+    const std::string wins = Key(c, "wins");
+    if (const size_t dash = wins.find('-'); dash != std::string::npos) {
+        p.my_wins = std::atoi(wins.substr(0, dash).c_str());
+        p.their_wins = std::atoi(wins.substr(dash + 1).c_str());
+    }
+    p.need = std::atoi(Key(c, "need", "0").c_str());
     rematch::Ask(p);
 }
 

@@ -56,15 +56,14 @@ int matchDelay(const QJsonObject& go) {
     return cfg::autoDelay() ? qMax(delay, autoDelayFor(go.value(QStringLiteral("rtt_ms")).toInt(-1))) : delay;
 }
 
-// Whether a series that is over is followed by the same search (cfg::searchAgain): not when this player left it (LEAVE,
-// a search or a lobby elsewhere, their game closed during a match) or let a Kasual rematch offer run out without
-// taking it, nor when neither player came back to a ranked set
-bool searchesAgain(const QJsonObject& over, const QString& me, bool wasReady) {
-    const QString left = str(over, "left");
-    if (!left.isEmpty() && left == me) return false;
-    if (str(over, "outcome") == QLatin1String("timeout"))
-        return !over.value(QStringLiteral("ranked")).toBool() && wasReady;
-    return true;  // won, a forfeit or a Kasual series the other left, void, disconnected
+// Whether a series that is over is followed by the same search (cfg::searchAgain): however it ended (the owner, 2026-12-01:
+// "when leaving make sure it goes into another search until you tell it to stop searching"): MAIN MENU in the game, the
+// other player leaving, a rematch offer run out, a set won or lost. Only a cancel stops the search; a search or lobby
+// the player went to on their own (the series ended because of it) is not followed by another.
+bool searchesAgain(const QJsonObject& over, const QString& me) {
+    Q_UNUSED(over);
+    Q_UNUSED(me);
+    return true;
 }
 
 QString reasonText(const QString& reason) {
@@ -685,8 +684,19 @@ void MatchController::askInGame() {
                        .arg(askedSecs_)
                        .arg(str(series_, "opponent"))
                        .arg(ranked ? 1 : 0);
-    if (!them.isEmpty()) line += QStringLiteral(" them=") + them;
-    if (ranked) line += QStringLiteral(" default=rematch");
+    // the other has no say (a ranked winner): their ready is only "there", the menu says they wait for this choice
+    if (!series_.value(QStringLiteral("them_can_choose")).toBool(true)) line += QStringLiteral(" waits=1");
+    else if (!them.isEmpty()) line += QStringLiteral(" them=") + them;
+    // the scoreboard over the menu: both names, the series' wins so far (a ranked set: and what wins it)
+    line += QStringLiteral(" me=%1 wins=%2-%3 need=%4")
+                .arg(server_->accountName())
+                .arg(series_.value(QStringLiteral("you")).toInt())
+                .arg(series_.value(QStringLiteral("them")).toInt())
+                .arg(series_.value(QStringLiteral("need")).toInt());
+    // no say (a ranked set's winner, App._may_choose): REMATCH and CHARACTER SELECT greyed while the other chooses
+    const bool choose = !series_.contains(QStringLiteral("can_choose")) || series_.value(QStringLiteral("can_choose")).toBool();
+    if (!choose) line += QStringLiteral(" choose=0");
+    else if (ranked) line += QStringLiteral(" default=rematch");
     if (!askedTest_.isEmpty()) line += QStringLiteral(" test=") + askedTest_;
     if (line == askedLine_) return;
     askedLine_ = line;
@@ -700,6 +710,7 @@ void MatchController::onGameChoice(const QString& choice) {
         log(tr("Leaving the series (MAIN MENU, in the game)"));
         seriesReady(false);
     } else if (choice == QLatin1String("rematch") || choice == QLatin1String("select")) {
+        if (!series_.value(QStringLiteral("can_choose")).toBool(true)) return;  // no say: already there (see series)
         choiceSentKey_ = askedKey_;
         log(choice == QLatin1String("rematch") ? tr("Chosen in the game: REMATCH") : tr("Chosen in the game: CHARACTER SELECT"));
         seriesReady(true, choice);
@@ -896,6 +907,7 @@ bool MatchController::findMatch(const QueueRequest& req, QString* error) {
     searchClock_.start();
     setPhase(Phase::Searching, tr("Searching for a %1 %2 opponent...")
                                    .arg(req.ranked ? tr("ranked") : tr("Kasual"), req.mode));
+    setSearchState(QStringLiteral("searching"), req.mode);
     keepaliveTimer_.start();
     return true;
 }
@@ -909,21 +921,28 @@ void MatchController::sendKeepaliveHello() {
 }
 
 void MatchController::cancelSearch() {
+    const bool found = phase_ == Phase::Found || phase_ == Phase::Connecting;
+    if (!found && phase_ != Phase::Searching) return;
+    if (found) decline();  // a queue match puts this player back in the queue (decline): left just below
     const bool searching = phase_ == Phase::Searching;
-    if (phase_ == Phase::Found || phase_ == Phase::Connecting) {
-        decline();
-    } else if (searching) {
+    if (searching) {
         server_->send({{QStringLiteral("type"), QStringLiteral("queue_leave")}});
         releaseUdp();
-    } else {
-        return;
     }
     // no game is left running for it: practice it opened while it waited, the match's game (unless a lobby's Ready
     // wants it); single player, or practice the player opened before, stays
     if (practiceForSearch_ && solo_ && soloPractice_) closeSolo(tr("Search cancelled: practice closed"));
     if (game_ && game_ != lobbyGame_ && game_->isRunning()) closeGame(tr("Search cancelled: the match's game closed"));
     practiceForSearch_ = false;
-    if (searching) setPhase(Phase::Idle, tr("Search cancelled"));
+    if (searching) {
+        setPhase(Phase::Idle, tr("Search cancelled"));
+        setSearchState(QStringLiteral("cancelled"));
+    }
+}
+
+void MatchController::setSearchState(const QString& state, const QString& detail) {
+    searchState_ = state;
+    emit searchStateChanged(state, detail);
 }
 
 void MatchController::accept() {
@@ -947,10 +966,21 @@ void MatchController::accept() {
     setPhase(Phase::Connecting, tr("Accepted; waiting for the opponent..."));
 }
 
+// Declining a found match is not leaving the search: the server puts this player back in the queue (App._requeues,
+// kept apart from that opponent a while), and the search goes on until it is cancelled (cancelSearch). A match found
+// from a lobby or a series is not a search: idle.
 void MatchController::decline() {
     if (phase_ != Phase::Found && phase_ != Phase::Connecting) return;
     server_->send({{QStringLiteral("type"), QStringLiteral("match_decline")}, {QStringLiteral("match"), str(found_, "match")}});
+    const bool fromQueue = found_.value(QStringLiteral("accept_required")).toBool();
     found_ = {};
+    if (fromQueue) {
+        setPhase(Phase::Searching, tr("Match declined: searching on"));
+        setSearchState(QStringLiteral("declined"));
+        keepaliveTimer_.start();
+        sendKeepaliveHello();
+        return;
+    }
     releaseUdp();
     setPhase(Phase::Idle, tr("Match declined"));
 }
@@ -989,6 +1019,7 @@ void MatchController::onServerMessage(const QJsonObject& msg) {
             releaseUdp();
             setPhase(Phase::Idle, str(msg, "reason") == QLatin1String("removed") ? tr("Removed from the queue")
                                                                                  : tr("Search stopped"));
+            setSearchState(QStringLiteral("stopped"), str(msg, "reason"));
         }
     } else if (type == QLatin1String("match_found")) {
         found_ = msg;
@@ -1004,7 +1035,7 @@ void MatchController::onServerMessage(const QJsonObject& msg) {
         if (!standby && !matchGame(msg, &err)) {
             log(err);
             phase_ = Phase::Found;
-            decline();
+            cancelSearch();  // the game would not start: declined, and no search goes on to fail again
             return;
         }
         openUdpThen([this, msg, match] {
@@ -1017,7 +1048,21 @@ void MatchController::onServerMessage(const QJsonObject& msg) {
                                  lanEndpoint(), 4000);
             if (msg.value(QStringLiteral("accept_required")).toBool()) {
                 setPhase(Phase::Found, tr("Match found"));
+                setSearchState(QStringLiteral("found"), opponentName());
                 emit matchFound(msg);
+                // tests: MK3D_TEST_FOUND=decline,cancel,...: what this player does 2 s after each queue match is found
+                // (decline: no; cancel: CANCEL SEARCH; anything else: as usual), the last one repeating
+                const QStringList test = qEnvironmentVariable("MK3D_TEST_FOUND").split(QLatin1Char(','), Qt::SkipEmptyParts);
+                static int founds = 0;
+                if (!test.isEmpty()) {
+                    const QString act = test.value(qMin(founds++, int(test.size()) - 1));
+                    QTimer::singleShot(2000, this, [this, act, match] {
+                        if (phase_ != Phase::Found || str(found_, "match") != match) return;
+                        log(QStringLiteral("test: %1 the match found").arg(act));
+                        if (act == QLatin1String("decline")) decline();
+                        else if (act == QLatin1String("cancel")) cancelSearch();
+                    });
+                }
             } else {
                 setPhase(Phase::Connecting, msg.contains(QStringLiteral("series"))
                                                 ? tr("Next match: connecting to %1...").arg(opponentName())
@@ -1114,10 +1159,12 @@ void MatchController::onServerMessage(const QJsonObject& msg) {
         emit matchCancelled(reason, requeued);
         if (requeued) {
             setPhase(Phase::Searching, tr("Back in the queue: %1").arg(reasonText(reason)));
+            setSearchState(QStringLiteral("requeued"), reason);
             keepaliveTimer_.start();
             sendKeepaliveHello();
         } else {
             setPhase(Phase::Idle, tr("Match cancelled: %1").arg(reasonText(reason)));
+            if (searchState_ == QLatin1String("found")) setSearchState(QStringLiteral("stopped"), reason);
         }
     } else if (type == QLatin1String("match_result")) {
         if (match != str(go_, "match")) return;
@@ -1137,12 +1184,15 @@ void MatchController::onServerMessage(const QJsonObject& msg) {
         finishMatch();
     } else if (type == QLatin1String("series")) {
         const QString state = str(msg, "state");
-        // ready for the next match when it ended: a Kasual rematch chosen that the other did not take in time
-        const bool wasReady = str(series_, "state") == QLatin1String("between") &&
-                              (series_.value(QStringLiteral("you_ready")).toBool() || wantNext_);
         series_ = msg;
         if (state == QLatin1String("between") && !msg.value(QStringLiteral("you_ready")).toBool()) {
-            if (game_ && game_->isRunning()) {
+            if (msg.contains(QStringLiteral("can_choose")) && !msg.value(QStringLiteral("can_choose")).toBool()) {
+                // a ranked set's winner has no say (the server's rule, App._may_choose): this game says it is there
+                // for the next match once it is back at its hold point, and the loser chooses how it goes; the menu
+                // shows REMATCH and CHARACTER SELECT greyed, MAIN MENU still leaves (and loses the set)
+                wantNext_ = true;
+                nextChoice_ = QStringLiteral("rematch");
+            } else if (game_ && game_->isRunning()) {
                 // the player chooses on the game's after-match menu (askInGame), which brings the next match
                 wantNext_ = false;
             } else if (msg.value(QStringLiteral("ranked")).toBool()) {
@@ -1159,7 +1209,8 @@ void MatchController::onServerMessage(const QJsonObject& msg) {
                 game_->command(QStringLiteral("park"));
             askedKey_.clear();
             wantNext_ = false;
-            searchAfterSeries_ = cfg::searchAgain() && searchesAgain(msg, server_->accountName(), wasReady);
+            searchAfterSeries_ = cfg::searchAgain() && searchesAgain(msg, server_->accountName());
+            setSearchState(QStringLiteral("series_over"), str(msg, "outcome"));
             if (!searchAfterSeries_ && cfg::practiceWhileWaiting()) practiceAfterSeries_ = str(msg, "game");
         }
         emit seriesChanged(msg);
@@ -1536,7 +1587,8 @@ void MatchController::onGameExited() {
         break;
     case Phase::Found:
     case Phase::Connecting:
-        decline();
+        log(tr("The game closed; declining the match and leaving the queue."));
+        cancelSearch();
         break;
     case Phase::Starting:
     case Phase::Playing:
@@ -1763,7 +1815,10 @@ void MatchController::maybeSearchAfterSeries() {
     searchAfterSeries_ = false;
     if (!series_.isEmpty() || (game_ && game_ == lobbyGame_) || !watch_.isEmpty() || !watchQueue_.isEmpty()) return;
     QString err;
-    if (findMatch(request_, &err)) log(tr("The series is over: searching again"));
+    if (findMatch(request_, &err)) {
+        log(tr("The series is over: searching again"));
+        setSearchState(QStringLiteral("searching_again"), request_.mode);
+    }
     else log(tr("Searching again: %1").arg(err));
 }
 

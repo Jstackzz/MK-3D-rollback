@@ -16,7 +16,7 @@ with Python). It reads MK3D_STATUS and MK3D_CMD from the environment, like the r
                           an online kombat fight is taken there, any other gets "error not at the hold point" and
                           then "ready"
     ask id=<match> select=0|1 test=<choice>   a second later the status carries "choice=<choice>" (none: never;
-                          select without select=1: rematch), as the games' after-match menu answers in tests; the
+                          select without select=1: rematch; with choose=0 only leave), as the games' after-match menu answers in tests; the
                           same id again (what the other player took) changes nothing; no id: the menu goes away
     rematch [seed=N]      another match with the same peer
     quit                  exit
@@ -171,6 +171,8 @@ class FakeGame:
             self.ask_id = keys.get("id", "")
             self.choice_at = 0.0
             test = keys.get("test", "")
+            if keys.get("choose") == "0" and test != "leave":
+                test = ""  # no say (a ranked set's winner): only MAIN MENU is theirs
             if self.ask_id and test and test != "none":
                 self.choice = "rematch" if test == "select" and keys.get("select") != "1" else test
                 self.choice_at = time.monotonic() + 1.0

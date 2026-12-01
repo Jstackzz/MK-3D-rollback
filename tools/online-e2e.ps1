@@ -25,6 +25,7 @@ param(
     [string]$InputA = '',        # <GAME>_INPUT of each game (default: the same scripted attacker for both)
     [string]$InputB = '',
     [string]$EnvA = '',          # more KEY=VALUE pairs for A's launcher and game only, ';' separated
+    [string]$EnvB = '',          # the same for B's launcher and game only (e.g. MK3D_TEST_GAME_CHOICE=rematch:8)
                                  # (MKDA_TEST_COSTUME=1: A's player picks the alternate costume)
     [int]$Matches = 1,           # lobby: matches to play there one after the other (the games park and start again)
     [int]$Rematches = 0,         # casual: rematches both choose after the first match (a ranked set plays on by
@@ -67,6 +68,7 @@ param(
     [int]$ServerPortC = 0,       # the spectator C's launcher connects to the server through this port (a proxy that can
                                  # cut its connection: a dropped connection while watching); 0: the server's own
     [int]$Delay = 2,             # each launcher's input delay in frames (Settings > Online; players' default is 1)
+    [string]$ServerExtra = '',    # more arguments for the server, space separated (e.g. --apart-after-decline 10)
     [int]$Port = 7777            # the server's TCP port (UDP Port + 1), the games' Port + 10 and + 11; the work folder
                                  # is build\online-e2e (build\online-e2e-<Port> for another port), so runs side by side
                                  # need their own
@@ -123,6 +125,7 @@ $py = (Get-Command python).Source
 $serverArgs = @('-m', 'server', '--host', '127.0.0.1', '--port', "$Port", '--udp-port', "$($Port + 1)", '--db', "`"$work\server\e2e.sqlite`"")
 if ($Queue -eq 'ranked') { $serverArgs += '--allow-same-ip' }  # ranked never pairs one public IP otherwise
 if ($Relay) { $serverArgs += '--relay-only' }
+if ($ServerExtra) { $serverArgs += ($ServerExtra -split ' ' | Where-Object { $_ }) }
 $server = Start-Process -FilePath $py -ArgumentList $serverArgs `
     -WorkingDirectory $root -PassThru -WindowStyle Hidden -RedirectStandardOutput "$work\server\out.txt" -RedirectStandardError "$work\server\err.txt"
 Start-Sleep -Seconds 2
@@ -168,9 +171,12 @@ $la = Start-Process -FilePath $launcher -ArgumentList (@('--config', "`"$work\a\
 foreach ($pair in $onlyA) { Remove-Item "env:$(($pair -split '=', 2)[0])" -ErrorAction SilentlyContinue }
 Start-Sleep -Seconds ([Math]::Max(1, $DelayB))
 Set-Item "env:${x}_INPUT" $InputB
+$onlyB = @($EnvB -split ';' | Where-Object { $_ -like '*=*' })
+foreach ($pair in $onlyB) { $k, $v = $pair -split '=', 2; Set-Item "env:$k" $v }
 $how = if ($Queue -eq 'lobby') { @('--lobby', 'join', '--lobby-name', "e2e$stamp", '--lobby-matches', "$Matches", '--lobby-code-file', "`"$work\lobby-code.txt`"") } else { $queueArgs }
 if ($DeathTraps -and $Queue -ne 'lobby') { $how += @('--death-traps', $DeathTraps) }
 $lb = Start-Process -FilePath $launcher -ArgumentList (@('--config', "`"$work\b\mk3d-launcher.ini`"", '--user', $userB, '--register') + $how + @('--game', $Game, '--mode', $Mode, '--character', $CharB, '--auto-accept', "$AcceptB")) -PassThru
+foreach ($pair in $onlyB) { Remove-Item "env:$(($pair -split '=', 2)[0])" -ErrorAction SilentlyContinue }
 $lc = $null
 if ($Watch) {
     Start-Sleep -Seconds ([Math]::Max(1, $WatchDelay))

@@ -287,6 +287,48 @@ async def test_ranked_rematch_or_character_select_where_the_winner_keeps_their_f
     assert over["state"] == "over" and over["winner"] == p1 and over["can_select"] is False
 
 
+async def test_ranked_the_loser_alone_chooses_and_the_winner_has_no_say(server, connect, udp_peers):
+    # the owner's rule (App._may_choose): after a ranked match only the loser chooses REMATCH or CHARACTER SELECT; the
+    # winner's menu greys both, and their game's ready counts only as being there, whatever it names
+    sides, gos = await first_match(server, connect, udp_peers, ["Kenshi", "Ashrah"], ranked=True)
+    (c1, _), (c2, _) = sides[1], sides[2]
+    s1, s2 = await play(c1, c2, gos[1]["match"], 2, fighters=(("5", "6"), ("5", "6")))  # P2 wins
+    assert (s1["can_choose"], s2["can_choose"]) == (True, False)
+    assert (s1["can_select"], s2["can_select"]) == (True, False)
+    assert (s1["you"], s1["them"], s1["need"]) == (0, 1, server.cfg.set_wins)  # the scoreboard's numbers
+    # the winner asks for the select screen: no say, it is only "there"; the loser's REMATCH decides
+    await c2.request({"type": "series_ready", "series": s1["series"], "ready": True, "choice": "select"})
+    told = await c1.expect("series", state="between", them_ready=True)
+    assert told["them_choice"] == "rematch"
+    gos2 = await next_match(server, sides, s1["series"], choices=("rematch", None))
+    assert (gos2[1]["p1"], gos2[1]["p2"]) == ("5", "6")
+    # the loser's CHARACTER SELECT, answered after the winner's ready: the winner keeps their fighter
+    s1, s2 = await play(c1, c2, gos2[1]["match"], 2, fighters=(("5", "6"), ("5", "6")))
+    assert (s1["can_choose"], s2["can_choose"]) == (True, False)
+    await c2.request({"type": "series_ready", "series": s1["series"], "ready": True, "choice": "rematch"})
+    c1.take_all("series")
+    gos3 = await next_match(server, sides, s1["series"], choices=("select", None))
+    assert (gos3[1]["p1"], gos3[1]["p2"]) == ("-", "6")
+
+
+async def test_kasual_the_losers_character_select_wins_in_either_order(server, connect, udp_peers):
+    sides, gos = await first_match(server, connect, udp_peers, ["Taven", "Daegon"], ranked=False)
+    (c1, _), (c2, _) = sides[1], sides[2]
+    s1, s2 = await play(c1, c2, gos[1]["match"], 1, fighters=(("3", "4"), ("3", "4")))  # P1 wins
+    assert (s1["can_choose"], s2["can_choose"]) == (True, True)
+    # the winner's REMATCH first, then the loser's CHARACTER SELECT: select
+    await c1.request({"type": "series_ready", "series": s1["series"], "ready": True, "choice": "rematch"})
+    c2.take_all("series")
+    gos2 = await next_match(server, sides, s1["series"], choices=(None, "select"))
+    assert (gos2[1]["p1"], gos2[1]["p2"]) == ("-", "-")
+    # the loser's CHARACTER SELECT first, then the winner's REMATCH: select
+    s1, _ = await play(c1, c2, gos2[1]["match"], 1, fighters=(("3", "4"), ("3", "4")))
+    await c2.request({"type": "series_ready", "series": s1["series"], "ready": True, "choice": "select"})
+    assert (await c1.expect("series", state="between", them_ready=True))["them_choice"] == "select"
+    gos3 = await next_match(server, sides, s1["series"], choices=("rematch", None))
+    assert (gos3[1]["p1"], gos3[1]["p2"]) == ("-", "-")
+
+
 async def test_match_result_says_whose_game_waits_on_character_select(server, connect, udp_peers):
     # an agreed Kombat match: both players' games wait on the select screen for the next one
     sides, gos = await first_match(server, connect, udp_peers, ["Havik", "Kobra"], ranked=False)

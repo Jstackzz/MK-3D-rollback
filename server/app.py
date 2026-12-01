@@ -30,11 +30,12 @@ from . import auth, elo
 from . import protocol as P
 from . import upnp
 from .db import Database, NameTaken
-from .matchmaking import UNREACHABLE, MatchmakingConfig, PingCache, QueueEntry, find_pairs, max_ping_now
+from .matchmaking import UNREACHABLE, MatchmakingConfig, PingCache, QueueEntry, find_pairs, max_ping_now, pair_key
 
 log = logging.getLogger("mk3d.server")
 
 PENDING_STATES = ("found", "accepted", "punching")
+REQUEUE_ALL_REASONS = ("declined", "accept_timeout")  # App._requeues: back in the search, the one at fault too
 NEEDS_LOGIN = {
     "logout", "queue_join", "queue_leave", "match_accept", "match_decline", "ping_report", "match_state",
     "result", "lobby_create", "lobby_list", "lobby_join", "lobby_leave", "lobby_chat", "lobby_character",
@@ -103,6 +104,9 @@ class ServerConfig:
     rematch_timeout: float = 60.0
     # who may ask for CHARACTER SELECT on the after-match menu: "loser" (the last match's loser only) or "both"
     select_choice: str = "loser"
+    # a queue match declined or not accepted in time: everyone goes back in the search (the one who declined too), but
+    # those two are not matched with each other again for this long (App._keep_apart)
+    apart_after_decline: float = 90.0
     set_next_timeout: float = 90.0  # ranked: both games ready for the set's next match within this, or the one
                                     # that is not loses the set (the last match's ending plays first)
     set_rejoin_grace: float = 20.0  # a player whose launcher drops between two matches has this long to be back
@@ -553,6 +557,7 @@ class Server:
         self.relay_routes: dict[tuple[str, int], RelayRoute] = {}
         self.tunnel_routes: dict[int, RelayRoute] = {}  # by account: what a tunnelled player sends
         self.ping_cache = PingCache()
+        self.apart: dict[tuple[int, int], float] = {}  # account pairs not matched again until then (_keep_apart)
         self.login_failures: dict[str, collections.deque[float]] = {}
         self.tcp_port = self.cfg.port
         self.udp_port = self.cfg.udp_port
@@ -1325,8 +1330,10 @@ class Server:
     def _run_matchmaking(self, now: float) -> None:
         if len(self.queue) < 2:
             return
+        for k in [k for k, until in self.apart.items() if until <= now]:
+            del self.apart[k]
         for a, b in find_pairs(list(self.queue.values()), now, self.cfg.mm, self.ping_cache,
-                               relayed=self.cfg.relay_only):
+                               relayed=self.cfg.relay_only, apart=self.apart):
             self._create_queue_match(a, b, now)
 
     def _create_queue_match(self, a: QueueEntry, b: QueueEntry, now: float) -> None:
@@ -1721,13 +1728,15 @@ class Server:
             if sess.closed or sess.account_id != p.account_id:
                 continue
             requeued = False
-            if m.from_queue and p.side not in blame and p.entry is not None and sess.lobby is None:
+            if m.from_queue and self._requeues(reason, p.side in blame) and p.entry is not None and sess.lobby is None:
                 self.queue[p.account_id] = p.entry  # original join time is kept
                 sess.queue = p.entry
                 requeued = True
             sess.send({"type": "match_cancelled", "match": m.id, "reason": reason, "requeued": requeued})
-            if m.from_queue and p.side in blame:
+            if m.from_queue and not self._requeues(reason, p.side in blame):
                 sess.send({"type": "queue_left", "reason": "removed"})
+        if m.from_queue and reason in REQUEUE_ALL_REASONS:
+            self._keep_apart(m, now)
         self.db.update_match(m.id, status="cancelled", cancel_reason=reason, ended=now)
         log.info("match %s cancelled: %s", m.id, reason)
         if m.lobby is not None:
@@ -1922,12 +1931,35 @@ class Server:
             return {p.account_id for p in m.players}
         return set()
 
+    @staticmethod
+    def _requeues(reason: str, blamed: bool) -> bool:
+        """THE RULE of who goes back in the search when a found queue match falls through: whoever was not at fault,
+        and, when it was declined or not accepted in time, the one who declined or did not accept too (the owner's
+        "keep searching until you tell it to stop": only the launcher's cancel, queue_leave, ends a search). A player
+        whose connection failed it (no UDP, no ping) is taken out."""
+        return not blamed or reason in REQUEUE_ALL_REASONS
+
+    def _keep_apart(self, m: Match, now: float) -> None:
+        """A match one of them declined (or let run out) is not offered to the same two again at once: they are kept
+        apart for `apart_after_decline` seconds while both search on."""
+        a, b = (p.account_id for p in m.players)
+        self.apart[pair_key(a, b)] = now + self.cfg.apart_after_decline
+
+    def _may_choose(self, series: Series, p: SeriesPlayer) -> bool:
+        """THE RULE of who has a say on the after-match menu between two matches of a series: in a ranked set the last
+        match's LOSER alone (REMATCH or CHARACTER SELECT; the winner's menu shows both greyed out while the loser
+        chooses, and the winner's game only says it is there, as a REMATCH); in Kasual both. After a match nobody lost
+        (it did not count) both. MAIN MENU (leaving) is always everyone's."""
+        if series.ranked and series.last_loser is not None:
+            return p is series.last_loser
+        return True
+
     def _may_select(self, series: Series, p: SeriesPlayer) -> bool:
         """THE RULE of who may ask for CHARACTER SELECT between two matches of a series, and the one place it is
         written: the last match's LOSER only (the after-match menu shows it greyed out to the winner, who can take
         REMATCH or leave). `select_choice = "both"` in the server's settings lets either player ask. After a match
         nobody lost (it did not count) either may. Never where the players always pick in the game anyway."""
-        if series.mode in P.PICK_IN_GAME_MODES:
+        if series.mode in P.PICK_IN_GAME_MODES or not self._may_choose(series, p):
             return False
         if self.cfg.select_choice == "both" or series.last_loser is None:
             return True
@@ -1958,6 +1990,11 @@ class Server:
             # this player may ask for character select (_may_select: the last match's loser); the after-match
             # menu shows it greyed out otherwise
             "can_select": series.state == "between" and self._may_select(series, p),
+            # this player has a say at all (_may_choose: in a ranked set the last match's loser alone); without it the
+            # menu greys REMATCH and CHARACTER SELECT and its game only says it is there
+            "can_choose": series.state == "between" and self._may_choose(series, p),
+            # the other player has a say (false: a ranked winner, whose ready is only "there": the menu says they wait)
+            "them_can_choose": series.state == "between" and self._may_choose(series, o),
             "opponent_elo": o.elo, "opponent_title": elo.title(o.elo) if o.elo is not None else None,
         }
 
@@ -2201,15 +2238,17 @@ class Server:
         choice = msg.get("choice", "rematch")
         if choice not in ("rematch", "select"):
             raise P.ProtocolError("bad_request", "choice must be rematch or select.")
-        if choice == "select" and not self._may_select(series, p):
+        if not self._may_choose(series, p):
+            choice = "rematch"  # a ranked set's winner: there for the next match, the loser says how it goes
+        elif choice == "select" and not self._may_select(series, p):
             choice = "rematch"  # not theirs to ask for (the menu shows it greyed out): they play again, that is all
         if series.state == "between":
             if s.match is not None or s.lobby is not None or s.queue is not None:
                 raise P.ProtocolError("busy", "Leave the queue, lobby or match first.")
             p.ready = True
             p.choice = choice
-            if not series.ranked:  # who wanted a rematch, when a series ends without one
-                log.info("series %s: %s chose %s", series.id, p.name, choice)
+            log.info("%s %s: %s chose %s%s", "set" if series.ranked else "series", series.id, p.name, choice,
+                     "" if self._may_choose(series, p) else " (no say: the loser chooses)")
         self._reply(s, msg, {"type": "series_ack", "series": series.id})
         if series.state != "between":
             return

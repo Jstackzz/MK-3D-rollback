@@ -67,6 +67,10 @@ public:
     // every game this launcher runs now (the match's, single player's or practice's, a local test's two)
     QList<GameProcess*> runningGames() const { return {game_, solo_, localA_, localB_}; }
 
+    // The search, for any front end (a launcher page, the --queue test options, or a game's own ONLINE menu over the
+    // command link): findMatch starts it, cancelSearch is the only thing that ends it (a declined or timed-out match
+    // and every series end go back into it by themselves), accept / decline answer a match found. searchState() and
+    // searchStateChanged say where it stands.
     bool findMatch(const QueueRequest& req, QString* error);
     void cancelSearch();
     void accept();
@@ -117,8 +121,14 @@ public:
     QJsonObject watchedMatch() const { return watch_; }
     void stopWatching();
 
+    // "idle", "searching", "found" (accept or decline), "declined" (searching on), "requeued" (the match fell
+    // through: searching on), "series_over" (the next search starts once the game is back), "searching_again",
+    // "cancelled", "stopped" (out of the queue for another reason)
+    QString searchState() const { return searchState_; }
+
 signals:
     void phaseChanged(MatchController::Phase phase, const QString& text);
+    void searchStateChanged(const QString& state, const QString& detail);  // see searchState()
     void matchFound(const QJsonObject& found);
     void matchCancelled(const QString& reason, bool requeued);
     void matchStarted(const QJsonObject& go);
@@ -212,7 +222,9 @@ private:
     QPointer<GameProcess> lobbyGame_;  // the game a lobby's Ready wants (prepareGame): a cancelled search leaves it be
     bool practiceForSearch_ = false;   // practice the search opened (maybeStartPractice): a cancelled search closes it
     QString practiceAfterSeries_;      // the game of a series just over, to practise in once idle (empty: none)
-    bool searchAfterSeries_ = false;   // a series just over: request_ again once idle
+    bool searchAfterSeries_ = false;
+    QString searchState_ = QStringLiteral("idle");
+    void setSearchState(const QString& state, const QString& detail = QString());   // a series just over: request_ again once idle
     GameProcess* localA_ = nullptr;
     GameProcess* localB_ = nullptr;
     Phase phase_ = Phase::Idle;

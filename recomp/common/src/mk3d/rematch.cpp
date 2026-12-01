@@ -11,6 +11,7 @@
 #include <cctype>
 #include <chrono>
 #include <cstdio>
+#include <cstdlib>
 #include <mutex>
 
 #include "core/log.h"
@@ -60,11 +61,13 @@ void Ask(const Prompt& prompt) {
     g_prompt = prompt;
     g_asked = true;
     g_asked_at = Clock::now();
-    g_count_waits = !prompt.fallback.empty() && !g_visible;
+    // a ranked winner's countdown is the loser's: from the menu's showing too
+    g_count_waits = (!prompt.fallback.empty() || !prompt.can_choose) && !g_visible;
     g_choice.clear();
     g_cursor = kRematch;
     g_visible_at = Clock::now();
-    LOGR("rematch: the after-match menu%s, %d s%s", prompt.can_select ? "" : " (no character select)", prompt.seconds,
+    LOGR("rematch: the after-match menu%s%s, %d-%d, %d s%s", prompt.can_select ? "" : " (no character select)",
+         prompt.can_choose ? "" : " (no say: the other chooses)", prompt.my_wins, prompt.their_wins, prompt.seconds,
          prompt.fallback.empty() ? "" : (", then " + prompt.fallback).c_str());
 }
 
@@ -122,18 +125,43 @@ void Ui() {
                          ? std::max(0, g_prompt.seconds - int(std::chrono::duration<double>(now - g_asked_at).count()))
                          : -1;
     menu::Menu m;
-    m.items = {{"REMATCH"}, {"CHARACTER SELECT", g_prompt.can_select}, {"MAIN MENU"}};
+    const bool say = g_prompt.can_choose;  // false: a ranked set's winner, only MAIN MENU is theirs
+    m.items = {{"REMATCH", say}, {"CHARACTER SELECT", say && g_prompt.can_select}, {"MAIN MENU"}};
     m.cursor = g_cursor;
+    const std::string them = g_prompt.opponent.empty() ? std::string("THE OTHER PLAYER") : Upper(g_prompt.opponent);
+    if (g_prompt.my_wins >= 0 && g_prompt.their_wins >= 0) {
+        m.score_left_name = g_prompt.me.empty() ? std::string("YOU") : Upper(g_prompt.me);
+        m.score_right_name = them;
+        m.score_left = g_prompt.my_wins;
+        m.score_right = g_prompt.their_wins;
+        char note[48];
+        if (g_prompt.need > 0) std::snprintf(note, sizeof note, "RANKED SET  -  FIRST TO %d", g_prompt.need);
+        else std::snprintf(note, sizeof note, "KASUAL SERIES");
+        m.score_note = note;
+    }
     m.veil = 0.72f;
     const uint32_t pressed = menu::Pressed();
     if (g_choice.empty()) {
-        const int taken = menu::Navigate(m, pressed);
-        g_cursor = m.cursor;
+        int taken = -1;
+        if (!say && g_cursor != kLeave) {
+            // no say: nothing is lit, and A takes nothing (a winner still mashing must not leave the set by it); UP or
+            // DOWN goes to MAIN MENU, the one item theirs
+            if (pressed & (menu::kUp | menu::kDown)) g_cursor = kLeave;
+        } else {
+            taken = menu::Navigate(m, pressed);
+            g_cursor = m.cursor;
+        }
         if (taken >= 0) Choose(taken, "the player's button");
         if (g_choice.empty()) {
-            if (!g_prompt.test.empty() && g_prompt.test != "none" && shown > 2.0) {
+            // tests: "<choice>[:<seconds>]", taken that long after the menu shows (2 s without)
+            const size_t colon = g_prompt.test.find(':');
+            const std::string test = g_prompt.test.substr(0, colon);
+            const double after = colon == std::string::npos ? 2.0 : std::atof(g_prompt.test.c_str() + colon + 1);
+            if (!say) {
+                if (test == "leave" && shown > after) Choose(kLeave, "test");  // nothing else is theirs
+            } else if (!test.empty() && test != "none" && shown > after) {
                 for (int i = 0; i < 3; i++)
-                    if (g_prompt.test == kChoices[i] && (i != kSelect || g_prompt.can_select)) Choose(i, "test");
+                    if (test == kChoices[i] && (i != kSelect || g_prompt.can_select)) Choose(i, "test");
                 if (g_choice.empty()) Choose(kRematch, "test, as it may not take character select");
             } else if (left == 0 && !g_prompt.fallback.empty()) {
                 Choose(g_prompt.fallback == "select" && g_prompt.can_select ? kSelect : kRematch, "the time ran out");
@@ -142,15 +170,16 @@ void Ui() {
     }
     m.cursor = g_cursor;
     m.locked = !g_choice.empty();
-    const std::string them = g_prompt.opponent.empty() ? std::string("THE OTHER PLAYER") : Upper(g_prompt.opponent);
     char buf[32];
     if (g_choice == "leave") {
         m.footer.push_back("LEAVING...");
     } else {
-        if (!g_prompt.them.empty()) m.footer.push_back(them + ":  " + Label(g_prompt.them));
+        if (!say) m.footer.push_back(them + " IS CHOOSING: REMATCH OR CHARACTER SELECT");
+        else if (g_prompt.they_wait && g_choice.empty()) m.footer.push_back(them + " WAITS FOR YOUR CHOICE");
+        else if (!g_prompt.them.empty()) m.footer.push_back(them + ":  " + Label(g_prompt.them));
         else m.footer.push_back(g_choice.empty() ? them + " IS CHOOSING" : "WAITING FOR " + them);
         if (g_choice.empty() && g_prompt.ranked && g_cursor == kLeave) m.footer.push_back("LEAVING NOW LOSES THE SET");
-        if (left >= 0 && (g_choice.empty() || g_prompt.them.empty())) {
+        if (left >= 0 && (g_choice.empty() || g_prompt.them.empty()) && (say || g_prompt.them.empty())) {
             std::snprintf(buf, sizeof buf, "%d", left);
             m.footer.push_back(buf);
         }
