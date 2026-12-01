@@ -47,6 +47,7 @@
 #include "game/frame.h"
 #include "kernel/kernel.h"
 #include "mk3d/netplay.h"
+#include "mk3d/online.h"
 
 namespace mka::autopilot {
 namespace {
@@ -824,6 +825,13 @@ void Apply(int port, input::Pad& pad) {
             return;
         case Phase::ToMenu:
             if (MainMenus() > g_base_menus) {
+                // a game with its own online menu (the player's whole game): past the profile screen the first main
+                // menu opens with, so the player lands on the menu itself (the screen's task comes back to it)
+                if (mk3d::online::Enabled() && g_base_menus == 0 && g_wait_for_request && !g_have_request &&
+                    (MainMenus() < 2 || kernel::R32(kMainTask) != kMainMenuTask)) {
+                    if (port == 0 && Pulse(t, 0.7, 0.1)) pad.buttons |= kStart;
+                    return;
+                }
                 Enter(g_wait_for_request && !g_have_request ? Phase::Hold : Phase::Settle);
                 if (g_phase == Phase::Hold) LOGI("autopilot: at the hold point");
                 return;

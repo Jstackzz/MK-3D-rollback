@@ -24,6 +24,7 @@ using Clock = std::chrono::steady_clock;
 
 // the controllers as the games' pad hooks last gave them (Feed), a mask of the controls held on each port
 std::atomic<uint32_t> g_fed[4];
+std::atomic<uint32_t> g_fed_more[4];  // FeedMore's
 // render path only
 uint32_t g_last = 0;
 bool g_armed = true;
@@ -38,6 +39,7 @@ constexpr int kStick = 16000;
 uint32_t Held() {
     uint32_t held = 0;
     for (const auto& port : g_fed) held |= port.load(std::memory_order_relaxed);
+    for (const auto& port : g_fed_more) held |= port.load(std::memory_order_relaxed);
     // a game whose pad hook does not feed yet: A and B from any controller
     const uint16_t face = input::HeldOnAnyController();
     if (face & 0x1000) held |= kConfirm;
@@ -76,8 +78,8 @@ void DrawTracked(ImDrawList* draw, ImFont* font, float size, float tracking, flo
 
 }  // namespace
 
-void Feed(int port, const input::Pad& pad) {
-    if (port < 0 || port > 3) return;
+namespace {
+uint32_t HeldOn(const input::Pad& pad) {
     uint32_t held = 0;
     if ((pad.buttons & kPadUp) || pad.ly > kStick) held |= kUp;
     if ((pad.buttons & kPadDown) || pad.ly < -kStick) held |= kDown;
@@ -85,7 +87,18 @@ void Feed(int port, const input::Pad& pad) {
     if ((pad.buttons & kPadRight) || pad.lx > kStick) held |= kRight;
     if (pad.analog[0] > kPressed) held |= kConfirm;
     if (pad.analog[1] > kPressed) held |= kBack;
-    g_fed[port].store(held, std::memory_order_relaxed);
+    return held;
+}
+}  // namespace
+
+void Feed(int port, const input::Pad& pad) {
+    if (port < 0 || port > 3) return;
+    g_fed[port].store(HeldOn(pad), std::memory_order_relaxed);
+}
+
+void FeedMore(int port, const input::Pad& pad) {
+    if (port < 0 || port > 3) return;
+    g_fed_more[port].store(HeldOn(pad), std::memory_order_relaxed);
 }
 
 uint32_t Pressed() {
@@ -222,6 +235,24 @@ void Draw(const Menu& menu) {
         DrawTracked(draw, font, small, small * 0.08f, std::floor(cx - w / 2), y, IM_COL32(200, 192, 176, 255), text);
         y += small_line;
     }
+}
+
+void Text(const std::string& text, float x, float y, int align, float size, uint32_t argb) {
+    const ImGuiIO& io = ImGui::GetIO();
+    const app::Rect frame = app::FrameRect(io.DisplaySize.x, io.DisplaySize.y);
+    ImFont* font = Font();
+    const float k = frame.h / 480.0f, px = size * k, tracking = px * 0.1f;
+    const float w = TrackedWidth(font, px, tracking, text);
+    const float left = frame.x + x * (frame.w / 640.0f) - (align == 1 ? w / 2 : align == 2 ? w : 0);
+    const ImU32 colour = IM_COL32((argb >> 16) & 0xFF, (argb >> 8) & 0xFF, argb & 0xFF, argb >> 24);
+    DrawTracked(ImGui::GetForegroundDrawList(), font, px, tracking, std::floor(left), std::floor(frame.y + y * k), colour,
+                text);
+}
+
+void Veil(float amount) {
+    if (amount <= 0) return;
+    ImGui::GetForegroundDrawList()->AddRectFilled(ImVec2(0, 0), ImGui::GetIO().DisplaySize,
+                                                  IM_COL32(7, 7, 9, int(255 * std::clamp(amount, 0.0f, 1.0f))));
 }
 
 void LoadFont() {

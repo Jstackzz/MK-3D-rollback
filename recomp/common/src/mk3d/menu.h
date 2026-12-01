@@ -50,6 +50,9 @@ enum : uint32_t { kUp = 1, kDown = 2, kLeft = 4, kRight = 8, kConfirm = 16, kBac
 // each game's pad hook, first thing, with the controller as it came (before the game's own filters, the launcher's
 // suppression and the autopilot): the d-pad or the left stick moves, A confirms, B goes back. Any thread.
 void Feed(int port, const input::Pad& pad);
+// the same from a second place in the pad hook (the pad as the game would get it, a test's presses with it): a menu
+// takes what either gave
+void FeedMore(int port, const input::Pad& pad);
 // render path, once a frame: the controls that went down since the last call, on any controller (Feed; a game that
 // does not feed yet still gives A and B) or the keyboard (arrows or W/S/A/D, Enter or Space, Escape or Backspace)
 uint32_t Pressed();
@@ -60,6 +63,11 @@ void Rearm(double seconds = 0.5);
 int Navigate(Menu& menu, uint32_t pressed);
 // render path: the veil over the whole window, then the menu at the bottom centre of the game's frame
 void Draw(const Menu& menu);
+// render path: one piece of text in the menus' lettering, in a 640 x 480 frame laid over the game's (y down): its top
+// at y, its left, centre or right edge at x (`align` 0, 1, 2), letters `size` frame pixels tall
+void Text(const std::string& text, float x, float y, int align, float size, uint32_t argb);
+// render path: the game's picture darkened, 0 (as it is) to 1 (black)
+void Veil(float amount);
 // the window is up (names.cpp Window, before the renderer builds the font atlas): the menu's serif font
 void LoadFont();
 

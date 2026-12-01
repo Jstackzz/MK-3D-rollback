@@ -37,6 +37,8 @@ void Ask(const Prompt& prompt);
 void Clear();
 // link thread, every look: the game is out of its match, so the menu shows and takes buttons
 void SetVisible(bool visible);
+// the menu is asked and on screen now (any thread)
+bool Up();
 // link thread: "rematch", "select" or "leave" (MAIN MENU) once taken, "" before
 std::string Choice();
 // link thread: a rematch runs through the select screen behind a curtain (the autopilot picks both fighters)

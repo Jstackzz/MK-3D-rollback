@@ -25,6 +25,7 @@
 #include "mk3d/link.h"
 #include "mk3d/menu.h"
 #include "mk3d/ranks.h"
+#include "mk3d/online.h"
 #include "mk3d/rematch.h"
 
 namespace mk3d::names {
@@ -222,6 +223,7 @@ void Ui(double) {
     ReportNotice();
     LoadingNotice();
     rematch::Ui();  // between two matches of a series: the after-match menu, over the game (rematch.h)
+    online::Ui();   // the game's own online menu (online.h)
     std::string names[2];
     Place p;
     {

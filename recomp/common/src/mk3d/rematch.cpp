@@ -100,6 +100,11 @@ void Curtain(bool on) {
     g_curtain = on;
 }
 
+bool Up() {
+    std::lock_guard<std::mutex> lock(g_lock);
+    return g_asked && g_visible;
+}
+
 void Ui() {
     static bool was_up = false;
     std::lock_guard<std::mutex> lock(g_lock);

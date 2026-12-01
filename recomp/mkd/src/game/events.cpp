@@ -19,7 +19,9 @@
 #include "core/log.h"
 #include "cpu/x86_ops.h"
 #include "game/frame.h"
+#include "game/onlineui.h"
 #include "kernel/kernel.h"
+#include "mk3d/online.h"
 
 X86_EXTERN_FUNC(__imp__sub_001BC170);
 X86_EXTERN_FUNC(__imp__sub_00083570);
@@ -137,7 +139,15 @@ X86_FUNC(sub_0029B89F) {
 X86_FUNC(sub_0014EF20) {
     uint32_t action = kernel::R32(ctx.esp + 8);
     int to = mkd::g_action_override;
-    bool redirect = to >= 0 && (action == 6 || action == 7 || action == 8 || action == 9 || action == 0xB);
+    // the ONLINE entry (the menu's cursor may rest on it when a match's autopilot confirms): redirected as the others
+    // for a requested action; confirmed by the player it opens the online menu and no action is set
+    bool redirect = to >= 0 && (action == 6 || action == 7 || action == 8 || action == 9 || action == 0xB ||
+                                (action == 0x15 && mk3d::online::Enabled()));
+    if (!redirect && mkd::onlineui::TakeConfirm(action)) {
+        LOGR("event: the ONLINE entry confirmed: the online menu");
+        ctx.esp += 4;
+        return;
+    }
     if (redirect) kernel::W32(ctx.esp + 8, uint32_t(to));
     if (mkd::Logging())
         LOGI("event: frame %llu menu action %u from port %u%s", (unsigned long long)mkd::Frame(), action,

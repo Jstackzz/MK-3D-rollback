@@ -30,6 +30,7 @@
 #include "cpu/x86_ops.h"
 #include "game/frame.h"
 #include "kernel/kernel.h"
+#include "mk3d/online.h"
 
 X86_EXTERN_FUNC(__imp__sub_00258FF0);
 X86_EXTERN_FUNC(__imp__sub_000983A0);
@@ -109,8 +110,9 @@ void LogRaceResult() {
 }
 
 bool Redirectable(uint32_t action) {
+    // the ONLINE entry too (0x13, the menu's cursor may rest on it when a match's autopilot confirms; onlineui.cpp)
     return action == uint32_t(kActionArcade) || action == uint32_t(kActionVersus) ||
-           action == uint32_t(kActionPractice);
+           action == uint32_t(kActionPractice) || (action == 0x13 && mk3d::online::Enabled());
 }
 
 }  // namespace

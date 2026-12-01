@@ -48,6 +48,7 @@
 #include "mk3d/names.h"
 #include "mk3d/ranks.h"
 #include "mk3d/netplay.h"
+#include "mk3d/online.h"
 #include "mk3d/rematch.h"
 #include "mk3d/sparring.h"
 #include "mk3d/volume.h"
@@ -220,6 +221,13 @@ void Start(const Command& c) {
         WriteStatus("error not at the hold point");
         return;
     }
+    // a game with its own online menu (online.h) takes a match only while that menu is up: anywhere else the player
+    // is doing something of their own
+    if (!from_select && online::Enabled() && !online::Open()) {
+        LOGR("link: a start while the player is not in the online menu: not taken");
+        WriteStatus("away");
+        return;
+    }
     std::string picks[2] = {Key(c, "p1"), Key(c, "p2")};
     int64_t costumes[2] = {-1, -1};
     for (int i = 0; i < 2; i++) {
@@ -292,6 +300,7 @@ void Start(const Command& c) {
     }
     g_select_hold = false;
     rematch::Clear();
+    online::SetMatch(true);  // the online menu waits behind the match
     // a rematch (both fighters picked for the players): the select screen the autopilot runs through stays
     // behind a curtain until the fight's load takes over
     if (from_select && !picks[0].empty() && !picks[1].empty()) {
@@ -490,8 +499,21 @@ void Update() {
         // its hold point and waits there
         rematch::SetVisible(true);
         if (game::AtHoldPoint()) {
-            WriteStatus(ReadyLine(false));
             g_reached_hold = true;
+            if (online::Enabled()) {
+                // the game's own online menu: on screen again after a match, and "ready" for one only while it is up
+                // ("away": the player is somewhere else in the game, no match is started there)
+                if (!g_park.load()) online::SetMatch(false);
+                // MK3D_ONLINE_OPEN=1 (a game the launcher started again for a match, tests): straight into it
+                static bool open_once = std::getenv("MK3D_ONLINE_OPEN") != nullptr;
+                if (open_once) {
+                    open_once = false;
+                    online::Enter();
+                }
+                WriteStatus(online::Open() ? ReadyLine(false) : "away");
+            } else {
+                WriteStatus(ReadyLine(false));
+            }
         }
         return;
     }
@@ -645,10 +667,15 @@ bool Active() { return g_on; }
 
 void InstallSelectHold(const SelectHold& hold) { g_select = hold; }
 
-bool Booting() { return g_on && !g_reached_hold; }
+bool Booting() { return g_on && !g_reached_hold && !online::Enabled(); }
 
 bool SuppressPhysicalPads() {
     if (!g_on) return false;
+    // a game with its own online menu: the game is the player's whenever no match is being set up, played or left
+    // (the online menu keeps its own controls from the game, online.h Pad)
+    if (online::Enabled() && g_reached_hold && !g_in_match && !g_select_hold && !g_park_after_end && !g_park.load() &&
+        !game::AutopilotActive() && !rematch::Up())
+        return false;
     // the player's controller reaches the game only while the match runs, its end included: online the result goes
     // out at the round that decides it, and the finisher, a fatality and the winner's pose still play in sync after
     // (and on the select screen, for their own side's cursor when they pick there: the game's pads route it,

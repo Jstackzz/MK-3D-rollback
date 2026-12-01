@@ -26,6 +26,7 @@
 #include "game/launcher_link.h"
 #include "kernel/kernel.h"
 #include "mk3d/menu.h"
+#include "mk3d/online.h"
 #include "mk3d/practice.h"
 
 namespace mkd {
@@ -255,6 +256,7 @@ void PadHook(int port, input::Pad& pad) {
     // the practice options menu (mk3d/practice.h), with the pad as the game would get it (a test's presses too): BACK
     // with the pause menu up is its own, and with its page up the game gets no controls
     mk3d::practice::Pad(port, pad);
+    mk3d::online::Pad(port, pad);  // the online menu (mk3d/online.h): its controls are not the game's
     if (g_filter) g_filter(port, pad);
 }
 
