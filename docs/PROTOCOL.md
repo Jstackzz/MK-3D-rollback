@@ -1508,6 +1508,15 @@ meanwhile, `ready at=practice`, when the setting is On) -> found
 as before -> at the series' end `park` -> `ready`, and "search again" shows as
 `queue.state` searching. Lobby: `lobby_create` / `lobby_join` -> `lobby`
 appears -> `lobby_act what=ready` -> the lobby's match starts with `start`
-as before (spectators: `watch=1`) -> the game waits on its select screen for
-the next one (`hold`, `ready at=select`) or parks -> `ready`, `lobby` still
-there.
+as before (spectators: `watch=1`) -> `ready`, `lobby` still there: a game with
+its own online menu takes a lobby match's `hold` as a `park` (the lobby's room,
+with READY and LEAVE, is in that menu, which is up at the main menu and not
+over the select screen).
+
+The three games' entries (the games' `onlineui.cpp`): Deception's and
+Armageddon's XBOX LIVE entry reads ONLINE; Deadly Alliance, which never had
+one, gets a ninth main menu row after KONTENT, its label made of the game's
+own label art as the game runs. `MK3D_ONLINE_OPEN=1` opens the menu by itself
+once the main menu is up (a game started again for a side mode's match, tests);
+`MK3D_TEST_PLAY_HOME=1` sends the launcher's `--play` through the home's own
+PLAY (`MainWindow::playGame`).

@@ -24,6 +24,7 @@
 #include "core/log.h"
 #include "cpu/x86_ops.h"
 #include "game/frame.h"
+#include "game/onlineui.h"
 #include "kernel/kernel.h"
 
 X86_EXTERN_FUNC(__imp__sub_0012FDE0);
@@ -169,6 +170,10 @@ X86_FUNC(sub_000E3CC0) {
     // only between the modes of the first three items, ARCADE, VERSUS and PRACTICE (they share the select screen)
     bool target_ok = to == int(mkda::kModeArcade) || to == int(mkda::kModeVersus) || to == int(mkda::kModePractice);
     bool redirect = target_ok && menu == int(mkda::kMainMenu) && item >= 0 && item <= 2;
+    if (menu == int(mkda::kMainMenu) && mkda::onlineui::TakeConfirm(ctx, item)) {  // the ninth row, ONLINE
+        ctx.esp += 4;
+        return;
+    }
     __imp__sub_000E3CC0(ctx, base);
     uint32_t n = ++mkda::g_actions;
     if (redirect) {

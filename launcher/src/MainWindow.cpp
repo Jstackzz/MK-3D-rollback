@@ -1028,7 +1028,7 @@ bool MainWindow::playGame(const QString& gameId, bool versus) {
     // PLAY in a game whose own main menu has ONLINE (kOnlineMenuGames) starts the player's game: one game for single
     // player and online, which the launcher serves from behind (MatchController::startPlayerGame, MenuBridge). The
     // other games, and VERSUS, start as plain single player until their menu is proven.
-    static const QStringList kOnlineMenuGames = {QStringLiteral("mkd"), QStringLiteral("mka")};
+    static const QStringList kOnlineMenuGames = {QStringLiteral("mkd"), QStringLiteral("mka"), QStringLiteral("mkda")};
     const bool online = !versus && kOnlineMenuGames.contains(gameId);
     QString error;
     if (!(online ? controller_->startPlayerGame(gameId, &error) : controller_->startSolo(gameId, &error, false, versus))) {
