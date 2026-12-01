@@ -40,6 +40,9 @@ PRODUCT_MIN_CLIENT: dict[str, str] = {"mkarcade": "0.1.0"}
 # the modes whose players can pick on the game's own select screen (the launcher's "-"): a series' next match goes
 # back there in them
 SELECT_SCREEN_MODES: frozenset[str] = frozenset({"kombat", "sparring"})
+# the modes whose matches end with the players' games waiting on the character select screen for the next one
+# (app.py _holds_select)
+HOLD_SELECT_MODES: frozenset[str] = frozenset({"kombat"})
 # Online Practice: two friends by a lobby's code (never listed, never queued), fights without a timer or a knockout
 # until one of them goes back to the select screen; nothing is recorded
 LOBBY_ONLY_MODES: frozenset[str] = frozenset({"sparring"})

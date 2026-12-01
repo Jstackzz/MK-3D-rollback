@@ -50,7 +50,9 @@ async def fight(server, udp_peers, conns, players, winner):
         await conns[n].request({"type": "result", "match": gos[n]["match"], "winner": side, "p1_rounds": rounds[0],
                                 "p2_rounds": rounds[1]})
     for n in players:
-        assert (await conns[n].expect("match_result", match=gos[n]["match"]))["status"] == "agreed"
+        result = await conns[n].expect("match_result", match=gos[n]["match"])
+        assert result["status"] == "agreed"
+        gos[n]["hold"] = result["hold"]  # this player's game waits on character select for their next match
     return gos
 
 
@@ -73,6 +75,8 @@ async def test_the_winner_stays_on_and_the_line_rotates(server, connect, udp_pee
     gos = await fight(server, udp_peers, c, ["Goro", "Kintaro"], "Kintaro")
     assert (gos["Goro"]["side"], gos["Kintaro"]["side"]) == (1, 2)
     assert lineup(server, code) == (["Kintaro", "Sheeva"], ["Motaro", "Goro"], [])
+    # the king's game waits on character select for the next challenger; the loser's goes to the menu, to watch
+    assert (gos["Kintaro"]["hold"], gos["Goro"]["hold"]) == (True, False)
     rating = server.lobbies[code].rating
     assert rating is not None and set(rating.raters.values()) == {"Sheeva", "Motaro"}  # the spectators, not Goro
     said = await c["Sheeva"].expect("lobby_chat", pred=lambda m: m["from"] == "")
@@ -186,6 +190,7 @@ async def test_two_players_play_on_and_the_winner_is_player_one(server, connect,
     gos = await fight(server, udp_peers, c, ["Sektor", "Cyrax"], "Sektor")
     assert (gos["Cyrax"]["side"], gos["Sektor"]["side"]) == (1, 2)
     assert server.lobbies[code].king.session.name == "Sektor"
+    assert (gos["Cyrax"]["hold"], gos["Sektor"]["hold"]) == (True, True)  # the same two again: both on character select
     # someone comes in: they wait in line (both places taken) and play the king next
     smoke = await connect("Smoke")
     joined = await smoke.request({"type": "lobby_join", "lobby": code, "character": "Smoke"})

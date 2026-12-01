@@ -101,6 +101,8 @@ class ServerConfig:
     # casual: both choose a rematch within this, or the series ends; it starts with the result, and the launcher asks
     # once the game has played the match's end (the finisher, a fatality, the winner's pose: up to 30 s)
     rematch_timeout: float = 60.0
+    # who may ask for CHARACTER SELECT on the after-match menu: "loser" (the last match's loser only) or "both"
+    select_choice: str = "loser"
     set_next_timeout: float = 90.0  # ranked: both games ready for the set's next match within this, or the one
                                     # that is not loses the set (the last match's ending plays first)
     set_rejoin_grace: float = 20.0  # a player whose launcher drops between two matches has this long to be back
@@ -306,6 +308,9 @@ class Series:
     # ranked: the last counted match's winner and the fighter they won with (a game character id), theirs again in the
     # next match while the loser picks again; None when the games did not agree on the fighters (both pick then)
     winner_keeps: tuple[SeriesPlayer, str] | None = None
+    # the last match's loser, when it was agreed with a winner (None after one that did not count): the one who may
+    # ask for character select (App._may_select)
+    last_loser: SeriesPlayer | None = None
     death_traps: bool = True
 
     def player_for(self, account_id: int | None) -> SeriesPlayer | None:
@@ -1872,12 +1877,15 @@ class Server:
         out: dict[str, Any] = {"type": "match_result", "match": m.id, "status": status, "winner": winner,
                                "p1_rounds": p1_rounds, "p2_rounds": p2_rounds, "ranked": m.ranked,
                                "left": fault.name if fault else None, "left_side": fault.side if fault else None}
+        hold = self._holds_select(m, status, winner)
         for p in m.players:
             sess = self.by_account.get(p.account_id)
             if sess is not None:
                 if sess.match is m:
                     sess.match = None
-                sess.send(dict(out))
+                # `hold`: this player's game waits on its character select screen for their next match, not at its
+                # main menu (spectators get the result without it)
+                sess.send({**out, "hold": p.account_id in hold})
         self._end_feed(m, out, now)
         if m.lobby is not None:
             # King of the Hill: the winner stays on, the loser goes to the back of the line; one whose game closed
@@ -1896,6 +1904,44 @@ class Server:
             self._series_after_match(m, status, winner, now, fighters, fault=fault, broken=broken)
         self._mark_online()
 
+    # --- after a match: character select again, and who chooses how ----------------------------------
+
+    def _holds_select(self, m: Match, status: str, winner: int | None) -> set[int]:
+        """The players (account ids) whose game stays on its character select screen once a match's end has played,
+        for a next match that starts from there: an agreed Kombat match's two players, when they are likely to play
+        again at once. A queue match or a series' match: both (a series that ends there sends them to the menu after
+        all, as leaving does). A lobby's: both, but in King of the Hill with someone waiting in line the loser, who
+        watches the next match."""
+        if status != "agreed" or winner not in (1, 2) or m.mode not in P.HOLD_SELECT_MODES:
+            return set()
+        if m.lobby is not None:
+            if m.lobby.koth and m.lobby.line:
+                return {m.players[winner - 1].account_id}
+            return {p.account_id for p in m.players}
+        if m.from_queue or m.series is not None:
+            return {p.account_id for p in m.players}
+        return set()
+
+    def _may_select(self, series: Series, p: SeriesPlayer) -> bool:
+        """THE RULE of who may ask for CHARACTER SELECT between two matches of a series, and the one place it is
+        written: the last match's LOSER only (the after-match menu shows it greyed out to the winner, who can take
+        REMATCH or leave). `select_choice = "both"` in the server's settings lets either player ask. After a match
+        nobody lost (it did not count) either may. Never where the players always pick in the game anyway."""
+        if series.mode in P.PICK_IN_GAME_MODES:
+            return False
+        if self.cfg.select_choice == "both" or series.last_loser is None:
+            return True
+        return p is series.last_loser
+
+    def _select_picks(self, series: Series) -> tuple[str, str]:
+        """THE RULE of who picks on the select screen when a series' next match goes there (the other half of
+        _may_select): in a ranked set the last match's winner keeps the fighter they won with and only the loser
+        picks; in Kasual both pick."""
+        if series.ranked and series.winner_keeps is not None:
+            keeper, fighter = series.winner_keeps
+            return (fighter, "") if keeper.side == 1 else ("", fighter)
+        return "", ""
+
     # --- series: casual rematches, ranked sets ---------------------------------------------------
 
     def _series_msg(self, series: Series, p: SeriesPlayer, now: float) -> dict[str, Any]:
@@ -1909,6 +1955,9 @@ class Server:
             "seconds_left": max(0, round(series.deadline - now)) if series.state == "between" else None,
             # a set's next match: the one who keeps their fighter (the last match's winner), None when both pick
             "keeps": keeper.name if keeper else None,
+            # this player may ask for character select (_may_select: the last match's loser); the after-match
+            # menu shows it greyed out otherwise
+            "can_select": series.state == "between" and self._may_select(series, p),
             "opponent_elo": o.elo, "opponent_title": elo.title(o.elo) if o.elo is not None else None,
         }
 
@@ -1978,8 +2027,10 @@ class Server:
             series.no_contests = 0
             if series.ranked:  # the winner keeps the fighter they won with; a match that did not count changes nothing
                 series.winner_keeps = (sp, fighters[winner - 1]) if sp is not None and fighters else None
+            series.last_loser = series.other(sp) if sp is not None else None
         else:
             series.no_contests += 1
+            series.last_loser = None
         champion = next((p for p in series.players if series.need and p.wins >= series.need), None)
         # a player who searched again or went to a lobby while the other report was outstanding has left it
         gone = next((p for p in series.players if self._moved_on(p.account_id)), None)
@@ -2009,6 +2060,7 @@ class Server:
         if series is None or series.state == "over" or series.match is not m:
             return
         series.match = None
+        series.last_loser = None  # the match never started: nobody lost it
         gone = [series.player_for(p.account_id) for p in m.players if p.side in blame]
         if series.ranked and len(gone) == 1 and gone[0] is not None:
             self._leave_series(series, gone[0], now)  # the one who did not show up for it
@@ -2021,23 +2073,23 @@ class Server:
             self._series_between(series, now)
 
     def _series_picks(self, series: Series) -> tuple[str, str]:
-        """P1's and P2's characters in a series' next match ("" picks on the select screen). A mode whose players can
-        pick on the game's select screen goes back there for every match after the first, casual or ranked (the
-        rematch is character select); in a ranked set only the last match's loser picks there, its winner keeps the
-        fighter they won with (the autopilot picks it in both games). Other modes, casual: the last match's fighters
-        when both want a rematch, the select screen when either wants to select (the characters they queued with when
-        the last match's are not known); ranked: the queued ones."""
+        """P1's and P2's characters in a series' next match ("" picks on the select screen). Both players chose on
+        the after-match menu: REMATCH from both is the same two fighters again, straight into the fight (the last
+        match's, with their costumes, picked for both players; the select screen when the games did not agree on
+        them); CHARACTER SELECT from a player who may ask for it (_may_select) sends the match to the select screen,
+        where _select_picks says who picks (Kombat) or both pick again (other modes). Puzzle Kombat: both always pick
+        in the game. A ranked set in a mode without a select screen: the queued ones."""
         p1, p2 = sorted(series.players, key=lambda p: p.side)
         if series.mode in P.PICK_IN_GAME_MODES:
             return "", ""  # Puzzle Kombat: both pick on the game's select screen every match, nobody's picked for them
+        select = any(p.choice == "select" for p in series.players)
         if series.mode in P.SELECT_SCREEN_MODES:
-            if series.ranked and series.winner_keeps is not None:
-                keeper, fighter = series.winner_keeps
-                return (fighter, "") if keeper.side == 1 else ("", fighter)
-            return "", ""
+            if not select and series.last_picks is not None:
+                return series.last_picks
+            return self._select_picks(series)
         if series.ranked:
             return p1.character, p2.character
-        if all(p.choice == "rematch" for p in series.players):
+        if not select:
             return series.last_picks or (p1.character, p2.character)
         return "", ""
 
@@ -2149,6 +2201,8 @@ class Server:
         choice = msg.get("choice", "rematch")
         if choice not in ("rematch", "select"):
             raise P.ProtocolError("bad_request", "choice must be rematch or select.")
+        if choice == "select" and not self._may_select(series, p):
+            choice = "rematch"  # not theirs to ask for (the menu shows it greyed out): they play again, that is all
         if series.state == "between":
             if s.match is not None or s.lobby is not None or s.queue is not None:
                 raise P.ProtocolError("busy", "Leave the queue, lobby or match first.")

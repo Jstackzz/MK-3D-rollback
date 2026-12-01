@@ -26,6 +26,8 @@
 #include "game/frame.h"
 #include "game/launcher_link.h"
 #include "kernel/kernel.h"
+#include "mk3d/menu.h"
+#include "mk3d/practice.h"
 
 namespace mka {
 namespace {
@@ -203,6 +205,8 @@ void PadHook(int port, input::Pad& pad) {
              port, t, pad.buttons, kernel::R32(b + kPortFlags), kernel::R32(b + kPortCurrent),
              kernel::R32(b + kPortPressed), kernel::R32(0x4CE334), kernel::R32(0x4CE338), kernel::R32(0x4CE33C));
     }
+    // the in-game menus take the player's controller as it is (mk3d/menu.h); a test's scripted presses are the game's
+    mk3d::menu::Feed(port, pad);
     if (!g_script.empty()) {
         double t = ScriptTime();
         for (const Press& p : g_script) {
@@ -253,6 +257,9 @@ void PadHook(int port, input::Pad& pad) {
                 if (in.analog & (1u << i)) pad.analog[i] = 0xFF;
         }
     }
+    // the practice options menu (mk3d/practice.h), with the pad as the game would get it (a test's presses too): BACK
+    // with the pause menu up is its own, and with its page up the game gets no controls
+    mk3d::practice::Pad(port, pad);
     if (g_filter) g_filter(port, pad);
 }
 

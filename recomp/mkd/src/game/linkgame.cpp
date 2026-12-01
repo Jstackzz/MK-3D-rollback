@@ -1,6 +1,7 @@
 // Deception's side of the shared launcher link (recomp/common/src/mk3d/linkgame.h): the autopilot drives its front
 // end, and a match's result comes from what both games agreed on (netgame.h).
 #include "mk3d/linkgame.h"
+#include "mk3d/link.h"
 
 #include <cstdlib>
 #include <string>
@@ -15,6 +16,7 @@
 #include "mk3d/game.h"
 #include "mk3d/netgame.h"
 #include "mk3d/netplay.h"
+#include "mk3d/practice.h"
 #include "mk3d/sparring.h"
 #include "mk3d/volume.h"
 
@@ -147,7 +149,8 @@ void SetOptions(const mk3d::link::game::Start& start) {
 
 // Online Practice's fight: the fighters' health kept up (sparring.h) while a round can be under way
 const bool g_sparring_hook = (mk3d::OnFrameStart([](uint64_t) {
-                                  if (!mk3d::sparring::On()) return;
+                                  // ... or a practice fight with the options menu's health on REFILL
+                                  if (!mk3d::sparring::On() && !mk3d::practice::RefillHealth()) return;
                                   const uint32_t health[2] = {kP1Health, kP2Health};
                                   mk3d::sparring::KeepHealth(health, !InFrontEnd(), (kernel::R32(kFlags) >> 13) & 1);
                               }),
@@ -178,7 +181,10 @@ void WaitForRequest() { autopilot::WaitForRequest(); }
 bool AtHoldPoint() { return autopilot::AtHoldPoint(); }
 bool ModeKnown(const std::string& mode) { return autopilot::ActionForMode(mode) >= 0; }
 
-bool Begin(const Start& start) {
+namespace {
+
+// the launcher's start as the autopilot's request (Begin from the main menu, BeginFromSelect from the select screen)
+autopilot::Request RequestFor(const Start& start) {
     autopilot::Request req;
     req.action = autopilot::ActionForMode(start.mode);
     req.names[0] = start.picks[0];
@@ -193,13 +199,44 @@ bool Begin(const Start& start) {
     for (int i = 0; i < 2; i++) {
         req.by_player[i] = start.online && picks && start.picks[i].empty();
         req.costumes[i] = start.online && fight ? start.costumes[i] : -1;
-        g_fight_costumes[i] = -1;
     }
+    return req;
+}
+
+// the match's own settings, before its fight is set up
+void Prepare(const Start& start, const autopilot::Request& req) {
+    g_fight_costumes[0] = g_fight_costumes[1] = -1;
     g_request = req;
     g_online_match = start.online;
     g_seed = start.seed;
     PickArena(start.seed, start.stage);
     SetOptions(start);
+}
+
+// Between two online Kombat matches the game waits on the select screen its versus fight returns to, and the next
+// match starts from there (mk3d/link.h SelectHold): the same request and the same match settings as from the main
+// menu, without the walk through it
+const bool g_select_hold_installed = [] {
+    mk3d::link::InstallSelectHold({
+        .expect = [](const std::string& mode) { return mode == "kombat" && autopilot::ExpectSelect(); },
+        .at = [] { return autopilot::AtSelectHold(); },
+        .up = [] { return autopilot::SelectScreenUp(); },
+        .begin =
+            [](const Start& start) {
+                if (start.mode != "kombat") return false;
+                const autopilot::Request req = RequestFor(start);
+                Prepare(start, req);
+                return autopilot::BeginFromSelect(req);
+            },
+    });
+    return true;
+}();
+
+}  // namespace
+
+bool Begin(const Start& start) {
+    const autopilot::Request req = RequestFor(start);
+    Prepare(start, req);
     return autopilot::Begin(req);
 }
 

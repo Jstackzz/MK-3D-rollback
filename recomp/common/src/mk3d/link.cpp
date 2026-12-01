@@ -7,6 +7,10 @@
 //            match netplay meets the other game at the match's first frame (netplay.cpp) and the status turns in_match
 //   result   once the game names a winner from what both games agree on (linkgame.h Outcome)
 //   park     back to the main menu through the game's own state switch, run on the main thread at the top of a frame
+//   hold     as park, but on the character select screen the match returns to by itself, where the next start is
+//            taken too ("ready at=select"); a game or a mode without it parks (link.h SelectHold)
+//   ask      between two matches of a series: the after-match menu over the game (rematch.h: REMATCH, CHARACTER
+//            SELECT, MAIN MENU), whose answer the status carries back ("ready ... choice=rematch")
 //   rematch  the next match with the same picks
 //   quit     exit
 //
@@ -44,6 +48,7 @@
 #include "mk3d/names.h"
 #include "mk3d/ranks.h"
 #include "mk3d/netplay.h"
+#include "mk3d/rematch.h"
 #include "mk3d/sparring.h"
 #include "mk3d/volume.h"
 
@@ -70,6 +75,14 @@ std::chrono::steady_clock::time_point g_park_deadline;
 std::chrono::steady_clock::time_point g_park_left_at;  // when netplay was first seen out of the match (none: {})
 std::chrono::steady_clock::time_point g_link_start;    // when the link's loop started, as the game boots
 std::atomic<bool> g_reached_hold{false};               // the game got to its hold point once: its boot is over
+// Between two matches on the character select screen (the launcher's `hold`, link.h SelectHold)
+SelectHold g_select{};            // the game's; none installed: every hold is a park
+bool g_hold_wanted = false;       // with g_park_after_end: hold on the select screen, not the main menu
+bool g_result_out = false;        // this match's report was a result (a winner), not a desync or a lost connection
+bool g_select_hold = false;       // holding on the select screen, or waiting for it to come up
+std::chrono::steady_clock::time_point g_select_deadline;  // not up by then: the main menu after all
+bool g_curtain = false;           // a rematch's select screen is behind the curtain (rematch.h)
+std::chrono::steady_clock::time_point g_curtain_until;
 
 std::wstring Widen(const char* s) {
     std::wstring w;
@@ -176,6 +189,8 @@ std::string FighterWord(int character, int64_t costume) {
     return std::to_string(character) + (costume >= 0 ? "." + std::to_string(costume) : std::string());
 }
 
+void Park();
+
 void Start(const Command& c) {
     std::string mode = Key(c, "mode", "kombat");
     if (!game::ModeKnown(mode)) {
@@ -189,7 +204,19 @@ void Start(const Command& c) {
         LOGI("link: start of match %s again: already taken", match.c_str());
         return;
     }
-    if (!game::AtHoldPoint()) {
+    // waiting on the select screen (hold): an online fight starts from there; anything else (a match to watch, another
+    // mode) goes by the main menu, so the game parks and the launcher sends the start again once it is there
+    const bool at_select = g_select_hold && g_select.at && g_select.at();
+    const bool from_select = at_select && mode == "kombat" && Key(c, "watch") != "1" && !Key(c, "remote").empty();
+    if (g_select_hold && !from_select) {
+        if (at_select) {
+            LOGR("link: a start that cannot begin on the select screen: to the main menu first");
+            Park();
+        }
+        WriteStatus("error not at the hold point");
+        return;
+    }
+    if (!from_select && !game::AtHoldPoint()) {
         WriteStatus("error not at the hold point");
         return;
     }
@@ -254,16 +281,27 @@ void Start(const Command& c) {
     g_in_match = true;
     g_fighting = false;
     g_reported = false;
+    g_result_out = false;
     g_started_base = game::MatchesStarted();
     game::MatchBegins(mode);
-    if (!game::Begin(start)) {
+    if (!(from_select ? g_select.begin(start) : game::Begin(start))) {
         WriteStatus("error the autopilot did not take the start");
         g_in_match = false;
+        if (from_select) Park();  // the launcher sends it again once the game is at its main menu
         return;
     }
-    LOGR("link: start %s (%s vs %s), match %s, %s%s", mode.c_str(), Key(c, "p1").c_str(), Key(c, "p2").c_str(),
+    g_select_hold = false;
+    rematch::Clear();
+    // a rematch (both fighters picked for the players): the select screen the autopilot runs through stays
+    // behind a curtain until the fight's load takes over
+    if (from_select && !picks[0].empty() && !picks[1].empty()) {
+        g_curtain = true;
+        g_curtain_until = std::chrono::steady_clock::now() + std::chrono::seconds(20);
+        rematch::Curtain(true);
+    }
+    LOGR("link: start %s (%s vs %s), match %s, %s%s%s", mode.c_str(), Key(c, "p1").c_str(), Key(c, "p2").c_str(),
          g_match.c_str(), watch ? "watching" : g_online ? "online" : "offline",
-         start.death_traps ? "" : ", no death traps");
+         start.death_traps ? "" : ", no death traps", from_select ? ", from the select screen" : "");
     // off the hold point from now on: a launcher still reading "ready" until the fight began would send its next
     // start (a spectator's next match) into this one
     WriteStatus("starting match=" + g_match);
@@ -288,6 +326,10 @@ void Rematch(const Command& c) {
 
 void Park() {
     g_park_after_end = false;
+    g_hold_wanted = false;
+    g_select_hold = false;
+    g_curtain = false;
+    rematch::Curtain(false);
     g_in_match = false;
     g_fighting = false;
     sparring::Set(false);
@@ -308,13 +350,81 @@ bool InSync() {
 // in sync together after that (netplay.cpp, MatchOver), so the park waits for it, and for 30 s at most.
 void RequestPark() {
     if (g_in_match && g_online && g_reported) {
-        g_park_after_end = true;
-        g_park_deadline = std::chrono::steady_clock::now() + std::chrono::seconds(30);
-        g_park_left_at = {};
+        if (!g_park_after_end) {
+            g_park_after_end = true;
+            g_park_deadline = std::chrono::steady_clock::now() + std::chrono::seconds(30);
+            g_park_left_at = {};
+        }
+        g_hold_wanted = false;  // a hold asked before: the main menu after all (the series ended with this match)
         LOGI("link: park once the match's end has played");
         return;
     }
+    // at the main menu's hold point already: nothing to switch
+    if (!g_in_match && !g_select_hold && !g_park.load() && game::AtHoldPoint()) return;
     Park();
+}
+
+// The launcher's `hold`: as a park, the match's end plays first; then the game stays on the character select screen
+// its fight returns to, where the next match starts (Start). Only after a match that ended with a result, for a
+// player's game, in a game and a mode that have it: anything else parks.
+// <prefix>_NET_TEST_NO_HOLD=1 (tests): this game parks at every hold, so a match can meet a game that starts from its
+// main menu with one that starts from its select screen.
+void RequestHold() {
+    static const bool no_hold = Env("NET_TEST_NO_HOLD") != nullptr;
+    if (g_in_match && g_online && g_reported && g_result_out && !g_start.watch && g_select.expect && !no_hold) {
+        if (!g_park_after_end) {
+            g_park_after_end = true;
+            g_park_deadline = std::chrono::steady_clock::now() + std::chrono::seconds(30);
+            g_park_left_at = {};
+        }
+        g_hold_wanted = true;
+        LOGI("link: hold on the select screen once the match's end has played");
+        return;
+    }
+    RequestPark();
+}
+
+// the match's end has played: on the select screen from here (false: this mode has none, the caller parks)
+bool HoldSelect() {
+    if (!g_select.expect || !g_select.expect(g_start.mode)) return false;
+    g_park_after_end = false;
+    g_hold_wanted = false;
+    g_in_match = false;
+    g_fighting = false;
+    sparring::Set(false);
+    net::Disable();
+    names::SetPlayers(std::string(), std::string());
+    ranks::SetPlayers(std::string(), std::string());
+    g_select_hold = true;
+    g_select_deadline = std::chrono::steady_clock::now() + std::chrono::seconds(20);
+    LOGR("link: waiting on the character select screen for the next match");
+    return true;
+}
+
+// the launcher's `ask` (rematch.h): the after-match menu for the series' match `id`, or its end (no id)
+void Ask(const Command& c) {
+    rematch::Prompt p;
+    p.id = Key(c, "id");
+    if (p.id.empty()) {
+        rematch::Clear();
+        return;
+    }
+    p.can_select = Key(c, "select", "1") == "1";
+    p.opponent = Key(c, "opponent");
+    p.them = Key(c, "them");
+    p.seconds = std::atoi(Key(c, "secs", "0").c_str());
+    p.fallback = Key(c, "default");
+    p.ranked = Key(c, "ranked") == "1";
+    p.test = Key(c, "test");
+    rematch::Ask(p);
+}
+
+// "ready", where (the main menu's hold point, or at=select) and the player's choice once made
+std::string ReadyLine(bool at_select) {
+    std::string line = at_select ? "ready at=select" : "ready";
+    const std::string choice = rematch::Choice();
+    if (!choice.empty()) line += " choice=" + choice;
+    return line;
 }
 
 // A launcher's game still not at its hold point long after it started (some 11 s on a fast PC): where it stands goes
@@ -346,17 +456,37 @@ void Update() {
         if (!InSync() && g_park_left_at == std::chrono::steady_clock::time_point{}) g_park_left_at = now;
         if ((!InSync() && now - g_park_left_at >= std::chrono::seconds(2)) || now > g_park_deadline) {
             LOGI("link: the match's end has played");
-            Park();
+            if (!(g_hold_wanted && now <= g_park_deadline && HoldSelect())) Park();
         }
         return;
     }
+    if (g_curtain && (!g_select.up || !g_select.up() || std::chrono::steady_clock::now() > g_curtain_until)) {
+        g_curtain = false;  // the select screen is gone (the fight loads)
+        rematch::Curtain(false);
+    }
     if (!g_in_match) {
+        if (g_select_hold) {
+            const auto now = std::chrono::steady_clock::now();
+            rematch::SetVisible(true);
+            if (g_select.at()) {
+                g_select_deadline = now + std::chrono::seconds(20);
+                WriteStatus(ReadyLine(true));
+            } else if (now > g_select_deadline) {
+                LOGR("link: the select screen is not up: to the main menu");
+                Park();
+            }
+            return;
+        }
+        // out of the match (its end has played): the after-match menu, if one is asked, while the game goes back to
+        // its hold point and waits there
+        rematch::SetVisible(true);
         if (game::AtHoldPoint()) {
-            WriteStatus("ready");
+            WriteStatus(ReadyLine(false));
             g_reached_hold = true;
         }
         return;
     }
+    rematch::SetVisible(false);
     net::Status ns = g_online ? net::GetStatus() : net::Status::Off;
     if (!g_reported && g_online && ns == net::Status::Desynced) {
         WriteStatus("desync frame=" + std::to_string(net::DesyncFrame()) + " match=" + g_match);
@@ -406,6 +536,7 @@ void Update() {
         WriteStatus("result winner=" + std::to_string(winner) + " p1_rounds=" + std::to_string(r1) +
                     " p2_rounds=" + std::to_string(r2) + fighters + " match=" + g_match);
         g_reported = true;
+        g_result_out = true;
     }
 }
 
@@ -455,7 +586,11 @@ void Loop() {
                 drop = false;
                 LOGR("link: test: the first start dropped (NET_TEST_DROP_START)");
             } else if (c.verb == "start") Start(c);
-            else if (c.verb == "park") RequestPark();
+            else if (c.verb == "park") {
+                rematch::Clear();  // nothing follows: no choice to show
+                RequestPark();
+            } else if (c.verb == "hold") RequestHold();
+            else if (c.verb == "ask") Ask(c);
             else if (c.verb == "rematch") Rematch(c);
             else if (c.verb == "quit") {
                 WriteStatus("quitting");
@@ -498,6 +633,8 @@ const bool g_registered = [] {
 }  // namespace
 
 bool Active() { return g_on; }
+
+void InstallSelectHold(const SelectHold& hold) { g_select = hold; }
 
 bool Booting() { return g_on && !g_reached_hold; }
 

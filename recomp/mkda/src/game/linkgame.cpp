@@ -1,6 +1,7 @@
 // Deadly Alliance's side of the shared launcher link (recomp/common/src/mk3d/linkgame.h): the autopilot drives its
 // front end, and a match's result comes from what both games agreed on (netgame.h).
 #include "mk3d/linkgame.h"
+#include "mk3d/link.h"
 
 #include <algorithm>
 #include <cstdlib>
@@ -16,6 +17,7 @@
 #include "kernel/kernel.h"
 #include "mk3d/netgame.h"
 #include "mk3d/netplay.h"
+#include "mk3d/practice.h"
 #include "mk3d/sparring.h"
 #include "mk3d/volume.h"
 
@@ -133,13 +135,15 @@ void AgreeOnTheFight() {
 // limit: the options' round time below 20 (the menu's own 0), which the round's timer setup sub_0006F8C0 turns into
 // the no time limit flag 0x2CE628, as the practice mode's. Both players' games set it; the meeting point takes the
 // left player's options (netgame.cpp Agree).
-uint32_t g_round_time = 0;  // the round time the player's own options had before Online Practice took it (0: none taken)
-void SetOptions(int wins_needed, bool sparring) {
+// Every other online fight (ranked, Kasual, a lobby's, King of the Hill, a spectator's game too) has rounds of
+// kOnlineRoundTime seconds, whatever the players' own options say (netgame.cpp Agree sets it again at the meeting point).
+uint32_t g_round_time = 0;  // the round time the player's own options had before an online match took it (0: none taken)
+void SetOptions(int wins_needed, bool sparring, bool online) {
     if (wins_needed > 0) kernel::W32(kOptRounds, uint32_t(wins_needed));
     kernel::W32(kOptBonusGames, kBonusGamesNever);
-    if (sparring) {
+    if (sparring || online) {
         if (!g_round_time) g_round_time = kernel::R32(kOptRoundTime) ? kernel::R32(kOptRoundTime) : 0xFFFFFFFFu;
-        kernel::W32(kOptRoundTime, 0);
+        kernel::W32(kOptRoundTime, sparring ? 0 : kOnlineRoundTime);
     } else if (g_round_time) {  // the player's own round time again for anything else
         kernel::W32(kOptRoundTime, g_round_time == 0xFFFFFFFFu ? 0 : g_round_time);
         g_round_time = 0;
@@ -148,8 +152,12 @@ void SetOptions(int wins_needed, bool sparring) {
 
 // Online Practice's fight: the fighters' health kept up (sparring.h) while a round can be under way, not while paused
 const bool g_sparring_hook = (OnFrameStart([](uint64_t) {
-                                  if (!mk3d::sparring::On()) return;
-                                  mk3d::sparring::KeepHealth(kHealth, GameMode() == kModeVersus && !InFrontEnd(),
+                                  // ... or a practice fight with the options menu's health on REFILL
+                                  const bool practice = mk3d::practice::RefillHealth();
+                                  if (!mk3d::sparring::On() && !practice) return;
+                                  const uint32_t mode = GameMode();
+                                  mk3d::sparring::KeepHealth(kHealth, (mode == kModeVersus || (practice && mode == kModePractice)) &&
+                                                                          !InFrontEnd(),
                                                              kernel::R32(kPaused) != 0);
                               }),
                               true);
@@ -165,7 +173,10 @@ void WaitForRequest() { autopilot::WaitForRequest(); }
 bool AtHoldPoint() { return autopilot::AtHoldPoint(); }
 bool ModeKnown(const std::string& mode) { return autopilot::ModeForName(mode) >= 0; }
 
-bool Begin(const Start& start) {
+namespace {
+
+// the launcher's start as the autopilot's request (Begin from the main menu, BeginFromSelect from the select screen)
+autopilot::Request RequestFor(const Start& start) {
     autopilot::Request req;
     req.mode = autopilot::ModeForName(start.mode);
     req.names[0] = start.picks[0];
@@ -179,21 +190,47 @@ bool Begin(const Start& start) {
     for (int i = 0; i < 2; i++) {
         req.by_player[i] = start.online && fight && start.picks[i].empty();
         req.costumes[i] = start.online && fight ? start.costumes[i] : -1;
-        g_fight_costumes[i] = -1;
     }
+    return req;
+}
+
+// the match's own settings, before its fight is set up
+void Prepare(const Start& start) {
     g_seed = start.seed;
+    g_fight_costumes[0] = g_fight_costumes[1] = -1;
     PickArena(start.seed, start.stage);
-    SetOptions(start.wins_needed, start.mode == "sparring");
-    return autopilot::Begin(req);
+    SetOptions(start.wins_needed, start.mode == "sparring", start.online && start.mode == "kombat");
+}
+
+// Between two online Kombat matches the game waits on the select screen its versus fight returns to, and the next
+// match starts from there (mk3d/link.h SelectHold): the same request and the same match settings as from the main
+// menu, without the walk through it
+const bool g_select_hold_installed = [] {
+    mk3d::link::InstallSelectHold({
+        .expect = [](const std::string& mode) { return mode == "kombat" && autopilot::ExpectSelect(); },
+        .at = [] { return autopilot::AtSelectHold(); },
+        .up = [] { return autopilot::SelectScreenUp(); },
+        .begin =
+            [](const Start& start) {
+                if (start.mode != "kombat") return false;
+                Prepare(start);
+                return autopilot::BeginFromSelect(RequestFor(start));
+            },
+    });
+    return true;
+}();
+
+}  // namespace
+
+bool Begin(const Start& start) {
+    Prepare(start);
+    return autopilot::Begin(RequestFor(start));
 }
 
 // a versus match returns to its select screen, where the autopilot picks the same characters again (players who pick
 // on the select screen pick again)
 void Rematch(const Start& start) {
-    g_seed = start.seed;
-    g_fight_costumes[0] = g_fight_costumes[1] = -1;
-    PickArena(start.seed, start.stage);
-    SetOptions(start.wins_needed, start.mode == "sparring");
+    Prepare(start);
     autopilot::Rematch();
 }
 

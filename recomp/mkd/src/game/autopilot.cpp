@@ -47,7 +47,7 @@ namespace {
 
 using Clock = std::chrono::steady_clock;
 
-enum class Phase { Off, ToMenu, Settle, Hold, Choose, Select, Done };
+enum class Phase { Off, ToMenu, Settle, Hold, Choose, Select, Done, HoldSelect };
 
 constexpr uint32_t kCursor[2] = {0x471B1C, 0x471B18};
 constexpr uint32_t kRecord[2] = {kP1Record, kP2Record};
@@ -72,6 +72,8 @@ struct ChessPort {
     long cycle = -1;
     uint32_t buttons = 0;
     uint8_t a = 0;
+    uint64_t since = 0;   // the frame the other player's team began to be placed here (0: not yet)
+    bool direct = false;  // their team was set directly (kChessDirect)
 };
 ChessPort g_chess[2];
 // Chess Kombat's team select runs by the game's frames, not the clock: a press held kChessPress frames of every
@@ -81,6 +83,41 @@ ChessPort g_chess[2];
 // second missed presses and built other teams, and the match parted as it loaded; a slower one took so long that its
 // player gave up while the other game waited at the meeting point (every lobby Chess start on 1.0.6 ended that way).
 constexpr uint64_t kChessStart = 30, kChessCycle = 6, kChessPress = 2;
+// The other player's team is placed here with presses on their side's port, a few seconds' work. Players' reports
+// (2026-11-22 to 11-27, every real Chess start) show a side that took none of them: its cursor never left its first
+// slot and nothing was placed, while this PC's player built their team, until the players left (the select screen has
+// states that swallow a side's presses: LT opens ENTER KODE, BLACK the arena panel; which one those games were in is
+// not known). A side still not done kChessDirect frames after its presses began is completed directly: its record
+// takes the team's last fighter, as the last pick leaves it, and the picked state, which ends the select screen as
+// the presses would have; the board's teams are the ones the two games agree on at the meeting point (netgame).
+constexpr uint64_t kChessDirect = 600;
+// MKD_TEST_CHESS_NO_PRESSES=1: the other player's side gets no presses (the reports' state), for tests
+const bool g_test_chess_no_presses = std::getenv("MKD_TEST_CHESS_NO_PRESSES") != nullptr;
+
+// A side joins the team select with its first press: the game ties the pressing port to that side's record (record
+// +0 and +4 = the port, the port's block +8 = the record), counts the side in (0x621150) and starts the port's place
+// in the input event ring (0x3EBB30 + 4 * port, -1 before). A side that took no presses never joined: its record
+// stays on no port (+0 = -1, +4 = 3), and in the match the other player's input, which the netplay writes to that
+// port, would drive nothing (the two games part at that player's first press). What the first press leaves, written
+// for a side completed directly.
+constexpr uint32_t kSelectPortBlock = 0x62109C, kSelectPortStride = 0x1C, kSelectJoined = 0x621150,
+                   kInputRingPlace = 0x3EBB30;
+void JoinChessSide(int port) {
+    const uint32_t record = kRecord[port], block = kSelectPortBlock + uint32_t(port) * kSelectPortStride;
+    const uint32_t other = kSelectPortBlock + uint32_t(1 - port) * kSelectPortStride;
+    LOGR("autopilot: P%d's record was on port %d (index %u), port %d's block open %u driving %08X, %u joined", port + 1,
+         int(kernel::R32(record)), kernel::R32(record + 4), port, (kernel::R32(block) >> 1) & 1, kernel::R32(block + 8),
+         kernel::R32(kSelectJoined));
+    if (!(kernel::R32(block) & 2)) {  // a port the game never opened: open, with the other port's button table
+        kernel::W32(block, kernel::R32(block) | 2);
+        if (!kernel::R32(block + 4)) kernel::W32(block + 4, kernel::R32(other + 4));
+    }
+    kernel::W32(block + 8, record);
+    kernel::W32(record, uint32_t(port));
+    kernel::W32(record + 4, uint32_t(port));
+    if (kernel::R32(kSelectJoined) < 2) kernel::W32(kSelectJoined, 2);
+    if (kernel::R32(kInputRingPlace + 4 * uint32_t(port)) == 0xFFFFFFFFu) kernel::W32(kInputRingPlace + 4 * uint32_t(port), 0);
+}
 bool g_chess_seen = false;   // the team select has been seen in this select phase
 uint64_t g_chess_from = 0;   // the frame it was
 long g_chess_logged = -1;    // the last slow-select line's 4 s slot
@@ -129,7 +166,7 @@ void Enter(Phase p) {
     }
     g_phase = p;
     g_since = Clock::now();
-    static const char* names[] = {"off", "to menu", "settle", "hold", "choose", "select", "done"};
+    static const char* names[] = {"off", "to menu", "settle", "hold", "choose", "select", "done", "hold on select"};
     LOGR("autopilot: %s", names[int(p)]);  // a few lines a match, in a player's log too: how a match got started
 }
 
@@ -540,7 +577,45 @@ bool MovesOpen() { return g_moves_open && GameMode() != kModeKonquest; }
 
 bool Active() {
     std::lock_guard<std::mutex> lock(g_lock);
-    return g_phase != Phase::Off && g_phase != Phase::Done && g_phase != Phase::Hold;
+    return g_phase != Phase::Off && g_phase != Phase::Done && g_phase != Phase::Hold && g_phase != Phase::HoldSelect;
+}
+
+// Between two online Kombat matches (linkgame.cpp SelectHold): the select screen the versus fight returns to, where
+// nothing is pressed (the link keeps the players' controllers out; the screen has no time limit of its own,
+// research/mkd/notes.md) until the next match's request
+namespace {
+Clock::time_point g_hold_select_up;  // when the select screen was first seen up ({}: not yet)
+}
+
+bool SelectScreenUp() { return kernel::R32(kMainTask) == kSelectTask; }
+
+bool ExpectSelect() {
+    std::lock_guard<std::mutex> lock(g_lock);
+    if (!g_have_request || g_req.action != ActionFor("kombat") || g_training || g_versus) return false;
+    g_hold_select_up = {};
+    Enter(Phase::HoldSelect);
+    return true;
+}
+
+bool AtSelectHold() {
+    std::lock_guard<std::mutex> lock(g_lock);
+    if (g_phase != Phase::HoldSelect || !SelectScreenUp()) return false;
+    if (g_hold_select_up == Clock::time_point{}) g_hold_select_up = Clock::now();
+    return std::chrono::duration<double>(Clock::now() - g_hold_select_up).count() > 1.5;  // faded in
+}
+
+bool BeginFromSelect(const Request& req) {
+    std::lock_guard<std::mutex> lock(g_lock);
+    if (g_phase != Phase::HoldSelect || !SelectScreenUp() || req.action != ActionFor("kombat")) return false;
+    g_req = req;
+    g_have_request = true;
+    for (int i = 0; i < 2; i++) g_req.characters[i] = CharacterId(g_req.names[i]);  // as Settle does
+    ResetPlayerPicks();
+    if (g_req.unlock_all) Unlock();
+    g_base_fights = FightSetups();
+    g_base_matches = MatchStarts();
+    Enter(Phase::Select);
+    return true;
 }
 
 bool AtHoldPoint() {
@@ -624,6 +699,10 @@ void MenuIsUp() {
 void Apply(int port, input::Pad& pad) {
     std::lock_guard<std::mutex> lock(g_lock);
     if (g_phase == Phase::Off || g_phase == Phase::Done || g_phase == Phase::Hold) return;
+    if (g_phase == Phase::HoldSelect) {
+        if (!SelectScreenUp()) g_hold_select_up = {};
+        return;
+    }
     double t = Since();
     switch (g_phase) {
         case Phase::ToMenu:
@@ -696,11 +775,28 @@ void Apply(int port, input::Pad& pad) {
                 if (now - g_chess_from < kChessStart) return;
                 const uint64_t f = now - g_chess_from - kChessStart;
                 const long cycle = long(f / kChessCycle);
+                if (g_their_team_in[port] && !c.direct) {
+                    if (!c.since) c.since = now;
+                    if (now - c.since >= kChessDirect && kernel::R32(kRecord[port] + 8) == 1) {
+                        const uint32_t block = ChessTeams();
+                        int placed = 0;
+                        for (uint32_t i = 0; i < 5 && block; i++)
+                            if (kernel::R32(block + (port ? 0x2C : 0xC) + 4 * i) != kChessEmpty) placed++;
+                        LOGR("autopilot: P%d's side is not done %llu frames after its team came (%d of 5 placed, "
+                             "cursor %d): its team is set directly",
+                             port + 1, (unsigned long long)(now - c.since), placed, int(kernel::R32(kCursor[port])));
+                        JoinChessSide(port);
+                        kernel::W32(kRecord[port] + kRecordCharacter, g_their_team[port][4]);
+                        kernel::W32(kRecord[port] + 8, 2);
+                        c.direct = true;
+                        return;
+                    }
+                }
                 if (cycle != c.cycle) {
                     c.cycle = cycle;
                     ChessDecide(port, c);
                 }
-                if (f % kChessCycle < kChessPress) {
+                if (f % kChessCycle < kChessPress && !(g_test_chess_no_presses && g_their_team_in[port])) {
                     pad.buttons |= c.buttons;
                     if (c.a) pad.analog[0] = c.a;
                 }

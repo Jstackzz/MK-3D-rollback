@@ -85,6 +85,13 @@ bool PeerPick(uint32_t* words, int& n);
 // a spectator's game: a side's pick (0 left, 1 right) for the next match, as PeerPick gives a player the other's
 bool WatchPick(int side, uint32_t* words, int& n);
 
+// A game that leaves a player's input out of some frames (Deadly Alliance: a frozen fighter's, which its WritePort
+// writes as no input at all, the previous buttons too) names them here: fn(port), asked at a frame's top after the pad
+// update, is true when that port's input does nothing in this frame. A frame of the other player's run on a wrong
+// prediction is then not run again when both it and the frame after it (which takes it as its previous buttons) left
+// that input out: mashing while frozen cost the other game a rollback every press. Call it once, before any match.
+void SetInputIgnored(bool (*fn)(int port));
+
 struct Stats {
     uint32_t frames = 0, rollbacks = 0, replayed = 0, max_depth = 0, stalls = 0;
     uint32_t late = 0;     // frames that ran over kLateFrame, a rollback before them included (not waits, not loads)

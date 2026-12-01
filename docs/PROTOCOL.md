@@ -497,6 +497,31 @@ S: {"type":"series","series":"8d01c3e2a9f4", ...,"state":"over","outcome":"won",
                                 "title_after":"Fighter"}}}
 ```
 
+- **The after-match menu (1.0.23).** Between two matches both players choose
+  on a menu in the game's own picture (3.3 `ask`): REMATCH, CHARACTER SELECT
+  or MAIN MENU. REMATCH and CHARACTER SELECT are `series_ready` true with
+  `choice` `rematch` or `select`; MAIN MENU is `series_ready` false (the
+  player leaves the series; a ranked set with a match counted is lost). The
+  next match starts once both are ready. `rematch` from both: the same two
+  fighters again, `match_go` `p1`/`p2` name them as they just fought (with
+  their costumes) and no select screen shows; when the games did not agree
+  on the fighters the match goes to the select screen. `select` sends the
+  match to the select screen: in `kombat` both pick in Kasual and in a
+  ranked set the winner keeps their fighter (`_select_picks`); in the other
+  modes both pick again. Who may ask for `select` is one rule, `server/app.py`
+  `_may_select`: the last match's loser only (the server's setting
+  `select_choice = "loser"`; `"both"`: either), either player after a match
+  nobody lost. The series message tells each player theirs as `can_select`
+  (the menu greys the item out otherwise), and a `select` from a player who
+  may not ask counts as `rematch`. `you_choice` / `them_choice` show each
+  player what the other took. A ranked player who does not answer in 15 s
+  takes `rematch`; in Kasual the rematch time runs out and the series ends
+  (`timeout`). No `choice` in `series_ready` is `rematch`.
+- `match_result` carries `hold` (true or false, per player): this player's
+  game waits on its character select screen for its next match (3.3 `hold`)
+  rather than at its main menu. True for both players of an agreed `kombat`
+  queue, series or lobby match; in King of the Hill with someone in line only
+  for the winner (the loser watches next).
 - `state`: `between` (the server waits for both players' `series_ready`),
   `playing` (a match of it runs), `over`. `you`/`them` count each player's
   agreed match wins in the series; `seconds_left` is the time left between
@@ -1218,6 +1243,35 @@ built-in unlock masks, which nothing saves, so no profile's saved unlocks
 change; both games open the same ids), and the
 costume a player picks reaches the other game with the pick; both games compare
 the arena and the costumes when the fight starts (the READY barrier).
+
+`hold` (1.0.23): as `park`, the match's end plays first; then the game stays
+on the character select screen its fight returns to (nothing pressed, the
+player's controller kept out, the screen's own time limit held off) and says
+`ready at=select`. A `start` of an online `kombat` fight is taken there and
+starts from that screen: no main menu, no VERSUS. With both fighters named
+(a rematch) the screen stays behind a black curtain while the
+autopilot picks. Any other `start` gets `error not at the hold point` and the
+game goes to its main menu (`ready`), where the launcher sends it again; the
+launcher itself sends `park` first for a match to watch. A game without it
+(`link.h` `SelectHold`: Armageddon has it so far), a watched match, another
+mode, a match that ended without a result, or a select screen that is not up
+within 20 s: `hold` is a `park`. `<PREFIX>_NET_TEST_NO_HOLD=1` makes every
+hold a park (tests).
+
+`ask id=<series>/<played> select=0|1 secs=<n> opponent=<name> ranked=0|1 [them=rematch|select] [default=rematch] [test=<choice>]`
+(1.0.23): the after-match menu, drawn in the game's picture over the darkened
+game from the moment the match's end has played (`mk3d/rematch.cpp` on the
+shared menu piece `mk3d/menu.h`): REMATCH, CHARACTER SELECT (greyed out with
+`select=0`) and MAIN MENU, steered with the player's controller (d-pad or
+stick, A) or the keyboard (arrows, Enter). A press counts once the menu was
+up a moment with every button let go. The answer comes back in the status:
+`ready [at=select] choice=rematch|select|leave` (leave: MAIN MENU). Under the
+items: what the other player took (`them`, sent again with the same `id`
+when it is known) and `secs` counting down; with `default` that item is
+taken when the time runs out, counted from when the menu is first seen
+(ranked), else the server's time ends the wait. `ask` without an id, `park`
+and `start` take the menu away. It replaces the launcher's rematch prompt
+whenever the match's game runs.
 
 ### 3.4 `status.txt` (game -> launcher)
 

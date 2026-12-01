@@ -3,6 +3,7 @@
 #include "mk3d/framedata.h"
 #include "mk3d/link.h"
 #include "mk3d/names.h"
+#include "mk3d/practice.h"
 #include "mk3d/record.h"
 
 namespace {
@@ -17,12 +18,14 @@ bool Message(void* hwnd, uint32_t msg, uintptr_t wp, intptr_t lp, intptr_t* resu
 void OverlayWindow(void* hwnd) {
     mk3d::framedata::Window(hwnd);
     mk3d::names::Window(hwnd);
+    mk3d::practice::OwnInputDisplay();  // Deception's practice shows both players' inputs by itself
 }
 
 void OverlayUi(double fps) {
     mk3d::names::Ui(fps);
     mk3d::framedata::Ui(fps);
     mk3d::record::Ui(fps);
+    mk3d::practice::Ui(fps);
 }
 
 }  // namespace

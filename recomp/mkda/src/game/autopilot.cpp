@@ -51,7 +51,7 @@ namespace {
 
 using Clock = std::chrono::steady_clock;
 
-enum class Phase { Off, ToMenu, Settle, Hold, Choose, Select, Done };
+enum class Phase { Off, ToMenu, Settle, Hold, Choose, Select, Done, HoldSelect };
 
 constexpr uint32_t kCursor[2] = {0x2EA660, 0x2EA65C};
 constexpr uint32_t kGrid = 0x273E38, kGridStride = 0x2C, kGridEnd = 0x18;
@@ -76,6 +76,8 @@ bool g_redirect = false;  // the confirmation is redirected (events.cpp RequestM
 Request g_req;
 bool g_have_request = false;
 bool g_wait_for_request = false;
+// HoldSelect: when the select screen was first seen up ({}: not yet)
+Clock::time_point g_hold_select_up;
 // MK3D_TRAINING=1, the launcher's practice while a search waits: to practice's select screen, where the player picks
 // both fighters with their own controller as in the game's own practice
 const bool g_training = std::getenv("MK3D_TRAINING") != nullptr;
@@ -100,7 +102,7 @@ void Enter(Phase p) {
     g_press[0] = g_press[1] = Press{};
     g_phase = p;
     g_since = Clock::now();
-    static const char* names[] = {"off", "to menu", "settle", "hold", "choose", "select", "done"};
+    static const char* names[] = {"off", "to menu", "settle", "hold", "choose", "select", "done", "hold on select"};
     LOGR("autopilot: %s", names[int(p)]);  // a few lines a match, in a player's log too: how a match got started
 }
 
@@ -503,7 +505,43 @@ int CharacterId(const std::string& s) {
 
 bool Active() {
     std::lock_guard<std::mutex> lock(g_lock);
-    return g_phase != Phase::Off && g_phase != Phase::Done && g_phase != Phase::Hold;
+    return g_phase != Phase::Off && g_phase != Phase::Done && g_phase != Phase::Hold && g_phase != Phase::HoldSelect;
+}
+
+bool SelectScreenUp() { return kernel::R32(kMainTask) == kSelectTask; }
+
+bool ExpectSelect() {
+    std::lock_guard<std::mutex> lock(g_lock);
+    if (!g_have_request || g_req.mode != int(kModeVersus) || g_training || g_versus) return false;
+    g_hold_select_up = {};
+    Enter(Phase::HoldSelect);
+    return true;
+}
+
+bool AtSelectHold() {
+    std::lock_guard<std::mutex> lock(g_lock);
+    return g_phase == Phase::HoldSelect && SelectScreenUp() && g_hold_select_up != Clock::time_point{} &&
+           std::chrono::duration<double>(Clock::now() - g_hold_select_up).count() > 1.5;  // faded in
+}
+
+bool BeginFromSelect(const Request& req) {
+    std::lock_guard<std::mutex> lock(g_lock);
+    if (g_phase != Phase::HoldSelect || !SelectScreenUp() || req.mode != int(kModeVersus)) return false;
+    g_req = req;
+    g_have_request = true;
+    for (int i = 0; i < 2; i++) {  // as Settle does on the way from the main menu
+        int id = CharacterId(g_req.names[i]);
+        bool down = false;
+        if (id >= 0 && SlotOf(id, down) < 0) id = -1;
+        g_req.characters[i] = id;
+        if (!g_req.names[i].empty() && id < 0)
+            LOGE("autopilot: %s cannot be picked for P%d", g_req.names[i].c_str(), i + 1);
+    }
+    ResetPlayerPicks();
+    if (g_req.unlock_all) Unlock();
+    g_base_fights = FightSetups();
+    Enter(Phase::Select);
+    return true;
 }
 
 bool AtHoldPoint() {
@@ -624,6 +662,14 @@ void Apply(int port, input::Pad& pad) {
     if (g_phase == Phase::Off || g_phase == Phase::Done) return;
     double t = Since();
     switch (g_phase) {
+        case Phase::HoldSelect:
+            // between two matches (linkgame.cpp SelectHold): nothing is pressed on the select screen the fight came
+            // back to (the link keeps the players' controllers out, and its idle count is off: HoldsIdle)
+            if (port == 0) {
+                if (!SelectScreenUp()) g_hold_select_up = {};
+                else if (g_hold_select_up == Clock::time_point{}) g_hold_select_up = Clock::now();
+            }
+            return;
         case Phase::ToMenu:
             if (MainMenus() > g_base_menus) {
                 Enter(g_wait_for_request && !g_have_request ? Phase::Hold : Phase::Settle);

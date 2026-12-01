@@ -8,6 +8,8 @@
 #include <cstdint>
 #include <string>
 
+struct ImFont;
+
 namespace mk3d::names {
 
 // where the names go this frame, in the frame's 640x480 pixels (y down): P1's name starts at p1_start and P2's ends at
@@ -55,6 +57,8 @@ void SetPlayers(const std::string& p1, const std::string& p2);
 
 // app::GameInfo::window (the font, before the renderer builds the atlas) and ::ui
 void Window(void* hwnd);
+// the names' font for the other overlays' lettering (rematch.cpp), null before Window or when Windows has none of it
+ImFont* Font();
 void Ui(double fps);
 
 }  // namespace mk3d::names

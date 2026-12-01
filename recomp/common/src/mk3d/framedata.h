@@ -92,6 +92,12 @@ enum class Dummy { Stands, Blocks, CrouchBlocks };
 // what the dummy does now: Stands outside a practice fight, and while a recording or the player's controller drives
 // the dummy (record.h)
 Dummy DummyBlock();
+// The block setting behind it (the practice options menu, practice.h; F8 steps through the first three): the dummy
+// never blocks, always blocks standing or crouching, blocks once a hit has landed until it is free again (so only a
+// real combo goes on hitting), or blocks one attack in two at random.
+enum class Block { Off, All, Low, AfterHit, Random };
+void SetBlock(Block b);
+Block BlockSetting();
 // for a game's "is this action held" hook: the dummy holds this action now (the game's numbers for block and down)
 bool DummyHolds(int action, int block_action, int down_action);
 
@@ -100,6 +106,10 @@ bool DummyHolds(int action, int block_action, int down_action);
 // gets up as before (off). Like F8, only in a practice fight on this PC alone.
 enum class Tech { Off, Up, Down, Back, Random };
 Tech DummyTech();  // Off outside a practice fight, and while a recording or the player's controller drives the dummy
+void SetTech(Tech t);  // the setting itself (the practice options menu; F6 steps through it)
+Tech TechSetting();
+// a test set the dummy's block or tech roll from the environment: saved settings leave the two alone
+bool TestPinned();
 // Around a game's tech roll check, for the fighter landing now: when that is the dummy and a tech roll is set, the
 // dummy holds the roll's direction (and nothing else) until the check is done. A roll starts through the game's task
 // switch, which leaves the check by unwinding it: the guard ends then too.
@@ -124,6 +134,10 @@ void ActiveCheck(int side);
 
 // shown or hidden as the launcher's setting changed while the game runs (any thread); F7 still toggles it
 void SetShown(bool on);
+bool IsShown();
+// Online Practice in sync with this PC a player in it (any thread): the practice options menu offers its display
+// settings there
+bool OnlinePractice();
 
 // app::GameInfo::window (adds the overlay's font before the renderer builds the font atlas), ::ui and ::message (F7)
 void Window(void* hwnd);

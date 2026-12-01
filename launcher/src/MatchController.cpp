@@ -646,6 +646,66 @@ void MatchController::sendSeriesReady() {
                    {QStringLiteral("choice"), nextChoice_}});
 }
 
+bool MatchController::gameAtSelect() const {
+    return game_ && game_->isRunning() && game_->isReady() &&
+           GameProcess::parseKeys(game_->status()).value(QStringLiteral("at")) == QLatin1String("select");
+}
+
+bool MatchController::choiceInGame() const {
+    return !askedKey_.isEmpty() && str(series_, "state") == QLatin1String("between") && game_ && game_->isRunning();
+}
+
+// A ranked set's next match is already agreed: its players get this long on the game's after-match menu, then it is
+// a rematch (the server's own time for the next match is the backstop). In Kasual the menu counts the server's time
+// for the rematch down, and the series ends when it runs out.
+static constexpr int kRankedChoiceSeconds = 15;
+
+// The after-match menu in the game (REMATCH, CHARACTER SELECT, MAIN MENU: the game's `ask`), once for each match of
+// the series, and again with what the other player took. CHARACTER SELECT is this player's to take when the server
+// says so (`can_select`: its rule, the last match's loser).
+void MatchController::askInGame() {
+    if (str(series_, "state") != QLatin1String("between") || !game_ || !game_->isRunning()) return;
+    const QString key = str(series_, "series") + QLatin1Char('/') +
+                        QString::number(series_.value(QStringLiteral("played")).toInt());
+    const bool ranked = series_.value(QStringLiteral("ranked")).toBool();
+    if (askedKey_ != key) {
+        askedKey_ = key;
+        askedSecs_ = ranked ? kRankedChoiceSeconds : qMax(5, series_.value(QStringLiteral("seconds_left")).toInt() - 2);
+        // tests: MK3D_TEST_GAME_CHOICE=rematch,select,leave,none: what the game's menu takes by itself, match after
+        // match (the last one repeats; none: nothing, as a player who does not answer)
+        const QStringList test = qEnvironmentVariable("MK3D_TEST_GAME_CHOICE").split(QLatin1Char(','), Qt::SkipEmptyParts);
+        askedTest_ = test.isEmpty() ? QString() : test.value(qMin(asks_, int(test.size()) - 1));
+        asks_++;
+        log(tr("The after-match menu is up in the game"));
+    }
+    const QString them = series_.value(QStringLiteral("them_ready")).toBool() ? str(series_, "them_choice") : QString();
+    QString line = QStringLiteral("ask id=%1 select=%2 secs=%3 opponent=%4 ranked=%5")
+                       .arg(key)
+                       .arg(series_.value(QStringLiteral("can_select")).toBool() ? 1 : 0)
+                       .arg(askedSecs_)
+                       .arg(str(series_, "opponent"))
+                       .arg(ranked ? 1 : 0);
+    if (!them.isEmpty()) line += QStringLiteral(" them=") + them;
+    if (ranked) line += QStringLiteral(" default=rematch");
+    if (!askedTest_.isEmpty()) line += QStringLiteral(" test=") + askedTest_;
+    if (line == askedLine_) return;
+    askedLine_ = line;
+    game_->command(line);
+}
+
+void MatchController::onGameChoice(const QString& choice) {
+    if (askedKey_.isEmpty() || choiceSentKey_ == askedKey_ || str(series_, "state") != QLatin1String("between")) return;
+    if (choice == QLatin1String("leave")) {
+        choiceSentKey_ = askedKey_;
+        log(tr("Leaving the series (MAIN MENU, in the game)"));
+        seriesReady(false);
+    } else if (choice == QLatin1String("rematch") || choice == QLatin1String("select")) {
+        choiceSentKey_ = askedKey_;
+        log(choice == QLatin1String("rematch") ? tr("Chosen in the game: REMATCH") : tr("Chosen in the game: CHARACTER SELECT"));
+        seriesReady(true, choice);
+    }
+}
+
 int MatchController::searchSeconds() const {
     return searchClock_.isValid() ? static_cast<int>(searchClock_.elapsed() / 1000) : 0;
 }
@@ -1073,6 +1133,7 @@ void MatchController::onServerMessage(const QJsonObject& msg) {
             result.insert(QStringLiteral("score"), QStringLiteral("%1-%2").arg(mine).arg(theirs));
         }
         emit matchFinished(result);
+        holdNext_ = msg.value(QStringLiteral("hold")).toBool();
         finishMatch();
     } else if (type == QLatin1String("series")) {
         const QString state = str(msg, "state");
@@ -1080,11 +1141,23 @@ void MatchController::onServerMessage(const QJsonObject& msg) {
         const bool wasReady = str(series_, "state") == QLatin1String("between") &&
                               (series_.value(QStringLiteral("you_ready")).toBool() || wantNext_);
         series_ = msg;
-        // a ranked set goes on by itself: its next match once this game is back at its hold point
-        if (state == QLatin1String("between") && msg.value(QStringLiteral("ranked")).toBool() &&
-            !msg.value(QStringLiteral("you_ready")).toBool())
-            wantNext_ = true;
+        if (state == QLatin1String("between") && !msg.value(QStringLiteral("you_ready")).toBool()) {
+            if (game_ && game_->isRunning()) {
+                // the player chooses on the game's after-match menu (askInGame), which brings the next match
+                wantNext_ = false;
+            } else if (msg.value(QStringLiteral("ranked")).toBool()) {
+                // no game to choose in: a ranked set goes on by itself, a rematch once a game is at its hold point
+                wantNext_ = true;
+                nextChoice_ = QStringLiteral("rematch");
+            }
+        }
+        askInGame();
         if (state == QLatin1String("over")) {
+            // no next match: a game waiting on its select screen (or still on its way there) goes to its main menu,
+            // and the choice over it goes away
+            if (game_ && game_->isRunning() && (phase_ == Phase::Finishing || gameAtSelect() || !askedKey_.isEmpty()))
+                game_->command(QStringLiteral("park"));
+            askedKey_.clear();
             wantNext_ = false;
             searchAfterSeries_ = cfg::searchAgain() && searchesAgain(msg, server_->accountName(), wasReady);
             if (!searchAfterSeries_ && cfg::practiceWhileWaiting()) practiceAfterSeries_ = str(msg, "game");
@@ -1366,6 +1439,17 @@ void MatchController::tryStart() {
         log(tr("Waiting for the game to reach its hold point (status: %1)").arg(game_->status()));
         return;
     }
+    // a game waiting on its character select screen takes an online Kombat fight there; a match to watch or another
+    // mode starts from its main menu, so it goes there first ("ready" from there brings this start)
+    if (gameAtSelect() && (!pendingStart_.contains(QLatin1String(" mode=kombat ")) ||
+                           pendingStart_.contains(QLatin1String(" watch=1")))) {
+        if (!parkingForStart_) {
+            parkingForStart_ = true;
+            log(tr("The game waits on its select screen: to its main menu first"));
+            game_->command(QStringLiteral("park"));
+        }
+        return;
+    }
     game_->command(pendingStart_);
     // an online match's start is checked on (startCheck_); a watched match's is not (its game waits for the feed)
     sentStart_ = phase_ == Phase::Starting ? pendingStart_ : QString();
@@ -1390,6 +1474,7 @@ void MatchController::onGameStatus(const QString& line) {
             showWhenReady_ = false;
             emit gameShown();
         }
+        if (keys.value(QStringLiteral("at")) != QLatin1String("select")) parkingForStart_ = false;
         if (phase_ == Phase::Finishing) {
             finishTimeout_.stop();
             closeFeed();
@@ -1397,6 +1482,8 @@ void MatchController::onGameStatus(const QString& line) {
             setPhase(Phase::Idle, finishText_.isEmpty() ? tr("Match over") : finishText_);
         }
         tryStart();
+        // the player's choice on the game's after-match menu
+        if (keys.contains(QStringLiteral("choice"))) onGameChoice(keys.value(QStringLiteral("choice")));
     } else if (st == QLatin1String("in_match")) {
         if (phase_ == Phase::Starting && forThisMatch) {
             startTimeout_.stop();
@@ -1468,6 +1555,17 @@ void MatchController::onGameExited() {
     default:
         break;
     }
+    // the game showed the after-match menu: closing it is leaving in Kasual; a ranked set goes on (leaving would
+    // lose it) with a rematch
+    if (!askedKey_.isEmpty() && str(series_, "state") == QLatin1String("between") && choiceSentKey_ != askedKey_) {
+        choiceSentKey_ = askedKey_;
+        if (!series_.value(QStringLiteral("ranked")).toBool()) {
+            log(tr("The game closed between two matches: leaving the series"));
+            seriesReady(false);
+        } else {
+            seriesReady(true, QStringLiteral("rematch"));
+        }
+    }
 }
 
 // The match went out of step: what the game logged of it goes to the server (PROTOCOL.md 1.13.1), whose log then has
@@ -1538,9 +1636,13 @@ void MatchController::finishMatch() {
     found_ = {};
     pendingStart_.clear();
     finishText_.clear();
+    const bool hold = holdNext_;
+    holdNext_ = false;
     if (game_ && game_->isRunning() && !game_->isReady()) {
-        // the game parks once its ending has played (it holds the game port until then): ready again, then idle
-        game_->command(QStringLiteral("park"));
+        // the game parks once its ending has played (it holds the game port until then): ready again, then idle.
+        // `hold` (the server's word, with the result): it waits on its character select screen instead, where the
+        // next match against the same player starts without the walk through the menus
+        game_->command(hold ? QStringLiteral("hold") : QStringLiteral("park"));
         finishTimeout_.start(45000);
         setPhase(Phase::Finishing, tr("Match over: the game plays its ending"));
         return;

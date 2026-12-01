@@ -79,6 +79,10 @@ public:
     // back to the select screen, as a ranked set's matches do; other modes keep the fighters) or "select" (both pick
     // again: what an older launcher could ask for, and the --rematch-choice tests); a ranked set ignores it.
     void seriesReady(bool ready, const QString& choice = QStringLiteral("rematch"));
+    // Between two matches of a series the players choose on a menu in the game's own picture (REMATCH, CHARACTER
+    // SELECT, MAIN MENU: the game's `ask`, docs/PROTOCOL.md 3.3): the launcher passes the choice on by itself and
+    // its own rematch prompt stays away. True while the game shows that menu.
+    bool choiceInGame() const;
     bool prepareGame(const QString& gameId, QString* error);
     // the whole game with its own menus, no match. A search can run alongside it (standby): accepting a match freezes
     // it (winutil::freezeProcess) and starts or thaws the match's game; once the match, and the rematches or the set
@@ -156,6 +160,9 @@ private:
     void reportDesync(int frame);  // the match went out of step: the game's log of it to the server
     void finishMatch();
     void sendSeriesReady();
+    void askInGame();                          // the after-match menu, put up in the game
+    void onGameChoice(const QString& choice);  // what the player took there: "rematch", "select" or "leave"
+    bool gameAtSelect() const;                 // the game waits on its character select screen ("ready at=select")
     void releaseUdp();
     void sendKeepaliveHello();
     QString lanEndpoint() const;
@@ -219,6 +226,14 @@ private:
     int startResends_ = 0;
     QTimer startCheck_;
     bool resultSent_ = false;
+    bool holdNext_ = false;      // the last match_result's `hold`: the game waits on character select, not at its menu
+    bool parkingForStart_ = false;  // the game was sent from its select screen to its main menu for a start
+    QString askedKey_;           // the series' match ("<series>/<played>") whose after-match menu the game shows
+    QString askedLine_;          // the `ask` the game last got (again only when it changes: what the other took)
+    QString askedTest_;          // tests: what the menu takes by itself this time
+    int askedSecs_ = 0;          // the time on the menu
+    QString choiceSentKey_;      // the one whose choice went to the server
+    int asks_ = 0;               // choices asked of the game so far (tests: MK3D_TEST_GAME_CHOICE's place)
     bool wantNext_ = false;  // ready for the series' next match, not sent yet (the game still plays the last one's end)
     QString nextChoice_ = QStringLiteral("rematch");
     QElapsedTimer searchClock_;

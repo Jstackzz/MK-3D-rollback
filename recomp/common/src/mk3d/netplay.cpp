@@ -145,6 +145,8 @@ uint32_t g_prev_buttons[2] = {};
 
 // rollback only
 std::map<uint32_t, Input> g_used;  // the other player's input each frame's last run used
+bool (*g_input_ignored)(int port) = nullptr;  // SetInputIgnored: the game's test
+std::map<uint32_t, bool> g_ignored;           // the frames whose last run left the other player's input out
 uint32_t g_target = 0;             // running again up to this frame (exclusive)
 bool g_replaying = false;
 uint32_t g_confirmed = 0;          // every frame below ran with the other player's real input
@@ -1050,7 +1052,8 @@ uint16_t PieceHash(const std::vector<uint8_t>& bytes, size_t piece) {
     for (size_t o = piece * kPiece; o + 4 <= bytes.size() && o < (piece + 1) * kPiece; o += 4) {
         uint32_t v;
         std::memcpy(&v, bytes.data() + o, 4);
-        if ((v >= 0x10000 && v < 0x4000000) || v >= 0x80000000u) continue;
+        // (a negative float is no pointer: only the ranges guest pointers lie in are left out)
+        if ((v >= 0x10000 && v < 0x4000000) || (v >= 0x80000000u && v < 0x84000000u) || v >= 0xD0000000u) continue;
         h = (h ^ v) * 16777619u;
         any = true;
     }
@@ -1579,6 +1582,7 @@ void StartSync(X86Context& ctx) {
     g_mine.clear();
     g_theirs.clear();
     g_used.clear();
+    g_ignored.clear();
     g_rand_at.clear();
     g_their_ack = 0;
     g_theirs_contiguous = 0;
@@ -1757,29 +1761,49 @@ Input Used(uint32_t f) {
     return it != g_used.end() ? it->second : Input{};
 }
 
+// SetInputIgnored: the game's test, and the frames whose last run left the other player's input out. A frame's flag is
+// right once every frame before it ran as the real inputs run it, which is when it is looked at (both scans go up from
+// g_confirmed and stop at the first frame that did not).
+// (g_input_ignored and g_ignored, with the rollback's other state above)
+
+// frame f, run with `used` for the other player, ran as their real input runs it: the same input, or one the game left
+// out of f and of f + 1 (f's buttons are f + 1's previous ones; a frame not run yet has no flag)
+bool RanAs(uint32_t f, const Input& used, const Input& real) {
+    if (used == real) return true;
+    auto a = g_ignored.find(f), b = g_ignored.find(f + 1);
+    return a != g_ignored.end() && a->second && b != g_ignored.end() && b->second;
+}
+
 // the first frame below `end` whose run used another input than the other player's real one (end: none)
 uint32_t FirstMispredicted(uint32_t end) {
     for (uint32_t f = g_confirmed; f < end; f++) {
         auto t = g_theirs.find(f);
         if (t == g_theirs.end()) continue;  // not here yet: the prediction stands for now
         auto u = g_used.find(f);
-        if (u == g_used.end() || u->second != t->second) return f;
+        if (u == g_used.end() || !RanAs(f, u->second, t->second)) return f;
     }
     return end;
 }
 
-// frames below `end` that ran with the real input are agreed
+// frames below `end` that ran with the real input are agreed (one that ran as it does, RanAs, has it from here on)
 void AdvanceConfirmed(uint32_t end) {
     while (g_confirmed < end) {
         auto t = g_theirs.find(g_confirmed);
         auto u = g_used.find(g_confirmed);
-        if (t == g_theirs.end() || u == g_used.end() || t->second != u->second) break;
+        if (t == g_theirs.end() || u == g_used.end() || !RanAs(g_confirmed, u->second, t->second)) break;
+        u->second = t->second;
         g_confirmed++;
     }
 }
 
 // <prefix>_NET_OLD_SYNC=1 (tests): a frame given up every quarter second at most, however far ahead, to compare
 const bool g_old_sync = Env("NET_OLD_SYNC") != nullptr;
+
+// <prefix>_NET_LOG_TIMES=1 (tests): the log also gets "# t <frame> <ms>" at every new frame (the time since the match
+// came into sync, then the pages the frame before wrote and the file reads so far, frames run again included) and
+// "# rb <frame> <frames run again> <ms>" after every rollback, to see where a match runs slow
+const bool g_log_times = Env("NET_LOG_TIMES") != nullptr;
+uint32_t g_replay_depth = 0;
 
 // a game gives up frames once it has led this many frames in a row; <prefix>_NET_TEST_LEAD_FRAMES (tests) sets it, 0 as before
 const int g_lead_needed = [] {
@@ -1931,6 +1955,7 @@ void RollbackFrameStart(X86Context& ctx) {
     if (g_replaying && next >= g_target) {  // caught up: `next` is a new frame
         g_replaying = false;
         double ms = std::chrono::duration<double, std::milli>(Clock::now() - g_replay_t0).count();
+        if (g_log_times && g_cfg.log) std::fprintf(g_cfg.log, "# rb %u %u %.3f\n", next, g_replay_depth, ms);
         std::lock_guard<std::mutex> lock(g_stats_lock);
         g_stats.replay_ms += ms;
     }
@@ -1981,6 +2006,7 @@ void RollbackFrameStart(X86Context& ctx) {
             g_target = next;
             g_replaying = true;
             g_replay_t0 = rollback_t0;
+            g_replay_depth = next - bad;
             g_rolled = next;
             next = bad;
         }
@@ -2093,6 +2119,10 @@ void WatchFocus() {
 // the per-frame log line: frame, inputs, how it ran, then the game's state fields
 void LogFrame(const Input& mine, const Input& theirs, bool predicted) {
     if (!g_cfg.log) return;
+    if (g_log_times && !g_replaying)
+        std::fprintf(g_cfg.log, "# t %u %.3f %u %llu\n", g_frame,
+                     std::chrono::duration<double, std::milli>(Clock::now() - g_sync_t0).count(), rb::LastFramePages(),
+                     static_cast<unsigned long long>(kernel::RecordedFileReads()));
     std::fprintf(g_cfg.log, "%u%s %08X %08X %08X %08X%s%s confirmed %u rand %u ", g_frame, g_replaying ? " again" : "",
                  mine.buttons, mine.sticks, theirs.buttons, theirs.sticks, predicted ? " predicted" : "",
                  g_frame_waited && !g_replaying ? " loading" : "", g_confirmed, g_rand_calls.load());
@@ -2141,6 +2171,7 @@ void RollbackPads() {
     }
     Input mine = Mine(g_frame), theirs = Theirs(g_frame);
     g_used[g_frame] = theirs;
+    if (g_input_ignored) g_ignored[g_frame] = g_input_ignored(1 - g_cfg.side);
     uint32_t mine_prev = g_frame ? Mine(g_frame - 1).buttons : 0, theirs_prev = g_frame ? Used(g_frame - 1).buttons : 0;
     WritePort(g_cfg.side, mine, mine_prev);
     WritePort(1 - g_cfg.side, theirs, theirs_prev);
@@ -2173,6 +2204,7 @@ void RollbackPads() {
         g_mine.erase(g_mine.begin(), g_mine.lower_bound(std::min(keep, g_their_ack > 64 ? g_their_ack - 64 : 0)));
         g_theirs.erase(g_theirs.begin(), g_theirs.lower_bound(keep));
         g_used.erase(g_used.begin(), g_used.lower_bound(keep));
+        g_ignored.erase(g_ignored.begin(), g_ignored.lower_bound(keep));
         g_my_checks.erase(g_my_checks.begin(), g_my_checks.lower_bound(keep));
         g_rand_at.erase(g_rand_at.begin(), g_rand_at.lower_bound(keep));
     }
@@ -2483,6 +2515,8 @@ bool GetSettled(Settled& out) {
     out = g_settled_state;
     return true;
 }
+
+void SetInputIgnored(bool (*fn)(int port)) { g_input_ignored = fn; }
 
 void CountRand(uint32_t value) {
     g_rand_calls++;

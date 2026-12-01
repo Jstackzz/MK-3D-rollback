@@ -258,6 +258,8 @@ MainWindow::MainWindow(const LaunchOptions& opts, QWidget* parent)
             s.value(QStringLiteral("state")).toString() != QLatin1String("between") ||
             s.value(QStringLiteral("you_ready")).toBool())
             return;
+        // tests of the game's after-match menu (MK3D_TEST_GAME_CHOICE): the game answers, not this
+        if (controller_->choiceInGame() && qEnvironmentVariableIsSet("MK3D_TEST_GAME_CHOICE")) return;
         if (cliRematches_ >= opts_.rematches) {
             if (opts_.leaveSeries) {
                 applog::write(QStringLiteral("cli: leaving the series"));
@@ -751,6 +753,11 @@ void MainWindow::onMatchFound(const QJsonObject& found) {
 void MainWindow::onKasualSeries(const QJsonObject& series, const QString& title, const QString& score,
                                 const QString& info, bool canChoose) {
     const QString state = series.value(QStringLiteral("state")).toString();
+    // the choice is made in the game, on its after-match menu: no prompt over it
+    if (state == QLatin1String("between") && controller_->choiceInGame()) {
+        if (rematchDialog_) rematchDialog_->close();
+        return;
+    }
     if (state != QLatin1String("between")) {
         if (rematchDialog_) {
             rematchDialog_->close();

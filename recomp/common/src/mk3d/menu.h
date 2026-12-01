@@ -1,0 +1,62 @@
+#pragma once
+// A small menu drawn in the game's own picture, for the screens the games never had (the after-match menu, rematch.h;
+// a practice options menu): a column of items at the bottom centre in spaced serif capitals, the one under the cursor
+// lit with a glowing gold line, greyed ones passed over, the game's picture darkened behind it.
+//
+// It is drawn with ImGui on the render path and steered from the players' controllers as they are before the game
+// sees them (Feed, from each game's pad hook) and from the keyboard, so it works while the game itself gets no input
+// (a launcher's game at a hold, link.h). It reads and writes nothing of the game's memory: whoever shows a menu
+// decides what a choice does, and must keep that out of a match in sync (rollback would not know of it).
+//
+// Use, each frame on the render path (a game's GameInfo::ui):
+//     static mk3d::menu::Menu m{.items = {{"REMATCH"}, {"CHARACTER SELECT", false}, {"MAIN MENU"}}};
+//     const uint32_t pressed = mk3d::menu::Pressed();      // once a frame
+//     const int chosen = mk3d::menu::Navigate(m, pressed);  // moves the cursor; the item confirmed, or -1
+//     mk3d::menu::Draw(m);
+// and mk3d::menu::Rearm() when the menu comes up, so the button a player still holds from the game is not a choice.
+#include <cstdint>
+#include <string>
+#include <vector>
+
+namespace input {
+struct Pad;
+}
+
+namespace mk3d::menu {
+
+struct Item {
+    std::string label;
+    bool enabled = true;  // false: greyed out, the cursor passes over it
+    std::string value;    // an options menu's setting, right of the label ("ON", "3"); LEFT and RIGHT are the caller's
+};
+
+struct Menu {
+    std::vector<Item> items;
+    int cursor = 0;
+    std::string title;                // above the items, empty: none
+    std::vector<std::string> footer;  // small lines under the items (a hint, who chose what, a countdown)
+    float veil = 0.7f;                // how dark the game's picture is behind the menu, 0 (as it is) to 1 (black)
+    bool locked = false;              // a choice was made: the cursor stays, its item pulses
+    float scale = 1.0f;               // the lettering's size against the after-match menu's (a long options list: less)
+};
+
+// what was pressed: one bit a control, set on the frame it went down
+enum : uint32_t { kUp = 1, kDown = 2, kLeft = 4, kRight = 8, kConfirm = 16, kBack = 32 };
+
+// each game's pad hook, first thing, with the controller as it came (before the game's own filters, the launcher's
+// suppression and the autopilot): the d-pad or the left stick moves, A confirms, B goes back. Any thread.
+void Feed(int port, const input::Pad& pad);
+// render path, once a frame: the controls that went down since the last call, on any controller (Feed; a game that
+// does not feed yet still gives A and B) or the keyboard (arrows or W/S/A/D, Enter or Space, Escape or Backspace)
+uint32_t Pressed();
+// nothing counts until every control was let go and `seconds` have passed: a menu that just came up
+void Rearm(double seconds = 0.5);
+// UP and DOWN move the cursor over the enabled items (wrapping); returns the item A confirmed, else -1. A locked
+// menu takes nothing.
+int Navigate(Menu& menu, uint32_t pressed);
+// render path: the veil over the whole window, then the menu at the bottom centre of the game's frame
+void Draw(const Menu& menu);
+// the window is up (names.cpp Window, before the renderer builds the font atlas): the menu's serif font
+void LoadFont();
+
+}  // namespace mk3d::menu

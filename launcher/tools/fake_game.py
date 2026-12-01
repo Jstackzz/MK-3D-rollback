@@ -12,9 +12,17 @@ with Python). It reads MK3D_STATUS and MK3D_CMD from the environment, like the r
                           "error no connection" if it never answers
     start mode=practice   in_match match=practice until park
     park                  back to ready
+    hold                  back to "ready at=select" (the games' wait on the character select screen); a start of
+                          an online kombat fight is taken there, any other gets "error not at the hold point" and
+                          then "ready"
+    ask id=<match> select=0|1 test=<choice>   a second later the status carries "choice=<choice>" (none: never;
+                          select without select=1: rematch), as the games' after-match menu answers in tests; the
+                          same id again (what the other player took) changes nothing; no id: the menu goes away
     rematch [seed=N]      another match with the same peer
     quit                  exit
 
+MK3D_FAKE_FIGHTERS=3.0,4.1 names the two fighters in every result (p1_char, p2_char), which a series' instant
+rematch starts with.
 Other knobs: MK3D_FAKE_BOOT (seconds before "ready", default 1.5), MK3D_FAKE_RESULT=desync to
 report "desync frame=600" instead of a result (its game.log, beside status.txt, then has a match's
 lines as a real game writes them, for the launcher's desync report), MK3D_FAKE_DROP_STARTS=N to
@@ -93,6 +101,14 @@ class FakeGame:
         self.last_peer = 0.0
         self.last_send = 0.0
         self.sent = 0
+        self.at_select = False   # ready on the select screen (hold)
+        self.ask_id = ""         # the after-match menu's match
+        self.choice = ""         # the ask's answer, and when it goes into the status
+        self.choice_at = 0.0
+        self.to_menu_at = 0.0    # a start refused on the select screen: "ready" (the main menu's) then
+
+    def ready_line(self) -> str:
+        return "ready at=select" if self.at_select else "ready"
 
     def status(self, line: str) -> None:
         log(f"status: {line}")
@@ -141,7 +157,30 @@ class FakeGame:
         if verb == "park":
             self.close_socket()
             self.state = "ready"
+            self.at_select = False
+            self.choice_at = 0.0
             self.status("ready")
+        elif verb == "hold":
+            self.close_socket()
+            self.state = "ready"
+            self.at_select = True
+            self.status(self.ready_line())
+        elif verb == "ask":
+            if keys.get("id") and keys.get("id") == self.ask_id:
+                return True
+            self.ask_id = keys.get("id", "")
+            self.choice_at = 0.0
+            test = keys.get("test", "")
+            if self.ask_id and test and test != "none":
+                self.choice = "rematch" if test == "select" and keys.get("select") != "1" else test
+                self.choice_at = time.monotonic() + 1.0
+        elif verb == "start" and self.state == "ready" and self.at_select and (
+                keys.get("mode", "kombat") != "kombat" or keys.get("watch") == "1" or not keys.get("remote")):
+            log("a start that cannot begin on the select screen: to the main menu first")
+            self.status("error not at the hold point")
+            self.at_select = False
+            self.state = "to_menu"
+            self.to_menu_at = time.monotonic() + 0.5
         elif verb == "start":
             if self.state != "ready" and self.start and keys.get("match") == self.match:
                 log(f"start of match {self.match} again: already taken")  # as the games' link.cpp
@@ -150,6 +189,10 @@ class FakeGame:
                 self.drop_starts -= 1
                 log("start dropped (MK3D_FAKE_DROP_STARTS)")
             else:
+                if self.at_select:
+                    log(f"start from the select screen (p1 {keys.get('p1')}, p2 {keys.get('p2')})")
+                self.at_select = False
+                self.choice_at = 0.0
                 self.begin(keys)
         elif verb == "rematch" and self.start:
             again = dict(self.start)
@@ -213,9 +256,17 @@ class FakeGame:
                 else:
                     seed = int(self.start.get("seed", "0"))
                     winner, r1, r2 = simulated_result(seed, int(self.start.get("rounds", "3")))
-                    self.status(f"result winner={winner} p1_rounds={r1} p2_rounds={r2} match={self.match}")
+                    fighters = os.environ.get("MK3D_FAKE_FIGHTERS", "").split(",")
+                    named = f" p1_char={fighters[0]} p2_char={fighters[1]}" if len(fighters) == 2 else ""
+                    self.status(f"result winner={winner} p1_rounds={r1} p2_rounds={r2}{named} match={self.match}")
         elif self.state == "over":
             self.pump_network(now)  # keep answering the peer until park
+        elif self.state == "to_menu" and now >= self.to_menu_at:
+            self.state = "ready"
+            self.status("ready")
+        elif self.state == "ready" and self.choice_at and now >= self.choice_at:
+            self.choice_at = 0.0
+            self.status(f"{self.ready_line()} choice={self.choice}")
 
     def run(self) -> int:
         self.game_log("Fake game (launcher/tools/fake_game.py)", f"CPU: {os.environ.get('PROCESSOR_IDENTIFIER', '?')}",

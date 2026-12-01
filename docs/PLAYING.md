@@ -400,6 +400,24 @@ whether to trust it: compare it with your host's.
   sounds on its own). A running game follows a change at once; a sound that
   already plays keeps its level until it starts again (a fight's music starts
   again every round).
+- Practice options (all three games):
+  practice is set up from a menu. Pause with START, then press **BACK**
+  (Backspace): PRACTICE OPTIONS opens over the pause menu. UP and DOWN pick a
+  row, LEFT and RIGHT change it, A takes an action, B or BACK returns to the
+  pause menu and START resumes the fight. The rows: **DUMMY** (Deadly
+  Alliance: stand or crouch), **BLOCK** (off, all, low,
+  after first hit: the dummy blocks once a hit has landed, so only a real
+  combo keeps hitting; random), **TECH ROLL** (off, up, down, back, random),
+  **HEALTH** (normal, or refill: both fighters are full again a moment after
+  a combo), **RECORDING SLOT** (1 to 8), **RECORD THE DUMMY**, **PLAY
+  RECORDING**, **PLAYBACK** (once, repeat, random slot), **CLEAR SLOT**,
+  **FRAME DATA** (on, off) and **MENU HINT** (the line that says how to open
+  the menu). RECORD and PLAY start when you resume; **BACK** in the fight
+  stops a recording or a playback. The settings are kept for the next time
+  (`practice\options.ini` beside the game). F6 to F12 below still work. In
+  Online Practice the menu has FRAME DATA and MENU HINT only, for your own
+  screen, and BACK with the pause menu up opens it instead of leaving the
+  match (BACK in the fight still leaves).
 - Record the dummy (all three games): practice records what the dummy does
   and plays it back, as the training modes of today's fighting games do.
   Press **F9**: your controller now moves the dummy (your own fighter stands

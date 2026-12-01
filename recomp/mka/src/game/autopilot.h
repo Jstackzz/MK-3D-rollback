@@ -44,6 +44,14 @@ bool AtHoldPoint();
 bool Begin(const Request& req);
 // the same picks again from character select (a versus fight returns there)
 void Rematch();
+// Between two online fights (the launcher's hold, mk3d/link.h SelectHold): the versus fight is over and its select
+// screen comes back by itself; nothing is pressed there and its own time limit is held off, until BeginFromSelect or
+// ExpectMenu. False when the last request was no versus fight.
+bool ExpectSelect();
+bool AtSelectHold();    // holding there, the screen up and faded in
+bool SelectScreenUp();  // the select screen is the game's screen now
+// from that hold: the next fight's request, as Begin from the main menu
+bool BeginFromSelect(const Request& req);
 // the same request again from the main menu
 void Restart(const Request& req);
 // the game is being sent back to the main menu: hold there once it is up

@@ -82,7 +82,15 @@ void SetNextArena(int arena);
 // 0x42C788 reaches it (0xB never; decided by the fight task sub_0006E010 before anything loads), fatalities on
 constexpr uint32_t kOptDifficulty = 0x31FD14, kOptRounds = 0x31FD18, kOptRoundTime = 0x31FD1C,
                    kOptBonusGames = 0x31FD20, kOptFatalities = 0x31FD24;
+// The fight does not read the fatalities option (the blood level, 0 to 3) itself but this copy of it, which the game
+// makes only when the options load (sub_00121CD0) or the options menu changes them (sub_000CE210). Seventeen places
+// compare it with their effect's own level (0x252470..0x25249C); one of them moves a fighter: with the level above 1,
+// a hit of Quan Chi's skull (sub_0013CA50) makes the head effect sub_00085C20, which puts the victim's control object
+// at its head bone's place for that frame, and the victim stays that much aside from then on.
+constexpr uint32_t kBloodLevel = 0x2524A0;
 constexpr uint32_t kBonusGamesNever = 0xB;
+// the round time of every online fight but Online Practice's (which has no time limit), in seconds
+constexpr uint32_t kOnlineRoundTime = 60;
 
 // how many fight setups (sub_0006F680) have run, and the main loop frame of the last one
 uint32_t FightSetups();

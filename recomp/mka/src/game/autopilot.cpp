@@ -53,7 +53,7 @@ namespace {
 
 using Clock = std::chrono::steady_clock;
 
-enum class Phase { Off, ToMenu, Settle, Hold, Choose, Select, Kart, Done };
+enum class Phase { Off, ToMenu, Settle, Hold, Choose, Select, Kart, Done, HoldSelect };
 
 constexpr uint32_t kRecord[2] = {kP1Record, kP2Record};
 constexpr uint32_t kGrid = 0x561B08, kMoves = 0x561F08;  // 0x10 bytes a slot
@@ -84,6 +84,8 @@ SelectPort g_select[2];
 Request g_req;
 bool g_have_request = false;
 bool g_wait_for_request = false;
+// HoldSelect: when the select screen was first seen up ({}: not yet)
+Clock::time_point g_hold_select_up;
 // MK3D_TRAINING=1, the launcher's practice while a search waits: to practice's select screen, where the player picks
 // both fighters with their own controller as in the game's own practice
 const bool g_training = std::getenv("MK3D_TRAINING") != nullptr;
@@ -157,7 +159,9 @@ void Enter(Phase p) {
     if (p == Phase::Choose) g_confirmed = false;
     g_phase = p;
     g_since = Clock::now();
-    static const char* names[] = {"off", "to menu", "settle", "hold", "choose", "select", "kart select", "done"};
+    static const char* names[] = {"off",    "to menu",     "settle", "hold",
+                                  "choose", "select",      "kart select", "done",
+                                  "hold on the select screen"};
     LOGR("autopilot: %s", names[int(p)]);  // a few lines a match, in a player's log too: how a match got started
 }
 
@@ -656,7 +660,42 @@ int CharacterId(const std::string& s) {
 
 bool Active() {
     std::lock_guard<std::mutex> lock(g_lock);
-    return g_phase != Phase::Off && g_phase != Phase::Done && g_phase != Phase::Hold;
+    return g_phase != Phase::Off && g_phase != Phase::Done && g_phase != Phase::Hold && g_phase != Phase::HoldSelect;
+}
+
+bool ExpectSelect() {
+    std::lock_guard<std::mutex> lock(g_lock);
+    if (g_req.action != kActionVersus || g_training || g_versus) return false;
+    g_hold_select_up = {};
+    Enter(Phase::HoldSelect);
+    return true;
+}
+
+bool SelectScreenUp() { return SelectUp(); }
+
+bool AtSelectHold() {
+    std::lock_guard<std::mutex> lock(g_lock);
+    return g_phase == Phase::HoldSelect && SelectUp() && g_hold_select_up != Clock::time_point{} &&
+           std::chrono::duration<double>(Clock::now() - g_hold_select_up).count() > 1.5;  // faded in
+}
+
+bool BeginFromSelect(const Request& req) {
+    std::lock_guard<std::mutex> lock(g_lock);
+    if (g_phase != Phase::HoldSelect || !SelectUp() || req.action != kActionVersus) return false;
+    g_req = req;
+    g_have_request = true;
+    for (int i = 0; i < 2; i++) {  // as Settle does on the way from the main menu
+        g_req.characters[i] = CharacterId(g_req.names[i]);
+        if (!g_req.names[i].empty() && g_req.characters[i] < 0)
+            LOGE("autopilot: unknown character %s for P%d", g_req.names[i].c_str(), i + 1);
+    }
+    ResetPlayerPicks();
+    if (g_req.unlock_all) Unlock();
+    g_base_fights = FightSetups();
+    g_base_matches = MatchStarts();
+    Enter(Phase::Select);
+    LogSelectState("select screen, from the hold");
+    return true;
 }
 
 bool AtHoldPoint() {
@@ -766,6 +805,23 @@ void Apply(int port, input::Pad& pad) {
     if (g_phase == Phase::Off || g_phase == Phase::Done || g_phase == Phase::Hold) return;
     double t = Since();
     switch (g_phase) {
+        case Phase::HoldSelect:
+            // nothing is pressed (the link keeps the players' controllers out too); both sides stay on the screen and
+            // its 45 s without a press never run out
+            if (port > 1) return;
+            pad.connected = true;
+            if (port == 0) {
+                if (SelectUp()) {
+                    if (g_hold_select_up == Clock::time_point{}) {
+                        g_hold_select_up = Clock::now();
+                        LogSelectState("select screen, holding");
+                    }
+                    HoldIdle();
+                } else {
+                    g_hold_select_up = {};
+                }
+            }
+            return;
         case Phase::ToMenu:
             if (MainMenus() > g_base_menus) {
                 Enter(g_wait_for_request && !g_have_request ? Phase::Hold : Phase::Settle);

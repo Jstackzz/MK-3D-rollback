@@ -23,7 +23,9 @@
 #include "kernel/memory.h"
 #include "mk3d/game.h"
 #include "mk3d/link.h"
+#include "mk3d/menu.h"
 #include "mk3d/ranks.h"
+#include "mk3d/rematch.h"
 
 namespace mk3d::names {
 namespace {
@@ -152,6 +154,7 @@ void Window(void*) {
     // lettering, else Bold Italic, else Bold; the runtime's default kept first
     ImGuiIO& io = ImGui::GetIO();
     if (io.Fonts->Fonts.empty()) io.Fonts->AddFontDefault();
+    menu::LoadFont();  // the in-game menus' lettering (menu.h)
     char dir[MAX_PATH];
     const UINT n = GetWindowsDirectoryA(dir, MAX_PATH);
     if (!n || n >= MAX_PATH - 32) return;
@@ -213,9 +216,12 @@ void LoadingNotice() {
 
 }  // namespace
 
+ImFont* Font() { return g_font; }
+
 void Ui(double) {
     ReportNotice();
     LoadingNotice();
+    rematch::Ui();  // between two matches of a series: the after-match menu, over the game (rematch.h)
     std::string names[2];
     Place p;
     {

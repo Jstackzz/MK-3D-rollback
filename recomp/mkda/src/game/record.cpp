@@ -35,6 +35,8 @@ constexpr uint32_t kCamera = 0x42CBF4;       // the camera object (x +0x84, z +0
 constexpr uint32_t kNeutralSticks = 0x807F807F;
 // the logical bits of the button map (frame.h): START and BACK pause, LEFT and RIGHT walk
 constexpr uint32_t kStart = 0x800, kBack = 0x100, kLeft = 0x8000, kRight = 0x2000;
+// DOWN, for the practice options menu's crouching dummy (record.h); no UP: a jumping dummy is not offered
+constexpr uint32_t kDown = 0x4000;
 constexpr uint32_t kStatePicked = 3;
 
 uint32_t Block(int player) { return kPlayerBlock + uint32_t(player) * kPlayerStride; }
@@ -174,7 +176,7 @@ void DriveDummy(mk3d::record::Drive mode, const mk3d::record::Input& in, mk3d::r
 
 const bool g_installed = [] {
     mk3d::record::Install({Time, Paused, DummyFacesLeft, DummyTurnedAway, DummyStyle, StyleBits, DriveDummy, kLeft,
-                           kRight, kNeutralSticks});
+                           kRight, kNeutralSticks, 0, kDown});
     return true;
 }();
 

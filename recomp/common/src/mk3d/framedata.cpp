@@ -64,7 +64,9 @@ std::atomic<bool> g_practice{false};   // a practice fight on this PC alone (the
 std::atomic<bool> g_following{false};  // ... and the overlay follows it
 std::atomic<bool> g_fight{false};      // ... with both fighters readable at the top of this frame (g_top)
 Fighter g_top[2];                      // both fighters as read at the top of this frame (main thread)
-std::atomic<int> g_dummy{int(Dummy::Stands)};  // F8
+std::atomic<int> g_dummy{int(Dummy::Stands)};  // what the dummy does now (g_block's setting, as the fight goes)
+std::atomic<int> g_block{int(Block::Off)};     // F8, the practice options menu
+bool g_pinned = false;                         // a test's environment set the block or the tech roll
 std::atomic<int> g_tech{int(Tech::Off)};       // F6
 int g_tech_now = -1;          // the tech roll being decided (main thread): a Tech, -1 none
 uint32_t g_tech_draw = 0x9E3779B9u;  // Tech::Random's draws (this PC alone: nothing online rests on them)
@@ -152,8 +154,14 @@ Saved g_saved[kSaved];
 
 const char* ContactText(int contact) { return contact == 1 ? "On hit" : contact == 2 ? "On block" : "Whiff"; }
 
-const char* DummyText(Dummy d) {
-    return d == Dummy::Blocks ? "blocks" : d == Dummy::CrouchBlocks ? "crouch blocks" : "stands";
+const char* BlockText(Block b) {
+    switch (b) {
+        case Block::All: return "blocks";
+        case Block::Low: return "crouch blocks";
+        case Block::AfterHit: return "blocks after the first hit";
+        case Block::Random: return "blocks at random";
+        default: return "stands";
+    }
 }
 
 const char* TechText(Tech t) {
@@ -263,6 +271,34 @@ void Reset() {
 
 void Track(const Fighter p[2], uint32_t t);
 
+// What the dummy does this frame under the block setting (a practice fight on this PC alone, main thread). After the
+// first hit: it blocks from the frame after a hit landed on it until it has been free (out of the hit or the block)
+// for a third of a second, so the hits of a real combo land and anything slower is blocked. At random: a coin for
+// each of player 1's attacks, thrown as player 1 becomes free to attack again.
+void UpdateBlock(const Fighter p[2], uint32_t t) {
+    static uint32_t last_t = 0, free_frames = 0, draw = 0x2545F491u;
+    static bool guard = false, could = true, coin = true;
+    const Block b = Block(g_block.load(std::memory_order_relaxed));
+    if (t != last_t) {  // not paused
+        last_t = t;
+        const bool is_free = p[1].can_act || p[1].can_act_next;
+        free_frames = is_free ? free_frames + 1 : 0;
+        if (p[0].contact == 1 && !is_free) guard = true;
+        else if (free_frames >= 20) guard = false;
+        if (p[0].can_act && !could) {
+            draw ^= draw << 13;
+            draw ^= draw >> 17;
+            draw ^= draw << 5;
+            coin = (draw >> 7) & 1;
+        }
+        could = p[0].can_act;
+    }
+    Dummy d = Dummy::Stands;
+    if (b == Block::All || (b == Block::AfterHit && guard) || (b == Block::Random && coin)) d = Dummy::Blocks;
+    else if (b == Block::Low) d = Dummy::CrouchBlocks;
+    g_dummy.store(int(d), std::memory_order_relaxed);
+}
+
 void OnFrame(uint64_t) {
     if (g_online.load(std::memory_order_relaxed) || OnlineAllowed()) {  // OnlineFrame follows it
         g_practice = false;
@@ -277,6 +313,7 @@ void OnFrame(uint64_t) {
     if (fight) {
         g_top[0] = p[0];
         g_top[1] = p[1];
+        UpdateBlock(p, g_game.time());
     }
     g_fight = fight;
     if (!g_on.load(std::memory_order_relaxed) || !practice) {
@@ -434,8 +471,14 @@ void Install(const Adapter& adapter) {
     g_game = adapter;
     g_installed = true;
     if (const char* v = std::getenv("MK3D_FRAMEDATA")) g_on = std::atoi(v) != 0;
-    if (const char* v = Env("FRAMEDATA_DUMMY")) g_dummy = std::clamp(std::atoi(v), 0, 2);  // tests: F8 from the start
-    if (const char* v = Env("FRAMEDATA_TECH")) g_tech = std::clamp(std::atoi(v), 0, 4);    // tests: F6 from the start
+    if (const char* v = Env("FRAMEDATA_DUMMY")) {  // tests: the block setting from the start
+        SetBlock(Block(std::clamp(std::atoi(v), 0, 4)));
+        g_pinned = true;
+    }
+    if (const char* v = Env("FRAMEDATA_TECH")) {  // tests: F6 from the start
+        g_tech = std::clamp(std::atoi(v), 0, 4);
+        g_pinned = true;
+    }
     if (const char* v = Env("FRAMEDATA_FOLLOW")) g_follow = std::clamp(std::atoi(v), 0, 1);  // tests: online side
     g_trace = Env("FRAMEDATA_TRACE") != nullptr;                                             // tests: every publish
     OnFrameStart(&OnFrame);
@@ -445,6 +488,25 @@ void Install(const Adapter& adapter) {
 bool AfterTop() { return g_after_top; }
 
 void SetShown(bool on) { g_on = on; }
+
+bool IsShown() { return g_on.load(std::memory_order_relaxed); }
+
+// whether or not the panel is shown (g_online is the tracker's, which stands still while the panel is hidden)
+bool OnlinePractice() { return OnlineAllowed(); }
+
+void SetBlock(Block b) {
+    g_block = int(b);
+    // the two that never change show at once; the others as the fight goes (UpdateBlock)
+    g_dummy = int(b == Block::All ? Dummy::Blocks : b == Block::Low ? Dummy::CrouchBlocks : Dummy::Stands);
+}
+
+Block BlockSetting() { return Block(g_block.load(std::memory_order_relaxed)); }
+
+void SetTech(Tech t) { g_tech = int(t); }
+
+Tech TechSetting() { return Tech(g_tech.load(std::memory_order_relaxed)); }
+
+bool TestPinned() { return g_pinned; }
 
 bool Following() { return g_following.load(std::memory_order_relaxed); }
 
@@ -588,16 +650,20 @@ void Ui(double) {
         const float gap = px;  // between the parts of a line
         // Online Practice has no dummy: its keys do nothing there
         const bool online = g_online.load(std::memory_order_relaxed);
-        const Dummy dummy = online ? Dummy::Stands : Dummy(g_dummy.load(std::memory_order_relaxed));
+        const Block block = online ? Block::Off : Block(g_block.load(std::memory_order_relaxed));
         const Tech tech = online ? Tech::Off : Tech(g_tech.load(std::memory_order_relaxed));
         if (!s.valid && online) {
-            ImGui::TextColored(dim, "Frame data: attack (F7 hides it)");
+            ImGui::TextColored(dim, "Frame data: attack");
         } else if (!s.valid) {
             ImGui::TextColored(dim, "Frame data: attack with player 1");
-            ImGui::SameLine(0.0f, gap);
-            ImGui::TextColored(dim, "F8: the dummy %s", DummyText(dummy));
-            ImGui::SameLine(0.0f, gap);
-            ImGui::TextColored(dim, "F6: it %s", TechText(tech));
+            if (block != Block::Off) {
+                ImGui::SameLine(0.0f, gap);
+                ImGui::TextColored(dim, "The dummy %s", BlockText(block));
+            }
+            if (tech != Tech::Off) {
+                ImGui::SameLine(0.0f, gap);
+                ImGui::TextColored(dim, "It %s", TechText(tech));
+            }
         } else {
             if (s.name[0]) {
                 ImGui::TextColored(dim, "%s", s.name);
@@ -637,13 +703,13 @@ void Ui(double) {
                     else ImGui::TextColored(dim, "(on frame %d)", s.contact_frame);
                 }
             }
-            if (dummy != Dummy::Stands) {
+            if (block != Block::Off) {
                 ImGui::SameLine(0.0f, gap);
-                ImGui::TextColored(dim, "The dummy %s (F8)", DummyText(dummy));
+                ImGui::TextColored(dim, "The dummy %s", BlockText(block));
             }
             if (tech != Tech::Off) {
                 ImGui::SameLine(0.0f, gap);
-                ImGui::TextColored(dim, "%s (F6)", TechText(tech));
+                ImGui::TextColored(dim, "%s", TechText(tech));
             }
         }
         ImGui::SetWindowFontScale(1.0f);
@@ -661,10 +727,10 @@ bool Message(void*, uint32_t msg, uintptr_t wp, intptr_t lp, intptr_t*) {
     } else if (g_online.load()) {
         return false;  // Online Practice: no dummy for F8 and F6
     } else if (wp == kDummyKey) {
-        const int d = (g_dummy.load() + 1) % 3;
-        g_dummy = d;
-        LOGR("framedata: the practice dummy %s", DummyText(Dummy(d)));
-        Notice("F8", DummyText(Dummy(d)));
+        const int d = (g_block.load() + 1) % 3;  // off, all, low; the others are the options menu's
+        SetBlock(Block(d));
+        LOGR("framedata: the practice dummy %s", BlockText(Block(d)));
+        Notice("F8", BlockText(Block(d)));
     } else if (wp == kTechKey) {
         const int t = (g_tech.load() + 1) % 5;
         g_tech = t;

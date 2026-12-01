@@ -62,6 +62,12 @@ bool g_installed = false;
 
 // the keys, counted on the window thread and taken on the main thread
 std::atomic<int> g_key_record{0}, g_key_play{0}, g_key_slot{0}, g_key_mode{0};
+// the practice options menu's (Do, SetPose, Restore), taken the same way
+std::atomic<int> g_ask_stop{0}, g_ask_clear{0};
+std::atomic<int> g_pose{0};                      // 0 stands, 1 crouches, 2 jumps
+std::atomic<int> g_want_slot{-1}, g_want_mode{-1};
+uint32_t g_jump_until = 0;                       // the game frame a jumping dummy holds up until
+bool g_pose_ok = false;                          // the dummy stood ready once in this fight: it may crouch or jump
 
 // main thread
 State g_state = State::Idle;
@@ -356,6 +362,18 @@ void StartPlaying() {
 }
 
 void TakeKeys() {
+    if (const int slot = g_want_slot.exchange(-1); slot >= 0 && g_state == State::Idle) g_slot = slot % kSlots;
+    if (const int mode = g_want_mode.exchange(-1); mode >= 0) g_mode = Mode(mode % 3);
+    if (g_ask_stop.exchange(0)) {
+        if (g_state == State::Recording) StopRecording("");
+        else if (g_state == State::Playing) StopPlaying("");
+    }
+    if (g_ask_clear.exchange(0) && g_state == State::Idle && !g_slots[g_slot].empty()) {
+        g_slots[g_slot].clear();
+        g_slot_style[g_slot] = -1;
+        Save();
+        LOGR("record: slot %d cleared", g_slot + 1);
+    }
     if (g_key_record.exchange(0)) {
         if (g_state == State::Recording) StopRecording("");
         else StartRecording();
@@ -390,6 +408,7 @@ void OnPads(uint64_t frame) {
         else if (g_state == State::Playing) StopPlaying(" (the fight ended)", true);
         else Finish(true);
         g_in_fight = false;
+        g_pose_ok = false;
         g_drives = false;
         // a key pressed outside a practice fight means nothing once one starts
         g_key_record = g_key_play = g_key_slot = g_key_mode = 0;
@@ -411,7 +430,23 @@ void OnPads(uint64_t frame) {
     const Input none{0, g_game.neutral_sticks};
     Input out;
     bool drives = false;
-    if (g_state == State::Idle || paused) {
+    // Not before the round is under way: a dummy made a player while the fight still comes up is a player without
+    // a controller to the game (Armageddon stops with CONTROLLER DISCONNECTED, port 2, and takes no START but its).
+    const int pose = g_pose.load(std::memory_order_relaxed);
+    if (!g_pose_ok && !paused && DummyReady()) g_pose_ok = true;
+    if (g_state == State::Idle && !paused && g_pose_ok &&
+        ((pose == 1 && g_game.down_bits) || (pose == 2 && g_game.up_bits))) {
+        // the practice options menu's dummy: it holds down, or jumps again whenever it stands ready. Its own block
+        // and tech roll go on (it does not count as driven).
+        Input in = none;
+        if (pose == 1) {
+            in.buttons = g_game.down_bits;
+        } else {
+            if (DummyReady()) g_jump_until = t + 4;
+            if (int32_t(g_jump_until - t) > 0) in.buttons = g_game.up_bits;
+        }
+        g_game.drive(Drive::Play, in, out);
+    } else if (g_state == State::Idle || paused) {
         // paused: the dummy is the game's own again, so the menu has player 1's controls, and a state switch from
         // it (PLAYER SELECT, MAIN MENU) finds the players as the game left them
         Off();
@@ -489,13 +524,52 @@ void Install(const Adapter& adapter) {
 
 bool DrivesDummy() { return g_drives.load(std::memory_order_relaxed); }
 
+void Do(Ask what) {
+    switch (what) {
+        case Ask::Record: g_key_record++; break;
+        case Ask::Play: g_key_play++; break;
+        case Ask::Stop: g_ask_stop++; break;
+        case Ask::NextSlot: g_key_slot++; break;
+        case Ask::PrevSlot: g_key_slot += kSlots - 1; break;
+        case Ask::NextMode: g_key_mode++; break;
+        case Ask::PrevMode: g_key_mode += 2; break;
+        case Ask::Clear: g_ask_clear++; break;
+    }
+}
+
+Status Now() {
+    Status out;
+    std::lock_guard<std::mutex> lock(g_shown_lock);
+    out.fight = g_shown.fight;
+    out.state = g_shown.state == State::Recording ? 1 : g_shown.state == State::Playing ? 2 : 0;
+    out.slot = g_shown.slot;
+    out.mode = int(g_shown.mode);
+    for (int i = 0; i < kSlots; i++) out.length[i] = g_shown.length[i];
+    // saved settings not taken yet (no practice fight so far) are the settings
+    if (const int slot = g_want_slot.load(); slot >= 0) out.slot = slot % kSlots;
+    if (const int mode = g_want_mode.load(); mode >= 0) out.mode = mode % 3;
+    return out;
+}
+
+bool CanPose() { return g_installed && g_game.down_bits; }
+bool CanJump() { return g_installed && g_game.up_bits; }
+void SetPose(int pose) { g_pose = pose < 0 || pose > 2 ? 0 : pose; }
+int Pose() { return g_pose.load(std::memory_order_relaxed); }
+
+void Restore(int slot, int mode) {
+    g_want_slot = slot;
+    g_want_mode = mode;
+}
+
+bool GamePaused() { return g_installed && g_game.paused && g_game.paused(); }
+
 void Ui(double) {
     Shown s;
     {
         std::lock_guard<std::mutex> lock(g_shown_lock);
         s = g_shown;
     }
-    if (!s.fight || (s.state == State::Idle && !s.hint)) return;
+    if (!s.fight || (s.state == State::Idle && !s.note[0])) return;
     const ImGuiIO& io = ImGui::GetIO();
     const float px = std::max(13.0f, io.DisplaySize.y / 40.0f);  // text height
     // a line (and a note under it) at the top of the screen, in the middle, under the health bars and the portraits
@@ -532,7 +606,7 @@ void Ui(double) {
             ImGui::SameLine(0.0f, gap);
             ImGui::Text("slot %d   %d:%04.1f / 0:30", s.slot + 1, int(s.frames / 3600), (s.frames % 3600) / 60.0);
             ImGui::SameLine(0.0f, gap);
-            ImGui::TextColored(dim, "F9 stops");
+            ImGui::TextColored(dim, "BACK stops");
         } else if (s.state == State::Playing) {
             mark(false, green);
             ImGui::TextColored(green, "PLAY");
@@ -543,19 +617,7 @@ void Ui(double) {
                             (s.frames % 3600) / 60.0, int(s.length[s.play_slot] / 3600),
                             (s.length[s.play_slot] % 3600) / 60.0, ModeText(s.mode));
             ImGui::SameLine(0.0f, gap);
-            ImGui::TextColored(dim, "F10 stops");
-        } else {
-            char slot[48];
-            if (s.length[s.slot])
-                std::snprintf(slot, sizeof slot, "slot %d/%d (%.1f s)", s.slot + 1, kSlots, s.length[s.slot] / 60.0);
-            else std::snprintf(slot, sizeof slot, "slot %d/%d (empty)", s.slot + 1, kSlots);
-            ImGui::TextColored(dim, "Record the dummy: F9");
-            ImGui::SameLine(0.0f, gap);
-            ImGui::TextColored(dim, "Play: F10");
-            ImGui::SameLine(0.0f, gap);
-            ImGui::TextColored(dim, "F11: %s", slot);
-            ImGui::SameLine(0.0f, gap);
-            ImGui::TextColored(dim, "F12: %s", ModeText(s.mode));
+            ImGui::TextColored(dim, "BACK stops");
         }
         if (s.note[0]) ImGui::TextColored(ImVec4(1.0f, 0.9f, 0.5f, 1.0f), "%s", s.note);
         ImGui::SetWindowFontScale(1.0f);

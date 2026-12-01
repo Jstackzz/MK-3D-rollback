@@ -41,6 +41,13 @@ bool AtHoldPoint();
 bool Begin(const Request& req);
 // the same picks again from character select (Versus and Puzzle Kombat return there after a match)
 void Rematch();
+// between two online Kombat matches: wait on the select screen the fight returns to, pressing nothing, until
+// BeginFromSelect or ExpectMenu; false when the last request was not a Kombat fight
+bool ExpectSelect();
+bool AtSelectHold();    // holding there, the screen up and faded in
+bool SelectScreenUp();  // the select screen is the game's screen now
+// a request from the select hold: the picks, without the walk through the main menu
+bool BeginFromSelect(const Request& req);
 // the same request again from the main menu (Chess Kombat returns there after a game)
 void Restart(const Request& req);
 // the game is being sent back to the main menu: hold there once it is up

@@ -39,6 +39,10 @@ constexpr uint32_t kNeutralSticks = 0x807F807F;
 constexpr uint32_t kEntryBack = 8, kEntryStart = 11;
 // the default table's bits for LEFT (its entry 15) and RIGHT (13), read from the xbe (no guest memory at static init)
 constexpr uint32_t kLeftBits = 0x8000, kRightBits = 0x2000;
+// No bits for UP and DOWN are given (record.h: the practice options menu's dummy that crouches or jumps). Tried
+// 2026-11-30 with DOWN 0x4000 (entry 14), which crouches it: a dummy driven from the first frames of a fight is a
+// picked player without a controller to the game, which stops with CONTROLLER DISCONNECTED (port 2) and takes no
+// START but that port's. Driven later in the fight (a recording, a playback) it never showed.
 
 uint32_t Port(int port) { return kPortBlock + uint32_t(port) * kPortStride; }
 uint32_t Table(int port) {

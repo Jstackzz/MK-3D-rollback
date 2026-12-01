@@ -1,6 +1,8 @@
 // Online Practice's health rules (sparring.h).
 #include "mk3d/sparring.h"
 
+#include "mk3d/practice.h"
+
 #include <atomic>
 #include <cstring>
 
@@ -51,9 +53,13 @@ void Set(bool on) {
 bool On() { return g_on.load(); }
 
 void KeepHealth(const uint32_t health[2], bool fighting, bool paused) {
-    if (!g_on.load() || !g_mem || paused) return;
-    const net::Status st = net::GetStatus();
-    if (st != net::Status::Lockstep && st != net::Status::Rollback) return;
+    if (!g_mem || paused) return;
+    // a practice fight on this PC alone with the options menu's health on REFILL (practice.h): the same rules
+    if (!practice::RefillHealth()) {
+        if (!g_on.load()) return;
+        const net::Status st = net::GetStatus();
+        if (st != net::Status::Lockstep && st != net::Status::Rollback) return;
+    }
     for (int s = 0; s < 2; s++) {
         const uint32_t last = g_mem + kLastOf + 4 * uint32_t(s), still = g_mem + kStillOf + 4 * uint32_t(s);
         const uint32_t bits = kernel::R32(health[s]);

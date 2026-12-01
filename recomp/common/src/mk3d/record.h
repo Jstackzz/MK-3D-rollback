@@ -49,7 +49,31 @@ struct Adapter {
     // the logical bits of left and right in the dummy's controls (mirrored when the dummy faces the other way), and
     // the sticks word with nothing pushed
     uint32_t left_bits, right_bits, neutral_sticks;
+    // the logical bits of up and down in the dummy's controls, for a dummy that jumps or crouches (the practice
+    // options menu); 0: the game has none yet
+    uint32_t up_bits = 0, down_bits = 0;
 };
+
+// The practice options menu's side (practice.h), any thread. What it asks for is taken at the next pad update of a
+// practice fight, as a key is.
+enum class Ask { Record, Play, Stop, NextSlot, PrevSlot, NextMode, PrevMode, Clear };
+void Do(Ask what);
+struct Status {
+    bool fight = false;       // a practice fight on this PC alone
+    int state = 0;            // 0 nothing, 1 recording, 2 playing
+    int slot = 0, mode = 0;   // the chosen slot; playback once, repeat, random slot
+    uint32_t length[8] = {};  // frames in each slot
+};
+Status Now();
+// what the dummy does by itself while nothing records or plays: 0 stands, 1 crouches, 2 jumps
+bool CanPose();  // the game can make it crouch
+bool CanJump();  // ... and jump
+void SetPose(int pose);
+int Pose();
+// saved settings, before the first fight: the slot and the playback mode
+void Restore(int slot, int mode);
+// the game's pause menu is up (the adapter's own answer; main thread)
+bool GamePaused();
 
 // the game's adapter, once at start (before the first frame)
 void Install(const Adapter& adapter);

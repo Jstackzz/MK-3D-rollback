@@ -511,11 +511,9 @@ SettingsPage::SettingsPage(ServerClient* server, QWidget* parent) : Page(parent)
     auto* frameData = new QCheckBox(tr("Frame data in practice"));
     frameData->setChecked(cfg::frameData());
     frameData->setToolTip(tr("In practice, shows how many frames player 1's last attack takes to hit, and how far ahead "
-                             "or behind player 1 is after it hits or is blocked. F7 in the game shows or hides it; F8 "
-                             "makes the dummy block or crouch-block, F6 makes it tech roll up, down, back or at random "
-                             "when it is knocked down. Practice also records the dummy, whatever this "
-                             "says: F9 records what your controller does as the dummy, F10 plays it back, F11 picks "
-                             "one of 8 slots, F12 sets once, repeat or random."));
+                             "or behind player 1 is after it hits or is blocked. In the game, pause with START and press "
+                             "BACK for PRACTICE OPTIONS: frame data on or off, how the dummy blocks and tech rolls, "
+                             "health refill, and recording the dummy and playing it back."));
     df->addRow(QString(), stretch);
     df->addRow(QString(), frameData);
     auto* displayNote = ui::label(tr("A game that is running takes these too, its window the next time you switch to "

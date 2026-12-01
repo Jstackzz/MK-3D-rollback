@@ -110,6 +110,7 @@ remember=false
 [display]
 mode=windowed
 resolution=960x720
+volume_master=0
 
 [dev]
 udp_loopback=true

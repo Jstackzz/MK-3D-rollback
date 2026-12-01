@@ -4,6 +4,7 @@
 
 #include <algorithm>
 #include <cstdio>
+#include <cstdlib>
 #include <cstring>
 #include <string>
 #include <vector>
@@ -18,6 +19,7 @@
 #include "kernel/kernel.h"
 #include "kernel/memory.h"
 #include "mk3d/netplay.h"
+#include "mk3d/sparring.h"
 
 X86_EXTERN_FUNC(__imp__sub_001C60C4);
 
@@ -55,7 +57,12 @@ uint32_t Fnv(uint32_t h, uint32_t v) {
     return h;
 }
 
-bool Pointer(uint32_t v) { return (v >= 0x10000 && v < 0x4000000) || v >= 0x80000000u; }
+// A word that may be a guest pointer: the image and heap (64 MB), the contiguous memory mapped at 0x80000000 (64 MB)
+// and the device ranges from 0xD0000000. Every word from 0x80000000 counted until 1.0.23, which left every negative
+// float out of the checks: a fighter's place was unseen wherever its coordinate was below zero.
+bool Pointer(uint32_t v) {
+    return (v >= 0x10000 && v < 0x4000000) || (v >= 0x80000000u && v < 0x84000000u) || v >= 0xD0000000u;
+}
 
 // A fighter keeps the handle of a sound in two words, which the game only hands back to the sound library to stop that
 // sound: +0xE1C the groan of a slip in Bo's puddle (sub_00052B90), +0xE0 sound 0xBC (sub_000EA780). A handle is the sound
@@ -78,6 +85,35 @@ uint32_t FighterHash(int player) {
     }
     return h;
 }
+
+// what a fighter does (+0x194: 0 stance, 0x12xx and 0x13xx attacks, 0x0Axx blocks, others reactions); 0 with no fighter
+constexpr uint32_t kFighterState = 0x194;
+uint32_t FighterState(int player) {
+    const uint32_t obj = kernel::R32(kFighter[player]);
+    return obj && mem::IsCommitted(obj + kFighterState) ? kernel::R32(obj + kFighterState) : 0;
+}
+
+// A fighter frozen by Frost's Ground Ice or Sub-Zero's freeze: the hit reaction 0x600 with 0xC000 on it, from the frame after the ice takes
+// it until it thaws or is hit (about 140 frames). The game does nothing with a frozen fighter's controller, but its
+// player mashes it, and every press the other game had not foreseen ran that game's last frames again (at 100 ms each
+// way: six frames every other frame, the Frost player's game in slow motion while the ice held). In a match in sync a
+// frozen fighter's player block therefore holds no input at all (WritePort, on both games and a spectator's), and the
+// netplay core runs no frame again for it (mk3d::net::SetInputIgnored).
+// MKDA_NET_TEST_FROZEN_INPUT=1 (tests, one game or both): the input goes in and is rolled back for, as before; with it
+// in one game only, the two stay in sync as long as the game takes nothing from a frozen fighter's controller.
+// Sub-Zero's freeze (down, forward + 1) leaves the same state for as long: his opponent's input stays out as well.
+constexpr uint32_t kFrozenState = 0xC600, kFighterCharacter = 0x144, kFrost = 0x0B, kSubZero = 0x13;
+const bool g_frozen_input = std::getenv("MKDA_NET_TEST_FROZEN_INPUT") != nullptr;
+
+bool Frozen(int player) {
+    if (g_frozen_input || FighterState(player) != kFrozenState) return false;
+    const uint32_t other = kernel::R32(kFighter[1 - player]);
+    if (!other || !mem::IsCommitted(other + kFighterCharacter)) return false;
+    const uint32_t character = kernel::R32(other + kFighterCharacter);
+    return character == kFrost || character == kSubZero;
+}
+
+const bool g_frozen_gate = (mk3d::net::SetInputIgnored([](int port) { return Frozen(port); }), true);
 
 // the player the physical controller of this PC (port 0) plays as: its block, else the block of pads on no player
 uint32_t LocalButtons() {
@@ -162,6 +198,10 @@ bool LocalBack() { return (kernel::R32(LocalButtons()) & BackBits()) != 0; }
 
 // a port is a player here: the pad update keeps the logical buttons per player
 void WritePort(int port, uint32_t buttons, uint32_t sticks, uint32_t prev) {
+    if (Frozen(port)) {  // nothing of a frozen fighter's controller; the frame it thaws in has its real previous buttons
+        buttons = prev = 0;
+        sticks = kNeutralSticks;
+    }
     uint32_t b = kPlayerBlock + uint32_t(port) * kPlayerStride;
     kernel::W32(b + kPlayerPrevious, prev);
     kernel::W32(b + kPlayerCurrent, buttons);
@@ -192,6 +232,17 @@ void OnMatchSetup(void (*hook)(X86Context& ctx)) {
 }
 
 void ReadyWords(std::vector<uint32_t>& out) {
+    // MKDA_TEST_ROUND_TIME=<seconds> (tests): this player's own options have that round time, as if set in GAME OPTIONS
+    static const char* const test_time = std::getenv("MKDA_TEST_ROUND_TIME");
+    if (test_time) kernel::W32(kOptRoundTime, uint32_t(std::atoi(test_time)));
+    // MKDA_TEST_BLOOD=<0 to 3> (tests): this player's own options have that fatalities (blood) level, with the copy the
+    // fight reads, as if set in GAME OPTIONS; MKDA_TEST_BLOOD_KEEP=1 (tests): the copy stays this player's own, as
+    // before 1.0.23
+    static const char* const test_blood = std::getenv("MKDA_TEST_BLOOD");
+    if (test_blood) {
+        kernel::W32(kOptFatalities, uint32_t(std::atoi(test_blood)));
+        kernel::W32(kBloodLevel, uint32_t(std::atoi(test_blood)));
+    }
     out.assign(kWordCount, 0);
     out[kWordMode] = GameMode();
     out[kWordP1] = kernel::R32(kCharacter[0]);
@@ -273,12 +324,23 @@ void Agree(X86Context&, int side, const std::vector<uint32_t>& mine, const std::
                    {kOptBonusGames, kWordBonusGames, "bonus games"},
                    {kOptDifficulty, kWordDifficulty, "difficulty"}};
     for (const auto& o : options) {
-        if (kernel::R32(o.va) != left[o.word]) {
-            LOGI("netplay: %s %u (ours was %u)", o.name, left[o.word], kernel::R32(o.va));
-            if (log) std::fprintf(log, "# %s %u (ours was %u)\n", o.name, left[o.word], kernel::R32(o.va));
+        // every online fight has rounds of kOnlineRoundTime seconds, whatever either player's options say; Online
+        // Practice keeps its own (no time limit, linkgame.cpp)
+        const uint32_t value = o.va == kOptRoundTime && !mk3d::sparring::On() ? kOnlineRoundTime : left[o.word];
+        if (kernel::R32(o.va) != value) {
+            LOGI("netplay: %s %u (ours was %u)", o.name, value, kernel::R32(o.va));
+            if (log) std::fprintf(log, "# %s %u (ours was %u)\n", o.name, value, kernel::R32(o.va));
         }
-        kernel::W32(o.va, left[o.word]);
+        kernel::W32(o.va, value);
     }
+    // the copy of the fatalities option the fight reads (events.h kBloodLevel): each game kept its own player's, and
+    // two players with different options then saw Quan Chi's skull move its victim in one game only (the victim's
+    // place 0.05 to 0.13 apart from the frame after the hit: "DESYNC", fighter piece +0xA00)
+    if (kernel::R32(kBloodLevel) != kernel::R32(kOptFatalities)) {
+        LOGR("netplay: blood level %u (ours was %u)", kernel::R32(kOptFatalities), kernel::R32(kBloodLevel));
+        if (log) std::fprintf(log, "# blood level %u (ours was %u)\n", kernel::R32(kOptFatalities), kernel::R32(kBloodLevel));
+    }
+    if (!std::getenv("MKDA_TEST_BLOOD_KEEP")) kernel::W32(kBloodLevel, kernel::R32(kOptFatalities));
     for (int player = 0; player < 2; player++) {
         const std::vector<uint32_t>& own = player == side ? mine : theirs;
         for (uint32_t i = 0; i < kConfigWords * kConfigActions; i++)
@@ -342,6 +404,7 @@ void LogState(FILE* f) {
                  FighterHash(0), FighterHash(1), index, kernel::R32(kRandomTable + (index % 624) * 4),
                  kernel::R32(kRoundWins[0]), kernel::R32(kRoundWins[1]), kernel::R32(kRound), kernel::R32(kRoundTime),
                  kernel::R32(kMainTask), kernel::R32(kMatchOver));
+    std::fprintf(f, " states %X %X", FighterState(0), FighterState(1));
 }
 
 // the two fighter objects, the fight's globals (health, wins, round, timer: 0x42C700..0x42C800) and the players'
@@ -351,6 +414,12 @@ void CheckBlocks(std::vector<std::pair<uint32_t, uint32_t>>& out) {
     out.push_back({kernel::R32(kFighter[1]), kFighterBytes});
     out.push_back({0x42C700, 0x100});
     out.push_back({0x2EA530, 0x30});
+    // each fighter's control object (+0x28; its place at +0x84): no fighter word holds the place until the next
+    // frame's body point (+0xA28), so a report with these names a place that parted a frame before the fighters did
+    for (int p = 0; p < 2; p++) {
+        const uint32_t f = kernel::R32(kFighter[p]);
+        out.push_back({f && mem::IsCommitted(f + 0x2B) ? kernel::R32(f + 0x28) : 0, 0x200});
+    }
 }
 
 // the .data section with its zero filled tail (0x24AFA0..0x431C90)

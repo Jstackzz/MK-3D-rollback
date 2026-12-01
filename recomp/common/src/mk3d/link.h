@@ -2,7 +2,27 @@
 // The game's side of the launcher protocol (MK3D_NET=1), shared by the games; see link.cpp, linkgame.h for what each
 // game supplies, and docs/PROTOCOL.md section 3.
 
+#include <string>
+
 namespace mk3d::link {
+
+namespace game {
+struct Start;
+}
+
+// A game whose fights can wait on their character select screen between two matches (the launcher's `hold`), so the
+// next match starts from there: no main menu, no walk through it. A game that installs none parks at its main menu
+// as before. (Deception and Deadly Alliance: install theirs as Armageddon's linkgame.cpp does.)
+struct SelectHold {
+    // the match's end has played and the game goes back to its select screen by itself: hold there once it is up, the
+    // screen's own time limit held off; false when this mode's match does not return to a select screen
+    bool (*expect)(const std::string& mode);
+    bool (*at)();  // holding there now, the screen up and settled
+    bool (*up)();  // the select screen is on screen
+    // from the hold: the next match, as linkgame.h Begin from the main menu; false when it cannot start from here
+    bool (*begin)(const game::Start& start);
+};
+void InstallSelectHold(const SelectHold& hold);
 
 // the launcher owns this process
 bool Active();
