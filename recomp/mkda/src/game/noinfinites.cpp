@@ -2,7 +2,8 @@
 //   - Bo' Rai Cho's Puke Puddle (back, forward + 2) cannot come out while the opponent is in a combo: hit since they
 //     last stood, crouched, walked, attacked or blocked (down or getting up counts), or slipping in a puddle (the
 //     puddle as they get up from a knockdown, a hit while they slip, a knockdown, the puddle again);
-//   - Frost's Ground Ice (down, back + 3) cannot come out once the combo has 3 hits or more;
+//   - Frost's slide (back, down, forward + 4) cannot come out once the combo has 2 hits or more (2026-12-01; from
+//     0.1.21 until then this rule was on her Ground Ice, down, back + 3, at 3 hits: that is the Xbox game's again);
 //   - Drahmin's Ground Smash (back, down + 4) cannot come out once the combo has 6 hits or more (it stands a fighter
 //     who is down or getting up back up, stunned, for another combo, another knockdown, the smash again);
 //   - Sonya's Kiss of Death (down, back + 1) cannot come out in a combo of 9 hits or more;
@@ -24,10 +25,12 @@
 // Deadly Alliance offers each character's special moves per attack button through sub_00076700(table): the button
 // routines (sub_000E9440 button 1, sub_000E97A0 button 2, sub_000E9A40 button 3, sub_000E9D30 button 4) switch on
 // the attacker's character (fighter +0x144) and pass that character's table for the button, some only below a
-// number of hits (the game's own limits: Bo's button 2 only at 0 hits, Frost's button 3 under 3, which a knockdown
-// that ends the combo gets round). A table's entries: a condition, a kind and an input window, the move, the
-// directions before the button. The hits of the combo a fighter is in are its +0x1A0 (sub_00056480 shows them as
-// "%d HITS" when the combo ends, and clears them).
+// number of hits (the game's own limits: Bo's button 2 only at 0 hits, Frost's button 3 while the opponent's count is
+// under 3 and its +0x1A4 under 2, which a knockdown that ends the combo gets round; her button 4, the slide, has none).
+// A table's entries: a condition, a kind and an input window, the move, the directions before the button (Frost's
+// slide's table, 0x271348, asks down, forward: a back before them is the player's own; its condition is the slide's
+// own 40-frame wait after the last one). The hits of the combo a fighter is in are its +0x1A0 (sub_00056480 shows
+// them as "%d HITS" when the combo ends, and clears them).
 //
 // What these rules remember lives in guest physical memory, which a rollback puts back with the rest of the game,
 // so two games playing online decide the same.
@@ -73,7 +76,7 @@ struct Limit {
 };
 constexpr Limit kLimits[] = {
     {kBoRaiCho, kPuddleTable, 1, "Bo' Rai Cho's Puke Puddle"},  // button 2: back, forward
-    {kFrost, 0x271330, 3, "Frost's Ground Ice"},             // button 3: down, back (the table's only move)
+    {kFrost, 0x271348, 2, "Frost's slide"},                  // button 4: down, forward (the table's only move)
     {kDrahmin, 0x271200, 6, "Drahmin's Ground Smash"},       // button 4: back, down (the table's only move)
     {kSonya, 0x270D90, 9, "Sonya's Kiss of Death"},          // button 1: down, back
 };
