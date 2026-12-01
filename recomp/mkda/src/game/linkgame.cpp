@@ -182,6 +182,7 @@ autopilot::Request RequestFor(const Start& start) {
     req.names[0] = start.picks[0];
     req.names[1] = start.picks[1];
     req.unlock_all = true;
+    req.handover = start.handover;
     // online, a side the launcher left without a character: that player picks on the select screen (a spectator's
     // game takes both players' picks from their games)
     req.local_side = start.online && !start.watch ? start.side : -1;
@@ -261,6 +262,8 @@ void Park(X86Context& ctx) {
 }
 
 bool AutopilotActive() { return autopilot::Active(); }
+
+bool AtMainMenu() { return kernel::R32(kMainTask) == kMainMenuTask; }
 
 uint64_t MatchesStarted() { return FightSetups(); }
 

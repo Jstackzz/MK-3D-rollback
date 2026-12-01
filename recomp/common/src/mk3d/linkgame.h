@@ -34,6 +34,7 @@ struct Start {
     bool online = false;
     int side = 0;          // online: this PC's player, 0 (P1) or 1 (P2)
     bool watch = false;    // a spectator: no player on this PC, both picks come from the players' games
+    bool handover = false;  // practice: the autopilot stops at practice's select screen and the player picks there
 };
 // from the hold point: the autopilot drives the front end to the mode with these picks; false when it cannot start
 bool Begin(const Start& start);
@@ -46,6 +47,8 @@ void ExpectMenu();
 void Park(X86Context& ctx);
 // still pressing buttons
 bool AutopilotActive();
+// the game's main menu is its screen now
+bool AtMainMenu();
 
 // fights set up and side mode matches started so far (an offline match has started once it moves)
 uint64_t MatchesStarted();

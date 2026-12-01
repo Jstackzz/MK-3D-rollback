@@ -42,7 +42,7 @@ bool Up();
 // link thread: "rematch", "select" or "leave" (MAIN MENU) once taken, "" before
 std::string Choice();
 // link thread: a rematch runs through the select screen behind a curtain (the autopilot picks both fighters)
-void Curtain(bool on);
+void Curtain(bool on, const char* title = "REMATCH");
 // render path (names.cpp Ui)
 void Ui();
 

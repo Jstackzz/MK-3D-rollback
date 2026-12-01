@@ -27,6 +27,7 @@ const char* const kChoices[] = {"rematch", "select", "leave"};
 
 std::mutex g_lock;
 bool g_asked = false, g_visible = false, g_curtain = false;
+std::string g_curtain_title = "REMATCH";
 Prompt g_prompt;
 Clock::time_point g_asked_at, g_visible_at;
 std::string g_choice;
@@ -95,9 +96,10 @@ std::string Choice() {
     return g_asked ? g_choice : std::string();
 }
 
-void Curtain(bool on) {
+void Curtain(bool on, const char* title) {
     std::lock_guard<std::mutex> lock(g_lock);
     g_curtain = on;
+    g_curtain_title = title ? title : "";
 }
 
 bool Up() {
@@ -110,7 +112,7 @@ void Ui() {
     std::lock_guard<std::mutex> lock(g_lock);
     if (g_curtain) {  // the rematch: the select screen the autopilot picks on stays out of sight
         menu::Menu m;
-        m.title = "REMATCH";
+        m.title = g_curtain_title;
         m.veil = 1.0f;
         menu::Draw(m);
         was_up = false;

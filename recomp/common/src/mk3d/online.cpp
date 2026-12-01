@@ -14,6 +14,7 @@
 #include "core/input.h"
 #include "core/log.h"
 #include "mk3d/game.h"
+#include "mk3d/link.h"
 #include "mk3d/menu.h"
 #include "mk3d/rematch.h"
 #include "mk3d/uilink.h"
@@ -37,6 +38,9 @@ GameUi g_ui{};
 bool g_has_ui = false;
 std::atomic<bool> g_open{false};
 std::atomic<bool> g_match{false};  // a match's game has the screen: the menu waits behind it
+std::atomic<bool> g_practice{false};  // the game's own practice while a search runs: a line of the search over it
+std::atomic<bool> g_capture{false};   // ... and a match found there: its ACCEPT and DECLINE have the controllers
+std::atomic<bool> g_left_practice{false};  // the player left that practice by hand (the link's word, any thread)
 std::vector<Text> g_view;          // what the menu shows now (render path writes, main thread shows)
 bool g_view_new = false;
 std::vector<int> g_sounds;         // to play on the main thread
@@ -53,6 +57,8 @@ int g_scroll = 0;                  // a list's first row shown
 std::string g_mode;                // the mode to search and to list ("" until the launcher said)
 std::map<std::string, std::pair<std::string, Clock::time_point>> g_chosen;  // a setting just changed here, until it echoes
 std::map<std::string, std::string> g_create;                                // the lobby being made: its options
+bool g_want_practice = false;      // this search: practice meanwhile (the setting, when the search began)
+bool g_stay_panel = false;         // the player left that practice: the searching panel until the search is over
 int64_t g_message_id = 0;
 std::string g_message;
 bool g_message_error = false;
@@ -189,6 +195,13 @@ std::string Why(const uilink::Reading& r) {
     return error.empty() ? "SIGN IN IN THE LAUNCHER TO PLAY ONLINE" : error;
 }
 
+// the setting "practice while searching" (the launcher's row `practice_wait`)
+bool PracticeWait(const Json& ui) {
+    for (const Json& o : ui["settings"].a)
+        if (o["key"].Str() == "practice_wait") return Upper(o["value"].Str()) == "ON";
+    return false;
+}
+
 std::string ModeName(const Json& ui, const std::string& id) {
     for (const Json& m : ui["modes"].a)
         if (m["id"].Str() == id) return Upper(Plain(m["name"].Str(), 24));
@@ -262,6 +275,8 @@ void Top(uint32_t pressed, std::vector<Text>& out, const Json& ui, bool usable, 
         Play(kSoundConfirm);
         if (at.id == "ranked" || at.id == "casual") {
             uilink::Ask("queue", {{"kind", at.id}, {"mode", g_mode}});
+            g_want_practice = PracticeWait(ui);
+            g_stay_panel = false;
             Go(Screen::Search);
         } else if (at.id == "lobbies") {
             uilink::Ask("lobbies");
@@ -307,6 +322,11 @@ void Search(uint32_t pressed, std::vector<Text>& out, const Json& ui) {
     } else {
         lines.push_back(Time(int(q["secs"].Int())));
         rows = {{"cancel", "CANCEL"}};
+    }
+    // the search runs (the launcher said so): the game's own practice meanwhile, unless the player came back from it
+    if (state == "searching" && g_want_practice && !g_stay_panel && Since(g_screen_since) > 0.8) {
+        g_want_practice = false;
+        if (link::BeginSearchPractice()) return;
     }
     const std::string text = Upper(Plain(q["text"].Str(), 60));
     int& cursor = g_cursor[Screen::Search];
@@ -620,8 +640,62 @@ void Follow(const Json& ui, bool usable) {
     const bool left_now = Since(g_left_at) < 2.5, new_screen = Since(g_screen_since) < 2.5;
     if (in_lobby && g_screen != Screen::Room && !left_now) Go(Screen::Room);
     else if (!in_lobby && g_screen == Screen::Room && !new_screen) Go(Screen::Lobbies);
-    else if (searching && !in_lobby && g_screen != Screen::Search && !left_now) Go(Screen::Search);
+    else if (searching && !in_lobby && g_screen != Screen::Search && !left_now) {
+        g_want_practice = PracticeWait(ui);  // the launcher searches again (after a series): as the first search
+        Go(Screen::Search);
+    }
     else if (!searching && g_screen == Screen::Search && !new_screen) Go(Screen::Top);
+    if (!searching) g_stay_panel = false;
+}
+
+// Over the game's own practice while a search runs: the search in one line under the fight; a match found in the
+// middle of the screen, where ACCEPT and DECLINE take the controllers until it is answered
+void OverPractice(std::vector<Text>& out, const Json& ui) {
+    const Json& q = ui["queue"];
+    const std::string state = q["state"].Str();
+    static std::string was;
+    static int cursor = 0;
+    static Clock::time_point idle_since;
+    if (state != was) {
+        if (state == "found") {
+            cursor = 0;
+            menu::Rearm(0.7);  // the buttons held in the fight are no answer
+            Play(kSoundConfirm);
+        }
+        if (state == "idle" || state.empty()) idle_since = Clock::now();
+        was = state;
+    }
+    const bool found = state == "found";
+    g_capture = found;
+    const std::string opponent = Upper(Plain(q["opponent"].Str(), 20));
+    if (found) {
+        const uint32_t pressed = menu::Pressed();
+        if (pressed & (menu::kUp | menu::kDown)) cursor ^= 1, Play(kSoundMove);
+        std::string act;
+        if (pressed & menu::kConfirm) act = cursor ? "decline" : "accept";
+        if (pressed & menu::kBack) act = "decline";
+        if (!act.empty()) {
+            uilink::Ask(act);
+            Play(act == "accept" ? kSoundConfirm : kSoundBack);
+        }
+        const std::string rank = Upper(Plain(q["opponent_rank"].Str(), 20));
+        out.push_back({"MATCH FOUND", 320, 138, 1, kGold, 2});
+        out.push_back({opponent + (rank.empty() ? "" : "   " + rank), 320, 172, 1, kLit, 0});
+        std::string line = q["kind"].Str() == "ranked" ? "RANKED" : "KASUAL";
+        if (q["ping"].Int() > 0) line += "   PING " + std::to_string(q["ping"].Int()) + " MS";
+        out.push_back({line, 320, 198, 1, kSoft, 1});
+        out.push_back({"ACCEPT", 320, 240, 1, cursor == 0 ? kLit : kPlain, 0});
+        out.push_back({"DECLINE", 320, 268, 1, cursor == 1 ? kLit : kPlain, 0});
+        out.push_back({"ACCEPT IN " + std::to_string(std::max<int64_t>(0, q["accept_left"].Int())), 320, 306, 1, kGold, 1});
+    } else if (state == "accepted") {
+        out.push_back({"WAITING FOR " + opponent, 320, kHintY, 1, kGold, 1});
+    } else if (state == "connecting" || state == "starting") {
+        out.push_back({"NEW CHALLENGER   " + opponent, 320, kHintY, 1, kGold, 1});
+    } else if (state == "searching") {
+        out.push_back({"SEARCHING FOR PLAYERS   " + Time(int(q["secs"].Int())), 320, kHintY, 1, kGold, 1});
+    } else if (Since(idle_since) > 2.0) {
+        out.push_back({"THE SEARCH HAS ENDED", 320, kHintY, 1, kSoft, 1});
+    }
 }
 
 // main thread, the top of a frame: the game's own text and sounds
@@ -646,7 +720,7 @@ void FrameStart(uint64_t frame) {
     static std::vector<Text> last;  // what the game was last asked to show
     static bool backdrop = false, again = false;
     if (fresh) last = std::move(view);
-    const bool open = g_open.load(), visible = Visible();
+    const bool open = g_open.load(), visible = Visible() || g_practice.load();
     if (!visible && g_shown) {
         g_ui.hide(*ctx);
         g_shown = false;
@@ -700,6 +774,13 @@ void Enter() {
 }
 
 bool Open() { return g_open.load(); }
+
+void SetPractice(bool on) {
+    g_practice = on;
+    if (!on) g_capture = false;
+}
+
+void LeftPractice() { g_left_practice = true; }
 // not while a match has the screen, nor under the after-match menu (rematch.h), which has the controllers then
 bool Visible() { return g_open.load() && !g_match.load() && !rematch::Up(); }
 
@@ -710,7 +791,7 @@ void SetMatch(bool on) {
 }
 
 void Pad(int port, input::Pad& pad) {
-    if (!Visible()) {
+    if (!Visible() && !g_capture.load()) {
         menu::FeedMore(port, input::Pad{});
         return;
     }
@@ -722,7 +803,26 @@ void Pad(int port, input::Pad& pad) {
 
 void Ui() {
     if (!Enabled()) return;
-    uilink::Poll(Visible());
+    uilink::Poll(Visible() || g_practice.load());
+    if (g_left_practice.exchange(false)) g_stay_panel = true;
+    if (g_practice.load()) {
+        // over the game's own practice: the search's line, a match found
+        const uilink::Reading r = uilink::Now();
+        std::vector<Text> out;
+        OverPractice(out, *r.ui);
+        if (!g_has_ui) {
+            if (g_capture.load()) menu::Veil(0.55f);
+            for (const Text& t : out)
+                menu::Text(t.s, t.x, t.y, t.align, t.style == 2 ? 26.0f : t.style == 1 ? 14.0f : 19.0f, t.argb);
+            return;
+        }
+        std::lock_guard<std::mutex> lock(g_lock);
+        if (out != g_view) {
+            g_view = std::move(out);
+            g_view_new = true;
+        }
+        return;
+    }
     if (!Visible()) return;
     const uilink::Reading r = uilink::Now();
     const Json& ui = *r.ui;

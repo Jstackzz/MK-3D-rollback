@@ -512,7 +512,7 @@ bool SelectScreenUp() { return kernel::R32(kMainTask) == kSelectTask; }
 
 bool ExpectSelect() {
     std::lock_guard<std::mutex> lock(g_lock);
-    if (!g_have_request || g_req.mode != int(kModeVersus) || g_training || g_versus) return false;
+    if (!g_have_request || g_req.mode != int(kModeVersus) || g_training || g_versus || g_req.handover) return false;
     g_hold_select_up = {};
     Enter(Phase::HoldSelect);
     return true;
@@ -705,7 +705,7 @@ void Apply(int port, input::Pad& pad) {
                 }
                 ResetPlayerPicks();
                 if (g_req.unlock_all) Unlock();
-                if (g_training || g_versus) UnlockForPractice();
+                if (g_training || g_versus || g_req.handover) UnlockForPractice();
                 g_item = ItemFor(g_req.mode);
                 if (g_req.mode == int(kModeVersus) && OpenPads() < 2) {
                     // VERSUS is not offered with one controller: confirm ARCADE and have it redirected
@@ -754,7 +754,7 @@ void Apply(int port, input::Pad& pad) {
             return;
         }
         case Phase::Select: {
-            if (g_training || g_versus) {  // the players' own picks from here
+            if (g_training || g_versus || g_req.handover) {  // the players' own picks from here
                 LOGR("autopilot: %s select screen, the player%s pick%s", g_versus ? "the versus" : "practice's",
                      g_versus ? "s" : "", g_versus ? "" : "s");
                 Enter(Phase::Done);

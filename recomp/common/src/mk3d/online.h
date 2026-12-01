@@ -57,6 +57,11 @@ void SetMatch(bool on);
 // a game's pad hook, last thing, with the pad as the game would get it (a test's presses too): while the menu is up
 // its controls are the menu's and the game gets a controller at rest
 void Pad(int port, input::Pad& pad);
+// the launcher link: the game's own practice while a search runs (link.h BeginSearchPractice) began or ended; over it
+// the menu shows the search in one line, and a match found with ACCEPT and DECLINE
+void SetPractice(bool on);
+// ... ended by the player's own leaving (not by a match): the searching panel, not practice again
+void LeftPractice();
 // render path, once a frame (names.cpp Ui)
 void Ui();
 

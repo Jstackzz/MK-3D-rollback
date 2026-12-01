@@ -192,10 +192,37 @@ std::string FighterWord(int character, int64_t costume) {
 
 void Park();
 
+// The game's own practice while a search runs (BeginSearchPractice)
+bool g_search_practice = false;  // in it: "ready at=practice"
+std::chrono::steady_clock::time_point g_practice_since;
+bool g_practice_off_menu = false;  // the game has left its main menu for practice's screens
+bool g_have_pending = false;     // a match's start taken there: begun once the game is at its main menu
+Command g_pending;
+bool g_curtain_in = false;       // the way from practice to the match's select screen is behind a curtain
+std::chrono::steady_clock::time_point g_curtain_in_until, g_curtain_in_up;
+
+void Park();
+
 void Start(const Command& c) {
     std::string mode = Key(c, "mode", "kombat");
     if (!game::ModeKnown(mode)) {
         WriteStatus("error bad command mode " + mode);
+        return;
+    }
+    // a match found while the player practises: out of practice behind a curtain, to the main menu (the park), and
+    // the match starts from there as from the online menu (Update)
+    if (g_search_practice && Key(c, "handover") != "1") {
+        LOGR("link: a match's start in practice: by the main menu to its select screen");
+        g_search_practice = false;
+        online::SetPractice(false);
+        g_pending = c;
+        g_have_pending = true;
+        Park();
+        g_curtain_in = true;
+        g_curtain_in_until = std::chrono::steady_clock::now() + std::chrono::seconds(25);
+        g_curtain_in_up = {};
+        rematch::Curtain(true, "NEW CHALLENGER");
+        WriteStatus("starting match=" + Key(c, "match", "none"));
         return;
     }
     // the launcher sends a start again while it reads this game at its hold point (one it may have read just before
@@ -285,6 +312,7 @@ void Start(const Command& c) {
     start.online = g_online;
     start.side = side;
     start.watch = watch;
+    start.handover = Key(c, "handover") == "1";
     g_start = start;
     g_in_match = true;
     g_fighting = false;
@@ -466,6 +494,17 @@ void WatchBoot() {
 
 // the match's state, written when it changes
 void Update() {
+    if (g_curtain_in) {
+        // up until the match's select screen has faded in (a side mode has another screen: until its match runs)
+        const auto now = std::chrono::steady_clock::now();
+        const bool up = g_select.up && g_select.up();
+        if (up && g_curtain_in_up == std::chrono::steady_clock::time_point{}) g_curtain_in_up = now;
+        if ((up && now - g_curtain_in_up > std::chrono::milliseconds(900)) || g_fighting || now > g_curtain_in_until ||
+            (!g_in_match && !g_have_pending)) {
+            g_curtain_in = false;
+            rematch::Curtain(false);
+        }
+    }
     if (g_park_after_end) {
         // Out of the match, the other game may still need this one's last inputs (a packet lost at the end), which
         // netplay sends again when asked, until the park closes it: so the park waits 2 s more. Parked at once, this
@@ -495,6 +534,14 @@ void Update() {
             }
             return;
         }
+        if (g_have_pending) {  // out of practice for a match: its start, once the main menu is up
+            if (game::AtHoldPoint() && !g_park.load()) {
+                const Command c = g_pending;
+                g_have_pending = false;
+                Start(c);
+            }
+            return;
+        }
         // out of the match (its end has played): the after-match menu, if one is asked, while the game goes back to
         // its hold point and waits there
         rematch::SetVisible(true);
@@ -518,6 +565,21 @@ void Update() {
         return;
     }
     rematch::SetVisible(false);
+    if (g_search_practice) {
+        WriteStatus("ready at=practice");
+        // the player left practice by hand (its pause menu's way out, B on its select screen): the online menu again
+        // (the main menu again: the autopilot's walk starts on it, and is done a moment before the menu is gone)
+        if (!game::AtMainMenu()) g_practice_off_menu = true;
+        if (g_practice_off_menu && std::chrono::steady_clock::now() - g_practice_since > std::chrono::seconds(3) &&
+            !game::AutopilotActive() && game::AtMainMenu()) {
+            LOGR("link: the player left practice: the online menu");
+            g_search_practice = false;
+            online::SetPractice(false);
+            online::LeftPractice();
+            Park();
+        }
+        return;
+    }
     net::Status ns = g_online ? net::GetStatus() : net::Status::Off;
     if (!g_reported && g_online && ns == net::Status::Desynced) {
         WriteStatus("desync frame=" + std::to_string(net::DesyncFrame()) + " match=" + g_match);
@@ -665,6 +727,26 @@ const bool g_registered = [] {
 
 bool Active() { return g_on; }
 
+bool BeginSearchPractice() {
+    std::lock_guard<std::mutex> lock(g_lock);
+    if (!g_on || !online::Enabled() || g_in_match || g_select_hold || g_have_pending || g_park.load() ||
+        !game::AtHoldPoint() || !game::ModeKnown("practice"))
+        return false;
+    Command c;
+    c.verb = "start";
+    c.keys["mode"] = "practice";
+    c.keys["handover"] = "1";
+    c.keys["match"] = "practice";
+    Start(c);
+    if (!g_in_match) return false;
+    g_search_practice = true;
+    g_practice_off_menu = false;
+    g_practice_since = std::chrono::steady_clock::now();
+    online::SetPractice(true);
+    WriteStatus("ready at=practice");
+    return true;
+}
+
 void InstallSelectHold(const SelectHold& hold) { g_select = hold; }
 
 bool Booting() { return g_on && !g_reached_hold && !online::Enabled(); }
@@ -674,8 +756,10 @@ bool SuppressPhysicalPads() {
     // a game with its own online menu: the game is the player's whenever no match is being set up, played or left
     // (the online menu keeps its own controls from the game, online.h Pad)
     if (online::Enabled() && g_reached_hold && !g_in_match && !g_select_hold && !g_park_after_end && !g_park.load() &&
-        !game::AutopilotActive() && !rematch::Up())
+        !g_have_pending && !game::AutopilotActive() && !rematch::Up())
         return false;
+    // the game's own practice while a search runs: the player's from its select screen on
+    if (g_search_practice && !game::AutopilotActive()) return false;
     // the player's controller reaches the game only while the match runs, its end included: online the result goes
     // out at the round that decides it, and the finisher, a fatality and the winner's pose still play in sync after
     // (and on the select screen, for their own side's cursor when they pick there: the game's pads route it,

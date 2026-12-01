@@ -26,6 +26,11 @@ void InstallSelectHold(const SelectHold& hold);
 
 // the launcher owns this process
 bool Active();
+// A game with its own online menu (online.h), a search running: the game's own practice meanwhile, in this same
+// process. From the online menu the autopilot goes to practice's select screen and the player picks there; the game
+// says "ready at=practice", and a match's start taken there leaves practice behind a curtain, by the main menu, for
+// the match's own select screen. False when it cannot start from here.
+bool BeginSearchPractice();
 // the launcher's game is still on its way to its hold point the first time (booting): its window is black meanwhile
 bool Booting();
 // the player's own controller is kept from the game (menus are the autopilot's, the player plays the match)

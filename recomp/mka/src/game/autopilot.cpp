@@ -666,7 +666,7 @@ bool Active() {
 
 bool ExpectSelect() {
     std::lock_guard<std::mutex> lock(g_lock);
-    if (g_req.action != kActionVersus || g_training || g_versus) return false;
+    if (g_req.action != kActionVersus || g_training || g_versus || g_req.handover) return false;
     g_hold_select_up = {};
     Enter(Phase::HoldSelect);
     return true;
@@ -849,7 +849,7 @@ void Apply(int port, input::Pad& pad) {
                 }
                 ResetPlayerPicks();
                 if (g_req.unlock_all) Unlock();
-                if (g_training || g_versus) UnlockForPractice();
+                if (g_training || g_versus || g_req.handover) UnlockForPractice();
                 g_base_actions = MenuActions();
                 Enter(Phase::Choose);
             }
@@ -887,7 +887,7 @@ void Apply(int port, input::Pad& pad) {
             }
             return;
         case Phase::Select: {
-            if (g_training || g_versus) {  // the players' own picks from here
+            if (g_training || g_versus || g_req.handover) {  // the players' own picks from here
                 LOGR("autopilot: %s select screen, the player%s pick%s", g_versus ? "the versus" : "practice's",
                      g_versus ? "s" : "", g_versus ? "" : "s");
                 Enter(Phase::Done);
