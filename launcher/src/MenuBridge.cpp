@@ -1080,7 +1080,15 @@ void MenuBridge::onGameEnded() {
         server_->send({{QStringLiteral("type"), QStringLiteral("lobby_leave")}});
     }
     using P = MatchController::Phase;
-    if (controller_->phase() == P::Searching || controller_->phase() == P::Found) controller_->cancelSearch();
+    if (controller_->phase() == P::Searching || controller_->phase() == P::Found || controller_->phase() == P::Connecting)
+        controller_->cancelSearch();
+    // the launcher's game picker in front: the player chooses what next there
+    for (QWidget* w : QApplication::topLevelWidgets())
+        if (w->isWindow() && w->isVisible() && !w->parentWidget()) {
+            if (w->isMinimized()) w->showNormal();
+            winutil::bringToFront(w);
+            break;
+        }
 }
 
 // --- the server ------------------------------------------------------------------------------------

@@ -263,7 +263,8 @@ void Park(X86Context& ctx) {
 
 bool AutopilotActive() { return autopilot::Active(); }
 
-bool AtMainMenu() { return kernel::R32(kMainTask) == kMainMenuTask; }
+// (the main menu's own menu on top: OPTIONS and KONTENT push theirs on the stack within the same task)
+bool AtMainMenu() { return kernel::R32(kMainTask) == kMainMenuTask && TopMenu() == int(kMainMenu); }
 
 uint64_t MatchesStarted() { return FightSetups(); }
 

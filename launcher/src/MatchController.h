@@ -103,6 +103,10 @@ public:
     // never frozen, parked from elsewhere or closed by the launcher, and nothing starts in it while it is `away`.
     bool startPlayerGame(const QString& gameId, QString* error);
     bool playerGameRunning() const;
+    // The player's own game (startPlayerGame) was used in this launcher session: online happens in it alone. Its
+    // closing ends the search and the series, and the launcher never starts a game of its own for a match, never
+    // answers an after-match choice, never searches without it (the developer switch cfg::devOnlinePages lifts it).
+    bool playerSession() const;
     bool gameAway() const;  // the player's game runs away from its online menu
     MenuBridge* menuBridge() const { return bridge_; }
     void stopSolo();
@@ -221,6 +225,7 @@ private:
     ServerClient* server_;
     QJsonObject ownStats_;  // the signed-in player's stats (the server's profile: at sign-in, then after each match)
     UdpRendezvous* udp_;
+    bool playerSession_ = false;  // startPlayerGame was used (playerSession)
     GameProcess* game_ = nullptr;
     bool gamePlayed_ = false;  // game_ has started or watched a match since it started
     QString gamePlayedKey_;    // the last one's "<mode>|<opponent>" (empty: watched)

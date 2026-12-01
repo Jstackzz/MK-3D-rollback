@@ -49,6 +49,7 @@
 #include "mk3d/ranks.h"
 #include "mk3d/netplay.h"
 #include "mk3d/online.h"
+#include "mk3d/record.h"
 #include "mk3d/rematch.h"
 #include "mk3d/sparring.h"
 #include "mk3d/volume.h"
@@ -196,6 +197,23 @@ void Park();
 std::atomic<bool> g_search_practice{false};  // in it: "ready at=practice"
 std::chrono::steady_clock::time_point g_practice_since;
 bool g_practice_off_menu = false;  // the game has left its main menu for practice's screens
+// A match's start in practice leaves it by the game's own state switch, which may come only where practice can be
+// left: on its select screen, or once its fight is up (set up a moment ago). Between the two the fight loads, and a
+// state switch in the middle of that load left Armageddon hung ("I got a game while I was loading in in training
+// mode and when I pressed accept it completely messed up everything", the owner, 2026-12-01): the start waits.
+bool g_handover_wait = false;
+uint64_t g_setups_seen = 0;  // fights set up as practice's select screen was last seen
+std::chrono::steady_clock::time_point g_fight_up_at;  // when the fight after it was first seen set up ({}: not yet)
+
+bool PracticeLeavable() {
+    // (nor while the game is paused: its pause menu, PRACTICE OPTIONS; online.cpp takes it out of the pause meanwhile)
+    if (record::GamePaused()) return false;
+    if (g_select.up && g_select.up()) return true;
+    if (game::MatchesStarted() <= g_setups_seen) return false;
+    const auto now = std::chrono::steady_clock::now();
+    if (g_fight_up_at == std::chrono::steady_clock::time_point{}) g_fight_up_at = now;
+    return now - g_fight_up_at > std::chrono::milliseconds(1500);
+}
 bool g_have_pending = false;     // a match's start taken there: begun once the game is at its main menu
 Command g_pending;
 bool g_curtain_in = false;       // the way from practice to the match's select screen is behind a curtain
@@ -212,12 +230,10 @@ void Start(const Command& c) {
     // a match found while the player practises: out of practice behind a curtain, to the main menu (the park), and
     // the match starts from there as from the online menu (Update)
     if (g_search_practice && Key(c, "handover") != "1") {
-        LOGR("link: a match's start in practice: by the main menu to its select screen");
-        g_search_practice = false;
-        online::SetPractice(false);
         g_pending = c;
-        g_have_pending = true;
-        Park();
+        g_handover_wait = true;  // out of practice at its next safe moment (Update, PracticeLeavable)
+        LOGR("link: a match's start in practice: by the main menu to its select screen%s",
+             PracticeLeavable() ? "" : ", once practice can be left (its fight loads, or the game is paused)");
         g_curtain_in = true;
         g_curtain_in_until = std::chrono::steady_clock::now() + std::chrono::seconds(25);
         g_curtain_in_up = {};
@@ -572,6 +588,23 @@ void Update() {
     }
     rematch::SetVisible(false);
     if (g_search_practice) {
+        // practice's select screen seen: the fight that follows it is a new one, up once it was set up
+        if (g_select.up && g_select.up()) {
+            g_setups_seen = game::MatchesStarted();
+            g_fight_up_at = {};
+        }
+        if (g_handover_wait) {  // a match's start taken here: out of practice once that is safe
+            if (PracticeLeavable()) {
+                LOGR("link: out of practice for the match");
+                g_handover_wait = false;
+                g_search_practice = false;
+                online::SetPractice(false);
+                g_have_pending = true;
+                g_curtain_in_until = std::chrono::steady_clock::now() + std::chrono::seconds(25);
+                Park();
+            }
+            return;
+        }
         WriteStatus("ready at=practice");
         // the player left practice by hand (its pause menu's way out, B on its select screen): the online menu again
         // (the main menu again: the autopilot's walk starts on it, and is done a moment before the menu is gone)
@@ -735,11 +768,17 @@ bool Active() { return g_on; }
 
 bool InSearchPractice() { return g_search_practice.load(); }
 
+bool HandoverWaiting() {
+    std::lock_guard<std::mutex> lock(g_lock);
+    return g_handover_wait;
+}
+
 bool PlayerFree() {
     if (!g_on || !online::Enabled() || !g_reached_hold) return false;
     std::lock_guard<std::mutex> lock(g_lock);
     const bool match = g_in_match && !g_search_practice;
-    return !match && !g_select_hold && !g_park_after_end && !g_have_pending && !g_park.load() && !g_curtain &&
+    return !match && !g_select_hold && !g_park_after_end && !g_have_pending && !g_handover_wait && !g_park.load() &&
+           !g_curtain &&
            !g_curtain_in && !game::AutopilotActive() && !rematch::Up();
 }
 
@@ -767,6 +806,9 @@ bool BeginSearchPractice() {
     if (!g_in_match) return false;
     g_search_practice = true;
     g_practice_off_menu = false;
+    g_handover_wait = false;
+    g_setups_seen = game::MatchesStarted();
+    g_fight_up_at = {};
     g_practice_since = std::chrono::steady_clock::now();
     online::SetPractice(true);
     WriteStatus("ready at=practice");

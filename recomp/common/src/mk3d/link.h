@@ -32,6 +32,8 @@ bool Active();
 // the match's own select screen. False when it cannot start from here.
 bool BeginSearchPractice();
 bool InSearchPractice();  // in that practice now (any thread)
+// a match's start taken in that practice waits for a moment it can be left (not paused, not in the fight's load)
+bool HandoverWaiting();
 // the player's game is theirs: no match being set up, played, left or waited on between two (the after-match
 // menu's hold), nothing of the autopilot's walk; the LAUNCHER OPTIONS menu (online.h) may come up (any thread)
 bool PlayerFree();

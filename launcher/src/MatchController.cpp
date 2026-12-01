@@ -808,6 +808,10 @@ GameProcess* MatchController::ensureGame(const QString& gameId, QString* error) 
         if (error) *error = tr("Your game is still playing the last match's ending: a moment.");
         return nullptr;
     }
+    if (playerSession() && !playerGameRunning()) {
+        if (error) *error = tr("Your game is closed: start it with PLAY to play online.");
+        return nullptr;
+    }
     if (playerGameRunning()) {  // the player's own game is the only one: never another beside it, never closed for one
         if (game_->gameId() == gameId) return game_;
         if (error) *error = tr("Your game is %1: this is a %2 match.").arg(game_->gameId(), gameId);
@@ -904,6 +908,8 @@ bool MatchController::prepareGame(const QString& gameId, QString* error) {
 
 bool MatchController::playerGameRunning() const { return game_ && game_->menus() && game_->isRunning(); }
 
+bool MatchController::playerSession() const { return playerSession_ && !cfg::devOnlinePages(); }
+
 bool MatchController::gameAway() const { return playerGameRunning() && game_->isAway(); }
 
 GameProcess* MatchController::launchPlayerGame(const QString& gameId, bool openOnline, QString* error) {
@@ -933,6 +939,7 @@ GameProcess* MatchController::launchPlayerGame(const QString& gameId, bool openO
 }
 
 bool MatchController::startPlayerGame(const QString& gameId, QString* error) {
+    playerSession_ = true;
     if (playerGameRunning()) {
         if (game_->gameId() == gameId) return true;
         if (error) *error = tr("Your game is already open: close it first.");
@@ -1001,6 +1008,10 @@ void MatchController::onGameAway() {
 }
 
 bool MatchController::findMatch(const QueueRequest& req, QString* error) {
+    if (playerSession() && !playerGameRunning()) {  // no search without the player's game
+        if (error) *error = tr("Your game is closed: start it with PLAY to play online.");
+        return false;
+    }
     if (!server_->isLoggedIn()) {
         if (error) *error = tr("Sign in first.");
         return false;
@@ -1013,7 +1024,7 @@ bool MatchController::findMatch(const QueueRequest& req, QString* error) {
     // while you wait the same way: practice alone, started with the search (maybeStartPractice), the match's game not
     // before a match is accepted
     // (the player's own game has no practice while waiting: it is the game they wait in)
-    const bool practiceFirst = !solo_ && !playerGameRunning() && cfg::practiceWhileWaiting();
+    const bool practiceFirst = !solo_ && !playerSession() && !playerGameRunning() && cfg::practiceWhileWaiting();
     if (practiceFirst ? !codeReady(req.game, error) : !solo_ && !ensureGame(req.game, error)) return false;
     QString uerr;
     if (!openUdp(&uerr)) {
@@ -1370,6 +1381,10 @@ void MatchController::onServerMessage(const QJsonObject& msg) {
             if (!searchAfterSeries_ && cfg::practiceWhileWaiting()) practiceAfterSeries_ = str(msg, "game");
         }
         emit seriesChanged(msg);
+        if (state == QLatin1String("between") && playerSession() && !playerGameRunning()) {
+            log(tr("Your game is closed: leaving the series"));
+            seriesReady(false);
+        }
         if (state == QLatin1String("over")) series_ = {};
         sendSeriesReady();
         maybeBackToSolo();
@@ -1965,7 +1980,8 @@ bool MatchController::startSolo(const QString& gameId, QString* error, bool prac
 // still up from before closes: one game at a time); accepting a match closes it and starts the match's game, and a
 // match that falls through brings the search, and so practice, back
 void MatchController::maybeStartPractice() {
-    if (phase_ != Phase::Searching || solo_ || playerGameRunning() || !cfg::practiceWhileWaiting()) return;
+    if (phase_ != Phase::Searching || solo_ || playerSession() || playerGameRunning() || !cfg::practiceWhileWaiting())
+        return;
     QString err;
     if (!startSolo(request_.game, &err, true)) log(tr("Practice while you wait: %1").arg(err));
     else practiceForSearch_ = true;
@@ -1979,7 +1995,8 @@ void MatchController::maybePracticeAfterSeries() {
     if (practiceAfterSeries_.isEmpty() || phase_ != Phase::Idle) return;
     const QString gameId = practiceAfterSeries_;
     practiceAfterSeries_.clear();
-    if (solo_ || playerGameRunning() || !series_.isEmpty() || (game_ && game_ == lobbyGame_) || !watch_.isEmpty() ||
+    if (solo_ || playerSession() || playerGameRunning() || !series_.isEmpty() || (game_ && game_ == lobbyGame_) ||
+        !watch_.isEmpty() ||
         !watchQueue_.isEmpty() || !cfg::practiceWhileWaiting())
         return;
     QString err;
@@ -1993,6 +2010,7 @@ void MatchController::maybePracticeAfterSeries() {
 void MatchController::maybeSearchAfterSeries() {
     if (!searchAfterSeries_ || (phase_ != Phase::Idle && phase_ != Phase::Solo)) return;
     searchAfterSeries_ = false;
+    if (playerSession() && !playerGameRunning()) return;  // the player's game closed: no search without it
     if (!series_.isEmpty() || (game_ && game_ == lobbyGame_) || !watch_.isEmpty() || !watchQueue_.isEmpty()) return;
     QString err;
     if (findMatch(request_, &err)) {

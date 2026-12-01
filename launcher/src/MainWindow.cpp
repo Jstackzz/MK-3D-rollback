@@ -1233,8 +1233,9 @@ void MainWindow::onServerMessage(const QJsonObject& msg) {
 }
 
 void MainWindow::onMatchFound(const QJsonObject& found) {
-    // the player's own game shows the match found, the accept and what follows in its online menu (MenuBridge)
-    if (controller_->playerGameRunning()) return;
+    // the player's own game shows the match found, the accept and what follows in its online menu (MenuBridge); once
+    // it is the way (playerSession), the launcher shows none of it, with the game or without
+    if (controller_->playerGameRunning() || controller_->playerSession()) return;
     if (!found.value(QStringLiteral("accept_required")).toBool()) {
         const QString opponent = found.value(QStringLiteral("opponent")).toObject().value(QStringLiteral("name")).toString();
         showNotice(found.contains(QStringLiteral("series")) ? tr("Next match against %1 starting.").arg(opponent)
@@ -1299,7 +1300,7 @@ void MainWindow::onKasualSeries(const QJsonObject& series, const QString& title,
                                 const QString& info, bool canChoose) {
     const QString state = series.value(QStringLiteral("state")).toString();
     // the choice is made in the game, on its after-match menu: no prompt over it
-    if (state == QLatin1String("between") && controller_->choiceInGame()) {
+    if (state == QLatin1String("between") && (controller_->choiceInGame() || controller_->playerSession())) {
         if (rematchDialog_) rematchDialog_->close();
         return;
     }

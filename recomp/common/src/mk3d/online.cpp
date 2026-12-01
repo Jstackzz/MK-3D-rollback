@@ -26,6 +26,7 @@
 #include "core/log.h"
 #include "mk3d/game.h"
 #include "mk3d/link.h"
+#include "mk3d/linkgame.h"
 #include "mk3d/menu.h"
 #include "mk3d/record.h"
 #include "mk3d/rematch.h"
@@ -936,6 +937,16 @@ void SetMatch(bool on) {
     LOGI("online: the menu %s", on ? "waits behind the match" : "is back");
 }
 
+namespace {
+// Where BACK opens LAUNCHER OPTIONS: the game's main menu, the online menu over it, and the practice a search runs in
+// (its select screen too). Everywhere else in the game (arcade, Konquest, the Krypt, the options pages, the game's
+// own practice and versus) BACK stays the game's: the owner, 2026-12-01, "for other modes that use the back, just
+// make it so that it doesn't work in those modes and then you have to go back to the main menu".
+bool OptionsHere() {
+    return link::PlayerFree() && (Visible() || link::InSearchPractice() || link::game::AtMainMenu());
+}
+}  // namespace
+
 void Pad(int port, input::Pad& pad) {
     if (Enabled() && port >= 0 && port < 4) {
         const int bit = 1 << port;
@@ -945,8 +956,9 @@ void Pad(int port, input::Pad& pad) {
         else g_back_held &= ~bit;
         // what BACK did there before stays first: while paused in practice it opens PRACTICE OPTIONS, and in the
         // practice fight it stops a recording or a playback (practice.h takes it out of the pad then)
-        if (back && !was && !g_capture.load() && link::PlayerFree()) g_opts_wanted = true;  // (again: closes it)
-        if (back && link::PlayerFree()) pad.buttons &= ~0x20u;
+        const bool here = (back || g_opts.load()) && OptionsHere();
+        if (back && !was && !g_capture.load() && (here || g_opts.load())) g_opts_wanted = true;  // (again: closes it)
+        if (back && (here || g_opts.load())) pad.buttons &= ~0x20u;
         if (g_opts.load() || g_opts_wanted.load()) {
             menu::FeedMore(port, pad);
             const bool connected = pad.connected;
@@ -957,7 +969,8 @@ void Pad(int port, input::Pad& pad) {
     }
     // the after-match menu too (rematch.h), in a game with this menu: its choice is made with the controllers, and
     // the select screen the game holds on behind it gets none of it
-    if (!Visible() && !g_capture.load() && !(Enabled() && rematch::Up())) {
+    // (and while a match's start waits to take the game out of practice: the curtain is up, the controls are ours)
+    if (!Visible() && !g_capture.load() && !link::HandoverWaiting() && !(Enabled() && rematch::Up())) {
         menu::FeedMore(port, input::Pad{});
         return;
     }
@@ -968,7 +981,7 @@ void Pad(int port, input::Pad& pad) {
     // A match found while the game is paused (its pause menu, a moves list, the practice options over it): the
     // player must see it, so the game is taken out of its pause: B, then START, in turn (B leaves a page under the
     // pause menu, START resumes), until it runs again. The owner's matches found from there went unanswered.
-    if (port == 0 && g_capture.load() && record::GamePaused()) {
+    if (port == 0 && (g_capture.load() || link::HandoverWaiting()) && record::GamePaused()) {
         const auto ms = std::chrono::duration_cast<std::chrono::milliseconds>(Clock::now().time_since_epoch()).count();
         const int step = int((ms / 220) % 4);
         if (step == 0) pad.analog[1] = 0xFF;  // B
