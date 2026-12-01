@@ -33,10 +33,12 @@
 // so two games playing online decide the same.
 #include <algorithm>
 #include <cstdint>
+#include <cstdlib>
 #include <cstring>
 
 #include "core/log.h"
 #include "cpu/x86_ops.h"
+#include "game/events.h"
 #include "game/frame.h"
 #include "mk3d/framedata.h"
 #include "kernel/kernel.h"
@@ -50,6 +52,7 @@ X86_EXTERN_FUNC(__imp__sub_000E97A0);
 X86_EXTERN_FUNC(__imp__sub_00053650);
 X86_EXTERN_FUNC(__imp__sub_001381E0);
 X86_EXTERN_FUNC(__imp__sub_00051B20);
+X86_EXTERN_FUNC(__imp__sub_00050DF0);
 
 namespace mkda::rules {
 namespace {
@@ -262,9 +265,36 @@ void BlockRules(int side, uint32_t m) {
     OpensAfterBlock(f, side, m);
 }
 
+// The special button's wait holds through a pause (1.0.23). The BLACK command (sub_000EA4B0) starts no move while the
+// timer of the fighter's style (+0x16C, +0x170) is later than the always count (0x42A888), and the timers' only writer
+// (sub_00050DF0) sets them on the other count (0x42A8A0), which stands still while the game is paused. So in the game
+// as it came, on the Xbox too, every frame the game was ever paused came off every wait from then on: about a second
+// of pause in all and a special comes out again as its last one ends, until the game is closed. Here a wait is as
+// long as the game's own numbers say, whatever was paused: a timer is set on the always count (the hook of
+// sub_00050DF0 adds what the two counts are apart), and while a fight is paused its timers go on with that count (the
+// main loop has counted this frame already, so the pause flag here says whether the unpaused count stood still).
+// Game state only, so a rollback puts it back and two games online decide the same.
+// MKDA_TEST_SPECIAL_WAIT=0 (tests): the game's own, as before.
+constexpr uint32_t kSpecialWait[2] = {0x16C, 0x170};  // style 0 and 1; the weapon has none
+constexpr uint32_t kStyle = 0x8A0;
+bool SpecialWaitHeld() {
+    static const char* const off = std::getenv("MKDA_TEST_SPECIAL_WAIT");
+    return !(off && off[0] == '0');
+}
+
+void SpecialWaitWhilePaused() {
+    if (!kernel::R32(mkda::kPaused) || kernel::R32(mkda::kMainTask) != mkda::kFightTask || !SpecialWaitHeld()) return;
+    for (int s = 0; s < 2; s++) {
+        const uint32_t f = kernel::R32(kFighter[s]);
+        if (!f || !mem::IsCommitted(f) || !mem::IsCommitted(f + kSpecialWait[1] + 3)) continue;
+        for (uint32_t at : kSpecialWait) kernel::W32(f + at, kernel::R32(f + at) + 1);
+    }
+}
+
 void EachFrame(uint64_t) {
     const uint32_t m = Mem();
     if (!m) return;
+    SpecialWaitWhilePaused();
     for (int s = 0; s < 2; s++) {
         BlockRules(s, m);
         const uint32_t f = kernel::R32(kFighter[s]);
@@ -549,6 +579,18 @@ X86_FUNC(sub_0011D560) {
     for (const BlockTime& move : kBlockTimes)
         if (at == move.recovery && std::strncmp(static_cast<const char*>(kernel::HostPtr(name)), move.script, 16) == 0)
             kernel::W32(self + kBlockFrom, move.frames);
+}
+
+// The special button's wait, set by the fighter whose task runs for the style it is in: on the always count, which
+// the BLACK command checks it against (see SpecialWaitWhilePaused)
+X86_FUNC(sub_00050DF0) {
+    using namespace mkda::rules;
+    __imp__sub_00050DF0(ctx, base);
+    const uint32_t self = kernel::R32(kSelf);
+    const uint32_t apart = kernel::R32(kFrameCount) - kernel::R32(kGameFrames);
+    if (!self || !apart || !SpecialWaitHeld()) return;
+    const uint32_t style = kernel::R32(self + kStyle);
+    if (style < 2) kernel::W32(self + kSpecialWait[style], kernel::R32(self + kSpecialWait[style]) + apart);
 }
 
 // Bo' Rai Cho's button 2 offers his Puke Puddle only while the opponent's combo count is 0 (+0x1A0, the game's own test

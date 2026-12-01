@@ -302,7 +302,17 @@ void Agree(X86Context&, int side, const std::vector<uint32_t>& mine, const std::
     else
         LOGR("netplay: arena %u, costumes %u and %u", mine[kWordArena], mine[kWordCostumeP1], mine[kWordCostumeP2]);
     const uint32_t frames = std::max(mine[kWordFrames], theirs[kWordFrames]) + kCounterLead;
-    const uint32_t game_frames = std::max(mine[kWordGameFrames], theirs[kWordGameFrames]) + kCounterLead;
+    // Both counters start a match at the same number, as in a game fresh from power-on that was never paused. The
+    // special button's wait (the BLACK command, sub_000EA4B0) is set on the unpaused counter and checked against the
+    // other, so every frame a game was ever paused takes a frame off that wait, for good (the game's own, on the
+    // Xbox too). Up to 1.0.22 a match's game was a fresh one and the counters met equal; since the player's one game
+    // goes from its practice into the match (1.0.23), a pause in practice (its pause menu, PRACTICE OPTIONS) came
+    // along: the owner's hands-on matches started 248 to 868 frames apart, the wait gone for both fighters. The
+    // always counter is the larger of the two in any game, so neither goes back. MKDA_TEST_COUNTERS_APART=1 (tests):
+    // each counter the larger of its own two, as before.
+    const uint32_t game_frames = std::getenv("MKDA_TEST_COUNTERS_APART")
+                                     ? std::max(mine[kWordGameFrames], theirs[kWordGameFrames]) + kCounterLead
+                                     : frames;
     LOGI("netplay: frame counters %u and %u (ours were %u and %u)", frames, game_frames, mine[kWordFrames],
          mine[kWordGameFrames]);
     // only a spectator's game more than kCounterLead ahead of both players' still goes back: said, as a desync it brings
