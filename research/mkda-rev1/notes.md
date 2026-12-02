@@ -643,6 +643,35 @@ Found with the debug monitor stepping versus fights (scratchpad r30: `versus_tra
   1 for as long as it holds, and back, forward + 2 comes out as a plain 2. Since 2026-11-09 a free opponent
   (noinfinites.cpp Free) shows 0 to that test alone: the hook of sub_000E97A0 sets the count aside in guest memory and
   the hook of sub_00076700 puts it back before the move starts. A count on a fighter still in a reaction refuses it as before.
+- Special-move tables: a button routine passes the character's table to sub_00076700, up to 12 entries of a condition
+  (0 none, 0x3FFFFFFE sub_000E4A80, else a move wait sub_00050D90(condition)), the kind (top byte: 1 switches the
+  fighter's task to the move, 2 to 4 pass it to sub_000D5830) and the input window, the move, its directions
+  (bit 31 set, the last one the newest), 0xFFFFFFFF at the end. Frost's button 3 (sub_000E9A40 at 0xE9C53) offers
+  0x271330 (Ground Ice: down, back) only while the opponent's count +0x1A0 is under 3 and its +0x1A4 under 2: the game's
+  own check, which a knockdown gets round (the count is cleared in it). Her button 4 (sub_000E9D30 at 0xE9F16) always
+  offers 0x271348, whose only entry is the slide: condition 0x1212, kind 1, window 25, sub_000EBFD0, down, forward. The
+  condition is the slide's own wait: sub_00050D30(0x1212, 40) as Frost stands again after a slide, so a second slide is
+  refused for 40 frames from there whatever the rules say.
+- Frost's rule moved to her slide (2026-12-01, the user: Ground Ice "back to normal", the slide held back after two
+  hits): from 0.1.21 noinfinites.cpp held Ground Ice back once the combo had 3 hits, counted across knockdowns; now that
+  limit is the slide's table at 2 hits (the same count, resets, players and refusal: the press gives the plain 4), and
+  Ground Ice has only the game's own check again. Measured in practice through the debug monitor, a fresh game per case
+  (Frost against Scorpion; scratchpad `slidecheck.py`): Ground Ice's A at 6 (the opponent frozen from 34 to about 173),
+  the slide at 104 (1 hit: it comes out and hits, 2 hits, knocked down for good; Frost stands at 162, the slide's wait
+  to 201, the opponent rises from 198 and is free at 217), the slide again at 205: main's build slides, the new one logs
+  "Frost's slide held back: the opponent is in a 2 hit combo" (the game's own count already 0) and the plain 4 comes
+  out. Ground Ice with the rules at 3 (the opponent's count shown 3 for a frame while frozen, the game's 1): main's
+  build holds it back and gives the plain 3, the new one lets it out (and the second freeze turns on Frost: the
+  game's own). The slide comes out at 0 hits and again once the opponent is free.
+- Ground Ice at any count (2026-12-02, the user: "the ground freeze infinite protection should be gone but keep the
+  slide stuff"): the game's own test on button 3 is lifted for Frost. noinfinites.cpp hooks sub_000E9A40: for Frost
+  the opponent's +0x1A0 and +0x1A4 are set aside in guest memory and shown 0 to the test (nothing the routine calls
+  before it reads either: sub_000BCA40, sub_000581F0, sub_00057BD0, sub_000E92E0, sub_00054610, sub_000566A0,
+  sub_000565C0 and what they call), and the hook of sub_00076700 puts them back as the table is looked at (a scope
+  object again as the routine ends or unwinds). A new hook: the package ships its own MKDA.lib. +0x1A4 has no writer
+  but the clears (0x5103A, 0x5655B) and stayed 0 in every run; sub_00051620 (+0x1A4 at 2: the knockdown 0x1198A0) has
+  no caller. Checked: the opponent's own count left at 3 while frozen, Ground Ice again at 110 comes out ("offered
+  past the game's own limit: the opponent at 3 hits") and the count goes on to 4; the slide still held back at 2.
 
 ## Tools
 
