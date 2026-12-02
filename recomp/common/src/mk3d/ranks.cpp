@@ -35,13 +35,31 @@ constexpr float kGap = 6.0f;               // frame pixels (of 640) between a ba
 constexpr uint32_t kFirstPicture = 0x100;  // the renderer's picture ids for the badges (0 is the select screen's)
 constexpr size_t kLongestRank = 32;
 
-// ranks whose badge is drawn larger than the box (Place::room, ::behind), from its own picture (<rank>-big.png): the
-// highest one, a little larger than the rest, where the game gives it the room (Deadly Alliance)
-struct Big {
+// ranks whose badge is drawn unlike the rest:
+// - scale: this many times the box's height where the game gives it the room (Place::room, ::behind: Deadly
+//   Alliance), from its own picture (<rank>-big.png); elsewhere the regular picture at the box's height
+// - box: the widest it may be, its width over its height as seen (the rest: kBox)
+// - than, wider: sized after another rank's badge as this game draws it: as tall as that one shows above the bars and
+//   `wider` times as wide, standing on the bars with nothing of it behind them (stretched to that shape)
+// Eldest God's is a little larger than the rest in Deadly Alliance, its foot behind the bars. The three Mortal Kombat
+// ranks above it (2026-12-02, the owner: 50% larger than Eldest God, in width and not height, so they don't bleed
+// into the health bars) are as tall as Eldest God's shows and 1.5 times as wide; their names are at their foot, so
+// none of them goes behind the bars. Their pictures already have about that shape (make_ranks.py WIDER), which their
+// box lets through when Eldest God's picture is missing.
+struct Special {
     const char* rank;
     float scale;
+    float box;
+    const char* than = nullptr;
+    float wider = 1.0f;
 };
-constexpr Big kBig[] = {{"eldest-god", 1.3f}};
+constexpr float kWide = 3.2f;  // the Mortal Kombat ranks' box: their pictures are 2.5 (regular) and 3 (-big) to 1
+constexpr Special kSpecial[] = {
+    {"eldest-god", 1.3f, kBox},
+    {"mortal-kombat-king", 1.3f, kWide, "eldest-god", 1.5f},
+    {"mortal-kombat-emperor", 1.3f, kWide, "eldest-god", 1.5f},
+    {"mortal-kombat-god", 1.3f, kWide, "eldest-god", 1.5f},
+};
 
 // set once at start (Install, before any frame), then read only
 Adapter g_game{};
@@ -57,7 +75,7 @@ bool g_ready = false;                       // the test switches read and the pi
 std::string g_match[2], g_test[2];          // the match's ranks (the link's), the test switch's
 std::string g_own[2];                       // practice: the player's own rank on P1's side (MK3D_PLAYER_RANK)
 float g_test_height = 0;                    // the test switch's badge height, 0: the game's
-bool g_big = true;                          // kBig's ranks drawn larger (<prefix>_TEST_RANK_BIG=0: not)
+bool g_big = true;                          // kSpecial's drawn larger (<prefix>_TEST_RANK_BIG=0: not)
 std::filesystem::path g_dir;                // where the badges' pictures are
 std::map<std::string, Picture> g_pictures;  // a rank's picture (id 0: none), named to the renderer at first sight
 std::string g_logged[2];                    // the ranks the log last named
@@ -142,12 +160,59 @@ Picture PictureOf(const std::string& rank) {
     return pic;
 }
 
-// how many times the box's size a rank's badge is drawn: kBig's, 1 for the rest
+// a rank's entry in kSpecial; nullptr for the rest
+const Special* SpecialOf(const std::string& rank) {
+    for (const Special& s : kSpecial)
+        if (rank == s.rank) return &s;
+    return nullptr;
+}
+
+// how many times the box's height a rank's badge is drawn where the game gives the room: kSpecial's, 1 for the rest
 float Scale(const std::string& rank) {
-    if (g_big)
-        for (const Big& b : kBig)
-            if (rank == b.rank) return b.scale;
-    return 1.0f;
+    const Special* s = g_big ? SpecialOf(rank) : nullptr;
+    return s ? s->scale : 1.0f;
+}
+
+// the widest a rank's badge may be, its width over its height as seen: kSpecial's, kBox for the rest
+float BoxOf(const std::string& rank) {
+    const Special* s = SpecialOf(rank);
+    return s ? s->box : kBox;
+}
+
+// a rank's badge as this game draws it: its picture, its height in lines, its width in lines (as wide as a line is tall
+// on screen) and how far its foot goes below the bars' top (behind them)
+struct Size {
+    Picture pic;
+    float h = 0, w = 0, under = 0;
+};
+
+// with g_lock: `box` the badges' box height in lines
+Size SizeOf(const std::string& rank, const Place& place, float box, int depth = 0) {
+    Size s;
+    // a larger one (kSpecial) where the game gives it the room, from its own picture (the regular one without it)
+    const float scale = place.room > 0 ? Scale(rank) : 1.0f;
+    s.pic = scale > 1 ? PictureOf(rank + "-big") : Picture{};
+    const bool big = s.pic.id != 0;
+    if (!big) s.pic = PictureOf(rank);
+    if (!s.pic.id) return s;
+    // as large as fits in the box (a wider one's for kSpecial's), its own shape kept, standing on the bar. A larger
+    // one is taller than the room above the bars, which the box fills: it reaches up to the room's top and its foot
+    // goes behind the bars (drawn over it), never lower than they cover
+    s.h = std::min(box, box * BoxOf(rank) / s.pic.aspect);
+    if (big) s.h = std::min(s.h * scale, place.room + place.behind);
+    s.w = s.h * s.pic.aspect;
+    s.under = place.room > 0 ? std::max(0.0f, s.h - place.room) : 0.0f;
+    // sized after another rank's (kSpecial::than): as tall as that one shows above the bars, `wider` times as wide,
+    // nothing behind the bars
+    if (const Special* sp = SpecialOf(rank); sp && sp->than && depth == 0) {
+        const Size like = SizeOf(sp->than, place, box, depth + 1);
+        if (like.pic.id) {
+            s.h = like.h - like.under;
+            s.w = like.w * sp->wider;
+            s.under = 0;
+        }
+    }
+    return s;
 }
 
 void FrameStart(uint64_t) {
@@ -168,23 +233,15 @@ void FrameStart(uint64_t) {
         std::copy(std::begin(place.anchor), std::end(place.anchor), f.anchor);
         f.hud_width = place.hud_width;
         for (int side = 0; side < 2; side++) {
-            // a larger one (kBig) where the game gives it the room, from its own picture (the regular one without it)
-            const float scale = place.room > 0 ? Scale(source[side]) : 1.0f;
-            Picture pic = scale > 1 ? PictureOf(source[side] + "-big") : Picture{};
-            const bool big = pic.id != 0;
-            if (!big) pic = PictureOf(source[side]);
-            if (!pic.id) continue;
-            // as large as fits in the box, its own shape kept, against the timer and standing on the bar. A larger one
-            // is taller than the room above the bars, which the box fills: it reaches up to the room's top and its foot
-            // goes behind the bars (drawn over it), never lower than they cover
-            float h = std::min(box, box * kBox / pic.aspect);
-            if (big) h = std::min(h * scale, place.room + place.behind);
-            const float w = h * pic.aspect * unit;
+            // against the timer, standing on the bar (SizeOf)
+            const Size s = SizeOf(source[side], place, box);
+            if (!s.pic.id) continue;
+            const float w = s.w * unit;
             const float x0 = side == 0 ? place.inner[0] - w : place.inner[1];
-            const float foot = place.bottom + (place.room > 0 ? std::max(0.0f, h - place.room) : 0.0f);
-            f.picture[side] = pic.id;
+            const float foot = place.bottom + s.under;
+            f.picture[side] = s.pic.id;
             f.rect[side][0] = x0;
-            f.rect[side][1] = foot - h;
+            f.rect[side][1] = foot - s.h;
             f.rect[side][2] = x0 + w;
             f.rect[side][3] = foot;
         }

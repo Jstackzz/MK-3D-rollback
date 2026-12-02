@@ -341,11 +341,17 @@ line of the panel instead of a button or a box.
    once the game is back at its hold point, its matches after the first at the
    select screen too, where only the last match's loser picks (the winner's
    fighter and costume are picked by the game), and *Leave set* asks first when
-   leaving would lose the set. The Ranked page's record shows the rank the Elo
-   gives, with its badge, and the next one (the server's `welcome.ranks`; the
-   whole ladder in its tooltip), the Leaderboard a Rank column with each rank's
-   badge and yours by your place, the ranked *Match found* window your rank,
-   and a set's end the rank change. The badges (`style::rankBadge`, built in
+   leaving would lose the set. The Ranked page's record shows the rank the
+   server gives it (by its set wins while they are few, then by its Elo:
+   `welcome.rank_wins` and `welcome.ranks`), with its badge, and the next one
+   (the record's `next`, with the wins or Elo that reach it; the whole ladder
+   and the wins rule in its tooltip), the Leaderboard a Rank column with each
+   rank's badge and yours by your place, the ranked *Match found* window your
+   rank, and a set's end the rank change (up or down by the ladder's order, so
+   a set won that ends the wins rule's Fighter at an Elo under 675 reads as
+   down). The three Mortal Kombat ranks' pictures are as tall as Eldest God's
+   and 1.5 times as wide (`tools/py/make_ranks.py`), and drawn at their own
+   shape. The badges (`style::rankBadge`, built in
    from `launcher/data/ranks`, by the title in lower case with dashes for
    spaces) show in a lobby by each member's name too, and the start line names
    both players' (`p1_rank`, `p2_rank`) for the games' own, beside the timer

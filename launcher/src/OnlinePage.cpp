@@ -35,8 +35,8 @@ OnlinePage::OnlinePage(ServerClient* server, QWidget* parent) : Page(parent), se
     };
     const auto ask = [this](const char* what) { return [this, what] { emit open(QString::fromLatin1(what)); }; };
     rows_->action(tr("Ranked"), ask("ranked"),
-                  tr("Sets against one opponent: the first to win 3 matches takes it. Your Elo gives your rank, from "
-                     "Beginner up."))->value = searching;
+                  tr("Sets against one opponent: the first to win 3 matches takes it. Beginner for your first 3 set "
+                     "wins, Fighter up to 10, then your Elo gives your rank."))->value = searching;
     rows_->action(tr("Kasual"), ask("casual"),
                   tr("Quick matches against anyone, with a rematch whenever you both want one. Elo is not touched."))->value = searching;
     rows_->action(tr("Lobbies"), ask("lobby"),

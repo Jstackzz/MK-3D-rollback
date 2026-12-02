@@ -226,6 +226,7 @@ class MatchPlayer:
     max_ping: int
     region: str
     elo: int | None
+    title: str | None = None  # the title their ranked record shows (elo.title), with elo
     entry: QueueEntry | None = None
     accepted: bool = False
     relay: bool = False  # asked to hide their address: the match goes through this server's relay
@@ -283,6 +284,7 @@ class SeriesPlayer:
     max_ping: int
     region: str
     elo: int | None
+    title: str | None = None  # the title their ranked record shows (elo.title), with elo
     relay: bool = False
     relay_always: bool = False
     wins: int = 0
@@ -889,6 +891,7 @@ class Server:
             "min_client": min_client, "games": {g: list(P.GAMES[g]) for g in P.PRODUCTS[product]},
             "regions": list(P.REGIONS), "direct_above_ms": self.cfg.direct_above_ms,
             "ranks": elo.ladder(),  # the ranked titles by Elo (0.1.21)
+            "rank_wins": elo.wins_rule(),  # the titles a record shows by its wins first (2026-12-02)
             "features": list(P.FEATURES),  # King of the Hill lobbies and their Respect Points
         }
         if update:
@@ -1142,7 +1145,7 @@ class Server:
         games = P.PRODUCTS.get(product, ())
         stats = {g: v for g, v in self.db.stats(int(row["id"])).items() if g in games}
         # a mode never played ranked comes with the rating it starts from: the launcher's own default is the old start's
-        start = {"elo": elo.INITIAL, "title": elo.title(elo.INITIAL), "wins": 0, "losses": 0}
+        start = elo.record(elo.INITIAL, 0, 0)
         for game in games:
             for mode in P.GAMES[game]:
                 if mode in P.RANKED_MODES:  # Online Practice keeps no records, the side modes no ranked one (1.0.15)
@@ -1296,10 +1299,11 @@ class Server:
             raise P.ProtocolError("busy", "Leave the lobby or finish the match first.")
         self._quit_series(s)
         now = time.time()
-        rating = self.db.rating(s.account_id, game, mode)["elo"]
+        record = self.db.rating(s.account_id, game, mode)
+        rating, title = record["elo"], elo.title(record["elo"], record["wins"])
         entry = QueueEntry(
             account_id=s.account_id, name=s.name, game=game, mode=mode, ranked=ranked, region=region,
-            max_ping=max_ping, strict=strict, character=character, delay=delay, since=now, elo=rating,
+            max_ping=max_ping, strict=strict, character=character, delay=delay, since=now, elo=rating, title=title,
             public_ip=s.ip, server_rtt=server_rtt, death_traps=death_traps, relay=relay, link=link,
             relay_always=relay_always,
         )
@@ -1309,12 +1313,12 @@ class Server:
         queued = {
             "type": "queued", "game": game, "mode": mode, "ranked": ranked, "region": region,
             "max_ping": max_ping, "strict": strict, "since": now, "in_queue": waiting, "elo": rating,
-            "title": elo.title(rating),
+            "title": title,
         }
         if max_ping > 0 and not strict:
             queued["ping_widen"] = self.cfg.mm.widen_rule()  # how the server raises it while nobody is found
         self._reply(s, msg, queued)
-        log.info("queue %s %s (elo %d %s, %s, ping<=%s%s)", s.name, entry.queue_name, rating, elo.title(rating), region,
+        log.info("queue %s %s (elo %d %s, %s, ping<=%s%s)", s.name, entry.queue_name, rating, title, region,
                  max_ping or "any", ", strict" if strict else "")
         self._mark_online()
         self._run_matchmaking(now)
@@ -1353,7 +1357,8 @@ class Server:
         players = [
             MatchPlayer(side=i + 1, account_id=e.account_id, name=e.name, session=sess, character=e.character,
                         delay=e.delay, max_ping=max_ping_now(e, now, self.cfg.mm), region=e.region,
-                        elo=e.elo if e.ranked else None, entry=e, relay=e.relay, link=e.link,
+                        elo=e.elo if e.ranked else None, title=e.title if e.ranked else None, entry=e,
+                        relay=e.relay, link=e.link,
                         relay_always=e.relay_always,
                         server_rtt=e.server_rtt)
             for i, (e, sess) in enumerate(pair)
@@ -1408,7 +1413,7 @@ class Server:
     @staticmethod
     def _opponent(m: Match, o: MatchPlayer) -> dict[str, Any]:
         rating = o.elo if m.ranked else None
-        return {"name": o.name, "elo": rating, "title": elo.title(rating) if rating is not None else None,
+        return {"name": o.name, "elo": rating, "title": o.title if rating is not None else None,
                 "region": o.region, "character": o.character}
 
     def _title_of(self, account_id: int | None, game: str, mode: str) -> str | None:
@@ -1417,7 +1422,8 @@ class Server:
         record: its players show their Kombat rank (P.TITLE_MODE)."""
         if self.db is None or account_id is None:
             return None
-        return elo.title(self.db.rating(account_id, game, P.TITLE_MODE.get(mode, mode))["elo"])
+        record = self.db.rating(account_id, game, P.TITLE_MODE.get(mode, mode))
+        return elo.title(record["elo"], record["wins"])
 
     # --- match flow -------------------------------------------------------------------------------
 
@@ -2002,7 +2008,7 @@ class Server:
             "can_choose": series.state == "between" and self._may_choose(series, p),
             # the other player has a say (false: a ranked winner, whose ready is only "there": the menu says they wait)
             "them_can_choose": series.state == "between" and self._may_choose(series, o),
-            "opponent_elo": o.elo, "opponent_title": elo.title(o.elo) if o.elo is not None else None,
+            "opponent_elo": o.elo, "opponent_title": o.title if o.elo is not None else None,
         }
 
     def _send_series(self, series: Series, extra: dict[str, Any] | None = None) -> None:
@@ -2021,8 +2027,8 @@ class Server:
             id=secrets.token_hex(6), game=m.game, mode=m.mode, ranked=m.ranked,
             need=self.cfg.set_wins if m.ranked else 0, created=now, death_traps=m.death_traps,
             players=[SeriesPlayer(account_id=p.account_id, name=p.name, side=p.side, character=p.character,
-                                  delay=p.delay, max_ping=p.max_ping, region=p.region, elo=p.elo, relay=p.relay,
-                                  relay_always=p.relay_always)
+                                  delay=p.delay, max_ping=p.max_ping, region=p.region, elo=p.elo, title=p.title,
+                                  relay=p.relay, relay_always=p.relay_always)
                      for p in m.players],
         )
         self.series[series.id] = series
@@ -2145,7 +2151,8 @@ class Server:
         players = sorted(
             (MatchPlayer(side=p.side, account_id=p.account_id, name=p.name, session=sess,
                          character=picks[p.side - 1], delay=p.delay, max_ping=p.max_ping, region=p.region,
-                         elo=p.elo if series.ranked else None, accepted=True, relay=p.relay,
+                         elo=p.elo if series.ranked else None, title=p.title if series.ranked else None,
+                         accepted=True, relay=p.relay,
                          relay_always=p.relay_always)
              for p, sess in zip(series.players, sessions)),
             key=lambda mp: mp.side,
@@ -2199,20 +2206,26 @@ class Server:
         extra: dict[str, Any] = {"outcome": outcome, "winner": winner.name if winner else None,
                                  "left": left.name if left else None}
         changes = None
+        titles: dict[int, tuple[str, str]] = {}
         if series.ranked:
             if winner is not None:
                 loser = series.other(winner)
                 changes = self.db.record_ranked_set(winner.account_id, loser.account_id, series.game, series.mode, now)
+                # each record's title before and after the set: by its Elo and its wins (the winner's one more)
+                for p in series.players:
+                    won = self.db.rating(p.account_id, series.game, series.mode)["wins"]
+                    titles[p.account_id] = (elo.title(changes[p.account_id][0], won - (p is winner)),
+                                            elo.title(changes[p.account_id][1], won))
                 extra["elo"] = {p.name: {"before": changes[p.account_id][0], "after": changes[p.account_id][1],
                                          "delta": changes[p.account_id][1] - changes[p.account_id][0],
-                                         "title_before": elo.title(changes[p.account_id][0]),
-                                         "title_after": elo.title(changes[p.account_id][1])}
+                                         "title_before": titles[p.account_id][0],
+                                         "title_after": titles[p.account_id][1]}
                                 for p in series.players}
             p1, p2 = sorted(series.players, key=lambda p: p.side)
             self.db.log_set(series.id, series.game, series.mode, p1.account_id, p2.account_id, series.created, now,
                             outcome, winner.account_id if winner else None, p1.wins, p2.wins, changes)
             ratings = "".join(f", {p.name} {changes[p.account_id][0]} -> {changes[p.account_id][1]} "
-                              f"{elo.title(changes[p.account_id][1])}" for p in (p1, p2)) if changes else ""
+                              f"{titles[p.account_id][1]}" for p in (p1, p2)) if changes else ""
             log.info("SET %s over: %s, %s %d-%d %s%s%s", series.id, outcome, p1.name, p1.wins, p2.wins, p2.name,
                      f", {winner.name} wins it" if winner else ", no rating change", ratings)
         else:

@@ -255,15 +255,15 @@ class Database:
 
     # --- stats ----------------------------------------------------------------------------------
 
-    def stats(self, account_id: int) -> dict[str, dict[str, dict[str, dict[str, int]]]]:
-        out: dict[str, dict[str, dict[str, dict[str, int]]]] = {}
+    def stats(self, account_id: int) -> dict[str, dict[str, dict[str, dict[str, Any]]]]:
+        out: dict[str, dict[str, dict[str, dict[str, Any]]]] = {}
         for row in self.conn.execute(
             "SELECT game, mode, kind, elo, wins, losses FROM stats WHERE account_id = ? ORDER BY game, mode, kind",
             (account_id,),
         ):
-            entry: dict[str, int] = {"wins": row["wins"], "losses": row["losses"]}
+            entry: dict[str, Any] = {"wins": row["wins"], "losses": row["losses"]}
             if row["kind"] == "ranked":
-                entry = {"elo": row["elo"], "title": elo.title(row["elo"]), **entry}
+                entry = elo.record(row["elo"], row["wins"], row["losses"])
             out.setdefault(row["game"], {}).setdefault(row["mode"], {})[row["kind"]] = entry
         return out
 
@@ -342,8 +342,9 @@ class Database:
                 (game, mode, limit, offset),
             )
         ):
-            rows.append({"rank": offset + i + 1, "name": row["name"], "elo": row["elo"], "title": elo.title(row["elo"]),
-                         "wins": row["wins"], "losses": row["losses"], "respect": row["respect"]})
+            rows.append({"rank": offset + i + 1, "name": row["name"], "elo": row["elo"],
+                         "title": elo.title(row["elo"], row["wins"]), "wins": row["wins"], "losses": row["losses"],
+                         "respect": row["respect"]})
         return rows, int(total)
 
     def rank_of(self, account_id: int, game: str, mode: str) -> dict[str, int] | None:
@@ -361,8 +362,8 @@ class Database:
             " (s.elo = ? AND s.wins = ? AND a.name < ? COLLATE NOCASE))",
             (game, mode, row["elo"], row["elo"], row["wins"], row["elo"], row["wins"], row["name"]),
         ).fetchone()[0]
-        return {"rank": int(better) + 1, "elo": row["elo"], "title": elo.title(row["elo"]), "wins": row["wins"],
-                "losses": row["losses"], "respect": self.respect(account_id, game, mode)["points"]}
+        return {"rank": int(better) + 1, "elo": row["elo"], "title": elo.title(row["elo"], row["wins"]),
+                "wins": row["wins"], "losses": row["losses"], "respect": self.respect(account_id, game, mode)["points"]}
 
     # --- Respect Points (King of the Hill) ------------------------------------------------------
 
@@ -407,7 +408,7 @@ class Database:
         # their ranked record there, or the start of one (as the lobbies show a player new to ranked)
         rating = row["elo"] if row["elo"] is not None else elo.INITIAL
         return {"name": row["name"], "respect": row["points"], "ratings": row["ratings"], "elo": rating,
-                "title": elo.title(rating), "wins": row["wins"] or 0, "losses": row["losses"] or 0}
+                "title": elo.title(rating, row["wins"] or 0), "wins": row["wins"] or 0, "losses": row["losses"] or 0}
 
     def respect_board(self, game: str, mode: str, limit: int, offset: int) -> tuple[list[dict[str, Any]], int]:
         """Everyone with Respect Points in a game and mode, the most first (then the fewer ratings that gave them,

@@ -93,7 +93,8 @@ S: {"type":"welcome","proto":1,"server":"mk3d-server","version":"0.1.0","udp_por
     "games":{"mkda":["kombat"],"mkd":["kombat","chess","puzzle"],"mka":["kombat","motor"]},
     "regions":["na","sa","eu","me","af","as","oc"],"direct_above_ms":100,
     "ranks":[{"title":"Beginner","from":null},{"title":"Learner","from":575},
-             {"title":"Fighter","from":675}, ...,{"title":"Eldest God","from":2035}],
+             {"title":"Fighter","from":675}, ...,{"title":"Mortal Kombat God","from":2335}],
+    "rank_wins":[{"title":"Beginner","wins_to":3},{"title":"Fighter","wins_to":10}],
     "features":["koth"]}
 ```
 
@@ -109,15 +110,29 @@ S: {"type":"welcome","proto":1,"server":"mk3d-server","version":"0.1.0","udp_por
   Beginner below 575 (a new player starts at 475), Learner 575, Fighter 675,
   Expert 775, Warrior 875, Gladiator 975, Master 1075, Commander 1175,
   Grandmaster 1275, Warlord 1375, Chosen One 1475, Demi God 1575, God 1675,
-  Elder God 1795, Titan 1915, Eldest God 2035: 100 Elo a rank, 120 from God on
-  (server/elo.py `RANKS`; these 16, each with its badge, replaced 0.1.21's 12
-  titles). Every ranked rating the server sends comes with its `title` (1.5,
-  1.7, 1.8, 1.9.1, 1.11), and so does every player in a lobby or a match,
+  Elder God 1795, Titan 1915, Eldest God 2035, Mortal Kombat King 2135,
+  Mortal Kombat Emperor 2235, Mortal Kombat God 2335: 100 Elo a rank, 120 from
+  God to Eldest God (server/elo.py `RANKS`; these 16, each with its badge,
+  replaced 0.1.21's 12 titles, and the three Mortal Kombat ranks came on top
+  on 2026-12-02). Every ranked rating the server sends comes with its `title`
+  (1.5, 1.7, 1.8, 1.9.1, 1.11), and so does every player in a lobby or a match,
   ranked or not (1.8 `match_go`, 1.10, 1.10.1); the launcher shows the ladder
   in tooltips, the next title on the Ranked page and each title's badge
   (launcher/data/ranks, by the title in lower case with dashes for spaces:
   `chosen-one.png`); the games show it beside the timer, above each player's
-  health bar (2.1 `p1_rank`).
+  health bar (2.1 `p1_rank`). A launcher or game without a title's picture
+  shows no badge for it (1.0.22 and older with the Mortal Kombat ranks: the
+  launcher shows the title by name).
+- `rank_wins` (2026-12-02): the titles a ranked record shows by its set wins
+  first, lowest first: up to `wins_to` wins it shows that title whatever its
+  Elo (Beginner up to 3, Fighter up to 10); above the last one, its Elo's
+  title from `ranks` (server/elo.py `WINS_TITLES`, `title`). Every `title`
+  the server sends follows it: profiles and leaderboards, `queued`, the
+  opponent's in `match_found`, `match_go`'s `p1_title`/`p2_title`, lobbies and
+  a set's `title_before`/`title_after` (the winner's after counts the set just
+  won). Only the title shown: Elo, its changes and matchmaking go by the
+  rating alone. Launchers before it ignore `rank_wins` and show the titles as
+  sent.
 - `direct_above_ms` (0.1.18): a match relayed only because a player hides their
   address tries a direct connection when its ping through the relay is over
   this (1.7 `relay`; 0: never), for the launcher's Settings to say.
@@ -183,16 +198,22 @@ S: {"type":"logged_out"}
 ```json
 C: {"type":"profile"}                    (own profile; or {"type":"profile","name":"Raijin"})
 S: {"type":"profile","name":"Raijin","created":1761300000,
-    "stats":{"mkd":{"kombat":{"ranked":{"elo":1532,"title":"Expert","wins":4,"losses":2},
+    "stats":{"mkd":{"kombat":{"ranked":{"elo":832,"title":"Expert","wins":14,"losses":2,
+                                       "next":{"title":"Warrior","elo":875}},
                               "casual":{"wins":10,"losses":7}}}}}
 ```
 
-Stats exist per game per mode: ranked Elo (start 475, moved per set) with
-its title (1.3 `ranks`, 0.1.21) and ranked wins/losses, which count sets
-(1.9.1; since 1.0.1, matches before), and casual wins/losses, which count
+Stats exist per game per mode: ranked Elo (start 475, moved per set) with its
+title (1.3 `ranks` and `rank_wins`, 0.1.21) and ranked wins/losses, which count
+sets (1.9.1; since 1.0.1, matches before), and casual wins/losses, which count
 matches. A mode never played ranked comes with its start (Elo 475, a Beginner,
-0-0). A mode where King of the Hill spectators rated the player's wins has
-`"respect":{"points":26,"ratings":4}` too (1.10.2).
+0-0). `next` (2026-12-02): the next title up and what reaches it,
+`{"title","elo"}` (that Elo), `{"title","wins"}` (that many set wins) or both;
+`null` at the top. While the wins decide the title it is the next step's at its
+first win count; at the last step's end the Elo's title takes over, or, when
+that is no higher, the first title above Fighter the Elo has yet to reach (with
+the Elo and the wins). A mode where King of the Hill spectators rated the
+player's wins has `"respect":{"points":26,"ratings":4}` too (1.10.2).
 
 ### 1.6 Online count and notices
 

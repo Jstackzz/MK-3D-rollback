@@ -28,6 +28,7 @@ class QueueEntry:
     delay: int
     since: float
     elo: int = 1500
+    title: str | None = None  # the ranked title their record shows (elo.title: by wins while few, then by Elo)
     public_ip: str | None = None
     server_rtt: int | None = None  # client's UDP round trip to the server, ms
     death_traps: bool = True  # the arenas' death traps the player wants (ranked never has them)

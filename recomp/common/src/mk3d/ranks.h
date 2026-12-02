@@ -10,7 +10,9 @@
 // In Deadly Alliance Eldest God's badge is larger than the others' (1.3 times, from its own wider picture
 // ranks/eldest-god-big.png): taller than the room above the bars (which every badge's box fills), it reaches up to near
 // the top of the screen and its foot goes further behind the bars, which the HUD draws over it. A game whose Place gives
-// no room for it (Deception, Armageddon) shows the regular one.
+// no room for it (Deception, Armageddon) shows the regular one. The three Mortal Kombat ranks above it (King, Emperor,
+// God) are as tall as Eldest God's badge shows above the bars in each game and 1.5 times as wide, standing on the bars
+// with nothing behind them (their names are at their foot).
 // <prefix>_TEST_RANKS=god|beginner shows badges in any fight (screenshots of an offline one);
 // <prefix>_TEST_RANK_SIZE=<lines> tries another height; <prefix>_TEST_RANK_BIG=0 draws Eldest God at the others' size.
 #include <cstdint>

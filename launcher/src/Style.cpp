@@ -322,7 +322,10 @@ QString rankKey(const QString& title) {
 }
 
 qreal rankScale(const QString& title, const QString& gameId) {
-    return gameId == QLatin1String("mkda") && rankKey(title) == QLatin1String("eldest-god") ? 1.3 : 1.0;
+    // Eldest God and the three Mortal Kombat ranks above it (whose pictures are also 1.5 times as wide as its)
+    static const QStringList larger = {QStringLiteral("eldest-god"), QStringLiteral("mortal-kombat-king"),
+                                       QStringLiteral("mortal-kombat-emperor"), QStringLiteral("mortal-kombat-god")};
+    return gameId == QLatin1String("mkda") && larger.contains(rankKey(title)) ? 1.3 : 1.0;
 }
 
 QPixmap trimmed(const QPixmap& pm) {
@@ -353,7 +356,7 @@ QPixmap rankBadge(const QString& title, int height, bool big) {
     static QHash<QString, QPixmap> made;
     const QString id = QStringLiteral("%1/%2/%3/%4").arg(key).arg(height).arg(dpr).arg(big ? 1 : 0);
     if (auto it = made.constFind(id); it != made.constEnd()) return *it;
-    // a larger one's own picture (Eldest God's in Deadly Alliance: wider), else the regular one
+    // a larger one's own picture (Eldest God's and the Mortal Kombat ranks' in Deadly Alliance), else the regular one
     QImage img = big ? QImage(QStringLiteral(":/ranks/%1-big.png").arg(key)) : QImage();
     if (img.isNull()) img = QImage(QStringLiteral(":/ranks/%1.png").arg(key));
     QPixmap pm;

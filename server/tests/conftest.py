@@ -82,7 +82,7 @@ async def udp_peers() -> AsyncIterator[Callable[[], Awaitable[UdpPeer]]]:
 
 def played(stats: dict) -> dict:
     """A profile's stats without the ranked start every mode never played ranked comes with."""
-    start = {"elo": elo.INITIAL, "title": elo.title(elo.INITIAL), "wins": 0, "losses": 0}
+    start = elo.record(elo.INITIAL, 0, 0)
     out: dict = {}
     for game, modes in stats.items():
         for mode, kinds in modes.items():

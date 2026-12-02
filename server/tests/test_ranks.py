@@ -1,4 +1,5 @@
-"""Ranked titles by Elo (0.1.21; the 16 badges' ladder since 2026-11-07): the ladder, and the title the server sends
+"""Ranked titles by Elo (0.1.21; the 16 badges' ladder since 2026-11-07, the three Mortal Kombat ranks above Eldest God
+since 2026-12-02): the ladder, the titles a record shows by its wins first (2026-12-02), and the title the server sends
 with every rating, ranked or not (lobby members, a match's players)."""
 
 from __future__ import annotations
@@ -19,6 +20,7 @@ LADDER = [
     ("Beginner", None), ("Learner", 575), ("Fighter", 675), ("Expert", 775), ("Warrior", 875), ("Gladiator", 975),
     ("Master", 1075), ("Commander", 1175), ("Grandmaster", 1275), ("Warlord", 1375), ("Chosen One", 1475),
     ("Demi God", 1575), ("God", 1675), ("Elder God", 1795), ("Titan", 1915), ("Eldest God", 2035),
+    ("Mortal Kombat King", 2135), ("Mortal Kombat Emperor", 2235), ("Mortal Kombat God", 2335),
 ]
 
 
@@ -30,28 +32,59 @@ def test_titles_by_elo():
             assert elo.title(floor) == name
         if upper is not None:
             assert elo.title(upper - 1) == name
-    assert elo.title(-40) == "Beginner" and elo.title(30000) == "Eldest God"
+    assert elo.title(-40) == "Beginner" and elo.title(30000) == "Mortal Kombat God"
+    # the Mortal Kombat ranks: 100 Elo apart from Eldest God on
+    assert [elo.title(r) for r in (2134, 2135, 2234, 2235, 2334, 2335)] == [
+        "Eldest God", "Mortal Kombat King", "Mortal Kombat King", "Mortal Kombat Emperor", "Mortal Kombat Emperor",
+        "Mortal Kombat God"]
 
 
-def set_rating(server, name, rating, game="mkd", mode="kombat"):
+def test_titles_by_wins_first():
+    # up to 3 wins: Beginner, whatever the Elo; 4 to 10: Fighter, whatever the Elo; from 11: the Elo's
+    assert [elo.title(2405, w) for w in (0, 3, 4, 10, 11)] == [
+        "Beginner", "Beginner", "Fighter", "Fighter", "Mortal Kombat God"]
+    assert [elo.title(420, w) for w in (3, 4, 10, 11)] == ["Beginner", "Fighter", "Fighter", "Beginner"]
+    assert elo.title(600, 11) == "Learner" and elo.title(1915, 50) == "Titan"
+    assert elo.title(2405) == "Mortal Kombat God"  # the rating's alone, without the wins
+    assert elo.wins_rule() == [{"title": "Beginner", "wins_to": 3}, {"title": "Fighter", "wins_to": 10}]
+
+
+def test_the_next_rank_up():
+    # by Elo once the wins no longer decide, and none at the top
+    assert elo.next_rank(475) == {"title": "Learner", "elo": 575}
+    assert elo.next_rank(2035, 40) == {"title": "Mortal Kombat King", "elo": 2135}
+    assert elo.next_rank(2335, 40) is None and elo.next_rank(2405) is None
+    # while the wins decide: Fighter at 4 wins, then the Elo's title at 11 (or, when it is no higher than Fighter,
+    # the first one above it, at its Elo)
+    assert elo.next_rank(2405, 2) == {"title": "Fighter", "wins": 4}
+    assert elo.next_rank(2405, 7) == {"title": "Mortal Kombat God", "wins": 11}
+    assert elo.next_rank(600, 7) == {"title": "Expert", "elo": 775, "wins": 11}
+    assert elo.record(1840, 20, 2) == {"elo": 1840, "title": "Elder God", "wins": 20, "losses": 2,
+                                       "next": {"title": "Titan", "elo": 1915}}
+
+
+def set_rating(server, name, rating, game="mkd", mode="kombat", wins=20, losses=2):
+    """a ranked record (20 wins by default: its Elo decides its title)"""
     account = server.db.account_by_name(name)["id"]
     server.db.conn.execute(
         "INSERT OR REPLACE INTO stats (account_id, game, mode, kind, elo, wins, losses, updated) "
-        "VALUES (?, ?, ?, 'ranked', ?, 3, 2, 0)", (account, game, mode, rating))
+        "VALUES (?, ?, ?, 'ranked', ?, ?, ?, 0)", (account, game, mode, rating, wins, losses))
 
 
 async def test_every_ranked_rating_comes_with_its_title(server, connect, udp_peers):
     conns = [await connect(n) for n in ("Fujin", "Raijin", "Shinnok")]
     assert conns[0].welcome["ranks"] == elo.ladder()  # the ladder, for the launcher to show
+    assert conns[0].welcome["rank_wins"] == elo.wins_rule()  # and the titles by wins before it
     for name, rating in (("Fujin", 1840), ("Raijin", 1780), ("Shinnok", 500)):
         set_rating(server, name, rating)
 
     prof = await conns[0].request({"type": "profile"})
-    assert prof["stats"]["mkd"]["kombat"]["ranked"] == {"elo": 1840, "title": "Elder God", "wins": 3, "losses": 2}
+    assert prof["stats"]["mkd"]["kombat"]["ranked"] == {"elo": 1840, "title": "Elder God", "wins": 20, "losses": 2,
+                                                        "next": {"title": "Titan", "elo": 1915}}
     board = await conns[2].request({"type": "leaderboard", "game": "mkd", "mode": "kombat"})
     assert [(r["name"], r["elo"], r["title"]) for r in board["rows"]] == [
         ("Fujin", 1840, "Elder God"), ("Raijin", 1780, "God"), ("Shinnok", 500, "Beginner")]
-    assert board["me"] == {"rank": 3, "elo": 500, "title": "Beginner", "wins": 3, "losses": 2, "respect": 0}
+    assert board["me"] == {"rank": 3, "elo": 500, "title": "Beginner", "wins": 20, "losses": 2, "respect": 0}
 
     players = conns[:2]
     udps = [await udp_peers(), await udp_peers()]
@@ -87,6 +120,57 @@ async def test_every_ranked_rating_comes_with_its_title(server, connect, udp_pee
                                      "title_after": "Elder God"}
 
 
+async def test_few_wins_show_beginner_or_fighter_everywhere(server, connect, udp_peers):
+    conns = [await connect(n) for n in ("Sektor", "Cyrax", "Smoke")]
+    set_rating(server, "Sektor", 2405, wins=3)  # a Mortal Kombat God's Elo, 3 wins: a Beginner
+    set_rating(server, "Cyrax", 2380, wins=10)  # a Mortal Kombat God's Elo too (near enough to meet), 10 wins: a Fighter
+    set_rating(server, "Smoke", 2057, wins=11)  # 11 wins: its Elo's, Eldest God
+
+    prof = await conns[0].request({"type": "profile"})
+    assert prof["stats"]["mkd"]["kombat"]["ranked"] == {"elo": 2405, "title": "Beginner", "wins": 3, "losses": 2,
+                                                        "next": {"title": "Fighter", "wins": 4}}
+    board = await conns[2].request({"type": "leaderboard", "game": "mkd", "mode": "kombat"})
+    assert [(r["name"], r["elo"], r["title"]) for r in board["rows"]] == [
+        ("Sektor", 2405, "Beginner"), ("Cyrax", 2380, "Fighter"), ("Smoke", 2057, "Eldest God")]
+    assert board["me"]["title"] == "Eldest God"
+    created = await conns[1].request(create_msg())
+    assert [(m["name"], m["title"]) for m in created["lobby"]["members"]] == [("Cyrax", "Fighter")]
+    await conns[1].request({"type": "lobby_leave"})
+
+    # a ranked search, the opponent and the match's start say the same; the set's end, the titles before and after it
+    players = conns[:2]
+    udps = [await udp_peers(), await udp_peers()]
+    queued = [await c.request(queue_msg(ranked=True)) for c in players]
+    assert [(q["elo"], q["title"]) for q in queued] == [(2405, "Beginner"), (2380, "Fighter")]
+    founds = [await c.expect("match_found") for c in players]
+    for c, udp, found in zip(players, udps, founds):
+        await hello_and_accept(server, c, udp, found)
+    peers = [await c.expect("match_peer") for c in players]
+    assert [p["opponent"]["title"] for p in peers] == ["Fighter", "Beginner"]
+    reports = await asyncio.gather(*[
+        udp.punch(peer["peer"], match=peer["match"], key=peer["key"], side=peer["side"], timeout=5)
+        for udp, peer in zip(udps, peers)])
+    for c, peer, report in zip(players, peers, reports):
+        c.send({"type": "ping_report", "match": peer["match"], **report})
+    gos = [await c.expect("match_go") for c in players]
+    assert {gos[0][f"p{gos[0]['side']}_title"], gos[0][f"p{3 - gos[0]['side']}_title"]} == {"Beginner", "Fighter"}
+    assert gos[0][f"p{gos[0]['side']}_title"] == "Beginner"  # Sektor's own side
+
+    by_side = {go["side"]: c for c, go in zip(players, gos)}
+    s1, s2 = await play(by_side[1], by_side[2], gos[0]["match"], 1)
+    assert {s["opponent"]: s["opponent_title"] for s in (s1, s2)} == {"Cyrax": "Fighter", "Sektor": "Beginner"}
+    left = await players[1].request({"type": "series_ready", "series": s1["series"], "ready": False})
+    assert left["type"] == "series_left"
+    over = await players[0].expect("series", state="over")
+    assert over["winner"] == "Sektor"
+    # the 4th win: Fighter; the loser's 10 wins stay Fighter
+    assert (over["elo"]["Sektor"]["title_before"], over["elo"]["Sektor"]["title_after"]) == ("Beginner", "Fighter")
+    assert (over["elo"]["Cyrax"]["title_before"], over["elo"]["Cyrax"]["title_after"]) == ("Fighter", "Fighter")
+    prof = await conns[0].request({"type": "profile"})
+    assert prof["stats"]["mkd"]["kombat"]["ranked"]["title"] == "Fighter"
+    assert prof["stats"]["mkd"]["kombat"]["ranked"]["next"] == {"title": "Mortal Kombat God", "wins": 11}
+
+
 async def test_lobby_members_come_with_their_titles_in_its_game_and_mode(server, connect):
     host, guest = await connect("Kitana"), await connect("Jade")
     set_rating(server, "Kitana", 1700)  # a God at kombat
@@ -107,7 +191,7 @@ async def test_lobby_members_come_with_their_titles_in_its_game_and_mode(server,
 async def test_a_new_player_starts_a_beginner_and_a_record_from_the_old_start_stays(server, connect):
     c = await connect("Goro")
     assert elo.INITIAL == 475
-    start = {"elo": 475, "title": "Beginner", "wins": 0, "losses": 0}
+    start = {"elo": 475, "title": "Beginner", "wins": 0, "losses": 0, "next": {"title": "Fighter", "wins": 4}}
     prof = await c.request({"type": "profile"})
     # every game's Kombat (of this launcher's product: an MK3D profile has the three MK3D games, not the arcade
     # ones); Online Practice keeps no record, and the side modes left ranked (1.0.15)
@@ -119,7 +203,8 @@ async def test_a_new_player_starts_a_beginner_and_a_record_from_the_old_start_st
     set_rating(server, "Goro", 1516)  # played ranked while everyone started at 1500
     set_rating(server, "Goro", 1300, mode="chess")  # an old chess record stays in the database, unshown
     prof = await c.request({"type": "profile"})
-    assert prof["stats"]["mkd"]["kombat"]["ranked"] == {"elo": 1516, "title": "Chosen One", "wins": 3, "losses": 2}
+    assert prof["stats"]["mkd"]["kombat"]["ranked"] == {"elo": 1516, "title": "Chosen One", "wins": 20, "losses": 2,
+                                                        "next": {"title": "Demi God", "elo": 1575}}
     assert prof["stats"]["mka"]["kombat"]["ranked"] == start  # each game has its own
     assert "ranked" not in prof["stats"]["mkd"].get("chess", {})
 

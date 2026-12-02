@@ -786,8 +786,9 @@ qreal InfoCard::layoutParts(QPainter* p) const {
         if (part.kind == 1) {
             const QPixmap pm = part.picture();
             if (pm.isNull()) continue;
-            const QSizeF s = pm.deviceIndependentSize();
-            if (p) p->drawPixmap(QPointF(m + (w - s.width()) / 2, y), pm);
+            QSizeF s = pm.deviceIndependentSize();
+            if (s.width() > w) s *= w / s.width();  // wider than the card (a Mortal Kombat rank's badge): shrunk to fit
+            if (p) p->drawPixmap(QRectF(QPointF(m + (w - s.width()) / 2, y), s), pm, QRectF(pm.rect()));
             y += s.height() + pxf(12);
         } else if (part.kind == 2) {
             const qreal each = w / qMax<qsizetype>(1, part.figures.size());

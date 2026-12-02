@@ -9,7 +9,8 @@ K_FACTOR = 32
 
 # The ranked titles by Elo, lowest to highest: each holds from its Elo up to the next one's, the lowest below 575.
 # Each has its badge (art/ranks, the launcher and the games draw them by title). A new player starts at INITIAL, a
-# Beginner, one step below Learner. The steps up (2026-11-10): 100 Elo a rank up to God, 120 a rank from God on.
+# Beginner, one step below Learner. The steps up (2026-11-10): 100 Elo a rank up to God, 120 a rank from God on; the
+# three Mortal Kombat ranks above Eldest God (2026-12-02) 100 apart again.
 RANKS: tuple[tuple[int | None, str], ...] = (
     (None, "Beginner"),
     (575, "Learner"),
@@ -27,20 +28,80 @@ RANKS: tuple[tuple[int | None, str], ...] = (
     (1795, "Elder God"),
     (1915, "Titan"),
     (2035, "Eldest God"),
+    (2135, "Mortal Kombat King"),
+    (2235, "Mortal Kombat Emperor"),
+    (2335, "Mortal Kombat God"),
+)
+
+# Titles by ranked wins first (2026-12-02, the user: "3 wins or less beginner, 4-10 wins fighter"): a ranked record
+# with up to 3 wins shows Beginner and one with 4 to 10 shows Fighter, whatever its Elo; from 11 wins on its Elo's
+# title. Only the title shown changes: Elo and matchmaking work on the rating as before. Each step: the most wins it
+# holds, its title (one of RANKS).
+WINS_TITLES: tuple[tuple[int, str], ...] = (
+    (3, "Beginner"),
+    (10, "Fighter"),
 )
 
 
-def title(rating: int) -> str:
-    """The ranked title a rating holds."""
+def ladder_title(rating: int) -> str:
+    """The title a rating holds on the Elo ladder alone."""
     for floor, name in reversed(RANKS):
         if floor is None or rating >= floor:
             return name
     raise AssertionError("RANKS starts with a title for every rating")
 
 
+def title(rating: int, wins: int | None = None) -> str:
+    """The ranked title a record shows: by its wins while they are few (WINS_TITLES), then by its rating. Without the
+    wins (None), the rating's alone."""
+    if wins is not None:
+        for most, name in WINS_TITLES:
+            if wins <= most:
+                return name
+    return ladder_title(rating)
+
+
+def _index(name: str) -> int:
+    return next(i for i, (_, n) in enumerate(RANKS) if n == name)
+
+
+def next_rank(rating: int, wins: int | None = None) -> dict[str, Any] | None:
+    """The next title up from a record and what reaches it: {"title", "elo"} (that rating), {"title", "wins"} (that
+    many wins) or both; None at the top. While the wins decide the title (WINS_TITLES), the next one is the next step's
+    at its first win count; at the last step's end the rating's title takes over, or, when that is no higher, the first
+    title above the step's that the rating has yet to reach."""
+    if wins is not None:
+        for i, (most, name) in enumerate(WINS_TITLES):
+            if wins > most:
+                continue
+            if i + 1 < len(WINS_TITLES):
+                return {"title": WINS_TITLES[i + 1][1], "wins": most + 1}
+            then = ladder_title(rating)
+            if _index(then) > _index(name):
+                return {"title": then, "wins": most + 1}
+            floor, above = RANKS[_index(name) + 1]
+            return {"title": above, "elo": floor, "wins": most + 1}
+    for floor, name in RANKS:
+        if floor is not None and floor > rating:
+            return {"title": name, "elo": floor}
+    return None
+
+
+def record(rating: int, wins: int, losses: int) -> dict[str, Any]:
+    """A ranked record as the server sends it (a profile's stats): its rating, the title it shows, its wins and losses
+    and the next title up (next_rank; None at the top)."""
+    return {"elo": rating, "title": title(rating, wins), "wins": wins, "losses": losses,
+            "next": next_rank(rating, wins)}
+
+
 def ladder() -> list[dict[str, Any]]:
     """The titles in order with the Elo each starts at (None: the lowest, below the next one's)."""
     return [{"title": name, "from": floor} for floor, name in RANKS]
+
+
+def wins_rule() -> list[dict[str, Any]]:
+    """The titles shown by wins first (WINS_TITLES): each with the most wins it holds, lowest first."""
+    return [{"title": name, "wins_to": most} for most, name in WINS_TITLES]
 
 
 def expected(rating_a: float, rating_b: float) -> float:

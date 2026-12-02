@@ -10,10 +10,15 @@ mostly wings and flames (Demi God), so every badge ends up covering the same are
 in their box, so the ranks line up in its lists. The games' keep the box's height with the badge at its foot and no
 room at its sides, so a game can stand each one on its bar right against the timer.
 
-The highest rank's badge (BIG: Eldest God) is drawn 1.3 times the others' size in Deadly Alliance (its fights, where its
-foot goes further behind the bars, and the launcher's Deadly Alliance pages); Deception and Armageddon show the regular
-one. So it gets a second picture, <rank>-big.png, made that much larger, so it stays sharp, and 1.2 times wider than its
-art (WIDE), which the game and the launcher draw as the picture's own shape.
+Eldest God's badge (BIG) is drawn 1.3 times the others' size in Deadly Alliance (its fights, where its foot goes
+further behind the bars, and the launcher's Deadly Alliance pages); Deception and Armageddon show the regular one. So it
+gets a second picture, <rank>-big.png, made that much larger, so it stays sharp, and 1.2 times wider than its art
+(WIDE), which the game and the launcher draw as the picture's own shape.
+
+The three Mortal Kombat ranks above it (WIDER, 2026-12-02) are not evened out: each of their pictures, the regular and
+the -big one, is as tall as Eldest God's and 1.5 times as wide (the user: "50 percent larger than eldest god ... larger
+in width and not height where it could bleed into the health bars ... stretch it out"). Their art is stretched to that
+shape, and the launcher's box widens to hold them.
 
     python tools/py/make_ranks.py [art dir]
 """
@@ -28,8 +33,12 @@ ROOT = Path(__file__).resolve().parents[2]
 BOX = 2.4  # width : height of the box every badge fits in (the badges run 1.6 : 1 to 2.9 : 1)
 LAUNCHER = ROOT / "launcher" / "data" / "ranks", 160      # 80 px on the Ranked page at 200 % display scaling
 GAMES = ROOT / "recomp" / "common" / "data" / "ranks", 240  # some 45 of the frame's 480 lines, sharp at 4K
-BIG = {"eldest-god": 1.3}  # its -big picture this many times the others' size (launcher rankScale, Deadly Alliance kBig)
+MK = ("mortal-kombat-king", "mortal-kombat-emperor", "mortal-kombat-god")  # the ranks above Eldest God
+# a -big picture this many times the others' size (the launcher's rankScale, Deadly Alliance's: ranks.cpp kSpecial)
+BIG = {"eldest-god": 1.3, **{rank: 1.3 for rank in MK}}
 WIDE = {"eldest-god": 1.2}  # and this many times wider than the art, to show the rank off a little more
+THAN = "eldest-god"  # the WIDER ranks' pictures are as tall as this one's,
+WIDER = {rank: 1.5 for rank in MK}  # and this many times as wide
 
 
 def badge(path: Path) -> Image.Image:
@@ -45,6 +54,11 @@ def badge(path: Path) -> Image.Image:
 def resized(art: Image.Image, scale: float) -> Image.Image:
     w, h = max(1, round(art.width * scale)), max(1, round(art.height * scale))
     # resampled with the colour times the alpha, so transparent pixels' colour does not bleed into the edges
+    return art.convert("RGBa").resize((w, h), Image.LANCZOS).convert("RGBA")
+
+
+def stretched(art: Image.Image, w: int, h: int) -> Image.Image:
+    """resized to w x h whatever its own shape, resampled as resized() does"""
     return art.convert("RGBa").resize((w, h), Image.LANCZOS).convert("RGBA")
 
 
@@ -64,31 +78,41 @@ def main() -> int:
     if not files:
         print(__doc__)
         return 2
-    arts = [(re.sub(r"^\d+-", "", f.stem), badge(f)) for f in files]
+    arts = {re.sub(r"^\d+-", "", f.stem): badge(f) for f in files}
     # each badge as large as fits in the box, then shrunk to show what the airiest one shows (area goes with the
-    # square of the size)
-    shown = {name: coverage(resized(art, fit(art, GAMES[1]))) for name, art in arts}
+    # square of the size); the WIDER ranks take their size from THAN's instead
+    shown = {name: coverage(resized(art, fit(art, GAMES[1]))) for name, art in arts.items() if name not in WIDER}
     least = min(shown.values())
+    even = {name: math.sqrt(least / shown[name]) for name in shown}
+
+    def sized(name: str, height: int, wide: float) -> Image.Image:
+        """the badge as a picture `height` pixels tall shows it, `wide` times wider than its art"""
+        if name in WIDER:
+            like = sized(THAN, height, wide)
+            return stretched(arts[name], round(like.width * WIDER[name]), like.height)
+        small = resized(arts[name], fit(arts[name], height) * even[name])
+        if wide != 1:  # wider than its art (the evening out above used the art as it is)
+            small = stretched(small, round(small.width * wide), small.height)
+        return small
+
     for out, _ in (LAUNCHER, GAMES):
         out.mkdir(parents=True, exist_ok=True)
-    for name, art in arts:
-        even = math.sqrt(least / shown[name])
+    for name, art in arts.items():
         for (out, base), boxed in ((LAUNCHER, True), (GAMES, False)):
-            # the regular picture, and a larger one for a BIG rank
-            for file, scale, wide in ((name, 1, 1), (f"{name}-big", BIG.get(name), WIDE.get(name, 1))):
+            # the regular picture, and a larger one for a BIG rank (a WIDER rank's as wide as THAN's of each, so its
+            # -big one goes by THAN's WIDE)
+            for file, scale in ((name, 1), (f"{name}-big", BIG.get(name))):
                 if scale is None:
                     continue
                 height = round(base * scale)
-                small = resized(art, fit(art, height) * even)
-                if wide != 1:  # wider than its art (the evening out above used the art as it is)
-                    small = small.convert("RGBa").resize((round(small.width * wide), small.height),
-                                                         Image.LANCZOS).convert("RGBA")
-                w = round(height * BOX) if boxed else small.width
+                small = sized(name, height, WIDE.get(THAN if name in WIDER else name, 1) if scale != 1 else 1)
+                w = max(round(height * BOX), small.width) if boxed else small.width
                 canvas = Image.new("RGBA", (w, height), (0, 0, 0, 0))
                 y = (height - small.height) // 2 if boxed else height - small.height
                 canvas.paste(small, ((w - small.width) // 2, y))
                 canvas.save(out / f"{file}.png", optimize=True)
-        print(f"{name}: {art.width}x{art.height}, shown at {even:.2f} of its fit")
+        how = f"{WIDER[name]} times {THAN}'s width" if name in WIDER else f"{even[name]:.2f} of its fit"
+        print(f"{name}: {art.width}x{art.height}, shown at {how}")
     return 0
 
 

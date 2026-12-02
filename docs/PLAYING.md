@@ -151,18 +151,27 @@ whether to trust it: compare it with your host's.
   where the game's select screen offers it). Leaving a set after one of its
   matches has counted (LEAVE SET, searching again, quitting, or not being
   back within 90 seconds) loses it: one match won and gone gains nothing.
-- Your Elo gives your rank, each with its badge. The Ranked page shows yours
-  (with the next one and the Elo it starts at), the Leaderboard everyone's, a
-  lobby each member's by their name, and every online fight each player's
-  beside the timer, above their health bar (player 1's on the left, player 2's
-  on the right). Practice from the launcher shows yours there too, alone or
-  while a search waits (from 1.0.20; signed in). In Deadly Alliance the
-  highest rank, Eldest God, has a larger
-  badge than the others, in its fights and on its pages of the launcher. Each
-  game has its own: your rank in Deadly Alliance comes from
-  your Deadly Alliance Elo. New players start at 475, a Beginner, and show as
-  one until they play ranked. Each rank is 100 Elo above the one before it, and
-  from God on 120:
+- Your rank comes from your ranked set wins while you have few of them: 3 or
+  fewer show Beginner, 4 to 10 show Fighter, whatever your Elo. From your 11th
+  set won your Elo gives your rank, so a player whose Elo is still under 675
+  then shows Learner or Beginner. Each rank has its badge. The Ranked page shows
+  yours (with the next one and the wins or Elo it starts at), the Leaderboard
+  everyone's, a lobby each member's by their name, and every online fight each
+  player's beside the timer, above their health bar (player 1's on the left,
+  player 2's on the right). Practice from the launcher shows yours there too,
+  alone or while a search waits (from 1.0.20; signed in). The Leaderboard is in
+  Elo order, so a player with few wins and a high Elo can sit above a Mortal
+  Kombat God while showing Beginner. In Deadly Alliance Eldest God has a larger
+  badge than the ranks below it, in its fights and on its pages of the launcher.
+  The three Mortal Kombat ranks above it have wide badges, half as wide again as
+  Eldest God's, in all three games; in Deadly Alliance they are as tall as the
+  part of Eldest God's badge above the health bars and stand on the bars, so
+  none of them goes behind them. Launchers from before them show these three
+  ranks by name without a badge, and games from before them show no badge for
+  them. Each game has its own: your rank in Deadly Alliance comes from your
+  Deadly Alliance wins and Elo. New players start at 475, a Beginner, and show
+  as one until they play ranked. Each rank is 100 Elo above the one before it,
+  except Elder God, Titan and Eldest God, 120 above theirs:
 
   | Rank | Elo |
   |---|---|
@@ -181,7 +190,10 @@ whether to trust it: compare it with your host's.
   | God | 1675 to 1794 |
   | Elder God | 1795 to 1914 |
   | Titan | 1915 to 2034 |
-  | Eldest God | 2035 and up |
+  | Eldest God | 2035 to 2134 |
+  | Mortal Kombat King | 2135 to 2234 |
+  | Mortal Kombat Emperor | 2235 to 2334 |
+  | Mortal Kombat God | 2335 and up |
 
   A set against a player with your Elo gains you 32 if you win it and costs
   you 16 if you lose it; against a better player a win gains more and a loss
