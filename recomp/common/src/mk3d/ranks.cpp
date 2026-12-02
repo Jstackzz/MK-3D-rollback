@@ -38,27 +38,23 @@ constexpr size_t kLongestRank = 32;
 // ranks whose badge is drawn unlike the rest:
 // - scale: this many times the box's height where the game gives it the room (Place::room, ::behind: Deadly
 //   Alliance), from its own picture (<rank>-big.png); elsewhere the regular picture at the box's height
-// - box: the widest it may be, its width over its height as seen (the rest: kBox)
-// - than, wider: sized after another rank's badge as this game draws it: as tall as that one shows above the bars and
-//   `wider` times as wide, standing on the bars with nothing of it behind them (stretched to that shape)
+// - than: sized after another rank's badge as this game draws it: as tall as that one shows above the bars and as
+//   wide, standing on the bars with nothing of it behind them (stretched to that shape)
 // Eldest God's is a little larger than the rest in Deadly Alliance, its foot behind the bars. The three Mortal Kombat
-// ranks above it (2026-12-02, the owner: 50% larger than Eldest God, in width and not height, so they don't bleed
-// into the health bars) are as tall as Eldest God's shows and 1.5 times as wide; their names are at their foot, so
-// none of them goes behind the bars. Their pictures already have about that shape (make_ranks.py WIDER), which their
-// box lets through when Eldest God's picture is missing.
+// ranks above it are as large as Eldest God's (2026-12-02, the owner: "as big as eldest god", after a first try 1.5
+// times as wide): as tall as Eldest God's shows above the bars and as wide. Their names are at their foot, so none of
+// them goes behind the bars. Their pictures are Eldest God's size (make_ranks.py LIKE), so they come out that size
+// even where Eldest God's picture is missing.
 struct Special {
     const char* rank;
     float scale;
-    float box;
     const char* than = nullptr;
-    float wider = 1.0f;
 };
-constexpr float kWide = 3.2f;  // the Mortal Kombat ranks' box: their pictures are 2.5 (regular) and 3 (-big) to 1
 constexpr Special kSpecial[] = {
-    {"eldest-god", 1.3f, kBox},
-    {"mortal-kombat-king", 1.3f, kWide, "eldest-god", 1.5f},
-    {"mortal-kombat-emperor", 1.3f, kWide, "eldest-god", 1.5f},
-    {"mortal-kombat-god", 1.3f, kWide, "eldest-god", 1.5f},
+    {"eldest-god", 1.3f},
+    {"mortal-kombat-king", 1.3f, "eldest-god"},
+    {"mortal-kombat-emperor", 1.3f, "eldest-god"},
+    {"mortal-kombat-god", 1.3f, "eldest-god"},
 };
 
 // set once at start (Install, before any frame), then read only
@@ -173,12 +169,6 @@ float Scale(const std::string& rank) {
     return s ? s->scale : 1.0f;
 }
 
-// the widest a rank's badge may be, its width over its height as seen: kSpecial's, kBox for the rest
-float BoxOf(const std::string& rank) {
-    const Special* s = SpecialOf(rank);
-    return s ? s->box : kBox;
-}
-
 // a rank's badge as this game draws it: its picture, its height in lines, its width in lines (as wide as a line is tall
 // on screen) and how far its foot goes below the bars' top (behind them)
 struct Size {
@@ -195,20 +185,20 @@ Size SizeOf(const std::string& rank, const Place& place, float box, int depth = 
     const bool big = s.pic.id != 0;
     if (!big) s.pic = PictureOf(rank);
     if (!s.pic.id) return s;
-    // as large as fits in the box (a wider one's for kSpecial's), its own shape kept, standing on the bar. A larger
-    // one is taller than the room above the bars, which the box fills: it reaches up to the room's top and its foot
-    // goes behind the bars (drawn over it), never lower than they cover
-    s.h = std::min(box, box * BoxOf(rank) / s.pic.aspect);
+    // as large as fits in the box, its own shape kept, standing on the bar. A larger one is taller than the room above
+    // the bars, which the box fills: it reaches up to the room's top and its foot goes behind the bars (drawn over
+    // it), never lower than they cover
+    s.h = std::min(box, box * kBox / s.pic.aspect);
     if (big) s.h = std::min(s.h * scale, place.room + place.behind);
     s.w = s.h * s.pic.aspect;
     s.under = place.room > 0 ? std::max(0.0f, s.h - place.room) : 0.0f;
-    // sized after another rank's (kSpecial::than): as tall as that one shows above the bars, `wider` times as wide,
-    // nothing behind the bars
+    // sized after another rank's (kSpecial::than): as tall as that one shows above the bars and as wide, nothing
+    // behind the bars
     if (const Special* sp = SpecialOf(rank); sp && sp->than && depth == 0) {
         const Size like = SizeOf(sp->than, place, box, depth + 1);
         if (like.pic.id) {
             s.h = like.h - like.under;
-            s.w = like.w * sp->wider;
+            s.w = like.w;
             s.under = 0;
         }
     }
