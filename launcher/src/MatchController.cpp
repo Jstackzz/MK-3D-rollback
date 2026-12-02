@@ -908,6 +908,13 @@ bool MatchController::prepareGame(const QString& gameId, QString* error) {
 
 bool MatchController::playerGameRunning() const { return game_ && game_->menus() && game_->isRunning(); }
 
+bool MatchController::gameOpen() const {
+    if (playerGameRunning()) return true;
+    for (const GameProcess* g : {solo_, localA_, localB_})
+        if (g && g->isRunning()) return true;
+    return false;
+}
+
 bool MatchController::playerSession() const { return playerSession_ && !cfg::devOnlinePages(); }
 
 bool MatchController::gameAway() const { return playerGameRunning() && game_->isAway(); }

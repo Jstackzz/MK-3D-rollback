@@ -4,8 +4,9 @@
 // focus to the nearest control that way (or moves within a list or table first), A presses it, B backs out of a
 // dialog (never the match-found or rematch prompt: a match should not go by a slip), LB / RB switch pages and START
 // finds a match on a queue page. A window that comes up over a game ignores the buttons held from the game until they
-// are let go. While a match is played (`paused`) the buttons are the game's alone, wherever the focus is: a launcher
-// left in front by a game that could not take the focus must not act on a fight's presses.
+// are let go. While a match is played or a game is open (`paused`) the buttons are the game's alone, wherever the
+// focus is: a launcher left in front by a game that could not take the focus must not act on a fight's presses, nor
+// on what the player does in the game's menus (the mouse and the keyboard still work in the launcher then).
 
 #include <QElapsedTimer>
 #include <QList>

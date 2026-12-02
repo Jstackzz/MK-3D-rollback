@@ -3,7 +3,7 @@
 // PLAY started (MK3D_NET=1 MK3D_MENUS=1), in its session folder (MK3D_SESSION_DIR):
 //
 //   ui.json  (launcher -> game) one JSON object with everything the menu shows (the account, the server's counts, the
-//            search, the series, the lobbies and the lobby the player is in, the leaderboard, the settings, a
+//            search, the series, the lobbies and the lobby the player is in, the settings, a
 //            message), replaced whole whenever anything in it changes and at least once a second: its `t` moves on,
 //            and a game that sees no new `t` for 5 s knows the launcher does not answer;
 //   ask.txt  (game -> launcher) what the player chose, one line at a time, `ask n=<count> <verb> key=value ...`, from

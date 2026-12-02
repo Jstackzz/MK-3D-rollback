@@ -83,7 +83,7 @@ bool g_hold_wanted = false;       // with g_park_after_end: hold on the select s
 bool g_result_out = false;        // this match's report was a result (a winner), not a desync or a lost connection
 bool g_select_hold = false;       // holding on the select screen, or waiting for it to come up
 std::chrono::steady_clock::time_point g_select_deadline;  // not up by then: the main menu after all
-bool g_curtain = false;           // a rematch's select screen is behind the curtain (rematch.h)
+bool g_curtain = false;           // a rematch's select screen is up, the autopilot picking on it (shown, no curtain)
 std::chrono::steady_clock::time_point g_curtain_until;
 
 std::wstring Widen(const char* s) {
@@ -345,12 +345,13 @@ void Start(const Command& c) {
     g_select_hold = false;
     rematch::Clear();
     online::SetMatch(true);  // the online menu waits behind the match
-    // a rematch (both fighters picked for the players): the select screen the autopilot runs through stays
-    // behind a curtain until the fight's load takes over
+    // a rematch (both fighters picked for the players): the autopilot runs through the select screen until the
+    // fight's load takes over. The screen is shown as it does (2.0.1; a black curtain named REMATCH hid it before:
+    // the owner, 2026-12-02, "just let it show the character select screen when the characters are being chosen
+    // again"); g_curtain still says the screen is the autopilot's.
     if (from_select && !picks[0].empty() && !picks[1].empty()) {
         g_curtain = true;
         g_curtain_until = std::chrono::steady_clock::now() + std::chrono::seconds(20);
-        rematch::Curtain(true);
     }
     LOGR("link: start %s (%s vs %s), match %s, %s%s%s", mode.c_str(), Key(c, "p1").c_str(), Key(c, "p2").c_str(),
          g_match.c_str(), watch ? "watching" : g_online ? "online" : "offline",

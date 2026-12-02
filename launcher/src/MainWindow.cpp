@@ -244,7 +244,9 @@ MainWindow::MainWindow(const LaunchOptions& opts, QWidget* parent)
         if (!setupMode_ && stack_->currentIndex() == kHome) openFromHome(QStringLiteral("options"));
     };
     pad_->onStart = [this] { pressStart(); };
-    pad_->paused = [this] { return controller_->inMatch(); };
+    // not while a match is played, nor (2.0.1) while a game is open at all: players steered the launcher behind
+    // their game without meaning to
+    pad_->paused = [this] { return controller_->inMatch() || controller_->gameOpen(); };
     soloFrontTimer_.setInterval(400);
     connect(&soloFrontTimer_, &QTimer::timeout, this, [this] {
         GameProcess* solo = controller_->solo();
@@ -993,6 +995,9 @@ void MainWindow::openFromHome(const QString& what) {
     } else if (what == QLatin1String("options")) {
         settings_->showSection(0);
         openPage(kSettings);
+    } else if (what == QLatin1String("leaderboard")) {  // the server's ladder: it needs the connection, no account
+        if (server_->state() == ServerClient::State::Offline) connectServer();
+        openPage(kLeaderboard);
     } else if (what == QLatin1String("online")) {  // the developer switch's pill (cfg::devOnlinePages)
         if (server_->state() == ServerClient::State::Offline) connectServer();
         openPage(kOnline);

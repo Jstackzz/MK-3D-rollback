@@ -1155,7 +1155,7 @@ environment variables and two small text files in a per-session folder.
 | `MK3D_RESOLUTION` | `desktop` (the monitor's own) or e.g. `1920x1080`; a window at `desktop`, or one too large for the screen, is as large as fits on it with its frame (the same shape) |
 | `MK3D_VSYNC` | `0` or `1` |
 | `MK3D_ADAPTIVE_SYNC` | `0` or `1`: with v-sync, a G-SYNC or FreeSync monitor: the swap chain allows tearing, which such a monitor needs to follow the game (and which a driver set to force v-sync off uses too); `0`: nothing makes a frame tear while v-sync is on (runtime patch 0028) |
-| `MK3D_DISPLAY_FILE` | the launcher's `display.txt` (beside its settings file): the display settings again, as `key=value` lines (`mode`, `resolution`, `vsync`, `adaptive_sync`, `stretch_4x3`, `brightness`, `frame_data`), replaced whole (3.2) at every change; see below |
+| `MK3D_DISPLAY_FILE` | the launcher's `display.txt` (beside its settings file): the display settings again, as `key=value` lines (`mode`, `resolution`, `vsync`, `adaptive_sync`, `stretch_4x3`, `brightness`; `frame_data` too until 2.0.1, which a game still takes), replaced whole (3.2) at every change; see below |
 | `XBE_CONTROLS` | the launcher's `controls.toml`: what keys and controller buttons press (runtime patch 0016) |
 | `MK3D_TRAINING` | `1`, a plain game (no `MK3D_NET`) for practice while a search waits: the autopilot goes to practice's character select and hands it to the player (port 0 picks both fighters; only player 1 takes part) |
 | `<GAME>_NET_LOG` | with `MK3D_NET=1`, unless already set: `<session>\net-{match}.log`, every online match's frames (both players' inputs, the state checks; `{match}` becomes the match id) |
@@ -1419,7 +1419,8 @@ characters, a sentence about 60.
 ```
 { "v": 1, "t": <ms since epoch>, "game": "mkd",
   "account": { "state": "signed_out" | "connecting" | "signed_in" | "offline",
-               "name": "", "rank": "Master", "badge": "master", "elo": 0, "wins": 0, "losses": 0, "error": "" },
+               "name": "", "rank": "Master", "badge": "master", "elo": 0, "ranked": true,
+               "ranked_wins": 0, "ranked_losses": 0, "casual_wins": 0, "casual_losses": 0, "error": "" },
   "server":  { "online": 0, "in_matches": 0, "notice": "" },
   "modes":   [ { "id": "kombat", "name": "Kombat", "ranked": true }, ... ],
   "mode":    "kombat",
@@ -1437,16 +1438,16 @@ characters, a sentence about 60.
                "members": [ { "name": "", "me": false, "ready": false, "text": "King, 3 wins" } ],
                "chat": [ "name: text", "-- a line from the lobby" ],
                "actions": [ { "key": "ready", "name": "Ready" }, { "key": "leave", "name": "Leave lobby" } ] },
-  "leaderboard": { "at": 0, "mode": "kombat",
-               "rows": [ { "place": 1, "name": "", "rank": "", "elo": 0, "wins": 0, "losses": 0, "me": false } ] },
   "message": { "id": 0, "kind": "info" | "error", "text": "" },
   "update":  { "version": "", "text": "" } }
 ```
 
-- `account`: the record of the chosen `mode` in this game: in a ranked mode
-  the ranked Elo, its title (`rank`, the ladder's when never played) and the
-  title's badge key (`badge`, as `p1_rank` in 3.3), wins and losses; in the
-  others Kasual's wins and losses, no rank or Elo.
+- `account`: the records of the chosen `mode` in this game, each apart: in a
+  ranked mode (`ranked` true) the ranked Elo, its title (`rank`, the ladder's
+  when never played), the title's badge key (`badge`, as `p1_rank` in 3.3) and
+  Ranked's sets won and lost (`ranked_wins`, `ranked_losses`); in every mode
+  Kasual's matches won and lost (`casual_wins`, `casual_losses`). A mode that
+  is not ranked has no rank or Elo, and the menu shows Kasual's record alone.
 - `server`: the server's online counts (1.6): `count`, and the game's
   `matches` (else `playing`); `notice`, the last notice or message of the day
   for two minutes.
@@ -1496,8 +1497,6 @@ characters, a sentence about 60.
   in King of the Hill ", 12 RP" (Respect Points). `lobby.chat`: the last 8
   lines. `lobby.text`, `queue.text`, `series.text` and `lobbies.list[].text`
   ("Kombat 1/2 KING 2 IN LINE PLAYING LOCKED") are ready to show.
-- `leaderboard`: the last board fetched for this game by Elo (only Ranked's
-  modes have one; another mode gets an empty board and a message).
 - `message`: shown once per `id` for 6 s. `update`: a release the server
   offers.
 
@@ -1520,7 +1519,6 @@ first), then does it. There is no reply: an ask refused sets `message` (kind
 | `lobby_create <key>=<value> ...` | `lobby_create` (1.10) with the `lobby_options` values; a search running is cancelled first |
 | `lobby_join code=<code> [password=<text>] [watch=1]` | `lobby_join`; a listed lobby whose two places are taken is joined as a spectator, as the Lobby page's double click does |
 | `lobby_act what=<key> [value=<v>]` | one of `lobby.actions`: `ready`/`unready` `lobby_ready`, `watch`/`leave_line` `lobby_role spectator`, `play`/`line` `lobby_role player`, `respect` `lobby_rate`, `death_traps` `lobby_settings`, `leave` `lobby_leave` (1.10, 1.10.1, 1.10.2) |
-| `leaderboard mode=<id>` | `leaderboard` by Elo for this game and mode (1.11) |
 
 **Flow.** Search: `queue` -> `queue.state` searching (the game practising
 meanwhile, `ready at=practice`, when the setting is On) -> found

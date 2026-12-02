@@ -513,17 +513,11 @@ SettingsPage::SettingsPage(ServerClient* server, QWidget* parent) : Page(parent)
     brightness->setValue(cfg::brightness());
     brightness->setToolTip(tr("Lifts (or lowers) the games' mid-tones; blacks and whites stay as they are. 100 % is "
                               "the picture as the game draws it."));
-    auto* frameData = new QCheckBox(tr("Frame data in practice"));
-    frameData->setChecked(cfg::frameData());
-    frameData->setToolTip(tr("In practice, shows how many frames player 1's last attack takes to hit, and how far ahead "
-                             "or behind player 1 is after it hits or is blocked. In the game, pause with START and press "
-                             "BACK for PRACTICE OPTIONS."));
     displayRows->choice(tr("Window"), mode, tr("How a game's window opens."));
     displayRows->choice(tr("Resolution"), res, tr("The games' picture size. Windowed at your monitor's resolution, the window is as large as fits."));
     displayRows->choice(tr("V-sync"), vsync);
     displayRows->number(tr("Brightness"), brightness);
     displayRows->toggle(stretch);
-    displayRows->toggle(frameData);
     displayRows->note(tr("A game that is running takes these too, its window the next time you switch to it."));
 
     // sound: each level a percent of the games' own, as the games play them at 100 %
@@ -635,7 +629,6 @@ SettingsPage::SettingsPage(ServerClient* server, QWidget* parent) : Page(parent)
     });
     connect(stretch, &QCheckBox::toggled, this, [](bool on) { cfg::set(QStringLiteral("display/stretch_4x3"), on); });
     connect(brightness, &QSpinBox::valueChanged, this, [](int v) { cfg::set(QStringLiteral("display/brightness"), v); });
-    connect(frameData, &QCheckBox::toggled, this, [](bool on) { cfg::set(QStringLiteral("display/frame_data"), on); });
     connect(python, &QLineEdit::editingFinished, this, [python] { cfg::set(QStringLiteral("tools/python"), python->text().trimmed()); });
     connect(repo, &QLineEdit::editingFinished, this, [repo] {
         cfg::set(QStringLiteral("tools/repo_root"), QDir::fromNativeSeparators(repo->text().trimmed()));

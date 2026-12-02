@@ -157,7 +157,9 @@ two looks around the same pages:
     server's count of who plays it); the three games as a **carousel**, the
     chosen one in the middle in a gold frame, its neighbours dimmed at the
     sides; and one row of **pills**: PLAY, VERSUS, CONTROLS, OPTIONS, JUKEBOX,
-    QUIT. You choose the game, then PLAY.
+    LEADERBOARD, QUIT. You choose the game, then PLAY. LEADERBOARD opens the
+    Leaderboard page for the chosen game (connecting first when offline; it
+    needs no account), B goes back to the home.
   - **PLAY** starts the chosen game with its own menus, as on the console
     (practice is in the game); **VERSUS** goes straight to its two-player
     select screen. Both go through `MainWindow::playGame`, the one place the
@@ -179,7 +181,7 @@ two looks around the same pages:
     (`launcher-jukebox.png`) and the set-up screen keep their own layout, in a
     panel.
   - The launcher's own online screens (Ranked, Kasual, the lobbies, King of
-    the Hill, Online Practice, the leaderboard, single player's page) are not
+    the Hill, Online Practice, single player's page) are not
     in the layout: they are still in the launcher for the command line's tests
     (`--queue`, `--lobby` ...), and a developer switch shows an ONLINE pill on
     the home that opens them (`dev/online_pages=true` in the settings, or
@@ -245,7 +247,7 @@ through popups too), the log saying where each press left the choice
 screen directly.
 
 The notes below describe each part of the launcher. In the new layout Ranked,
-Kasual, the Lobby and the Leaderboard are reached from the games' own menus
+Kasual and the Lobby are reached from the games' own menus
 (and the developer switch above); Build game and Support are under OPTIONS; a page's own *Refresh* or log may be a row or a
 line of the panel instead of a button or a box.
 
@@ -288,16 +290,16 @@ line of the panel instead of a button or a box.
    runtime patch 0050; the key's name is from when it was Deadly Alliance's
    alone; a game for online play of Deception or Armageddon is 16:9 on every
    screen, between bars above and below on a narrower one, stretch or not:
-   runtime patch 0051, `mk3d::link::ApplyLauncherDisplay`), *Frame data in practice*
-   (`display/frame_data`, on unless unticked: whether a game shows the practice
-   frame data panel when it starts, `recomp/common/src/mk3d/framedata.h`; F7 in
-   the game shows or hides it, F8 makes the dummy block; the practice record,
+   runtime patch 0051, `mk3d::link::ApplyLauncherDisplay`; until 2.0.1 a *Frame data in practice*
+   box too, `display/frame_data`: the panel is on at every start now,
+   `recomp/common/src/mk3d/framedata.h`; F7 in
+   the game hides or shows it, F8 steps through the dummy's block; the practice record,
    `recomp/common/src/mk3d/record.h`, is always on in practice: F9 records the
    dummy, F10 plays it, F11 picks the slot, F12 the playback mode): borderless at the
    monitor's own resolution unless changed; a game takes them over its
    `settings.toml` when it starts, through `MK3D_DISPLAY`, `MK3D_RESOLUTION`,
-   `MK3D_VSYNC`, `MK3D_ADAPTIVE_SYNC`, `MK3D_BRIGHTNESS`, `MK3D_STRETCH_4X3` and
-   `MK3D_FRAMEDATA`, and follows later changes while it runs: `cfg::set` writes
+   `MK3D_VSYNC`, `MK3D_ADAPTIVE_SYNC`, `MK3D_BRIGHTNESS` and `MK3D_STRETCH_4X3`,
+   and follows later changes while it runs: `cfg::set` writes
    every `display/` key into `display.txt` beside the settings file
    (`cfg::writeDisplayFile`, `MK3D_DISPLAY_FILE`, PROTOCOL.md 3.1), the window's
    mode and size taking effect the next time the game is in front). A
@@ -520,7 +522,9 @@ every lobby match the main window comes back in front on the Lobby page with
 Ready focused (`MainWindow`, on the phase going back to Idle from a match).
 Buttons held when a launcher window comes to the front (a
 prompt over the game) count only once let go, after 250 ms of quiet. While a
-match is connecting, played, reported or watched (`MatchController::inMatch`)
+match is connecting, played, reported or watched (`MatchController::inMatch`),
+and from 2.0.1 while any game the player has on screen is open
+(`MatchController::gameOpen`: their own game, single player, a local pair),
 the controller does nothing in the launcher at all (`GamepadNav::paused`): a
 launcher left as the foreground window by a game that could not take the focus
 used to act on a fight's presses, and a player's buttons once reached the

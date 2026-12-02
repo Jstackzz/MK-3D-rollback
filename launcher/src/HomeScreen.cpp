@@ -321,7 +321,8 @@ HomeScreen::HomeScreen(ServerClient* server, MatchController* controller, QWidge
     struct PillSpec { const char* what; QString label; QString tag; };
     QList<PillSpec> pills = {{"play", tr("PLAY"), QString()},        {"versus", tr("VERSUS"), QStringLiteral("2P")},
                              {"controls", tr("CONTROLS"), QString()}, {"options", tr("OPTIONS"), QString()},
-                             {"jukebox", tr("JUKEBOX"), QString()},   {"quit", tr("QUIT"), QString()}};
+                             {"jukebox", tr("JUKEBOX"), QString()},   {"leaderboard", tr("LEADERBOARD"), QString()},
+                             {"quit", tr("QUIT"), QString()}};
     // development: the launcher's own online screens (the tests' and the transition's; online play is in the games)
     if (cfg::devOnlinePages()) pills.insert(pills.size() - 1, {"online", tr("ONLINE"), QStringLiteral("DEV")});
     for (const auto& s : pills) {

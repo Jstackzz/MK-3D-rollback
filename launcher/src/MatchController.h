@@ -103,6 +103,9 @@ public:
     // never frozen, parked from elsewhere or closed by the launcher, and nothing starts in it while it is `away`.
     bool startPlayerGame(const QString& gameId, QString* error);
     bool playerGameRunning() const;
+    // a game the player has on screen is open: their own game, single player or practice, a local versus pair. The
+    // controllers are the game's alone then (MainWindow's GamepadNav), whichever window is in front.
+    bool gameOpen() const;
     // The player's own game (startPlayerGame) was used in this launcher session: online happens in it alone. Its
     // closing ends the search and the series, and the launcher never starts a game of its own for a match, never
     // answers an after-match choice, never searches without it (the developer switch cfg::devOnlinePages lifts it).

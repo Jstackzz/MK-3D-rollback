@@ -4,11 +4,10 @@
 // and the matches in the background, and this class is where the two meet:
 //
 //  - ui.json: the launcher's state for the game's menu (the account, the server's counts, the modes and settings, the
-//    search, the series, the lobbies and the lobby the player is in, the leaderboard, a message, an update), written
+//    search, the series, the lobbies and the lobby the player is in, a message, an update), written
 //    into the game's session folder whenever it changes and once a second;
 //  - ask.txt: what the player chose in that menu, one line at a time, taken (renamed to ask.txt.taken) and done
-//    through what the launcher's own pages do: the match controller, and the lobby and leaderboard messages to the
-//    server.
+//    through what the launcher's own pages do: the match controller, and the lobby messages to the server.
 //
 // Every ask is safe in any state: one that does not fit (a search while searching, Ready outside a lobby) is left
 // undone, and ui.json's message says why in one short sentence. The launcher's pages keep working beside it: this
@@ -65,7 +64,6 @@ private:
     void askLobbyCreate(const QHash<QString, QString>& keys);
     void askLobbyJoin(const QHash<QString, QString>& keys);
     void askLobbyAct(const QString& what, const QString& value);
-    void askLeaderboard(const QString& mode);
     void sendJoin(const QJsonObject& msg);  // a search running is cancelled first: the server takes no lobby from it
     void sendReady(bool ready);
     void leftLobby();
@@ -119,9 +117,6 @@ private:
     QString pendingPassword_;   // the one the lobby_create on its way asked for
     QTimer rejoinGrace_;        // a spectator's dropped connection: back in the lobby within this, or watching stops
     bool watchingHere_ = false;
-    QJsonArray board_;
-    QString boardMode_;
-    qint64 boardAt_ = 0;
     QJsonObject message_{{QStringLiteral("id"), 0}, {QStringLiteral("kind"), QStringLiteral("info")},
                          {QStringLiteral("text"), QString()}};
     QJsonObject update_{{QStringLiteral("version"), QString()}, {QStringLiteral("text"), QString()}};

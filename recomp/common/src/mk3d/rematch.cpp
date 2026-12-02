@@ -110,7 +110,7 @@ bool Up() {
 void Ui() {
     static bool was_up = false;
     std::lock_guard<std::mutex> lock(g_lock);
-    if (g_curtain) {  // the rematch: the select screen the autopilot picks on stays out of sight
+    if (g_curtain) {  // the way from practice into a match found there stays out of sight
         menu::Menu m;
         m.title = g_curtain_title;
         m.veil = 1.0f;

@@ -73,8 +73,8 @@ From 2.0.0 the launcher is where you choose a game, and playing online is
 inside the game itself.
 
 The home screen shows your three games (LB and RB, or the arrow keys, go from
-one to the next) and, under them, PLAY, VERSUS, CONTROLS, OPTIONS, JUKEBOX and
-QUIT. Your name, rank badge and Elo are at the top right.
+one to the next) and, under them, PLAY, VERSUS, CONTROLS, OPTIONS, JUKEBOX,
+LEADERBOARD and QUIT. Your name, rank badge and Elo are at the top right.
 
 - **PLAY** opens the game with its own menus: arcade, practice and the rest as
   on the console, and **ONLINE** in the game's main menu (where XBOX LIVE was
@@ -82,10 +82,15 @@ QUIT. Your name, rank badge and Elo are at the top right.
 - **VERSUS** is two players on this PC.
 - **CONTROLS**, **OPTIONS** (picture, sound, online options, your games) and
   **JUKEBOX** are the launcher's own.
+- **LEADERBOARD** (from 2.0.1 on the home again, no longer in the games) is the
+  chosen game's ranked ladder: everyone's place, rank, Elo, wins and losses,
+  by Elo or by Respect Points, with your own place under it.
 
 ONLINE in the game opens the online menu: RANKED MATCH, KASUAL MATCH, LOBBIES,
-ONLINE PRACTICE, LEADERBOARD, MODE (Kombat, and Chess, Puzzle or Motor Kombat
-where the game has them), ONLINE SETTINGS and BACK. What the sections below call
+ONLINE PRACTICE, MODE (Kombat, and Chess, Puzzle or Motor Kombat
+where the game has them), ONLINE SETTINGS and BACK. At its top right are your
+name, your rank and Elo, and your two records apart: RANKED wins and losses
+(sets) and KASUAL wins and losses (matches). What the sections below call
 the Ranked page, the Kasual page or a box to tick is in that menu now, most of
 it under ONLINE SETTINGS.
 
@@ -95,7 +100,8 @@ it under ONLINE SETTINGS.
   over whatever you are doing, and on ACCEPT the same game goes to character
   select and the match: no second window opens.
 - After a match the game shows REMATCH, CHARACTER SELECT and MAIN MENU with the
-  score between you. In a ranked set the loser of the last match chooses; in
+  score between you. A rematch shows the character select screen while the
+  same fighters are picked again (from 2.0.1; a black screen before). In a ranked set the loser of the last match chooses; in
   Kasual either player may take CHARACTER SELECT.
 - A search goes on until you stop it: after MAIN MENU, or after you decline a
   match, the game keeps searching (two players who just declined each other are
@@ -391,14 +397,18 @@ whether to trust it: compare it with your host's.
   blocker out of reach of anything that fast. Scorpion's B is **On block -25
   (-20 to attack)**: he can attack before he can block. A blocked projectile
   counts as blocked. The dummy stands still in every game's practice; **F8**
-  makes it hold block, then
-  crouch-block (lows are blocked only crouching), then stand again, for the
-  on-block numbers. **F6** makes it tech roll when it lands from a knockdown
+  steps through its block: all (it blocks everything, low attacks too, from
+  2.0.1), low (it crouches and blocks: what must be blocked standing hits
+  it), after first hit (it blocks once a hit has landed, so only a real combo
+  keeps hitting), random, then off again. **F6** makes it tech roll when it lands from a knockdown
   it can roll out of: up, then down, then back (away from you), then one of
   the three at random, then not at all again (the game's own rolls, as a
-  player holding that direction as they land). **F7** shows or hides the
-  panel; **Settings → Frame data in practice** sets whether it is shown when
-  practice starts. Online it is only in Online Practice, for your own fighter
+  player holding that direction as they land). The panel is on whenever
+  practice starts (from 2.0.1; the launcher's *Frame data in practice* box is
+  gone); **F7** hides it, or shows it again, until the game closes. All of
+  this is in the game's own PRACTICE too (from its main menu or KOMBAT menu),
+  not only in the practice a search runs in (from 2.0.1). Online it is only in
+  Online Practice, for your own fighter
   (the other player has their own), without F8 and F6: there is no dummy.
 - The other colours of a costume (all three games): every fighter's costume
   has a second set of colours, which the games themselves only give the
@@ -501,7 +511,8 @@ whether to trust it: compare it with your host's.
   pause menu and START resumes the fight. The rows: **DUMMY** (Deadly
   Alliance: stand or crouch), **BLOCK** (off, all, low,
   after first hit: the dummy blocks once a hit has landed, so only a real
-  combo keeps hitting; random), **TECH ROLL** (off, up, down, back, random),
+  combo keeps hitting; random; all, after first hit and random block low
+  attacks too, from 2.0.1), **TECH ROLL** (off, up, down, back, random),
   **HEALTH** (normal, or refill: both fighters are full again a moment after
   a combo), **RECORDING SLOT** (1 to 8), **RECORD THE DUMMY**, **PLAY
   RECORDING**, **PLAYBACK** (once, repeat, random slot), **CLEAR SLOT**,
@@ -636,9 +647,10 @@ prompts is in front: the d-pad or the left stick moves the gold highlight, A
 prompt), LB and RB switch pages and START finds a match on the Ranked and Kasual
 pages, or presses Ready on the Lobby page. A prompt that comes up over the game waits for the buttons you were
 holding in the game to be let go, so a combo cannot accept or decline anything.
-While a match is played or watched, the launcher ignores the controller
-altogether, even if its window is the one in front: what you press is the
-game's alone.
+While a match is played or watched, and (from 2.0.1) whenever a game is open,
+the launcher ignores the controller altogether, even if its window is the one
+in front: what you press is the game's alone. The mouse and the keyboard still
+work in the launcher then.
 Typing (sign in, lobby names, chat) still takes the keyboard. The keyboard plays as player 1
 while the game window is in front: arrows or WASD move, J I K L are X Y A B,
 Space is the right trigger, O the left trigger, U and P are white and black,

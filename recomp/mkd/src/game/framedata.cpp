@@ -159,3 +159,15 @@ X86_FUNC(sub_0006ECA0) {
     __imp__sub_0006ECA0(ctx, base);
 }
 
+// The practice dummy blocks low attacks while it blocks standing (block all, after the first hit, at random;
+// framedata.h LowScope). The hit's reaction decides the block. It is entered with the attacker as the fighter whose
+// task runs and changes over to the victim itself (sub_00169440), so the victim is the other fighter as it begins:
+// sub_0019E8D0(reaction, float, level): level 0 or 7 is blocked standing (sub_000755D0, not sub_00075860), 1 or 8
+// crouching (sub_00075860: it can block and holds down), 4 standing only, 5 and 9 either way.
+// For a low one on the dummy, the dummy holds down as well until this is decided.
+X86_EXTERN_FUNC(__imp__sub_0019E8D0);
+X86_FUNC(sub_0019E8D0) {
+    const uint32_t victim = kernel::R32(0x5FE9D4), level = kernel::R32(ctx.esp + 12);  // the other fighter
+    mk3d::framedata::LowScope low(victim && victim == mkd::FighterObject(1), level, level == 1 || level == 8);
+    __imp__sub_0019E8D0(ctx, base);
+}

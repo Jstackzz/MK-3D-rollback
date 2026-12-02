@@ -128,10 +128,7 @@ MenuBridge::MenuBridge(ServerClient* server, MatchController* controller, QObjec
             if (dropped) rejoinGrace_.start();
             else controller_->stopWatching();
         }
-        if (st != ServerClient::State::LoggedIn) {
-            series_ = {};
-            board_ = {};
-        }
+        if (st != ServerClient::State::LoggedIn) series_ = {};
         markDirty();
     });
     connect(server_, &ServerClient::loggedIn, this, [this](const QJsonObject& account) {
@@ -313,8 +310,8 @@ QJsonArray MenuBridge::lobbyOptionsJson() const {
     return out;
 }
 
-// the player's record in this game's chosen mode: ranked in a ranked mode (its title, from the ladder when never
-// played), Kasual's wins and losses in the others
+// the player's records in this game's chosen mode, each apart: Ranked's in a ranked mode (its title, from the ladder
+// when never played, its Elo, its sets won and lost) and Kasual's wins and losses
 QJsonObject MenuBridge::accountJson() const {
     QString state;
     switch (server_->state()) {
@@ -327,8 +324,9 @@ QJsonObject MenuBridge::accountJson() const {
     const Game* g = GameData::instance().game(gameId());
     const GameMode* m = g ? g->mode(mode()) : nullptr;
     const bool ranked = m && m->ranked;
-    const QJsonObject entry = stats_.value(gameId()).toObject().value(mode()).toObject()
-                                  .value(ranked ? QStringLiteral("ranked") : QStringLiteral("casual")).toObject();
+    const QJsonObject records = stats_.value(gameId()).toObject().value(mode()).toObject();
+    const QJsonObject entry = ranked ? records.value(QStringLiteral("ranked")).toObject() : QJsonObject();
+    const QJsonObject casual = records.value(QStringLiteral("casual")).toObject();
     QString title;
     int elo = 0;
     if (in && ranked) {
@@ -341,8 +339,11 @@ QJsonObject MenuBridge::accountJson() const {
             {QStringLiteral("rank"), plain(title)},
             {QStringLiteral("badge"), style::rankKey(title)},
             {QStringLiteral("elo"), elo},
-            {QStringLiteral("wins"), in ? entry.value(QStringLiteral("wins")).toInt() : 0},
-            {QStringLiteral("losses"), in ? entry.value(QStringLiteral("losses")).toInt() : 0},
+            {QStringLiteral("ranked"), ranked},
+            {QStringLiteral("ranked_wins"), in ? entry.value(QStringLiteral("wins")).toInt() : 0},
+            {QStringLiteral("ranked_losses"), in ? entry.value(QStringLiteral("losses")).toInt() : 0},
+            {QStringLiteral("casual_wins"), in ? casual.value(QStringLiteral("wins")).toInt() : 0},
+            {QStringLiteral("casual_losses"), in ? casual.value(QStringLiteral("losses")).toInt() : 0},
             {QStringLiteral("error"), in ? QString() : plain(accountError_)}};
 }
 
@@ -666,17 +667,6 @@ QJsonObject MenuBridge::state() const {
                                 {QStringLiteral("region"), s(lb, "region")},
                                 {QStringLiteral("text"), plain(text)}});
     }
-    QJsonArray rows;
-    for (const auto& v : board_) {
-        const QJsonObject r = v.toObject();
-        rows.append(QJsonObject{{QStringLiteral("place"), r.value(QStringLiteral("rank")).toInt()},
-                                {QStringLiteral("name"), plain(s(r, "name"))},
-                                {QStringLiteral("rank"), plain(s(r, "title"))},
-                                {QStringLiteral("elo"), r.value(QStringLiteral("elo")).toInt()},
-                                {QStringLiteral("wins"), r.value(QStringLiteral("wins")).toInt()},
-                                {QStringLiteral("losses"), r.value(QStringLiteral("losses")).toInt()},
-                                {QStringLiteral("me"), s(r, "name") == server_->accountName()}});
-    }
     const QJsonObject lobby = lobbyJson();
     return {{QStringLiteral("v"), 1},
             {QStringLiteral("t"), now()},
@@ -691,9 +681,6 @@ QJsonObject MenuBridge::state() const {
             {QStringLiteral("series"), seriesJson()},
             {QStringLiteral("lobbies"), QJsonObject{{QStringLiteral("at"), lobbiesAt_}, {QStringLiteral("list"), list}}},
             {QStringLiteral("lobby"), lobby.isEmpty() ? QJsonValue(QJsonValue::Null) : QJsonValue(lobby)},
-            {QStringLiteral("leaderboard"), QJsonObject{{QStringLiteral("at"), boardAt_},
-                                                        {QStringLiteral("mode"), boardMode_.isEmpty() ? mode() : boardMode_},
-                                                        {QStringLiteral("rows"), rows}}},
             {QStringLiteral("message"), message_},
             {QStringLiteral("update"), update_}};
 }
@@ -788,7 +775,6 @@ void MenuBridge::ask(const QString& line) {
     else if (verb == QLatin1String("lobby_create")) askLobbyCreate(keys);
     else if (verb == QLatin1String("lobby_join")) askLobbyJoin(keys);
     else if (verb == QLatin1String("lobby_act")) askLobbyAct(keys.value(QStringLiteral("what")), keys.value(QStringLiteral("value")));
-    else if (verb == QLatin1String("leaderboard")) askLeaderboard(keys.value(QStringLiteral("mode")));
     else if (verb == QLatin1String("quit")) {
         // the game's LAUNCHER OPTIONS: CHANGE GAME (then=picker) or CLOSE GAME; the game closes itself once this is
         // taken, and its end leaves the search, the series and the lobby as any closing does (onGameEnded).
@@ -1036,22 +1022,6 @@ void MenuBridge::askLobbyAct(const QString& what, const QString& value) {
     }
 }
 
-void MenuBridge::askLeaderboard(const QString& modeId) {
-    if (!server_->isOnline()) return refuse(QStringLiteral("leaderboard"), tr("Not connected to the server."));
-    const Game* g = GameData::instance().game(gameId());
-    const QString want = modeId.isEmpty() ? mode() : modeId;
-    const GameMode* m = g ? g->mode(want) : nullptr;
-    if (!m || !m->ranked) {
-        // only Ranked's modes have a leaderboard (the server's rule): an empty one for this mode, and why
-        board_ = {};
-        boardMode_ = want;
-        boardAt_ = now();
-        return refuse(QStringLiteral("leaderboard"), tr("Only Ranked Kombat has a leaderboard."));
-    }
-    server_->send({{QStringLiteral("type"), QStringLiteral("leaderboard")}, {QStringLiteral("game"), gameId()},
-                   {QStringLiteral("mode"), want}, {QStringLiteral("limit"), 100}, {QStringLiteral("by"), QStringLiteral("elo")}});
-}
-
 void MenuBridge::addChat(const QString& line) {
     chat_ << plain(line).left(80);
     while (chat_.size() > 8) chat_.removeFirst();
@@ -1172,12 +1142,6 @@ void MenuBridge::onServerMessage(const QJsonObject& msg) {
         const int score = msg.value(QStringLiteral("score")).toInt();
         addChat(score == 1 ? tr("-- You gave %1 1 Respect Point.").arg(s(msg, "winner"))
                            : tr("-- You gave %1 %2 Respect Points.").arg(s(msg, "winner")).arg(score));
-    } else if (type == QLatin1String("leaderboard")) {
-        if ((s(msg, "by") == QLatin1String("elo") || !msg.contains(QStringLiteral("by"))) && s(msg, "game") == gameId()) {
-            board_ = msg.value(QStringLiteral("rows")).toArray();
-            boardMode_ = s(msg, "mode");
-            boardAt_ = now();
-        }
     } else if (type == QLatin1String("error")) {
         const QString re = s(msg, "re"), code = s(msg, "code"), text = s(msg, "message");
         if (code == QLatin1String("no_such_series") && re == QLatin1String("series_ready")) return;  // its end says it
@@ -1188,8 +1152,7 @@ void MenuBridge::onServerMessage(const QJsonObject& msg) {
                 controller_->closeGameWhenIdle();
             }
         } else if (re.startsWith(QLatin1String("lobby_")) || re.startsWith(QLatin1String("queue")) ||
-                   re.startsWith(QLatin1String("series")) || re.startsWith(QLatin1String("match_")) ||
-                   re == QLatin1String("leaderboard")) {
+                   re.startsWith(QLatin1String("series")) || re.startsWith(QLatin1String("match_"))) {
             if (re == QLatin1String("lobby_create") || re == QLatin1String("lobby_join")) pendingPassword_.clear();
             showMessage(text, true);
         }

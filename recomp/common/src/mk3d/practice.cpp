@@ -160,8 +160,9 @@ void Load() {
         framedata::SetBlock(framedata::Block(s.block));
         framedata::SetTech(framedata::Tech(s.tech));
     }
-    // the launcher's own setting wins when it was changed since these were saved
-    if (has_framedata && (g_launcher < 0 || launcher == g_launcher)) framedata::SetShown(s.framedata != 0);
+    // frame data is shown at every start (2.0.1): a saved "hidden" is not taken up again
+    (void)has_framedata;
+    (void)launcher;
     g_health = s.health != 0;
     g_history = s.history != 0;
     g_hint = s.hint != 0;

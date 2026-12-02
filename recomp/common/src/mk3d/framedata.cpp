@@ -42,7 +42,6 @@
 
 #include "core/log.h"
 #include "mk3d/game.h"
-#include "mk3d/link.h"
 #include "mk3d/netplay.h"
 #include "mk3d/record.h"
 #include "mk3d/sparring.h"
@@ -69,6 +68,8 @@ std::atomic<int> g_block{int(Block::Off)};     // F8, the practice options menu
 bool g_pinned = false;                         // a test's environment set the block or the tech roll
 std::atomic<int> g_tech{int(Tech::Off)};       // F6
 int g_tech_now = -1;          // the tech roll being decided (main thread): a Tech, -1 none
+bool g_low_now = false;       // a low hit on the dummy is being decided (main thread, LowScope)
+uint32_t g_low_logged = 0;
 uint32_t g_tech_draw = 0x9E3779B9u;  // Tech::Random's draws (this PC alone: nothing online rests on them)
 uint32_t g_tech_logged = 0;
 std::chrono::steady_clock::time_point g_notice_until;  // under g_shown_lock
@@ -181,10 +182,10 @@ void Notice(const char* what, const char* text) {
 }
 
 bool Allowed() {
-    // never in a game the launcher drives or with netplay configured: only a practice fight on this PC alone
-    // (the game's own practice while a search runs, in a game with its own online menu, is such a fight too)
-    return g_installed && (!link::Active() || link::InSearchPractice()) && !net::Enabled() && g_game.practice &&
-           g_game.practice();
+    // never with netplay configured: only a practice fight on this PC alone. In the launcher's game that is the game's
+    // own PRACTICE, entered from its main menu, as much as the practice a search runs in (from 2.0.1; before, the
+    // game's own had none of this, "never in a game the launcher drives").
+    return g_installed && !net::Enabled() && g_game.practice && g_game.practice();
 }
 
 // Online Practice in sync, this PC a player in it
@@ -472,7 +473,9 @@ void OnlineFrame(uint64_t) {
 void Install(const Adapter& adapter) {
     g_game = adapter;
     g_installed = true;
-    if (const char* v = std::getenv("MK3D_FRAMEDATA")) g_on = std::atoi(v) != 0;
+    // shown from the start, always (the owner, 2026-12-02: "have so frame data is always on"); F7 and the practice
+    // options menu hide it until the game closes. Tests: <prefix>_FRAMEDATA_HIDE=1 starts hidden.
+    if (Env("FRAMEDATA_HIDE")) g_on = false;
     if (const char* v = Env("FRAMEDATA_DUMMY")) {  // tests: the block setting from the start
         SetBlock(Block(std::clamp(std::atoi(v), 0, 4)));
         g_pinned = true;
@@ -538,7 +541,22 @@ float OverlayFontPixels() { return kFontPixels; }
 
 bool DummyHolds(int action, int block_action, int down_action) {
     const Dummy d = DummyBlock();
-    return (d != Dummy::Stands && action == block_action) || (d == Dummy::CrouchBlocks && action == down_action);
+    return (d != Dummy::Stands && action == block_action) ||
+           ((d == Dummy::CrouchBlocks || (d == Dummy::Blocks && g_low_now)) && action == down_action);
+}
+
+LowScope::LowScope(bool on_dummy, uint32_t level, bool low) {
+    if (g_trace && g_practice.load(std::memory_order_relaxed))
+        LOGR("framedata: trace a hit on %s, level %u", on_dummy ? "the dummy" : "another fighter", level);
+    const bool low_hit_on_dummy = on_dummy && low;
+    static const bool off = Env("FRAMEDATA_NO_LOW") != nullptr;  // tests: the games' own rule, lows hit a standing block
+    if (!low_hit_on_dummy || g_low_now || off || DummyBlock() != Dummy::Blocks) return;
+    g_low_now = on_ = true;
+    if (g_low_logged < 40 && ++g_low_logged) LOGR("framedata: a low attack reaches the blocking dummy: it blocks low");
+}
+
+LowScope::~LowScope() {
+    if (on_) g_low_now = false;
 }
 
 Tech DummyTech() {
@@ -729,7 +747,7 @@ bool Message(void*, uint32_t msg, uintptr_t wp, intptr_t lp, intptr_t*) {
     } else if (g_online.load()) {
         return false;  // Online Practice: no dummy for F8 and F6
     } else if (wp == kDummyKey) {
-        const int d = (g_block.load() + 1) % 3;  // off, all, low; the others are the options menu's
+        const int d = (g_block.load() + 1) % 5;  // off, all, low, after the first hit, at random
         SetBlock(Block(d));
         LOGR("framedata: the practice dummy %s", BlockText(Block(d)));
         Notice("F8", BlockText(Block(d)));

@@ -92,14 +92,31 @@ enum class Dummy { Stands, Blocks, CrouchBlocks };
 // what the dummy does now: Stands outside a practice fight, and while a recording or the player's controller drives
 // the dummy (record.h)
 Dummy DummyBlock();
-// The block setting behind it (the practice options menu, practice.h; F8 steps through the first three): the dummy
-// never blocks, always blocks standing or crouching, blocks once a hit has landed until it is free again (so only a
-// real combo goes on hitting), or blocks one attack in two at random.
+// The block setting behind it (the practice options menu, practice.h; F8 steps through them): the dummy never blocks,
+// always blocks, crouches and blocks, blocks once a hit has landed until it is free again (so only a real combo goes
+// on hitting), or blocks one attack in two at random. A dummy that blocks standing (all, after the first hit, at
+// random) blocks low attacks too (LowScope, from 2.0.1); the crouching one is hit by what must be blocked standing.
 enum class Block { Off, All, Low, AfterHit, Random };
 void SetBlock(Block b);
 Block BlockSetting();
 // for a game's "is this action held" hook: the dummy holds this action now (the game's numbers for block and down)
 bool DummyHolds(int action, int block_action, int down_action);
+
+// Around a game's hit reaction (the function that decides whether its victim blocked), for a low attack on the dummy:
+// a dummy that blocks standing holds down too until the reaction is decided, which is the games' own rule for a
+// blocked low (the victim can block and holds down). Only then: the hits that must be blocked standing, in the same
+// string, find it standing. Nothing of the dummy's pose changes.
+class LowScope {
+public:
+    // the reaction is the dummy's; the hit's level as the game numbers it (tests log it); it is a low one
+    LowScope(bool on_dummy, uint32_t level, bool low);
+    ~LowScope();
+    LowScope(const LowScope&) = delete;
+    LowScope& operator=(const LowScope&) = delete;
+
+private:
+    bool on_ = false;
+};
 
 // The practice dummy's tech roll, F6: on a knockdown it can roll out of, the dummy rolls up, down, back (away from
 // player 1) or one of those at random, as a player holding that direction as they land would; or it lies down and
@@ -132,7 +149,7 @@ int TechHolds(int action);
 // the game tested this side's attack against the other fighter during this frame (its hit test, main thread)
 void ActiveCheck(int side);
 
-// shown or hidden as the launcher's setting changed while the game runs (any thread); F7 still toggles it
+// shown or hidden (any thread): F7 and the practice options menu. Shown at every start.
 void SetShown(bool on);
 bool IsShown();
 // Online Practice in sync with this PC a player in it (any thread): the practice options menu offers its display

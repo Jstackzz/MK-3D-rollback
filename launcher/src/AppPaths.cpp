@@ -152,7 +152,6 @@ bool vsync() { return get(QStringLiteral("display/vsync"), true).toBool(); }
 bool adaptiveSync() { return get(QStringLiteral("display/adaptive_sync"), false).toBool(); }
 bool stretch4x3() { return get(QStringLiteral("display/stretch_4x3"), true).toBool(); }
 int brightness() { return qBound(50, get(QStringLiteral("display/brightness"), 100).toInt(), 200); }
-bool frameData() { return get(QStringLiteral("display/frame_data"), true).toBool(); }
 QStringList volumeNames() {
     return {QStringLiteral("master"),   QStringLiteral("music"),   QStringLiteral("environment"),
             QStringLiteral("announcer"), QStringLiteral("effects"), QStringLiteral("voices")};
@@ -162,13 +161,12 @@ int volume(const QString& name) { return qBound(0, get(QStringLiteral("display/v
 // key=value lines, the keys as the games' MK3D_ variables name them (recomp/common link.cpp, docs/PROTOCOL.md 3.1)
 void writeDisplayFile() {
     const QString text = QStringLiteral("mode=%1\nresolution=%2\nvsync=%3\nadaptive_sync=%4\nstretch_4x3=%5\n"
-                                        "brightness=%6\nframe_data=%7\n")
+                                        "brightness=%6\n")
                              .arg(displayMode(), resolution())
                              .arg(vsync() ? 1 : 0)
                              .arg(adaptiveSync() ? 1 : 0)
                              .arg(stretch4x3() ? 1 : 0)
-                             .arg(brightness())
-                             .arg(frameData() ? 1 : 0);
+                             .arg(brightness());
     QString volumes;
     for (const QString& name : volumeNames()) volumes += QStringLiteral("volume_%1=%2\n").arg(name).arg(volume(name));
     winutil::writeFileAtomic(paths::displayFile(), (text + volumes).toLatin1());

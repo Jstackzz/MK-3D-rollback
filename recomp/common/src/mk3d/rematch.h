@@ -41,7 +41,8 @@ void SetVisible(bool visible);
 bool Up();
 // link thread: "rematch", "select" or "leave" (MAIN MENU) once taken, "" before
 std::string Choice();
-// link thread: a rematch runs through the select screen behind a curtain (the autopilot picks both fighters)
+// link thread: a black curtain with a title over the game (the way from practice into a match found there, NEW
+// CHALLENGER; a rematch's select screen had one too until 2.0.1, it is shown now)
 void Curtain(bool on, const char* title = "REMATCH");
 // render path (names.cpp Ui)
 void Ui();

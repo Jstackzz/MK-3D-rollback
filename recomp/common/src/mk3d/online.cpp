@@ -82,7 +82,7 @@ std::atomic<bool> g_veil_next{false};   // before the game's next draw
 
 // ---- render path only: the menu's state ----
 
-enum class Screen { Top, Search, Lobbies, Create, Room, Board, Settings, Code };
+enum class Screen { Top, Search, Lobbies, Create, Room, Settings, Code };
 Screen g_screen = Screen::Top;
 Clock::time_point g_screen_since;  // when this screen came up
 Clock::time_point g_left_at;       // when the player last left a search or a lobby: the launcher's state lags a moment
@@ -165,17 +165,19 @@ void Move(int& cursor, const std::vector<Row>& rows, uint32_t& pressed) {
     if (!rows[size_t(cursor)].enabled) pressed &= ~(menu::kConfirm | menu::kLeft | menu::kRight);
 }
 
-// a column of rows, the one under the cursor lit, a row's value beside it; `shown` rows from `first`
+// a column of rows, the one under the cursor lit, a row's value beside it; `shown` rows from `first`. With
+// `values_right` the values end at the right edge instead of starting in their column: the pages of settings, whose
+// long names ("PRACTICE WHILE SEARCHING", "AUTO DELAY FOR PING") ran over a value that began at kValue (2.0.1).
 void Rows(std::vector<Text>& out, const std::vector<Row>& rows, int cursor, float y = kRowsY, int first = 0,
-          int shown = 99) {
+          int shown = 99, bool values_right = false) {
     for (int i = first; i < int(rows.size()) && i < first + shown; i++) {
         const Row& r = rows[size_t(i)];
         const bool on = i == cursor;
         const float ry = y + kStep * float(i - first);
         out.push_back({r.label, kLeft, ry, 0, !r.enabled ? (on ? kDimLit : kDim) : on ? kLit : kPlain, 0});
         if (!r.value.empty())
-            out.push_back({on && r.values.size() > 1 ? "< " + r.value + " >" : r.value, kValue, ry, 0,
-                           !r.enabled ? kDim : on ? kGold : kSoft, 0});
+            out.push_back({on && r.values.size() > 1 ? "< " + r.value + " >" : r.value, values_right ? kRight : kValue,
+                           ry, values_right ? 2 : 0, !r.enabled ? kDim : on ? kGold : kSoft, 0});
     }
 }
 
@@ -243,17 +245,29 @@ std::string ModeName(const Json& ui, const std::string& id) {
     return Upper(id);
 }
 
-// the player's card, top right, and the server's counts above the hints
+// the player's card, top right: the name, the rank and Elo, then the two records apart, Ranked's (a ranked mode's
+// only; it counts sets) and Kasual's, all above the rows (the second record's line reaches over their column); and
+// the server's counts above the hints
 void Card(std::vector<Text>& out, const Json& ui, bool usable) {
     const Json& acc = ui["account"];
     if (usable) {
-        out.push_back({Upper(Plain(acc["name"].Str(), 20)), kRight, 44, 2, kLit, 0});
-        const std::string rank = Upper(Plain(acc["rank"].Str(), 20));
-        if (!rank.empty() || acc["elo"].Int())
-            out.push_back({rank + (rank.empty() ? "" : "  ") + std::to_string(acc["elo"].Int()), kRight, 70, 2, kGold, 0});
+        out.push_back({Upper(Plain(acc["name"].Str(), 20)), kRight, 20, 2, kLit, 0});
+        float y = 42;
+        const std::string rank = Upper(Plain(acc["rank"].Str(), 24));
+        if (!rank.empty() || acc["elo"].Int()) {
+            out.push_back({rank + (rank.empty() ? "" : "  ") + std::to_string(acc["elo"].Int()), kRight, y, 2, kGold, 0});
+            y += 22;
+        }
         char line[64];
-        std::snprintf(line, sizeof line, "WINS %d   LOSSES %d", int(acc["wins"].Int()), int(acc["losses"].Int()));
-        out.push_back({line, kRight, 96, 2, kSoft, 1});
+        if (acc["ranked"].Bool()) {
+            std::snprintf(line, sizeof line, "RANKED   WINS %d   LOSSES %d", int(acc["ranked_wins"].Int()),
+                          int(acc["ranked_losses"].Int()));
+            out.push_back({line, kRight, y, 2, kSoft, 1});
+            y += 20;
+        }
+        std::snprintf(line, sizeof line, "KASUAL   WINS %d   LOSSES %d", int(acc["casual_wins"].Int()),
+                      int(acc["casual_losses"].Int()));
+        out.push_back({line, kRight, y, 2, kSoft, 1});
         std::snprintf(line, sizeof line, "PLAYERS ONLINE %d   IN MATCHES %d", int(ui["server"]["online"].Int()),
                       int(ui["server"]["in_matches"].Int()));
         out.push_back({line, 320, kInfoY, 1, kSoft, 1});
@@ -279,8 +293,7 @@ void Top(uint32_t pressed, std::vector<Text>& out, const Json& ui, bool usable, 
     std::vector<Row> rows = {{"ranked", "RANKED MATCH", "", usable && ranked_mode},
                              {"casual", "KASUAL MATCH", "", usable},
                              {"lobbies", "LOBBIES", "", usable},
-                             {"practice", "ONLINE PRACTICE", "", usable},
-                             {"board", "LEADERBOARD", "", usable}};
+                             {"practice", "ONLINE PRACTICE", "", usable}};
     if (ui["modes"].a.size() > 1) {
         Row mode{"mode", "MODE", ModeName(ui, g_mode), usable};
         for (const Json& m : ui["modes"].a) mode.values.push_back(m["id"].Str());
@@ -314,9 +327,6 @@ void Top(uint32_t pressed, std::vector<Text>& out, const Json& ui, bool usable, 
             g_create.clear();
             g_create["mode"] = "practice";
             Go(Screen::Create);
-        } else if (at.id == "board") {
-            uilink::Ask("leaderboard", {{"mode", g_mode}});
-            Go(Screen::Board);
         } else if (at.id == "settings") {
             Go(Screen::Settings);
         }
@@ -490,7 +500,7 @@ void Create(uint32_t pressed, std::vector<Text>& out, const Json& ui) {
         rows[size_t(cursor)].value = Upper(Plain(next, 24));
     }
     out.push_back({"CREATE LOBBY", kLeft, kTitleY, 0, kGold, 2});
-    Rows(out, rows, cursor);
+    Rows(out, rows, cursor, kRowsY, 0, 99, true);
     Hint(out, "LEFT RIGHT  CHANGE      A  SELECT      B  BACK");
 }
 
@@ -557,45 +567,6 @@ void Room(uint32_t pressed, std::vector<Text>& out, const Json& ui) {
     Hint(out, "A  SELECT      B  LEAVE");
 }
 
-void Board(uint32_t pressed, std::vector<Text>& out, const Json& ui) {
-    const Json& board = ui["leaderboard"];
-    const std::vector<Json>& list = board["rows"].a;
-    constexpr int kShown = 9;
-    if (pressed & menu::kBack) {
-        Play(kSoundBack);
-        return Go(Screen::Top);
-    }
-    if (pressed & menu::kUp) g_scroll--;
-    if (pressed & menu::kDown) g_scroll++;
-    g_scroll = std::clamp(g_scroll, 0, std::max(0, int(list.size()) - kShown));
-    if ((pressed & (menu::kLeft | menu::kRight)) && ui["modes"].a.size() > 1) {
-        const std::vector<Json>& modes = ui["modes"].a;
-        size_t at = 0;
-        for (size_t i = 0; i < modes.size(); i++)
-            if (modes[i]["id"].Str() == g_mode) at = i;
-        at = (pressed & menu::kLeft) ? (at + modes.size() - 1) % modes.size() : (at + 1) % modes.size();
-        g_mode = modes[at]["id"].Str();
-        uilink::Ask("mode", {{"value", g_mode}});
-        uilink::Ask("leaderboard", {{"mode", g_mode}});
-        g_scroll = 0;
-        Play(kSoundMove);
-    }
-    out.push_back({"LEADERBOARD", kLeft, kTitleY, 0, kGold, 2});
-    out.push_back({ModeName(ui, g_mode), kRight, kTitleY, 2, kSoft, 0});
-    const bool ours = board["mode"].Str().empty() || board["mode"].Str() == g_mode;
-    if (!ours || list.empty()) out.push_back({ours ? "NO ONE YET" : "LOADING", kLeft, kRowsY, 0, kDim, 0});
-    for (int i = g_scroll; ours && i < int(list.size()) && i < g_scroll + kShown; i++) {
-        const Json& r = list[size_t(i)];
-        const float y = kRowsY + kStep * float(i - g_scroll);
-        const uint32_t c = r["me"].Bool() ? kLit : kPlain;
-        out.push_back({std::to_string(r["place"].Int()), kLeft + 24, y, 2, kGold, 0});
-        out.push_back({Upper(Plain(r["name"].Str(), 14)), kLeft + 40, y, 0, c, 0});
-        out.push_back({std::to_string(r["elo"].Int()), kEdge - 90, y, 2, kSoft, 0});
-        out.push_back({std::to_string(r["wins"].Int()) + " - " + std::to_string(r["losses"].Int()), kEdge, y, 2, kSoft, 1});
-    }
-    Hint(out, ui["modes"].a.size() > 1 ? "UP DOWN  SCROLL      LEFT RIGHT  MODE      B  BACK" : "UP DOWN  SCROLL      B  BACK");
-}
-
 void Settings(uint32_t pressed, std::vector<Text>& out, const Json& ui) {
     std::vector<Row> rows = Options(ui["settings"]);
     rows.push_back({"back", "BACK"});
@@ -614,7 +585,7 @@ void Settings(uint32_t pressed, std::vector<Text>& out, const Json& ui) {
     out.push_back({"ONLINE SETTINGS", kLeft, kTitleY, 0, kGold, 2});
     constexpr int kShown = 10;
     int first = std::clamp(cursor - kShown + 1, 0, std::max(0, int(rows.size()) - kShown));
-    Rows(out, rows, cursor, kRowsY, first, kShown);
+    Rows(out, rows, cursor, kRowsY, first, kShown, true);
     Hint(out, "LEFT RIGHT  CHANGE      B  BACK");
 }
 
@@ -1042,7 +1013,6 @@ void Ui() {
         case Screen::Lobbies: Lobbies(pressed, out, ui); break;
         case Screen::Create: Create(pressed, out, ui); break;
         case Screen::Room: Room(pressed, out, ui); break;
-        case Screen::Board: Board(pressed, out, ui); break;
         case Screen::Settings: Settings(pressed, out, ui); break;
         case Screen::Code: Code(pressed, out); break;
     }

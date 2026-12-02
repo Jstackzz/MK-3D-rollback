@@ -1,7 +1,7 @@
 #pragma once
 // The game's own online menu (MK3D_MENUS=1, a game the launcher's PLAY started): the main menu's ONLINE entry opens
 // it, and the player does everything online from there: ranked and kasual searches, lobbies, Online Practice, the
-// leaderboard, the online settings. The launcher keeps the server connection behind the game; the two meet in two
+// online settings (the leaderboard is the launcher's own screen). The launcher keeps the server connection behind the game; the two meet in two
 // files (uilink.h, docs/PROTOCOL.md 3.6): what the launcher knows comes in ui.json, what the player chose goes out in
 // ask.txt.
 //

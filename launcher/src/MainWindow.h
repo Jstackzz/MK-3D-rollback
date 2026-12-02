@@ -4,10 +4,11 @@
 //   games as a carousel and one row of pills (HomeScreen), and from there screens of rows in a centred panel (Rows.h)
 //   under a big gold title, with the account chip top right and the button hints along the bottom (Shell.h). The
 //   pills are PLAY and VERSUS (the chosen game with its own menus: playGame), CONTROLS, OPTIONS (the settings' groups,
-//   the account, the games' set-up, the update, the support links), JUKEBOX and QUIT. Online play is reached from the
-//   games' own menus; the launcher's own screens for it (Ranked, Kasual, the lobbies, the leaderboard) are still
-//   here for the command line's tests and behind a developer switch (cfg::devOnlinePages), not in the layout. B (Esc)
-//   goes back a screen, LB / RB (Page Up / Page Down) change the game. Every popup is an overlay in it (Scene.h);
+//   the account, the games' set-up, the update, the support links), JUKEBOX, LEADERBOARD (the server's ladder for
+//   the chosen game) and QUIT. Online play is reached from the games' own menus; the launcher's own screens for it
+//   (Ranked, Kasual, the lobbies) are still here for the command line's tests and behind a developer switch
+//   (cfg::devOnlinePages), not in the layout. B (Esc) goes back a screen, LB / RB (Page Up / Page Down) change the
+//   game. Every popup is an overlay in it (Scene.h);
 // - the classic launcher, while no game is set up (a first run), looking as it always did (style::sheet): the header
 //   with the game selector and the tab row, opened on BUILD GAME. The moment a game is ready the new layout takes over,
 //   and opens from then on.
