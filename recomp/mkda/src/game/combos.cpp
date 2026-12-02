@@ -57,7 +57,7 @@ namespace {
 constexpr uint32_t kSelf = 0x320A18, kOpponent = 0x320A0C;  // the fighter whose task runs, the other one
 constexpr uint32_t kCharacterId = 0x144, kState = 0x194, kComboHits = 0x1A0;
 constexpr uint32_t kBlock = 0x9F0, kCommand = 0x9F8;  // its move's script block, the command it is at
-constexpr uint32_t kBoRaiCho = 0x14, kJax = 0x01, kFrost = 0x0B, kKitana = 0x0F;
+constexpr uint32_t kBoRaiCho = 0x14, kJax = 0x01, kFrost = 0x0B, kKitana = 0x0F, kKenshi = 0x05;
 constexpr uint32_t kPuddleSlip = 0x4207;  // slipping in Bo' Rai Cho's puddle
 
 struct Hit {
@@ -101,6 +101,18 @@ const float g_test_kitana = [] {
     return v ? float(std::atof(v)) : 0.0f;
 }();
 
+// Kenshi's San Shou 2, 1: the 1, the string's second hit (2026-12-02). It landed in only one of his two mirror
+// orientations: bit 17 of his control object's flags (fighter +0x28, +8) turns after every combo, and with it set the 1
+// missed 8 of 24 opponents (Li Mei, Mavado, Scorpion, Shang Tsung, Johnny Cage, Cyrax, Sub-Zero, Mokap) from every
+// distance the 2 lands at, so the string hit twice every other time. 1.25 still left Li Mei and Mavado, 1.4 Li Mei,
+// 1.5 none: 1.75 for a margin, as Kitana's.
+constexpr Hit kKenshiHits[] = {{"sanshu_2", 0x5AC, 2, 1.75f}};
+// MKDA_TEST_KENSHI_GROW=<times> (tests): that growth instead
+const float g_test_kenshi = [] {
+    const char* v = std::getenv("MKDA_TEST_KENSHI_GROW");
+    return v ? float(std::atof(v)) : 0.0f;
+}();
+
 bool BlockIs(uint32_t block, const char* name) {
     const uint32_t n = uint32_t(std::strlen(name)) + 1;  // with its zero
     return mem::IsCommitted(block) && mem::IsCommitted(block + n - 1) &&
@@ -113,26 +125,35 @@ void BeforeHitTest(X86Context& ctx) {
     const uint32_t self = kernel::R32(kSelf), opp = kernel::R32(kOpponent);
     if (!self || !opp) return;
     const uint32_t character = kernel::R32(self + kCharacterId);
-    if (character != kBoRaiCho && character != kJax && character != kFrost && character != kKitana) return;
+    if (character != kBoRaiCho && character != kJax && character != kFrost && character != kKitana &&
+        character != kKenshi)
+        return;
     // still reeling from the string's last hit
     if ((kernel::R32(opp + kState) & 0xFF00) != 0x0600 || !kernel::R32(opp + kComboHits)) return;
     const uint32_t block = kernel::R32(self + kBlock), command = kernel::R32(self + kCommand) - block;
-    const Hit* const first =
-        character == kJax ? kJaxHits : character == kFrost ? kFrostHits : character == kKitana ? kKitanaHits : kHits;
+    const Hit* const first = character == kJax      ? kJaxHits
+                             : character == kFrost  ? kFrostHits
+                             : character == kKitana ? kKitanaHits
+                             : character == kKenshi ? kKenshiHits
+                                                    : kHits;
     const size_t count = character == kJax      ? std::size(kJaxHits)
                          : character == kFrost  ? std::size(kFrostHits)
                          : character == kKitana ? std::size(kKitanaHits)
+                         : character == kKenshi ? std::size(kKenshiHits)
                                                 : std::size(kHits);
     for (size_t i = 0; i < count; i++) {
         const Hit& h = first[i];
         if (command != h.command || !BlockIs(block, h.block)) continue;
         float scale;
         std::memcpy(&scale, kernel::HostPtr(ctx.esp + 8), sizeof scale);
-        const float grow = character == kKitana && g_test_kitana > 0 ? g_test_kitana : h.grow;
+        const float grow = character == kKitana && g_test_kitana > 0   ? g_test_kitana
+                           : character == kKenshi && g_test_kenshi > 0 ? g_test_kenshi
+                                                                       : h.grow;
         LOGR_FIRST(16, "combos: %s string, hit %d: its spheres %.2f times larger (scale %.2f)",
                    character == kJax      ? "Jax's"
                    : character == kFrost  ? "Frost's"
                    : character == kKitana ? "Kitana's"
+                   : character == kKenshi ? "Kenshi's"
                                           : "Bo' Rai Cho's",
                    h.number, grow, scale);
         scale *= grow;
