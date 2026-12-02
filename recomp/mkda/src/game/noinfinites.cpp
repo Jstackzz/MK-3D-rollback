@@ -3,7 +3,8 @@
 //     last stood, crouched, walked, attacked or blocked (down or getting up counts), or slipping in a puddle (the
 //     puddle as they get up from a knockdown, a hit while they slip, a knockdown, the puddle again);
 //   - Frost's slide (back, down, forward + 4) cannot come out once the combo has 2 hits or more (2026-12-01; from
-//     0.1.21 until then this rule was on her Ground Ice, down, back + 3, at 3 hits: that is the Xbox game's again);
+//     0.1.21 until then this rule was on her Ground Ice, down, back + 3, at 3 hits), and her Ground Ice comes out at
+//     any count: the game's own limit on it is lifted too (2026-12-02, see the hook of sub_000E9A40);
 //   - Drahmin's Ground Smash (back, down + 4) cannot come out once the combo has 6 hits or more (it stands a fighter
 //     who is down or getting up back up, stunned, for another combo, another knockdown, the smash again);
 //   - Sonya's Kiss of Death (down, back + 1) cannot come out in a combo of 9 hits or more;
@@ -26,7 +27,8 @@
 // routines (sub_000E9440 button 1, sub_000E97A0 button 2, sub_000E9A40 button 3, sub_000E9D30 button 4) switch on
 // the attacker's character (fighter +0x144) and pass that character's table for the button, some only below a
 // number of hits (the game's own limits: Bo's button 2 only at 0 hits, Frost's button 3 while the opponent's count is
-// under 3 and its +0x1A4 under 2, which a knockdown that ends the combo gets round; her button 4, the slide, has none).
+// under 3 and its +0x1A4 under 2, which a knockdown that ends the combo gets round, lifted here since 2026-12-02; her
+// button 4, the slide, has none).
 // A table's entries: a condition, a kind and an input window, the move, the directions before the button (Frost's
 // slide's table, 0x271348, asks down, forward: a back before them is the player's own; its condition is the slide's
 // own 40-frame wait after the last one). The hits of the combo a fighter is in are its +0x1A0 (sub_00056480 shows
@@ -56,6 +58,7 @@ X86_EXTERN_FUNC(__imp__sub_00053650);
 X86_EXTERN_FUNC(__imp__sub_001381E0);
 X86_EXTERN_FUNC(__imp__sub_00051B20);
 X86_EXTERN_FUNC(__imp__sub_00050DF0);
+X86_EXTERN_FUNC(__imp__sub_000E9A40);
 
 namespace mkda::rules {
 namespace {
@@ -69,6 +72,8 @@ constexpr uint32_t kComboHits = 0x1A0;  // the hits of the combo it is in
 constexpr uint32_t kSonya = 0x09, kFrost = 0x0B, kDrahmin = 0x12, kBoRaiCho = 0x14;
 constexpr uint32_t kPuddleSlip = 0x4207;  // slipping in Bo' Rai Cho's puddle
 constexpr uint32_t kPuddleTable = 0x2712AC;  // his button 2's special moves: back, forward
+constexpr uint32_t kIceTable = 0x271330;     // Frost's button 3's: Ground Ice, down, back (the table's only move)
+constexpr uint32_t kIceCount = 0x1A4;        // the opponent's other count button 3 tests for Ground Ice (under 2)
 
 struct Limit {
     uint32_t character, table, hits;
@@ -126,8 +131,9 @@ constexpr uint32_t kComputer = 0x20C;       // not 0: the computer plays this fi
 
 // guest memory: per side, the hits of the combo it is in or still getting up from (added up across knockdowns), and
 // the game's own count when last looked at; the attack its block routine is not told of yet, and since when; the count
-// set aside for the Puke Puddle's test (the hook of sub_000E97A0); per side, when a kOpensAfter move was seen blocked
-constexpr uint32_t kComboOf = 0, kSeenOf = 8, kLockAttack = 16, kLockSince = 24, kStyleAt = 32, kStrikeLive = 40, kFirstStrike = 48, kHeldHits = 56, kKickBlocked = 60, kBytes = 68;
+// set aside for the Puke Puddle's test (the hook of sub_000E97A0); per side, when a kOpensAfter move was seen blocked;
+// the opponent's two counts set aside for Ground Ice's test, and whether they are (the hook of sub_000E9A40)
+constexpr uint32_t kComboOf = 0, kSeenOf = 8, kLockAttack = 16, kLockSince = 24, kStyleAt = 32, kStrikeLive = 40, kFirstStrike = 48, kHeldHits = 56, kKickBlocked = 60, kIceHits = 68, kIceOther = 72, kIceHeld = 76, kBytes = 80;
 uint32_t g_mem = 0;
 uint32_t g_logged = 0;  // rule lines logged so far, the first 200 (LOG_FIRST is silent in release builds)
 
@@ -343,6 +349,21 @@ void PutHitsBack() {
     if (opp && mem::IsCommitted(opp) && !kernel::R32(opp + kComboHits)) kernel::W32(opp + kComboHits, held);
 }
 
+// the opponent's two counts, set aside for Ground Ice's test, back where the game had them
+void PutIceBack() {
+    const uint32_t m = Mem(), opp = kernel::R32(kOpponent);
+    if (!m || !kernel::R32(m + kIceHeld)) return;
+    kernel::W32(m + kIceHeld, 0);
+    if (!opp || !mem::IsCommitted(opp)) return;
+    if (!kernel::R32(opp + kComboHits)) kernel::W32(opp + kComboHits, kernel::R32(m + kIceHits));
+    if (!kernel::R32(opp + kIceCount)) kernel::W32(opp + kIceCount, kernel::R32(m + kIceOther));
+}
+
+// puts them back as it ends, also when the routine leaves through a task switch's exception
+struct IceScope {
+    ~IceScope() { PutIceBack(); }
+};
+
 const bool g_registered = (mk3d::OnFrameStart(&EachFrame), true);
 
 float AsFloat(uint32_t word) {
@@ -406,6 +427,7 @@ X86_FUNC(sub_00076700) {
         if (LogMore()) LOGR("rules: %s may come out: the opponent is at %u hits", l.move, hits);
     }
     if (table == kPuddleTable) PutHitsBack();  // the game's test has passed: nothing else sees the difference
+    if (table == kIceTable) PutIceBack();      // the same for Ground Ice's (the hook of sub_000E9A40)
     __imp__sub_00076700(ctx, base);
 }
 
@@ -612,4 +634,29 @@ X86_FUNC(sub_000E97A0) {
     }
     __imp__sub_000E97A0(ctx, base);
     PutHitsBack();
+}
+
+// Frost's Ground Ice at any hit count (2026-12-02, the user: "the ground freeze infinite protection should be gone but
+// keep the slide stuff"). Button 3's routine offers her Ground Ice only while the opponent's combo count (+0x1A0) is
+// under 3 and its +0x1A4 under 2 (0xE9C53, the game's own limit, on the Xbox too). For Frost the opponent's two counts
+// show 0 to that test alone: they are set aside here and the hook of sub_00076700 puts them back as the table is looked
+// at, before any move starts (IceScope again as the routine ends or leaves through a task switch). Nothing the routine
+// calls before the test reads either count. Her slide's rule (kLimits) is the hook of sub_00076700's, as before.
+// Guest memory only, so a rollback puts it back and two games online decide the same.
+X86_FUNC(sub_000E9A40) {
+    using namespace mkda::rules;
+    const uint32_t self = kernel::R32(kSelf), opp = kernel::R32(kOpponent), m = Mem();
+    IceScope back;
+    if (m && self && opp && mem::IsCommitted(opp) && kernel::R32(self + kCharacterId) == kFrost) {
+        const uint32_t hits = kernel::R32(opp + kComboHits), other = kernel::R32(opp + kIceCount);
+        if ((hits >= 3 || other >= 2) && LogMore())
+            LOGR("rules: Frost's Ground Ice offered past the game's own limit: the opponent at %u hits (+0x1A4 %u)", hits,
+                 other);
+        kernel::W32(m + kIceHits, hits);
+        kernel::W32(m + kIceOther, other);
+        kernel::W32(m + kIceHeld, 1);
+        kernel::W32(opp + kComboHits, 0);
+        kernel::W32(opp + kIceCount, 0);
+    }
+    __imp__sub_000E9A40(ctx, base);
 }

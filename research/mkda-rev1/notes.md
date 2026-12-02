@@ -663,6 +663,15 @@ Found with the debug monitor stepping versus fights (scratchpad r30: `versus_tra
   out. Ground Ice with the rules at 3 (the opponent's count shown 3 for a frame while frozen, the game's 1): main's
   build holds it back and gives the plain 3, the new one lets it out (and the second freeze turns on Frost: the
   game's own). The slide comes out at 0 hits and again once the opponent is free.
+- Ground Ice at any count (2026-12-02, the user: "the ground freeze infinite protection should be gone but keep the
+  slide stuff"): the game's own test on button 3 is lifted for Frost. noinfinites.cpp hooks sub_000E9A40: for Frost
+  the opponent's +0x1A0 and +0x1A4 are set aside in guest memory and shown 0 to the test (nothing the routine calls
+  before it reads either: sub_000BCA40, sub_000581F0, sub_00057BD0, sub_000E92E0, sub_00054610, sub_000566A0,
+  sub_000565C0 and what they call), and the hook of sub_00076700 puts them back as the table is looked at (a scope
+  object again as the routine ends or unwinds). A new hook: the package ships its own MKDA.lib. +0x1A4 has no writer
+  but the clears (0x5103A, 0x5655B) and stayed 0 in every run; sub_00051620 (+0x1A4 at 2: the knockdown 0x1198A0) has
+  no caller. Checked: the opponent's own count left at 3 while frozen, Ground Ice again at 110 comes out ("offered
+  past the game's own limit: the opponent at 3 hits") and the count goes on to 4; the slide still held back at 2.
 
 ## Tools
 
