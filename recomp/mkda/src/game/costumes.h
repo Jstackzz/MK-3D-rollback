@@ -1,21 +1,31 @@
 #pragma once
 // Costumes: every fighter's own two costumes and their other colours as the game has them (A, START, LT with either for
 // the other colours, colours.h), and new looks on two buttons of their own, SQUARE (the pad's X) and TRIANGLE (the
-// pad's Y); a fighter with one new look has it on SQUARE:
+// pad's Y); a fighter with one new look has it on SQUARE (costumes.cpp, g_fighters, has each one's detail):
 //   RAIDEN       on his first costume: SQUARE a deeper blue, TRIANGLE red
-//   SCORPION     on his first costume: SQUARE black with its own gold (his mask, trims and studs as they are),
-//                TRIANGLE black and orange (his gear's gold rims orange too)
-//   BO' RAI CHO  on his second costume: SQUARE black pants
-//   JAX          on his second costume's other colours (the game's red jacket): SQUARE with a white belt and a black
-//                undershirt and hood, his own black gloves; TRIANGLE that look with red gloves (his own gloves, on his
-//                own model: the same collision)
-//   DRAHMIN      on his second costume: SQUARE Bronze (made from its other colours): charcoal wraps, his green mask,
-//                bronze metal, a red banner; TRIANGLE Crimson: maroon wraps with the logo on his chest gold, an ivory
-//                mask with red markings, gold glyphs on his banner
-//   SHANG TSUNG  on his first costume: SQUARE black and gold, his gloves black too
-//   FROST        on her first costume: SQUARE All Black (Jet Black): a deep sapphire gi without its marks, a bronze
-//                medallion, the rest jet black; TRIANGLE Deep Blue: the same with her gloves' and boots' lines in a
-//                darker blue and the belt around her leg and its tie blue
+//   SCORPION     on his first costume: SQUARE black with its own gold, TRIANGLE black and orange
+//   BO' RAI CHO  on his second costume: SQUARE black pants, TRIANGLE Scorpion's yellow pants
+//   JAX          on his second costume's other colours: SQUARE a yellow jacket and gloves, TRIANGLE his red jacket with
+//                dark red gloves; both with painted shades
+//   DRAHMIN      on his second costume: SQUARE Bronze (its other colours, a white mask with black markings), TRIANGLE
+//                Crimson (an ivory mask with red markings); each mask a copy of his shared section
+//   SHANG TSUNG  on his first costume: SQUARE black and gold, TRIANGLE white and gold
+//   JOHNNY CAGE  on his second costume's other colours: SQUARE White, TRIANGLE Red/Gold
+//   SONYA        on her first costume: SQUARE Forest, TRIANGLE Black
+//   FROST        on her first costume: SQUARE All Black, TRIANGLE Deep Blue
+//   REPTILE      on his first costume: SQUARE dark green and gold, TRIANGLE dark green (its other colours)
+//   NITARA       on her first costume: SQUARE black and red (her wings outlined black), TRIANGLE dark purple
+//   KUNG LAO     on his second costume: SQUARE Blue, TRIANGLE Dark Yellow (each with its own hat band)
+//   HSU HAO      SQUARE Red/Black on his first costume, TRIANGLE Black/Red on his second (an entry of g_fighters each)
+//   KENSHI       on his first costume, one template: SQUARE Deep Blue, TRIANGLE Red (shorts, the backs of his
+//                pants and his left shoulder pad in the colour, the fronts and the knee pads jet black)
+//   MAVADO       on his first costume: SQUARE Deep Purple/Black, TRIANGLE Deep Red/Black
+//   LI MEI       on her first costume: SQUARE Deep Blue/White, TRIANGLE Deep Red/White
+//   CYRAX        on his first costume: SQUARE Amber Orange/Black, TRIANGLE Yellow/Black
+//   KITANA       on her first costume (alt_kitana.ssf): SQUARE White/Black, TRIANGLE Deep Blue/Black
+//   SUB-ZERO     on his second costume: SQUARE Deep Blue, TRIANGLE Sky Blue
+//   QUAN CHI     on his second costume: SQUARE Purple/Black, TRIANGLE Blue/Black
+//   KANO         on his second costume's other colours: SQUARE Red/Black, TRIANGLE Blue/Black (bald, shaven)
 // SQUARE or TRIANGLE stands for the press that picks the costume the look is made on (A for the first, START for the
 // second). In 1.0.16 to 1.0.18 some looks took the place of the game's own costume or other colours and costume 3 was
 // WHITE (L1) held with the pick; outside practice WHITE opens the select screen's HANDICAP, which takes no pick while it
@@ -39,8 +49,8 @@
 // rules and maps of some textures' texels, costumes.cpp and costumes_maps.h) into ExeDir()\costumes, and an open hook
 // gives the game those (a change made in the file itself, the in_place kind, is used by no fighter since 1.0.19: the
 // game's own costumes stay as they are); a look made from one of the costume's sections is a copy of it at the end of a
-// copy of the file (x_rayden.ssf, x_scorpion.ssf, x_drunkenfighter2.ssf, x_jax.ssf, x_drahmin2.ssf, x_shangtsung.ssf,
-// x_subzerette.ssf) under the section id of the row that shows it, with an entry of its own and a copy of the file's
+// copy of the file (x_rayden.ssf, x_drunkenfighter2.ssf: each fighter's own looks file, g_fighters) under the section
+// id of the row that shows it, with an entry of its own and a copy of the file's
 // list naming that file, in guest memory taken at the first frame (the same address on both games of a match). Before
 // every lookup (sub_00103150) the rows hold the looks' entries (a player's own look for that player, a look of the
 // kind having it under both rows' section ids); a look with its own copy of the fighter's shared section (row +0x80:
