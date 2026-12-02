@@ -557,6 +557,18 @@ Found with the debug monitor stepping versus fights (scratchpad r30: `versus_tra
   the victim is in a hit reaction from the hit before: all five landed on all 23 fighters. A reach did not do it:
   the limb lists for kinds 6 and 7 (0x25B18C: [15, 18, 20, 22, 24] and [17, 19, 21, 23, 25], the arms, radius
   0.125 at the hand) end in the hand, and the extra sphere goes along its last bone, up for an upright palm strike.
+- Kenshi's San Shou 2, 1 (2026-12-02, a tester's clip against Li Mei: "the second hit whiffs"; Kenshi is character 5,
+  San Shou his style 1, the string the block "sanshu_2": the 2 strikes from command +0x4A0 for 3 frames from frame 16,
+  the 1 from +0x5AC for 6 frames from frame 32, the panel's "Active 3 (13) 6"; a 1 pressed 6 to 14 frames after the 2
+  is taken, at 20 it is too late). The 1 landed only in one of Kenshi's two mirror orientations, as Kitana's Ba Gua
+  hit did: bit 17 of his control object's flags (fighter +0x28, +8) turns after every combo, and with it set the 1
+  missed from every distance the 2 lands at (0.85 to 1.6 apart against Li Mei), so the string hit twice every other
+  time. combos.cpp
+  kKenshiHits makes that strike's spheres 1.75 times larger while the opponent reels from the 2 (blocked, or on
+  someone not in the combo, it is the game's own); MKDA_TEST_KENSHI_GROW=<times> tries another size. Measured
+  against all 24 fighters (practice through the debug monitor, 4 distances x 2 timings of the 1, both
+  orientations): the game's own size missed 8 (Li Mei, Mavado, Scorpion, Shang Tsung, Johnny Cage, Cyrax,
+  Sub-Zero, Mokap), always mirrored; 1.25 left Li Mei and Mavado, 1.4 Li Mei, 1.5 none; 1.75 for a margin.
 - A body point of each fighter: +0xA28 / +0xA2C / +0xA30 (x, y about 1.0, z), recomputed every frame (a write does
   not move the fighter); the distance between the two fighters' x and z is about 1.0 when a jab lands, 2.6 at a
   round's start.
