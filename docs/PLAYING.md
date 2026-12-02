@@ -367,14 +367,21 @@ whether to trust it: compare it with your host's.
     orange.
   - Bo' Rai Cho: Square, his second costume with black pants; Triangle,
     the same with Scorpion's yellow pants and a black belt (from 1.0.21).
-  - Jax: Square, a white jacket with red gloves (white at their base) and a
-    white belt (from 1.0.21; before, his red jacket with black gloves);
-    Triangle, his red jacket with a white belt and dark red gloves.
+  - Jax: Square, a yellow jacket with yellow gloves (white at their base) and
+    a white belt; Triangle, his red jacket with a white belt and dark red
+    gloves; both with shades (before, Square was a white jacket with red
+    gloves, and neither had shades).
+  - Johnny Cage: Square, White (a white suit with black lapels and collar, a
+    black shirt, a white bow tie); Triangle, Red/Gold (a red suit with gold
+    lapels and trim, a black shirt, a gold bow tie); both on his second
+    costume.
   - Drahmin: Square, Bronze (black wraps, a bronze club and shoulder pads, a
-    red banner); Triangle, Crimson.
+    red banner, a white mask with black markings; before, his green mask);
+    Triangle, Crimson.
   - Shang Tsung: Square, black and gold; Triangle, white and gold (from
     1.0.21).
-  - Frost: Square, All Black; Triangle, Deep Blue.
+  - Frost: Square, All Black; Triangle, Deep Blue (neither has the medallion
+    on her strap any more).
   - Sonya: Square, Forest (a deep green jacket, a black top, grey cuffs, her
     brass belt); Triangle, Black (a black jacket, a light grey top and cuffs,
     silver belt pieces); both on her first costume (from 1.0.21).
@@ -383,8 +390,40 @@ whether to trust it: compare it with your host's.
     Triangle, the same on its other colours, with grey metal (on Square in
     1.0.21).
   - Nitara: Square, black and red (her first costume: a black jacket, a
-    crimson top, lining and wings); Triangle, the same in dark purple and
-    crimson (from 1.0.21).
+    crimson top and lining, deep red wings with a black outline); Triangle,
+    the same in dark purple and crimson (from 1.0.21).
+  - Kenshi: Triangle, Red (red armour and blindfold, a red pad on his left
+    shoulder, a white sash with a red dragon and a red outline, red shorts,
+    his pants jet black in front and red at the back, jet black knee pads);
+    Square, Deep Blue (the same in deep blue); both on his first costume.
+  - Mavado: Square, Deep Purple (a purple coat and trousers, his long glove,
+    chest strap, shoulder armour and boots black, the dark red lining);
+    Triangle, Deep Red (a deep red coat with a black lining, his trousers,
+    long glove, chest strap, shoulder armour and boots black); both on his
+    first costume.
+  - Kung Lao: Square, Blue (deep blue trousers, sash and hat band, a black
+    shirt, front panel and boots); Triangle, Dark Yellow (the same in dark
+    yellow, the front panel too); both on his second costume.
+  - Hsu Hao: Square, Red/Black on his first costume (a red cap and trousers,
+    a black harness, belt and boots); Triangle, Black/Red on his second
+    (black trousers with a red graphic, a silver thigh band).
+  - Sub-Zero: Square, Deep Blue (a black gi with a deep blue sash, belt, arm
+    bands, knee pads, boot plates and mask); Triangle, Sky Blue (the same in
+    sky blue); both on his second costume.
+  - Quan Chi: Square, Purple/Black (a purple shirt and trousers, black armour
+    and boots); Triangle, Blue/Black (a deep blue shirt and trousers, black
+    armour and boots); both on his second costume.
+  - Cyrax: Square, Amber Orange/Black; Triangle, Yellow/Black (the colour on
+    his helmet, chest, wrist guards, knee pads and boots; black arms, hands,
+    mask, shoulders, stomach and thighs); both on his first costume.
+  - Kitana: Square, White/Black (a white bodice, shorts, boots and mask, black
+    leggings); Triangle, Deep Blue/Black (the same in deep blue); both on her
+    first costume.
+  - Li Mei: Square, Deep Blue/White; Triangle, Deep Red/White (her top,
+    trousers and sash, the white flowers and trims as they are); both on her
+    first costume.
+  - Kano: Square, Red/Black; Triangle, Blue/Black (bald and clean-shaven, a
+    black outfit with red or cobalt trims); both on his second costume.
 
   When both players pick one fighter, a look stays as picked and a plain
   costume of that fighter takes whichever of its two colours the look does
@@ -392,8 +431,10 @@ whether to trust it: compare it with your host's.
   second to pick wears the other one (Square for Triangle, Triangle for
   Square; when both picks cross online, player 2 does); a fighter with a
   Square look only wears it on both (from 1.0.21; before, both wore the
-  same look). In practice the dummy gets a look the same way: Square or
-  Triangle as you pick it (from 1.0.20).
+  same look). Hsu Hao's two looks are on his two costumes: the second to
+  pick his look gets the other one and its costume (picks that cross online
+  keep the same look). In practice the dummy gets a look the same way:
+  Square or Triangle as you pick it (from 1.0.20).
 - Sound: **Settings → SOUND** has a slider for the master level and for the
   music, sound effects, fighter voices, announcer and the arenas' own sounds
   (environment), each a percent of the game's own level (100 %: as the game

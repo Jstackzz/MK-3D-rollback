@@ -41,8 +41,9 @@ constexpr uint32_t kTable = 0x243B40, kStride = 0x110, kFirst = 0x00, kSecond = 
 // the fighter's shared section's entry (sh_drahmin.sec: his mask's model, Dmask), every costume's; the loader reads it
 // right after the fighter's costume lookup (sub_00103250 -> sub_00103230)
 constexpr uint32_t kShared = 0x80;
-constexpr uint32_t kScorpion = 0, kJax = 1, kShangTsung = 2, kSonya = 9, kRaiden = 10, kFrost = 11, kJohnnyCage = 14,
-                   kReptile = 16, kNitara = 17, kDrahmin = 18, kBoRaiCho = 20;
+constexpr uint32_t kScorpion = 0, kJax = 1, kShangTsung = 2, kKungLao = 3, kLiMei = 4, kKenshi = 5, kCyrax = 6,
+                   kHsuHao = 7, kSonya = 9, kRaiden = 10, kFrost = 11, kQuanChi = 12, kMavado = 13, kJohnnyCage = 14,
+                   kKitana = 15, kReptile = 16, kNitara = 17, kDrahmin = 18, kSubZero = 19, kBoRaiCho = 20, kKano = 21;
 // the game's logical buttons (frame.h): A and START (the picks), X and Y (square and triangle)
 constexpr uint32_t kButtonA = 0x40, kButtonStart = 0x800, kButtonSquare = 0x80, kButtonTriangle = 0x10;
 // the select screen: each player's cursor slot (P1, P2), the grid of slots (a character index each, 0x18 its end)
@@ -86,6 +87,23 @@ constexpr Rule kRedToBlack{355, 25, 40, 0.3, 0, 0.0, 0.45, 0.0};
 constexpr Rule kRedToPurple{355, 25, 40, 0.3, 280, 0.6, 0.8, 0.45};
 constexpr Rule kWingsRed{25, 30, 45, 0.15, 356, 1.4, 0.95, 0.6};
 constexpr Rule kWingRibsPurple{25, 90, 120, -0.1, 282, 1.0, 1.9, 0.5, 0.07};
+// Drahmin's mask in Bronze (sh_drahmin.sec's Dmask; kWhiteMaskBase first): its painted markings (every saturated
+// colour) black; the greens of its flat parts (Dflat: the dark ones near black, the bright ones white) grey
+constexpr Rule kBlackMarkings{0, 180, 180, 0.42, 0, 0.0, 0.12, 0.0};
+constexpr Rule kWhiteFlat{110, 30, 50, 0.2, 0, 0.0, 1.2, 0.0};
+// Kung Lao's hat band (KL_hat, in his shared section: a gold braid, hue 29 to 41, saturated, value 0.27 to 0.69; the
+// crown's darkest browns share its hue, none above value 0.25): blue, then those dark crown colours (blue by then) grey
+// again; or the dark yellow of his trousers
+constexpr Rule kKungLaoBandBlue{36, 12, 22, 0.35, 226, 1.0, 1.0, 0.8};
+constexpr Rule kKungLaoCrownGrey{226, 10, 20, 0.3, 0, 0.0, 1.0, 0.0, 0.12};
+constexpr Rule kKungLaoBandYellow{36, 12, 22, 0.35, 38, 1.0, 1.0, 0.9};
+// Li Mei: every pink or purple left in her trousers and sash once they are blue (crimson) (the white markings' pink
+// shading, the black band's tint, a few texels at the edge of the side panel's trim) a grey of its value: hue 265 to
+// 335, fading out at 255 and 345 (the new blue, hue 236 to 246, and crimson, 354 to 356, are outside it)
+constexpr Rule kLiMeiPinkToGrey{300, 35, 45, 0.0, 0, 0.0, 1.0, 0.0};
+// Kano: red (his edging, the stripes of his trousers, the gem on his harness) cobalt blue, a little lighter (blue looks
+// darker than red at the same value)
+constexpr Rule kKanoRedToCobalt{0, 25, 40, 0.3, 228, 0.95, 1.5, 0.6};
 
 
 // every colour OUTSIDE a kept band (hue within inner of center, fading out at outer; saturation and value above s_min
@@ -106,6 +124,9 @@ constexpr Except kBronzeWraps{355, 18, 30, 2.0, 0.12, 30, 0.08, 0.28};
 // ivory
 constexpr Rule kCrimsonMarkings{0, 180, 180, 0.42, 356, 1.0, 0.8, 0.75};
 constexpr Except kCrimsonMaskBase{0, 180, 180, 0.5, 0.0, 42, 0.17, 1.05};
+// his mask in Bronze: everything but its markings (the pale green ground, the teeth, the spikes) white, before the
+// markings turn black (kBlackMarkings)
+constexpr Except kWhiteMaskBase{0, 180, 180, 0.42, 0.0, 0, 0.0, 1.25};
 // his gold in his white and gold, a wider band (hue 18 to 70, its pale and dark shades too): fewer white specks in it
 constexpr Except kKeepGoldWide{44, 26, 34, 0.15, 0.12, 0, 0.0, 0.0};
 // Reptile's bronze kept, the grey of his shoulder guards and the clasps beside it near black
@@ -150,6 +171,49 @@ constexpr Ramp kRampRobeWhite{{112, 114, 118}, {242, 244, 246}};
 // Sonya: her jacket's lining in deep green, the cuffs' light grey, silver
 constexpr Ramp kRampSonyaGreen{{10, 22, 10}, {58, 118, 54}}, kRampCuffGrey{{88, 88, 90}, {212, 212, 216}},
                kRampSilver{{70, 70, 72}, {236, 236, 240}};
+// Kung Lao: his trousers' and sash's matte deep blue and matte dark yellow (the concept's: a royal blue, a golden
+// yellow)
+constexpr Ramp kRampKungLaoBlue{{38, 7, 4}, {240, 62, 32}}, kRampKungLaoYellow{{0, 62, 118}, {12, 164, 255}};
+// Hsu Hao: the concept's red (Johnny Cage's suit red, a little deeper and warmer: his trousers and cap), a polished
+// silver (dark reflections, white highlights: his thigh band)
+constexpr Ramp kRampHsuHaoRed{{6, 7, 72}, {30, 34, 200}}, kRampHsuHaoChrome{{52, 52, 54}, {255, 255, 255}};
+// Kenshi: Deep Blue's deep blue (hue 230, saturation 0.91, value 0.38 in the game on his plates) and Red's red (value
+// 0.33 to 0.34 on his plates and his shorts alike, about his own costume's red), their blindfolds' lighter (the
+// blindfold takes about a quarter of the light his plates do); both looks' knee pads jet black with a little shine
+// (they are armour: on kRampJet they would be lost in his jet black pants) and black suit (neutral: kRampBlack is a
+// little blue)
+constexpr Ramp kRampKenshiDeepBlue{{64, 8, 4}, {220, 64, 24}}, kRampKenshiBlindDeepBlue{{170, 40, 20}, {255, 130, 90}},
+               kRampKenshiRed{{12, 8, 80}, {60, 50, 225}}, kRampKenshiBlindRed{{30, 24, 170}, {120, 110, 255}},
+               kRampKenshiKneePads{{4, 4, 4}, {84, 82, 80}}, kRampKenshiSuit{{4, 4, 5}, {52, 54, 56}};
+// Mavado: Kazuya's deep purple (darker and redder than kRampPurple on his leather) and a deep red (hue 358 in the
+// game; his coat's usual texels are its darkest, so a coat ramp's dark end is the colour seen); the coat where its
+// emblem was (filled from the coat around it, then made again with the coat 3 texels around it, smoothed): the part of
+// the coat's ramp their brightness takes (0.14 to 0.36 of the way up), so that they meet the coat around them; Purple's
+// trousers' top edge and its piping a darker purple (the piping is the brightest there); his silver shoulder armour,
+// boots and buckle black, their shine kept
+constexpr Ramp kRampMavadoPurple{{46, 12, 44}, {135, 70, 132}}, kRampMavadoRed{{8, 8, 66}, {44, 44, 192}},
+               kRampMavadoPurplePatch{{58, 20, 56}, {78, 33, 76}}, kRampMavadoRedPatch{{13, 13, 83}, {21, 21, 112}},
+               kRampMavadoPurpleEdge{{40, 10, 38}, {96, 40, 92}}, kRampMavadoMetal{{4, 4, 4}, {110, 108, 106}};
+// Li Mei: one deep blue (crimson) on her top, trousers and sash: each texture's ramp puts it where that texture's usual
+// cloth texels land (0.7 of the way up the top's, 0.09 up the trousers', 0.8 up the sash's), the top's and the sash's a
+// little lighter (the game's light darkens them more than the trousers)
+constexpr Ramp kRampLiMeiBlueTop{{66, 14, 18}, {200, 80, 76}}, kRampLiMeiBluePants{{126, 44, 42}, {250, 100, 90}},
+               kRampLiMeiBlueSash{{54, 10, 14}, {186, 76, 72}}, kRampLiMeiRedTop{{14, 6, 84}, {62, 48, 236}},
+               kRampLiMeiRedPants{{34, 25, 140}, {74, 61, 255}}, kRampLiMeiRedSash{{10, 2, 70}, {58, 44, 218}};
+// Cyrax: amber orange, and a yellow warmer than Jax's jacket (the concept's golden yellow: kRampJacketYellow looked
+// olive on him)
+constexpr Ramp kRampCyraxAmber{{0, 32, 118}, {22, 148, 255}}, kRampCyraxYellow{{0, 84, 140}, {34, 208, 255}};
+// Kitana: a deep royal blue (her Deep Blue's bodice, shorts, mask and boots)
+constexpr Ramp kRampKitanaDeepBlue{{56, 16, 6}, {170, 72, 30}};
+// Sub-Zero: Deep Blue's royal blue; his shoulder design in it, its ornaments black (the game's dark ground blue, its
+// blue dragon black: from blue to black); Sky Blue's
+constexpr Ramp kRampSubZeroDeepBlue{{36, 6, 2}, {190, 40, 10}}, kRampSubZeroDeepBlueDesign{{150, 32, 8}, {10, 6, 5}},
+               kRampSubZeroSkyBlue{{64, 28, 4}, {235, 150, 40}}, kRampSubZeroSkyBlueDesign{{200, 120, 30}, {12, 8, 5}};
+// Quan Chi: a deep purple (redder than Kazuya's), a deep midnight sapphire blue (his cloth in Blue / Black)
+constexpr Ramp kRampQuanChiPurple{{10, 2, 8}, {94, 26, 92}}, kRampQuanChiBlue{{20, 7, 5}, {140, 58, 44}};
+// Kano: his skin (its colour fitted to his face's own, over the brightness his filled scalp and jaw take: they meet his
+// face without a seam); cobalt blue
+constexpr Ramp kRampKanoSkin{{53, 96, 194}, {93, 151, 212}}, kRampKanoCobalt{{40, 8, 4}, {200, 70, 30}};
 constexpr uint8_t kKeep = 255;
 struct Rebuild {
     const char* texture;
@@ -627,9 +691,13 @@ const std::vector<Rebuild> kCageRedGold = {
     {"altJC_pants", "jr_JC_pants", &kCagePants, {&kRampSuitRed}, 1}};
 
 // Drahmin's Bronze (SQUARE): his second costume's other colours (bronze metal already) with the wraps charcoal; his
-// banner's border and glyphs keep those colours' red (grey green in 1.0.17 and 1.0.18)
+// banner's border and glyphs keep those colours' red (grey green in 1.0.17 and 1.0.18); a white mask with black
+// markings (his green one up to 1.0.23), in its own copy of his shared section (the mask's flat parts, Dflat, in both)
 const std::vector<Recolouring> kDrahminBronze = {{"Dchestwrap", nullptr, "Bchestwrap", &kBronzeCloth},
-                                                 {"Darmwrap", nullptr, "Barmwrap", &kBronzeWraps}};
+                                                 {"Darmwrap", nullptr, "Barmwrap", &kBronzeWraps},
+                                                 {"Dflat", &kWhiteFlat, "Wflat"}};
+const std::vector<Recolouring> kDrahminBronzeMask = {
+    {"Dmask", nullptr, "Wmask", &kWhiteMaskBase}, {"Wmask", &kBlackMarkings, nullptr}, {"Dflat", &kWhiteFlat, "Wflat"}};
 // Drahmin's Crimson (TRIANGLE): his second costume itself (its grey metal) with maroon wraps, the logo on his chest
 // gold (the red of its own was lost in the maroon), gold glyphs on his banner (its red border kept), and its own copy of
 // his shared section for an ivory mask with red markings
@@ -724,13 +792,15 @@ const std::vector<Recolouring> kReptileGold = {
     {"#13", &kYellowScalesBlack, nullptr},           {"#14", &kYellowScalesBlack, nullptr},
     {"#15", &kYellowScalesBlack, nullptr},           {"bronze", nullptr, "rponze", &kKeepBronze}};
 // Nitara's black and red (SQUARE), the concept's, on her first costume: her jacket and sleeves black (its collar too),
-// her top and lower garment crimson, her coat-tails' lining crimson with black edges, her wings deep red, her boots
-// black with crimson cuffs (her choker black); her tights, the brown strap on her thigh and the gold as they are
+// her top and lower garment crimson, her coat-tails' lining crimson with black edges, her wings deep red with a black
+// outline (a band along every edge of their texture; the recolouring after renames it), her boots black with crimson
+// cuffs (her choker black); her tights, the brown strap on her thigh and the gold as they are
 const std::vector<Rebuild> kNitaraBlackRedRebuild = {
     {"torso_bra", "nbrso_bra", &kNitaraTorso, {&kRampJet, &kRampCrimson}, 2},
     {"vampi_face", "nbmpi_face", &kNitaraFace, {&kRampJet, &kRampCrimson}, 2},
     {"alt_skirt_lining", "nbt_skirt_lining", &kNitaraLining, {&kRampJet, &kRampCrimson}, 2},
-    {"legs_tights", "nbgs_tights", &kNitaraLegs, {&kRampCrimson}, 1}};
+    {"legs_tights", "nbgs_tights", &kNitaraLegs, {&kRampCrimson}, 1},
+    {"wings", nullptr, &kNitaraWingsOutline, {&kRampJet}, 1}};
 const std::vector<Recolouring> kNitaraBlackRed = {{"dress", nullptr, "nbess", &kAllBlack},
                                                   {"hair_shoes", &kRedToBlack, "nbir_shoes"},
                                                   {"wings", &kWingsRed, "nbngs"}};
@@ -745,6 +815,269 @@ const std::vector<Recolouring> kNitaraPurple = {{"dress", nullptr, "ntess", &kAl
                                                 {"hair_shoes", &kRedToPurple, "ntir_shoes"},
                                                 {"wings", &kWingRibsPurple, "ntngs"},
                                                 {"ntngs", &kWingsRed, nullptr}};
+
+// Kung Lao's Blue (SQUARE) and Dark Yellow (TRIANGLE), the concept's, on his second costume's own colours (teal): Blue
+// his trousers and the sash across his chest and back (a strip of the trousers' texture, its gold trims as they are)
+// matte deep blue, the gold dragon at his knees gone (made of the nearest cloth, smoothed), his shirt, the gloved
+// forearm, the hanging front panel (its gold trims kept), the grey bracer on his bare forearm and his boots' leather
+// wraps and straps black, the emblem on his shirt's back gone; Dark Yellow the same with the trousers and sash dark
+// yellow and the front panel dark yellow with a black outline inside its gold trims. Both keep his red waist sash and
+// ribbons, the gold (shoulder pad, arm bands, trims, the boots' gold) and the rope, and have their own copy of his
+// shared section for the band of his hat (blue, or dark yellow), its crown black and its brim silver as they are
+const std::vector<Rebuild> kKungLaoBlue = {
+    {.texture = "KL_pants", .rename = "KB_pants", .map = &kKungLaoPants, .ramps = {&kRampKungLaoBlue}, .ramp_count = 1,
+     .fill = 1u << 1, .fill_from = 0, .blur_class = 0, .blur = 3},
+    {.texture = "KL_shirt", .rename = "KB_shirt", .map = &kKungLaoShirt, .ramps = {&kRampJet, &kRampJet, &kRampJet},
+     .ramp_count = 3, .fill = 1u << 3, .fill_from = 0},
+    {"KL_ribbon", "KB_ribbon", &kKungLaoRibbon, {&kRampJet}, 1},
+    {"KL_hair_hat", "KB_hair_hat", &kKungLaoBracer, {&kRampJet}, 1}};
+const std::vector<Recolouring> kKungLaoBlueHat = {{"KL_hat", &kKungLaoBandBlue, "KB_hat"},
+                                                  {"KB_hat", &kKungLaoCrownGrey, nullptr}};
+const std::vector<Rebuild> kKungLaoDarkYellow = {
+    {.texture = "KL_pants", .rename = "KY_pants", .map = &kKungLaoPants, .ramps = {&kRampKungLaoYellow},
+     .ramp_count = 1, .fill = 1u << 1, .fill_from = 0, .blur_class = 0, .blur = 3},
+    {.texture = "KL_shirt", .rename = "KY_shirt", .map = &kKungLaoShirt,
+     .ramps = {&kRampJet, &kRampKungLaoYellow, &kRampJet}, .ramp_count = 3, .fill = 1u << 3, .fill_from = 0,
+     .blur_class = 1, .blur = 2},
+    {"KL_ribbon", "KY_ribbon", &kKungLaoRibbon, {&kRampJet}, 1},
+    {"KL_hair_hat", "KY_hair_hat", &kKungLaoBracer, {&kRampJet}, 1}};
+const std::vector<Recolouring> kKungLaoDarkYellowHat = {{"KL_hat", &kKungLaoBandYellow, "KY_hat"}};
+
+// Hsu Hao's Red / Black (SQUARE), the concept's, on his first costume, made from its other colours (the maroon ones:
+// their trousers' texture is 256 texels square, the own colours' 128): red trousers (the black painted between and
+// inside their pieces made of the nearest red, smoothed) with the stripe down each outer seam black, a red cap with its
+// visor and piping black and its badge silver (white), the belt, knee pads and boots black, the chest harness and its
+// device black; the buckle, the red core, the red rings on the shoulder piece and the belt's red loops as they are
+const std::vector<Rebuild> kHsuHaoRedBlack = {
+    {.texture = "APHH_legs", .rename = "RBHH_legs", .map = &kHsuHaoLegs,
+     .ramps = {&kRampHsuHaoRed, &kRampBlack, &kRampJet}, .ramp_count = 3, .fill = 1u << 3, .fill_from = 0,
+     .blur_class = 0, .blur = 2},
+    {"APHH_hat", "RBHH_hat", &kHsuHaoCap, {&kRampHsuHaoRed, &kRampBlack, &kRampWhite}, 3},
+    {"APHH_mech", "RBHH_mech", &kHsuHaoMech, {&kRampBlack}, 1}};
+// Hsu Hao's Black / Red (TRIANGLE), the concept's, on his second costume's own colours (light grey trousers): black
+// trousers, the tribal graphic on the front of each thigh red (its other shape, on the outer side and back, gone: made
+// of the nearest trousers), the thigh band polished silver, the belt (its studs kept), gloves, knee pads, boots and
+// their light cuffs jet black, the chest harness black; the buckle and the red core as they are. The spikes on the
+// thigh band are drawn with the harness's texture (its shoulder piece and the ring round the core), so they stay black
+const std::vector<Rebuild> kHsuHaoBlackRed = {
+    {.texture = "AltHH_pants", .rename = "BlkHH_pants", .map = &kHsuHaoPants,
+     .ramps = {&kRampBlack, &kRampHsuHaoRed, &kRampHsuHaoChrome, &kRampJet}, .ramp_count = 4, .fill = 1u << 4,
+     .fill_from = 0, .blur_class = 0, .blur = 1},
+    {"AltHHmech", "BlkHHmech", &kHsuHaoMech2, {&kRampBlack}, 1}};
+
+// Kenshi's Deep Blue (SQUARE) and Red (TRIANGLE), in place of the concept's Gold and Silver (the user's colours, one
+// template in two colours), both made on his first costume's own colours (the game's red): his armour plates
+// (shoulders, upper arms, forearms, crotch) and blindfold the look's colour (made again in Red too, renamed like every
+// look's) but the knee pads jet black, a white sash with a dragon and an outline (its border strips; their glyphs
+// black) in the colour, his shorts (the seat, the front of the hips, the crotch) and the back of his pants (the thighs'
+// and lower legs' backs) in the colour, the front of his pants jet black, the pad on his left shoulder in the colour
+// (his right shoulder's round pad black) (kKenshiArmorKnees, kKenshiLegsBack, kKenshiStuffPad); his undersuit, gloves,
+// belt and boots black (the game's dark grey blue), the mark on the back of each glove and the design on the belt's
+// front flap in the colour, the belt's buckles as they are
+const std::vector<Rebuild> kKenshiDeepBlue = {
+    {"hi-redarmor", "kd-redarmor", &kKenshiArmorKnees, {&kRampKenshiDeepBlue, &kRampKenshiKneePads}, 2},
+    {"hi-headband", "kd-headband", &kKenshiHeadband, {&kRampKenshiBlindDeepBlue}, 1},
+    {"hi-sash", "kd-sash", &kKenshiSash, {&kRampKenshiDeepBlue, &kRampKenshiDeepBlue, &kRampJet, &kRampWhite}, 4},
+    {"hi-legs", "kd-legs", &kKenshiLegsBack,
+     {&kRampJet, &kRampKenshiDeepBlue, &kRampKenshiDeepBlue, &kRampKenshiSuit}, 4},
+    {"hi-stuff", "kd-stuff", &kKenshiStuffPad, {&kRampKenshiSuit, &kRampKenshiDeepBlue, &kRampKenshiDeepBlue}, 3},
+    {"hi-torso", "kd-torso", &kKenshiTorso, {&kRampKenshiSuit}, 1},
+    {"hi-underarmor", "kd-underarmor", &kKenshiUnderarmor, {&kRampKenshiSuit}, 1}};
+const std::vector<Rebuild> kKenshiRed = {
+    {"hi-redarmor", "kr-redarmor", &kKenshiArmorKnees, {&kRampKenshiRed, &kRampKenshiKneePads}, 2},
+    {"hi-headband", "kr-headband", &kKenshiHeadband, {&kRampKenshiBlindRed}, 1},
+    {"hi-sash", "kr-sash", &kKenshiSash, {&kRampKenshiRed, &kRampKenshiRed, &kRampJet, &kRampWhite}, 4},
+    {"hi-legs", "kr-legs", &kKenshiLegsBack, {&kRampJet, &kRampKenshiRed, &kRampKenshiRed, &kRampKenshiSuit}, 4},
+    {"hi-stuff", "kr-stuff", &kKenshiStuffPad, {&kRampKenshiSuit, &kRampKenshiRed, &kRampKenshiRed}, 3},
+    {"hi-torso", "kr-torso", &kKenshiTorso, {&kRampKenshiSuit}, 1},
+    {"hi-underarmor", "kr-underarmor", &kKenshiUnderarmor, {&kRampKenshiSuit}, 1}};
+
+// Mavado's Deep Purple / Black (SQUARE), the concept's, and Deep Red / Black (TRIANGLE, the user's in place of the
+// concept's White), both made on his first costume's own colours (black leather, the dark red lining): Purple his coat
+// (its body, right sleeve and lapels) and trousers a deep purple, the coat's lining dark red as it is; Red his coat
+// deep red, its lining black (all of it: a gradient from black to dark red, the coat's inside), his trousers the
+// game's own black leather. Both: no red emblem on the coat's back and no seams across it (made of the coat around
+// them; then the coat once more, renamed already: its emblem's place smoothed), his long left glove and chest strap
+// black, his shoulder armour, boots and the strap's buckle black metal; the studs and buttons silver as they are
+const std::vector<Rebuild> kMavadoPurple = {
+    {.texture = "mOVRCOAT", .rename = "pOVRCOAT", .map = &kMavadoCoat, .ramps = {&kRampMavadoPurple, &kRampBlack},
+     .ramp_count = 2, .fill = 1u << 5 | 1u << 6, .fill_from = 0},
+    {.texture = "pOVRCOAT", .rename = nullptr, .map = &kMavadoCoatEmblem, .ramps = {&kRampMavadoPurplePatch},
+     .ramp_count = 1, .blur_class = 0, .blur = 3},
+    {.texture = "mTUNIC", .rename = "pTUNIC", .map = &kMavadoTunic,
+     .ramps = {&kRampMavadoPurple, &kRampMavadoPurpleEdge}, .ramp_count = 2},
+    {.texture = "mSTUFF", .rename = "pSTUFF", .map = &kMavadoStuff, .ramps = {&kRampMavadoMetal}, .ramp_count = 1}};
+const std::vector<Rebuild> kMavadoRed = {
+    {.texture = "mOVRCOAT", .rename = "rOVRCOAT", .map = &kMavadoCoat, .ramps = {&kRampMavadoRed, &kRampBlack},
+     .ramp_count = 2, .fill = 1u << 5 | 1u << 6, .fill_from = 0},
+    {.texture = "rOVRCOAT", .rename = nullptr, .map = &kMavadoCoatEmblem, .ramps = {&kRampMavadoRedPatch},
+     .ramp_count = 1, .blur_class = 0, .blur = 3},
+    {.texture = "mSTUFF", .rename = "rSTUFF", .map = &kMavadoStuff, .ramps = {&kRampMavadoMetal}, .ramp_count = 1}};
+const std::vector<Recolouring> kMavadoRedLining = {{"insidecoat", nullptr, "rnsidecoat", &kAllBlack}};
+
+// Li Mei's Deep Blue / White (SQUARE) and Deep Red / White (TRIANGLE), the concept's, both made on her first costume's
+// own colours: her pink top, purple and magenta trousers and pink waist sash one deep blue (crimson); the white flowers
+// on her top white again (their lilac shading gone), the white markings on her trousers (their pink shading gone), her
+// white cuffs and neckline, the black side panels and the black bands at the bottom of her trousers as they are
+const std::vector<Rebuild> kLiMeiBlueRebuild = {
+    {"LM_vest", "LB_vest", &kLiMeiVest, {&kRampLiMeiBlueTop, &kRampWhite}, 2},
+    {"LM_pantsfinal", "LB_pantsfinal", &kLiMeiPants, {&kRampLiMeiBluePants}, 1},
+    {"LM_chestsash", "LB_chestsash", &kLiMeiSash, {&kRampLiMeiBlueSash}, 1}};
+const std::vector<Recolouring> kLiMeiBlue = {{"LB_pantsfinal", &kLiMeiPinkToGrey, nullptr},
+                                             {"LB_chestsash", &kLiMeiPinkToGrey, nullptr}};
+const std::vector<Rebuild> kLiMeiRedRebuild = {
+    {"LM_vest", "LR_vest", &kLiMeiVest, {&kRampLiMeiRedTop, &kRampWhite}, 2},
+    {"LM_pantsfinal", "LR_pantsfinal", &kLiMeiPants, {&kRampLiMeiRedPants}, 1},
+    {"LM_chestsash", "LR_chestsash", &kLiMeiSash, {&kRampLiMeiRedSash}, 1}};
+const std::vector<Recolouring> kLiMeiRed = {{"LR_pantsfinal", &kLiMeiPinkToGrey, nullptr},
+                                            {"LR_chestsash", &kLiMeiPinkToGrey, nullptr}};
+
+// Cyrax's Amber Orange / Black (SQUARE) and Yellow / Black (TRIANGLE), the concept's, on his first costume: his
+// helmet's dome, chest, collar, the plate on his back, the forearm guards round his wrists, the pelvis' sides, the knee
+// pads' panels and the boots' shells (shins and feet) amber orange (yellow); the face plate (his mask), the shoulder
+// pads' middles, the segmented stomach and the knee pads' centre strips jet black; his arms, hands, thighs, neck and
+// cables (black rubber), the silver (shoulder pads' rims, the boots' top rims, toe bands and soles, the bolts, the
+// buckle), the beads, the lights and the red of the belt and boots as they are; his damaged heads (#11 to #13) like
+// his head. (The concept had his arms and hands coloured and the guards black: the user turned that round)
+const std::vector<Rebuild> kCyraxAmber = {
+    {"cyrax_chest", "cyamb_chest", &kCyraxChest, {&kRampCyraxAmber, &kRampJet}, 2},
+    {"cyrax_armor", "cyamb_armor", &kCyraxArmor, {&kRampCyraxAmber, &kRampCyraxAmber, &kRampJet}, 3},
+    {.texture = "cyrax_silver", .rename = "cyamb_silver", .map = &kCyraxSilver,
+     .ramps = {&kRampCyraxAmber, &kRampJet, &kRampCyraxAmber}, .ramp_count = 3, .blur_class = 2, .blur = 1},
+    {.texture = "cyrax_head", .rename = "cyamb_head", .map = &kCyraxHead,
+     .ramps = {&kRampCyraxAmber, &kRampJet, &kRampCyraxAmber}, .ramp_count = 3, .blur_class = 2, .blur = 2},
+    {.texture = "#11", .rename = nullptr, .map = &kCyraxHead, .ramps = {&kRampCyraxAmber, &kRampJet, &kRampCyraxAmber},
+     .ramp_count = 3, .blur_class = 2, .blur = 2},
+    {.texture = "#12", .rename = nullptr, .map = &kCyraxHead, .ramps = {&kRampCyraxAmber, &kRampJet, &kRampCyraxAmber},
+     .ramp_count = 3, .blur_class = 2, .blur = 2},
+    {.texture = "#13", .rename = nullptr, .map = &kCyraxHead, .ramps = {&kRampCyraxAmber, &kRampJet, &kRampCyraxAmber},
+     .ramp_count = 3, .blur_class = 2, .blur = 2}};
+const std::vector<Rebuild> kCyraxYellow = {
+    {"cyrax_chest", "cyylw_chest", &kCyraxChest, {&kRampCyraxYellow, &kRampJet}, 2},
+    {"cyrax_armor", "cyylw_armor", &kCyraxArmor, {&kRampCyraxYellow, &kRampCyraxYellow, &kRampJet}, 3},
+    {.texture = "cyrax_silver", .rename = "cyylw_silver", .map = &kCyraxSilver,
+     .ramps = {&kRampCyraxYellow, &kRampJet, &kRampCyraxYellow}, .ramp_count = 3, .blur_class = 2, .blur = 1},
+    {.texture = "cyrax_head", .rename = "cyylw_head", .map = &kCyraxHead,
+     .ramps = {&kRampCyraxYellow, &kRampJet, &kRampCyraxYellow}, .ramp_count = 3, .blur_class = 2, .blur = 2},
+    {.texture = "#11", .rename = nullptr, .map = &kCyraxHead,
+     .ramps = {&kRampCyraxYellow, &kRampJet, &kRampCyraxYellow}, .ramp_count = 3, .blur_class = 2, .blur = 2},
+    {.texture = "#12", .rename = nullptr, .map = &kCyraxHead,
+     .ramps = {&kRampCyraxYellow, &kRampJet, &kRampCyraxYellow}, .ramp_count = 3, .blur_class = 2, .blur = 2},
+    {.texture = "#13", .rename = nullptr, .map = &kCyraxHead,
+     .ramps = {&kRampCyraxYellow, &kRampJet, &kRampCyraxYellow}, .ramp_count = 3, .blur_class = 2, .blur = 2}};
+
+// Kitana's White / Black (SQUARE), the concept's, on her first costume: her bodice's panels, shorts, boots (knee caps
+// to heels; their gold trim and rivets kept), mask (its cyan ornament gone, its lower edge black: with the black strap
+// of the model's own along its top edge, its black edging), earrings' drops and hair ties white; her stockings, bracers
+// and choker (their studs kept) jet black; the black centre panel, lacing, arm bands, belt and gloves as they are. The
+// concept's sash tails: her model has none (the long tails at her back are her ponytail)
+const std::vector<Rebuild> kKitanaWhite = {
+    {"blueStuff", "kwueStuff", &kKitanaBodice, {&kRampWhite}, 1},
+    {"blackStuff", "kwackStuff", &kKitanaShorts, {&kRampWhite}, 1},
+    {"boots", "kwots", &kKitanaBoots, {&kRampWhite}, 1},
+    {.texture = "blueMask", .rename = "kwueMask", .map = &kKitanaMaskEdged, .ramps = {&kRampWhite, &kRampJet},
+     .ramp_count = 2, .fill = 1u << 2, .fill_from = 0},
+    {"hi-metal", "kw-metal", &kKitanaEarrings, {&kRampWhite}, 1},
+    {"hi-hair", "kw-hair", &kKitanaHairTies, {&kRampWhite}, 1},
+    {"hi-leather", "kw-leather", &kKitanaLeather, {&kRampJet}, 1}};
+// Kitana's Deep Blue / Black (TRIANGLE), the concept's, on her first costume: her bodice's panels, shorts, boots (their
+// gold trim and rivets kept), mask (its cyan ornament gone), earrings' drops and hair ties deep blue; her stockings jet
+// black; the black centre panel, lacing, arm bands, belt, gloves and the grey bracers and choker as they are (no sash
+// tails: see White)
+const std::vector<Rebuild> kKitanaDeepBlue = {
+    {"blueStuff", "kdueStuff", &kKitanaBodice, {&kRampKitanaDeepBlue}, 1},
+    {"blackStuff", "kdackStuff", &kKitanaShorts, {&kRampKitanaDeepBlue}, 1},
+    {"boots", "kdots", &kKitanaBoots, {&kRampKitanaDeepBlue}, 1},
+    {.texture = "blueMask", .rename = "kdueMask", .map = &kKitanaMask, .ramps = {&kRampKitanaDeepBlue, &kRampJet},
+     .ramp_count = 2, .fill = 1u << 2, .fill_from = 0},
+    {"hi-metal", "kd-metal", &kKitanaEarrings, {&kRampKitanaDeepBlue}, 1},
+    {"hi-hair", "kd-hair", &kKitanaHairTies, {&kRampKitanaDeepBlue}, 1}};
+
+// Sub-Zero's Deep Blue (SQUARE) and Sky Blue (TRIANGLE, every blue sky blue), the concept's, on his second costume's
+// own colours (the blue vest): his hood, gi, trousers and boots black (the vest's blue cloth, the gi's flaps over his
+// hips, the panel hanging in front, the wraps of his lower legs); deep blue: the sash from his right shoulder across
+// his chest and down his back (the game's black band), the shoulder design at its top (a deep blue band with black
+// ornaments, black beside it), the belt, the arm bands (their top and bottom rows black), the knee pads and the bands
+// at the tops of his boots, a plate down the front of each shin with two straps round it (mid calf, ankle), the soles,
+// the edges of the hanging panel, the mask's sides (its chevroned centre black, its rim as it is). His medallion, the
+// kanji plaques, his icy arms and his face as they are
+const std::vector<Rebuild> kSubZeroDeepBlueRebuild = {
+    {.texture = "altSZ_vest", .rename = "dpbSZ_vest", .map = &kSubZeroVest,
+     .ramps = {&kRampJet, &kRampSubZeroDeepBlue, &kRampSubZeroDeepBlueDesign, &kRampSubZeroDeepBlue}, .ramp_count = 4,
+     .fill = 1u << 4, .fill_from = 3},
+    {"altSZ_cloth", "dpbSZ_cloth", &kSubZeroCloth, {&kRampJet, &kRampSubZeroDeepBlue}, 2},
+    {"altSZ_legs", "dpbSZ_legs", &kSubZeroLegs, {&kRampJet, &kRampJet, &kRampSubZeroDeepBlue, &kRampSubZeroDeepBlue},
+     4},
+    {"altSZ_stuff", "dpbSZ_stuff", &kSubZeroStuff, {&kRampSubZeroDeepBlue, &kRampJet, &kRampSubZeroDeepBlue}, 3},
+    {"altSZ_torso", "dpbSZ_torso", &kSubZeroTorso, {&kRampJet, &kRampSubZeroDeepBlue, &kRampJet}, 3}};
+const std::vector<Rebuild> kSubZeroSkyBlueRebuild = {
+    {.texture = "altSZ_vest", .rename = "skySZ_vest", .map = &kSubZeroVest,
+     .ramps = {&kRampJet, &kRampSubZeroSkyBlue, &kRampSubZeroSkyBlueDesign, &kRampSubZeroSkyBlue}, .ramp_count = 4,
+     .fill = 1u << 4, .fill_from = 3},
+    {"altSZ_cloth", "skySZ_cloth", &kSubZeroCloth, {&kRampJet, &kRampSubZeroSkyBlue}, 2},
+    {"altSZ_legs", "skySZ_legs", &kSubZeroLegs, {&kRampJet, &kRampJet, &kRampSubZeroSkyBlue, &kRampSubZeroSkyBlue}, 4},
+    {"altSZ_stuff", "skySZ_stuff", &kSubZeroStuff, {&kRampSubZeroSkyBlue, &kRampJet, &kRampSubZeroSkyBlue}, 3},
+    {"altSZ_torso", "skySZ_torso", &kSubZeroTorso, {&kRampJet, &kRampSubZeroSkyBlue, &kRampJet}, 3}};
+
+// Quan Chi's Purple / Black (SQUARE), the concept's, on his second costume's own colours (the teal): his shirt and its
+// collar, his sleeves and trousers deep purple; his shoulder armour, the strap across his chest, the waist straps, hip
+// panels, bracers, knee guards, boots and their straps jet black (the red marks on the armour's lapels gone). His
+// medallion and its green gem, the gold of his cuffs and waist straps, the spikes, buckles and studs, his head and
+// hands as they are
+const std::vector<Rebuild> kQuanChiPurpleRebuild = {
+    {"QTORSO", "pcORSO", &kQuanChiCloth, {&kRampQuanChiPurple}, 1},
+    {"QARMS", "pcRMS", &kQuanChiCloth, {&kRampQuanChiPurple}, 1},
+    {"QPANTS", "pcANTS", &kQuanChiPants, {&kRampQuanChiPurple}, 1},
+    {"QLEATHER", "pcEATHER", &kQuanChiLeather, {&kRampJet, &kRampJet}, 2},
+    {"QLEGS", "pcEGS", &kQuanChiLegs, {&kRampJet, &kRampJet}, 2},
+    {.texture = "QSTUFF", .rename = "pcTUFF", .map = &kQuanChiStuff, .ramps = {&kRampJet, &kRampJet}, .ramp_count = 2,
+     .fill = 1u << 3, .fill_from = 0}};
+// Quan Chi's Blue / Black (TRIANGLE), on the same costume: the concept's colours the other way round, as the user
+// asked: his shirt and collar, sleeves and trousers a deep midnight sapphire blue; his shoulder armour, the strap
+// across his chest, the waist straps, hip panels, bracers, knee guards, boots and their straps jet black (the red marks
+// on the armour gone). His metal (medallion and green gem, gold cuffs and studs, spikes, buckles), head and hands as
+// they are
+const std::vector<Rebuild> kQuanChiBlueRebuild = {
+    {"QTORSO", "bcORSO", &kQuanChiCloth, {&kRampQuanChiBlue}, 1},
+    {"QARMS", "bcRMS", &kQuanChiCloth, {&kRampQuanChiBlue}, 1},
+    {"QPANTS", "bcANTS", &kQuanChiPants, {&kRampQuanChiBlue}, 1},
+    {"QLEATHER", "bcEATHER", &kQuanChiLeather, {&kRampJet, &kRampJet}, 2},
+    {"QLEGS", "bcEGS", &kQuanChiLegs, {&kRampJet, &kRampJet}, 2},
+    {.texture = "QSTUFF", .rename = "bcTUFF", .map = &kQuanChiStuff, .ramps = {&kRampJet, &kRampJet}, .ramp_count = 2,
+     .fill = 1u << 3, .fill_from = 0}};
+
+// Kano's Red / Black (SQUARE), the concept's, on his second costume's other colours (the black vest with red edging,
+// black trousers with a red stripe, as the concept has them): bald and clean-shaven (his hair, the crown of his head
+// and his stubble filled from the skin around them and smoothed; his damaged faces' too, their blood kept), the metal
+// bands round his boots (under the knee, at the ankle) red. His metal eye plate and red eye, the harness and its red
+// gem, the bracers, the belt and its pouches as they are
+const std::vector<Rebuild> kKanoRedRebuild = {
+    {.texture = "alt_kano_face", .rename = "krd_kano_face", .map = &kKanoFace, .ramps = {&kRampKanoSkin},
+     .ramp_count = 1, .fill = 1u << 1 | 1u << 2, .fill_from = 0, .blur_class = 0, .blur = 10},
+    {.texture = "#13", .rename = nullptr, .map = &kKanoFace13, .ramps = {&kRampKanoSkin}, .ramp_count = 1,
+     .fill = 1u << 1 | 1u << 2, .fill_from = 0, .blur_class = 0, .blur = 10},
+    {.texture = "#14", .rename = nullptr, .map = &kKanoFace14, .ramps = {&kRampKanoSkin}, .ramp_count = 1,
+     .fill = 1u << 1 | 1u << 2, .fill_from = 0, .blur_class = 0, .blur = 10},
+    {.texture = "#15", .rename = nullptr, .map = &kKanoFace15, .ramps = {&kRampKanoSkin}, .ramp_count = 1,
+     .fill = 1u << 1 | 1u << 2, .fill_from = 0, .blur_class = 0, .blur = 10},
+    {"ap_alt_kano_metal", "kr_alt_kano_metal", &kKanoBootBands, {&kRampGloveRed}, 1}};
+// Kano's Blue / Black (TRIANGLE), the concept's: his Red / Black with every red of his outfit cobalt blue (the vest's
+// edging, the stripes of his trousers, the gem on his harness, the bands round his boots); bald and clean-shaven; his
+// eye stays red
+const std::vector<Rebuild> kKanoBlueRebuild = {
+    {.texture = "alt_kano_face", .rename = "kbl_kano_face", .map = &kKanoFace, .ramps = {&kRampKanoSkin},
+     .ramp_count = 1, .fill = 1u << 1 | 1u << 2, .fill_from = 0, .blur_class = 0, .blur = 10},
+    {.texture = "#13", .rename = nullptr, .map = &kKanoFace13, .ramps = {&kRampKanoSkin}, .ramp_count = 1,
+     .fill = 1u << 1 | 1u << 2, .fill_from = 0, .blur_class = 0, .blur = 10},
+    {.texture = "#14", .rename = nullptr, .map = &kKanoFace14, .ramps = {&kRampKanoSkin}, .ramp_count = 1,
+     .fill = 1u << 1 | 1u << 2, .fill_from = 0, .blur_class = 0, .blur = 10},
+    {.texture = "#15", .rename = nullptr, .map = &kKanoFace15, .ramps = {&kRampKanoSkin}, .ramp_count = 1,
+     .fill = 1u << 1 | 1u << 2, .fill_from = 0, .blur_class = 0, .blur = 10},
+    {"ap_alt_kano_metal", "kb_alt_kano_metal", &kKanoBootBands, {&kRampKanoCobalt}, 1}};
+const std::vector<Recolouring> kKanoBlueRecolour = {
+    {"ap_alt_kano_shirt", &kKanoRedToCobalt, "kb_alt_kano_shirt"},
+    {"ap_alt_kano_pants", &kKanoRedToCobalt, "kb_alt_kano_pants"},
+    {"alt_kano_bandolier", &kKanoRedToCobalt, "kbl_kano_bandolier"}};
 
 std::vector<Fighter> g_fighters = {
     // SQUARE his first costume in a deeper blue; TRIANGLE red, made from it (his own colours, A, and other colours,
@@ -781,8 +1114,10 @@ std::vector<Fighter> g_fighters = {
     // metal, a red banner), made from its other colours; TRIANGLE Crimson, made from the costume itself, each with its
     // own copy of his shared section (the mask). His skin (Dface, Dtorso) is never touched
     {kDrahmin, "DRAHMIN", true, "alt_drahmin.ssf", {}, "x_drahmin2.ssf",
-     {{true, false, Shown::Square, "DRAHMIN_BRONZE.SEC", {}, kDrahminBronze},
-      {true, true, Shown::Square, "DRAHMIN_BRONZE_IN_COLOURS.SEC", {}, kDrahminBronze},
+     {{true, false, Shown::Square, "DRAHMIN_BRONZE.SEC", {}, kDrahminBronze, "DRAHMIN_BRONZE_MASK.SEC",
+       kDrahminBronzeMask},
+      {true, true, Shown::Square, "DRAHMIN_BRONZE_IN_COLOURS.SEC", {}, kDrahminBronze, "DRAHMIN_BRONZE_MASK_2.SEC",
+       kDrahminBronzeMask},
       {false, false, Shown::Triangle, "DRAHMIN_CRIMSON.SEC", kDrahminCrimsonRebuild, kDrahminCrimson,
        "DRAHMIN_CRIMSON_MASK.SEC", kDrahminCrimsonMask},
       {false, true, Shown::Triangle, "DRAHMIN_CRIMSON_IN_COLOURS.SEC", kDrahminCrimsonRebuild, kDrahminCrimson,
@@ -823,6 +1158,77 @@ std::vector<Fighter> g_fighters = {
       {false, true, Shown::Square, "NITARA_BLACK_RED_IN_COLOURS.SEC", kNitaraBlackRedRebuild, kNitaraBlackRed},
       {false, false, Shown::Triangle, "NITARA_PURPLE.SEC", kNitaraPurpleRebuild, kNitaraPurple},
       {false, true, Shown::Triangle, "NITARA_PURPLE_IN_COLOURS.SEC", kNitaraPurpleRebuild, kNitaraPurple}}},
+    // on his second costume (its own colours, START): SQUARE Blue, TRIANGLE Dark Yellow, each with its own copy of his
+    // shared section (his hat's band)
+    {kKungLao, "KUNG LAO", true, "kunglao.ssf", {}, "x_kunglao.ssf",
+     {{false, false, Shown::Square, "KUNG_LAO_BLUE.SEC", kKungLaoBlue, {}, "KUNG_LAO_BLUE_HAT.SEC", kKungLaoBlueHat},
+      {false, true, Shown::Square, "KUNG_LAO_BLUE_IN_COLOURS.SEC", kKungLaoBlue, {}, "KUNG_LAO_BLUE_HAT_2.SEC",
+       kKungLaoBlueHat},
+      {false, false, Shown::Triangle, "KUNG_LAO_DARK_YELLOW.SEC", kKungLaoDarkYellow, {},
+       "KUNG_LAO_DARK_YELLOW_HAT.SEC", kKungLaoDarkYellowHat},
+      {false, true, Shown::Triangle, "KUNG_LAO_DARK_YELLOW_IN_COLOURS.SEC", kKungLaoDarkYellow, {},
+       "KUNG_LAO_DARK_YELLOW_HAT_2.SEC", kKungLaoDarkYellowHat}}},
+    // the one fighter with each look on a costume of its own (an entry for each, Find): SQUARE Red / Black on his
+    // first costume, made from its other colours (LT and A, the game's maroon); TRIANGLE Black / Red on his second,
+    // made from its own colours (START, the game's light grey)
+    {kHsuHao, "HSU HAO", false, "khan.ssf", {}, "x_khan.ssf",
+     {{true, false, Shown::Square, "HSU_HAO_RED.SEC", kHsuHaoRedBlack, {}},
+      {true, true, Shown::Square, "HSU_HAO_RED_IN_COLOURS.SEC", kHsuHaoRedBlack, {}}}},
+    {kHsuHao, "HSU HAO", true, "alt_khan.ssf", {}, "x_khan2.ssf",
+     {{false, false, Shown::Triangle, "HSU_HAO_BLACK.SEC", kHsuHaoBlackRed, {}},
+      {false, true, Shown::Triangle, "HSU_HAO_BLACK_IN_COLOURS.SEC", kHsuHaoBlackRed, {}}}},
+    // on his first costume, one template in two colours: SQUARE Deep Blue, TRIANGLE Red (shorts, the backs of his pants
+    // and his left shoulder pad in the colour, the fronts of his pants and his knee pads jet black)
+    {kKenshi, "KENSHI", false, "blind.ssf", {}, "x_blind.ssf",
+     {{false, false, Shown::Square, "KENSHI_DEEP_BLUE.SEC", kKenshiDeepBlue, {}},
+      {false, true, Shown::Square, "KENSHI_DEEP_BLUE_IN_COLOURS.SEC", kKenshiDeepBlue, {}},
+      {false, false, Shown::Triangle, "KENSHI_RED.SEC", kKenshiRed, {}},
+      {false, true, Shown::Triangle, "KENSHI_RED_IN_COLOURS.SEC", kKenshiRed, {}}}},
+    // on his first costume: SQUARE Deep Purple / Black, TRIANGLE Deep Red / Black (the red look's lining black)
+    {kMavado, "MAVADO", false, "mavado.ssf", {}, "x_mavado.ssf",
+     {{false, false, Shown::Square, "MAVADO_PURPLE.SEC", kMavadoPurple, {}},
+      {false, true, Shown::Square, "MAVADO_PURPLE_IN_COLOURS.SEC", kMavadoPurple, {}},
+      {false, false, Shown::Triangle, "MAVADO_RED.SEC", kMavadoRed, kMavadoRedLining},
+      {false, true, Shown::Triangle, "MAVADO_RED_IN_COLOURS.SEC", kMavadoRed, kMavadoRedLining}}},
+    // on her first costume: SQUARE Deep Blue / White, TRIANGLE Deep Red / White
+    {kLiMei, "LI MEI", false, "limei.ssf", {}, "x_limei.ssf",
+     {{false, false, Shown::Square, "LI_MEI_BLUE.SEC", kLiMeiBlueRebuild, kLiMeiBlue},
+      {false, true, Shown::Square, "LI_MEI_BLUE_IN_COLOURS.SEC", kLiMeiBlueRebuild, kLiMeiBlue},
+      {false, false, Shown::Triangle, "LI_MEI_RED.SEC", kLiMeiRedRebuild, kLiMeiRed},
+      {false, true, Shown::Triangle, "LI_MEI_RED_IN_COLOURS.SEC", kLiMeiRedRebuild, kLiMeiRed}}},
+    // on his first costume: SQUARE Amber Orange / Black, TRIANGLE Yellow / Black
+    {kCyrax, "CYRAX", false, "cyrax.ssf", {}, "x_cyrax.ssf",
+     {{false, false, Shown::Square, "CYRAX_AMBER.SEC", kCyraxAmber, {}},
+      {false, true, Shown::Square, "CYRAX_AMBER_IN_COLOURS.SEC", kCyraxAmber, {}},
+      {false, false, Shown::Triangle, "CYRAX_YELLOW.SEC", kCyraxYellow, {}},
+      {false, true, Shown::Triangle, "CYRAX_YELLOW_IN_COLOURS.SEC", kCyraxYellow, {}}}},
+    // on her first costume (alt_kitana.ssf: her table's first row): SQUARE White / Black, TRIANGLE Deep Blue / Black
+    {kKitana, "KITANA", false, "alt_kitana.ssf", {}, "x_kitana.ssf",
+     {{false, false, Shown::Square, "KITANA_WHITE.SEC", kKitanaWhite, {}},
+      {false, true, Shown::Square, "KITANA_WHITE_IN_COLOURS.SEC", kKitanaWhite, {}},
+      {false, false, Shown::Triangle, "KITANA_DEEP_BLUE.SEC", kKitanaDeepBlue, {}},
+      {false, true, Shown::Triangle, "KITANA_DEEP_BLUE_IN_COLOURS.SEC", kKitanaDeepBlue, {}}}},
+    // the concept's Deep Blue (SQUARE) and Sky Blue (TRIANGLE), on his second costume's own colours (START): a black gi
+    // with a blue sash, belt, arm bands, knee pads, straps and soles
+    {kSubZero, "SUB-ZERO", true, "alt_subzero.ssf", {}, "x_subzero2.ssf",
+     {{false, false, Shown::Square, "SUB_ZERO_DEEP_BLUE.SEC", kSubZeroDeepBlueRebuild, {}},
+      {false, true, Shown::Square, "SUB_ZERO_DEEP_BLUE_IN_COLOURS.SEC", kSubZeroDeepBlueRebuild, {}},
+      {false, false, Shown::Triangle, "SUB_ZERO_SKY_BLUE.SEC", kSubZeroSkyBlueRebuild, {}},
+      {false, true, Shown::Triangle, "SUB_ZERO_SKY_BLUE_IN_COLOURS.SEC", kSubZeroSkyBlueRebuild, {}}}},
+    // the concept's Purple / Black (SQUARE) and Blue / Black (TRIANGLE), on his second costume's own colours (START,
+    // the teal)
+    {kQuanChi, "QUAN CHI", true, "alt_quanchi.ssf", {}, "x_quanchi2.ssf",
+     {{false, false, Shown::Square, "QUAN_CHI_PURPLE.SEC", kQuanChiPurpleRebuild, {}},
+      {false, true, Shown::Square, "QUAN_CHI_PURPLE_IN_COLOURS.SEC", kQuanChiPurpleRebuild, {}},
+      {false, false, Shown::Triangle, "QUAN_CHI_BLUE.SEC", kQuanChiBlueRebuild, {}},
+      {false, true, Shown::Triangle, "QUAN_CHI_BLUE_IN_COLOURS.SEC", kQuanChiBlueRebuild, {}}}},
+    // the concept's Red / Black (SQUARE) and Blue / Black (TRIANGLE), on his second costume's other colours (LT and
+    // START: its black vest with red edging): bald and clean-shaven, the bands of his boots red or cobalt
+    {kKano, "KANO", true, "alt_kano.ssf", {}, "x_kano2.ssf",
+     {{true, false, Shown::Square, "KANO_RED.SEC", kKanoRedRebuild, {}},
+      {true, true, Shown::Square, "KANO_RED_IN_COLOURS.SEC", kKanoRedRebuild, {}},
+      {true, false, Shown::Triangle, "KANO_BLUE.SEC", kKanoBlueRebuild, kKanoBlueRecolour},
+      {true, true, Shown::Triangle, "KANO_BLUE_IN_COLOURS.SEC", kKanoBlueRebuild, kKanoBlueRecolour}}},
 };
 
 struct Served {
@@ -1032,8 +1438,11 @@ void Make(uint64_t) {
     if (done) return;
     done = true;
     const fs::path dir = app::ExeDir() / "costumes";
-    constexpr uint32_t kBytes = 0x2000;
+    // the looks' entries and lists (MakeEntries): about 450 bytes an entry of g_fighters (9768 bytes for its 22 when
+    // Kenshi, Mavado and the others came; 0x2000 before them)
+    constexpr uint32_t kBytes = 0x4000;
     uint32_t mem = mem::AllocContiguous(kBytes, 0, 0xFFFFFFFF, 16);
+    const uint32_t first = mem;
     if (!mem) {
         LOGE("costumes: no guest memory, the game's costumes only");
         return;
@@ -1072,6 +1481,7 @@ void Make(uint64_t) {
         LOGR("costumes: %s's %s costume made from %s (%zu looks)", f.name, f.second ? "second" : "first", f.file,
              f.looks.size());
     }
+    LOGR("costumes: the looks' entries take %u of %u bytes", mem - first, kBytes);
     // a file of the folder this game does not give the game any more goes: up to 1.0.18 rayden.ssf, alt_jax.ssf and
     // pselart.ssf were the game's own changed in place
     std::error_code ec;
@@ -1087,10 +1497,19 @@ void Make(uint64_t) {
     g_ready.store(true, std::memory_order_release);
 }
 
-const Fighter* Find(uint32_t character) {
+// a fighter's looks are made on one costume, or each on a costume of its own (Hsu Hao: an entry of g_fighters for
+// each): the fighter's entry made on costume `second` (bit 0 of a costume word), or the one with a look shown on `bit`
+// (kThird: Triangle, kFourth: Square); null when it has none
+const Fighter* Find(uint32_t character, bool second) {
     if (!g_ready.load(std::memory_order_acquire)) return nullptr;
     for (const Fighter& f : g_fighters)
-        if (f.character == character && f.ready) return &f;
+        if (f.character == character && f.second == second && f.ready) return &f;
+    return nullptr;
+}
+const Fighter* WithLook(uint32_t character, uint32_t bit) {
+    if (!g_ready.load(std::memory_order_acquire)) return nullptr;
+    for (const Fighter& f : g_fighters)
+        if (f.character == character && f.ready && (bit == kFourth ? f.HasSquare() : f.HasTriangle())) return &f;
     return nullptr;
 }
 
@@ -1170,6 +1589,7 @@ bool Share(uint32_t word[2]) {
 // the handicap there outside practice, and nobody picks while it is open). Practice picks both fighters with P1's
 // controller
 uint64_t g_square_until[2] = {}, g_triangle_until[2] = {};
+uint32_t OtherLook(uint32_t player, const Fighter& f);
 void LookPicks(uint64_t) {
     if (!g_ready.load(std::memory_order_acquire)) return;
     const bool practice = kernel::R32(kGameMode) == kModePractice;
@@ -1180,12 +1600,21 @@ void LookPicks(uint64_t) {
         if (!(pressed & (kButtonSquare | kButtonTriangle))) continue;
         const uint32_t slot = kernel::R32(kSelectCursor[p]);
         if (slot >= kGridSlots) continue;
-        const Fighter* f = Find(kernel::R32(kGrid + slot * kGridStride));
+        const uint32_t character = kernel::R32(kGrid + slot * kGridStride);
+        const Fighter* f = nullptr;
+        uint32_t bit = 0;
+        if ((pressed & kButtonSquare) && (f = WithLook(character, kFourth))) bit = kFourth;
+        else if ((pressed & kButtonTriangle) && (f = WithLook(character, kThird))) bit = kThird;
         if (!f) continue;
-        uint64_t* until = (pressed & kButtonSquare) && f->HasSquare()     ? &g_square_until[p]
-                          : (pressed & kButtonTriangle) && f->HasTriangle() ? &g_triangle_until[p]
-                                                                         : nullptr;
-        if (!until) continue;
+        // a fighter with each look on a costume of its own: the other player wears the pressed one already, so this
+        // player gets the other, and its costume (one costume's two looks turn in Picked)
+        if (const Fighter* o = WithLook(character, bit ^ kLooks); o && o != f && OtherLook(p, *f) == bit) {
+            f = o;
+            bit ^= kLooks;
+            LOGR("costumes: P%u asked for %s's %s look, the other player's: its %s look", p + 1, f->name,
+                 bit == kThird ? "Square" : "Triangle", bit == kThird ? "Triangle" : "Square");
+        }
+        uint64_t* until = bit == kFourth ? &g_square_until[p] : &g_triangle_until[p];
         const uint32_t pick = f->second ? kButtonStart : kButtonA;
         kernel::W32(block + kPlayerCurrent, kernel::R32(block + kPlayerCurrent) | pick);
         kernel::W32(block + kPlayerPressed, kernel::R32(block + kPlayerPressed) | pick);
@@ -1227,13 +1656,13 @@ void Picked(uint32_t player) {
     const uint32_t va = kernel::R32(kCostume[player]);
     if (!va) return;
     uint32_t w = kernel::R32(va) & ~kLooks;
-    const Fighter* f = Find(kernel::R32(kCharacter[player]));
+    const Fighter* f = Find(kernel::R32(kCharacter[player]), (w & 1) != 0);
     const bool square = g_square_until[player] && Frame() <= g_square_until[player];
     const bool triangle = g_triangle_until[player] && Frame() <= g_triangle_until[player];
     g_square_until[player] = g_triangle_until[player] = 0;
     // a look of the costume the button picked (LookPicks), in its side's row (LookRow; not the other colours, should
     // LT be held too): SQUARE its Square look, TRIANGLE its Triangle look; any other pick the game's own costume
-    const bool on_looks = f && bool(w & 1) == f->second;
+    const bool on_looks = f != nullptr;
     uint32_t look = on_looks && square && f->HasSquare() ? kFourth : on_looks && triangle && f->HasTriangle() ? kThird : 0;
     // the other player picked this fighter in that look already: the second to pick wears its other look (a fighter
     // with both). Online the word this game sends has it; both picks made before either reached the other game are
@@ -1266,8 +1695,8 @@ void Picked(uint32_t player) {
 
 int Settle(uint32_t word[2]) {
     for (int k = 0; k < 2; k++) {
-        const Fighter* f = Find(kernel::R32(kCharacter[k]));
-        if (!f || bool(word[k] & 1) != f->second) word[k] &= ~kLooks;
+        const Fighter* f = Find(kernel::R32(kCharacter[k]), (word[k] & 1) != 0);
+        if (!f) word[k] &= ~kLooks;
         if (!f || !f->HasTriangle()) word[k] &= ~kThird;
         if (!f || !f->HasSquare()) word[k] &= ~kFourth;
         // a look in its side's row: Picked put it there (a word from anywhere else as well)
@@ -1276,17 +1705,20 @@ int Settle(uint32_t word[2]) {
     const uint32_t character = kernel::R32(kCharacter[0]);
     // both in one fighter's same look (both picked before either pick reached the other's game; Picked turns the
     // second's otherwise): P2 wears its other look, in its row, the same in both games
-    if (const Fighter* f = Find(character); f && f->HasSquare() && f->HasTriangle() &&
-                                            character == kernel::R32(kCharacter[1]) && (word[0] & kLooks) &&
-                                            (word[0] & kLooks) == (word[1] & kLooks) && (word[0] & 1) == (word[1] & 1)) {
+    // (a fighter with each look on a costume of its own: LookPicks gave the second to pick the other; picked at once,
+    // both wear the same look, each in its side's row)
+    if (const Fighter* f = Find(character, (word[0] & 1) != 0);
+        f && f->HasSquare() && f->HasTriangle() && character == kernel::R32(kCharacter[1]) && (word[0] & kLooks) &&
+        (word[0] & kLooks) == (word[1] & kLooks) && (word[0] & 1) == (word[1] & 1)) {
         word[1] ^= kLooks;
         LOGR("costumes: both players in %s's %s look: P2 its %s look", f->name,
              word[0] & kFourth ? "Square" : "Triangle", word[1] & kFourth ? "Square" : "Triangle");
     }
     const uint32_t a = word[0] & kLooks, b = word[1] & kLooks;
     if (character == kernel::R32(kCharacter[1]) && Share(word))
-        LOGR("costumes: %s's look and the plain costume beside it: P1 %s, P2 %s", Find(character)->name,
-             word[0] & 2 ? "other colours" : "own colours", word[1] & 2 ? "other colours" : "own colours");
+        LOGR("costumes: %s's look and the plain costume beside it: P1 %s, P2 %s",
+             Find(character, (word[0] & 1) != 0)->name, word[0] & 2 ? "other colours" : "own colours",
+             word[1] & 2 ? "other colours" : "own colours");
     // the side the mirror rule may turn: never a look (two looks, or a look and a plain costume, are rows apart by now)
     return b && !a ? 0 : 1;
 }
@@ -1295,7 +1727,7 @@ void SelectEnds(uint32_t word[2]) {
     word[0] &= ~kMirrorLook;
     word[1] &= ~kMirrorLook;
     const uint32_t character = kernel::R32(kCharacter[0]);
-    const Fighter* f = character == kernel::R32(kCharacter[1]) ? Find(character) : nullptr;
+    const Fighter* f = character == kernel::R32(kCharacter[1]) ? Find(character, (word[0] & 1) != 0) : nullptr;
     if (!f) return;
     for (const Look& l : f->looks) {
         if (l.shown != Shown::Mirror) continue;
