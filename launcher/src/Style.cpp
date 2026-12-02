@@ -322,7 +322,7 @@ QString rankKey(const QString& title) {
 }
 
 qreal rankScale(const QString& title, const QString& gameId) {
-    // Eldest God and the three Mortal Kombat ranks above it (whose pictures are the size of its)
+    // Eldest God and the three Mortal Kombat ranks above it (whose pictures are also 1.5 times as wide as its)
     static const QStringList larger = {QStringLiteral("eldest-god"), QStringLiteral("mortal-kombat-king"),
                                        QStringLiteral("mortal-kombat-emperor"), QStringLiteral("mortal-kombat-god")};
     return gameId == QLatin1String("mkda") && larger.contains(rankKey(title)) ? 1.3 : 1.0;

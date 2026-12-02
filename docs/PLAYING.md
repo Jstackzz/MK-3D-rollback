@@ -163,10 +163,10 @@ whether to trust it: compare it with your host's.
   Elo order, so a player with few wins and a high Elo can sit above a Mortal
   Kombat God while showing Beginner. In Deadly Alliance Eldest God has a larger
   badge than the ranks below it, in its fights and on its pages of the launcher.
-  The three Mortal Kombat ranks above it have badges as large as Eldest God's,
-  in all three games; in Deadly Alliance they are as tall as the part of Eldest
-  God's badge above the health bars and as wide, and stand on the bars, so none
-  of them goes behind them. Launchers from before them show these three
+  The three Mortal Kombat ranks above it have wide badges, half as wide again as
+  Eldest God's, in all three games; in Deadly Alliance they are as tall as the
+  part of Eldest God's badge above the health bars and stand on the bars, so
+  none of them goes behind them. Launchers from before them show these three
   ranks by name without a badge, and games from before them show no badge for
   them. Each game has its own: your rank in Deadly Alliance comes from your
   Deadly Alliance wins and Elo. New players start at 475, a Beginner, and show
