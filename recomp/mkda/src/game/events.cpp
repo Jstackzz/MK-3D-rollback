@@ -254,7 +254,16 @@ X86_FUNC(sub_001112A0) {
     uint32_t player = kernel::R32(ctx.esp + 4);
     const uint32_t before = player < 2 ? kernel::R32(mkda::kPlayerState[player]) : 0;
     const uint32_t p1_in = kernel::R32(mkda::kPlayerState[0]);
+    // practice's second pick, the dummy's: DOWN held on RAIDEN's or CYRAX's square (BLAZE, MOKAP) is asked of the
+    // controller that picks, as its START is (events.h g_hidden_pick_side)
+    const bool dummys = player < 2 && kernel::R32(mkda::kGameMode) == mkda::kModePractice &&
+                        kernel::R32(mkda::kPracticePicker[player]) != ~0u;
+    if (dummys) {
+        mkda::g_hidden_pick_side = int(player);
+        mkda::g_hidden_pick_from = p1_in ? 0 : 1;
+    }
     __imp__sub_001112A0(ctx, base);
+    mkda::g_hidden_pick_side = mkda::g_hidden_pick_from = -1;
     // the pick's buttons as the game read them (sub_001112A0 at 0x1113AC): practice's second pick, a side another
     // player picks with its fighter now in, from P1's controller while P1 is in (P2's otherwise)
     bool second = kernel::R32(mkda::kGameMode) == mkda::kModePractice;
