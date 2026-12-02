@@ -294,7 +294,8 @@ whether to trust it: compare it with your host's.
   online match alike. Your profile's own unlocks (what its Krypt or Konquest
   gave it) stay saved as they are, and the Krypt works as before.
   - The hidden fighters: Deadly Alliance's Blaze and Mokap have no square of
-    their own: hold DOWN as you pick Raiden (Blaze) or Cyrax (Mokap).
+    their own: hold DOWN as you pick Raiden (Blaze) or Cyrax (Mokap). In
+    practice the dummy can be one of them the same way.
     Deception's Noob-Smoke and Shujinko and Armageddon's Blaze, Daegon, Meat
     and Taven have their squares on the grid. Shujinko fights with all his
     moves (outside Konquest, where he learns them as on the Xbox).

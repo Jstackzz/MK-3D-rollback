@@ -23,6 +23,12 @@ constexpr uint32_t kNoCharacter = 0x18;
 // (START: the second costume) from P1's controller while P1 is in, P2's otherwise, and its caller sets both players'
 // states to 3 after it (any other pick sets its own player's state).
 constexpr uint32_t kPracticePicker[2] = {0x3200E8, 0x3200EC};
+// That second pick asks the dummy's own controller, which nobody holds, whether DOWN is held (BLAZE on RAIDEN's
+// square, MOKAP on CYRAX's), so on the Xbox the dummy is never one of them. While the pick is taken (events.cpp,
+// sub_001112A0) this names the dummy's side and the player whose controller picks it, and the held check
+// (framedata.cpp, sub_00075B50) answers DOWN for that side from that controller, as the pick's START is read. -1: no
+// such pick is being taken.
+inline int g_hidden_pick_side = -1, g_hidden_pick_from = -1;
 // each player's pointer to their costume (0 the usual one): the pick (sub_001112A0) sets it from the button held while
 // confirming (logical action 0xB, sub_00075B50) when sub_00116380 has the alternate open, and a mirror match turns the
 // costume of the player picking to the other one

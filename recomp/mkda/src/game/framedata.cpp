@@ -135,7 +135,11 @@ X86_FUNC(sub_000547B0) {
 // fighter (sub_00057E20 and the hit's victim's). No controller drives the practice dummy, so with F8 this answers for
 // it: block held (and down, crouching).
 X86_FUNC(sub_00075B50) {
-    const int tech = mk3d::framedata::TechHolds(int(kernel::R32(ctx.esp + 8)));  // -1: no tech roll being decided
+    // practice's dummy being picked: DOWN is asked of the controller that picks (events.h g_hidden_pick_side)
+    if (mkda::g_hidden_pick_side >= 0 && kernel::R32(ctx.esp + 4) == uint32_t(mkda::g_hidden_pick_side) &&
+        int(kernel::R32(ctx.esp + 8)) == mkda::kActionDown)
+        kernel::W32(ctx.esp + 4, uint32_t(mkda::g_hidden_pick_from));
+    const int tech =mk3d::framedata::TechHolds(int(kernel::R32(ctx.esp + 8)));  // -1: no tech roll being decided
     if (tech >= 0 || mk3d::framedata::DummyBlock() != mk3d::framedata::Dummy::Stands) {
         const uint32_t dummy = mkda::FighterObject(1), player = mkda::FighterObject(0);
         const uint32_t who = kernel::R32(ctx.esp + 4), action = kernel::R32(ctx.esp + 8);
