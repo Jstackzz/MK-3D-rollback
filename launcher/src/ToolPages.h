@@ -90,7 +90,7 @@ public:
     bool back() override;                  // ... and B goes back to the groups
     void focusFirst() override;
     void showSection(int index);           // 0 the groups, then Display, Sound, Online, Server, Game folders, Development
-    void setUpdateText(const QString& text);  // the Update row's value: "UPDATE TO 1.0.23" ("": this version)
+    void setUpdateText(const QString& text);  // the Update row's value: "UPDATE TO 2.0.0" ("": this version)
 
 signals:
     void reconnectRequested();

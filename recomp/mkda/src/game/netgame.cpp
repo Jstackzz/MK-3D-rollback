@@ -58,7 +58,7 @@ uint32_t Fnv(uint32_t h, uint32_t v) {
 }
 
 // A word that may be a guest pointer: the image and heap (64 MB), the contiguous memory mapped at 0x80000000 (64 MB)
-// and the device ranges from 0xD0000000. Every word from 0x80000000 counted until 1.0.23, which left every negative
+// and the device ranges from 0xD0000000. Every word from 0x80000000 counted until 2.0.0, which left every negative
 // float out of the checks: a fighter's place was unseen wherever its coordinate was below zero.
 bool Pointer(uint32_t v) {
     return (v >= 0x10000 && v < 0x4000000) || (v >= 0x80000000u && v < 0x84000000u) || v >= 0xD0000000u;
@@ -237,7 +237,7 @@ void ReadyWords(std::vector<uint32_t>& out) {
     if (test_time) kernel::W32(kOptRoundTime, uint32_t(std::atoi(test_time)));
     // MKDA_TEST_BLOOD=<0 to 3> (tests): this player's own options have that fatalities (blood) level, with the copy the
     // fight reads, as if set in GAME OPTIONS; MKDA_TEST_BLOOD_KEEP=1 (tests): the copy stays this player's own, as
-    // before 1.0.23
+    // before 2.0.0
     static const char* const test_blood = std::getenv("MKDA_TEST_BLOOD");
     if (test_blood) {
         kernel::W32(kOptFatalities, uint32_t(std::atoi(test_blood)));
@@ -306,7 +306,7 @@ void Agree(X86Context&, int side, const std::vector<uint32_t>& mine, const std::
     // special button's wait (the BLACK command, sub_000EA4B0) is set on the unpaused counter and checked against the
     // other, so every frame a game was ever paused takes a frame off that wait, for good (the game's own, on the
     // Xbox too). Up to 1.0.22 a match's game was a fresh one and the counters met equal; since the player's one game
-    // goes from its practice into the match (1.0.23), a pause in practice (its pause menu, PRACTICE OPTIONS) came
+    // goes from its practice into the match (2.0.0), a pause in practice (its pause menu, PRACTICE OPTIONS) came
     // along: the owner's hands-on matches started 248 to 868 frames apart, the wait gone for both fighters. The
     // always counter is the larger of the two in any game, so neither goes back. MKDA_TEST_COUNTERS_APART=1 (tests):
     // each counter the larger of its own two, as before.

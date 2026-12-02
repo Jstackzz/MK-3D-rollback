@@ -352,7 +352,7 @@ S: {"type":"queue_left","reason":"left"}
    ```
    A decline or a missing accept cancels the match. Both players go back in
    the queue with their original join time (`requeued:true`), the one who
-   declined or did not answer too (1.0.23, `server/app.py` `_requeues`: only
+   declined or did not answer too (2.0.0, `server/app.py` `_requeues`: only
    `queue_leave` ends a search), and those two are not matched with each
    other again for `apart_after_decline` (90 s). A player whose connection
    failed a match (`no_udp`, `ping_timeout`, ...) leaves the queue
@@ -523,7 +523,7 @@ S: {"type":"series","series":"8d01c3e2a9f4", ...,"state":"over","outcome":"won",
                                 "title_after":"Fighter"}}}
 ```
 
-- **The after-match menu (1.0.23).** Between two matches both players choose
+- **The after-match menu (2.0.0).** Between two matches both players choose
   on a menu in the game's own picture (3.3 `ask`): REMATCH, CHARACTER SELECT
   or MAIN MENU. REMATCH and CHARACTER SELECT are `series_ready` true with
   `choice` `rematch` or `select`; MAIN MENU is `series_ready` false (the
@@ -535,7 +535,7 @@ S: {"type":"series","series":"8d01c3e2a9f4", ...,"state":"over","outcome":"won",
   match to the select screen: in `kombat` both pick in Kasual and in a
   ranked set the winner keeps their fighter (`_select_picks`); in the other
   modes both pick again. Who may ask for `select` is one rule, `server/app.py`
-  `_may_select`: in Kasual either player, the winner too (from 1.0.23: the
+  `_may_select`: in Kasual either player, the winner too (from 2.0.0: the
   owner's rule; one `select` sends both to the select screen whatever the
   other took); in a ranked set the last match's loser only; either player
   after a match nobody lost. The series message tells each player theirs as `can_select`
@@ -546,7 +546,7 @@ S: {"type":"series","series":"8d01c3e2a9f4", ...,"state":"over","outcome":"won",
   (`timeout`). No `choice` in `series_ready` is `rematch`. In Kasual a
   `select` from the loser wins over the winner's `rematch`, whichever came
   first.
-- Who has a say at all is `_may_choose` (1.0.23): in a ranked set after a
+- Who has a say at all is `_may_choose` (2.0.0): in a ranked set after a
   match someone lost, the loser alone; `can_choose` false tells the winner,
   whose menu greys REMATCH and CHARACTER SELECT (MAIN MENU still leaves and
   forfeits) and whose launcher sends `series_ready` (counted as `rematch`,
@@ -1281,7 +1281,7 @@ change; both games open the same ids), and the
 costume a player picks reaches the other game with the pick; both games compare
 the arena and the costumes when the fight starts (the READY barrier).
 
-`hold` (1.0.23): as `park`, the match's end plays first; then the game stays
+`hold` (2.0.0): as `park`, the match's end plays first; then the game stays
 on the character select screen its fight returns to (nothing pressed, the
 player's controller kept out, the screen's own time limit held off) and says
 `ready at=select`. A `start` of an online `kombat` fight is taken there and
@@ -1296,7 +1296,7 @@ within 20 s: `hold` is a `park`. `<PREFIX>_NET_TEST_NO_HOLD=1` makes every
 hold a park (tests).
 
 `ask id=<series>/<played> select=0|1 secs=<n> opponent=<name> ranked=0|1 me=<name> wins=<mine>-<theirs> need=<n> [choose=0] [waits=1] [them=rematch|select] [default=rematch] [test=<choice>]`
-(1.0.23): the after-match menu, drawn in the game's picture over the darkened
+(2.0.0): the after-match menu, drawn in the game's picture over the darkened
 game from the moment the match's end has played (`mk3d/rematch.cpp` on the
 shared menu piece `mk3d/menu.h`): REMATCH, CHARACTER SELECT (greyed out with
 `select=0`; REMATCH too with `choose=0`, a ranked winner, who sees "<opponent>

@@ -82,7 +82,7 @@ public:
     explicit PromptBar(QWidget* parent = nullptr);
     void setPrompts(const QList<Prompt>& prompts);
     void setNote(const QString& note);      // at the left: the version
-    void setUpdate(const QString& text);    // beside it, a pill to press: "UPDATE TO 1.0.23"; "" for none
+    void setUpdate(const QString& text);    // beside it, a pill to press: "UPDATE TO 2.0.0"; "" for none
     QSize sizeHint() const override;
 
 signals:

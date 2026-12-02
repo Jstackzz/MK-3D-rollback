@@ -1944,7 +1944,7 @@ class Server:
         """THE RULE of who goes back in the search when a found queue match falls through: whoever was not at fault,
         and, when it was declined or not accepted in time, the one who declined or did not accept too (the owner's
         "keep searching until you tell it to stop": only the launcher's cancel, queue_leave, ends a search). A player
-        whose connection failed it (no UDP, no ping) is taken out. Only MK3D Online's launchers (1.0.23 on) search on
+        whose connection failed it (no UDP, no ping) is taken out. Only MK3D Online's launchers (2.0.0 on) search on
         after their own decline; another app's launcher (MK Arcade Online) shows its player out of the search then, so
         its decliner is taken out as before."""
         return not blamed or (mk3d and reason in REQUEUE_ALL_REASONS)

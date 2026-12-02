@@ -69,7 +69,7 @@ add another game later, choose it there and press PLAY: that sets it up.
 Play
 ----
 
-From 1.0.23 the launcher is where you choose a game, and playing online is
+From 2.0.0 the launcher is where you choose a game, and playing online is
 inside the game itself.
 
 The home screen shows your three games (LB and RB, or the arrow keys, go from

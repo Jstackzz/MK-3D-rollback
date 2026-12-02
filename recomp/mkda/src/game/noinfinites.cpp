@@ -274,7 +274,7 @@ void BlockRules(int side, uint32_t m) {
     OpensAfterBlock(f, side, m);
 }
 
-// The special button's wait holds through a pause (1.0.23). The BLACK command (sub_000EA4B0) starts no move while the
+// The special button's wait holds through a pause (2.0.0). The BLACK command (sub_000EA4B0) starts no move while the
 // timer of the fighter's style (+0x16C, +0x170) is later than the always count (0x42A888), and the timers' only writer
 // (sub_00050DF0) sets them on the other count (0x42A8A0), which stands still while the game is paused. So in the game
 // as it came, on the Xbox too, every frame the game was ever paused came off every wait from then on: about a second

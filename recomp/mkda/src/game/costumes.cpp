@@ -692,7 +692,7 @@ const std::vector<Rebuild> kCageRedGold = {
 
 // Drahmin's Bronze (SQUARE): his second costume's other colours (bronze metal already) with the wraps charcoal; his
 // banner's border and glyphs keep those colours' red (grey green in 1.0.17 and 1.0.18); a white mask with black
-// markings (his green one up to 1.0.23), in its own copy of his shared section (the mask's flat parts, Dflat, in both)
+// markings (his green one up to 2.0.0), in its own copy of his shared section (the mask's flat parts, Dflat, in both)
 const std::vector<Recolouring> kDrahminBronze = {{"Dchestwrap", nullptr, "Bchestwrap", &kBronzeCloth},
                                                  {"Darmwrap", nullptr, "Barmwrap", &kBronzeWraps},
                                                  {"Dflat", &kWhiteFlat, "Wflat"}};
