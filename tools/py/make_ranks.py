@@ -20,7 +20,10 @@ the -big one, is as tall as Eldest God's and 1.5 times as wide (the user: "50 pe
 in width and not height where it could bleed into the health bars ... stretch it out"). Their art is stretched to that
 shape, and the launcher's box widens to hold them. (For a while they were Eldest God's size; once their art's words
 were resized, the user asked for this wide shape again: "make the size of the badges two times bigger like before but
-with the fixed text size".)
+with the fixed text size".) Then, with their words resized again (MORTAL KOMBAT 10% larger, the rank word 10%
+smaller), the owner: "make the size of them fifteen percent smaller": SMALLER, in both width and height. The launcher's
+pictures keep their box's height with the badge 0.85 of it in the middle, so the launcher draws them 15% smaller as it
+is; the games' are 0.85 of the size and ranks.cpp kSpecial draws them that much smaller.
 
     python tools/py/make_ranks.py [art dir]
 """
@@ -40,7 +43,8 @@ MK = ("mortal-kombat-king", "mortal-kombat-emperor", "mortal-kombat-god")  # the
 BIG = {"eldest-god": 1.3, **{rank: 1.3 for rank in MK}}
 WIDE = {"eldest-god": 1.2}  # and this many times wider than the art, to show the rank off a little more
 THAN = "eldest-god"  # the WIDER ranks' pictures are as tall as this one's,
-WIDER = {rank: 1.5 for rank in MK}  # and this many times as wide
+WIDER = {rank: 1.5 for rank in MK}  # and this many times as wide,
+SMALLER = {rank: 0.85 for rank in MK}  # then this much of that size (the owner: "fifteen percent smaller")
 
 
 def badge(path: Path) -> Image.Image:
@@ -91,7 +95,8 @@ def main() -> int:
         """the badge as a picture `height` pixels tall shows it, `wide` times wider than its art"""
         if name in WIDER:
             like = sized(THAN, height, wide)
-            return stretched(arts[name], round(like.width * WIDER[name]), like.height)
+            k = SMALLER.get(name, 1)
+            return stretched(arts[name], round(like.width * WIDER[name] * k), round(like.height * k))
         small = resized(arts[name], fit(arts[name], height) * even[name])
         if wide != 1:  # wider than its art (the evening out above used the art as it is)
             small = stretched(small, round(small.width * wide), small.height)
@@ -109,11 +114,13 @@ def main() -> int:
                 height = round(base * scale)
                 small = sized(name, height, WIDE.get(THAN if name in WIDER else name, 1) if scale != 1 else 1)
                 w = max(round(height * BOX), small.width) if boxed else small.width
+                if not boxed and name in SMALLER:  # the games' as tall as the badge, shorter than the box
+                    height = small.height
                 canvas = Image.new("RGBA", (w, height), (0, 0, 0, 0))
                 y = (height - small.height) // 2 if boxed else height - small.height
                 canvas.paste(small, ((w - small.width) // 2, y))
                 canvas.save(out / f"{file}.png", optimize=True)
-        how = f"{WIDER[name]} times {THAN}'s width" if name in WIDER else f"{even[name]:.2f} of its fit"
+        how = f"{WIDER[name]} times {THAN}'s width, {SMALLER[name]} of that" if name in WIDER else f"{even[name]:.2f} of its fit"
         print(f"{name}: {art.width}x{art.height}, shown at {how}")
     return 0
 

@@ -41,25 +41,29 @@ constexpr size_t kLongestRank = 32;
 // - box: the widest it may be, its width over its height as seen (the rest: kBox)
 // - than, wider: sized after another rank's badge as this game draws it: as tall as that one shows above the bars and
 //   `wider` times as wide, standing on the bars with nothing of it behind them (stretched to that shape)
+// - size: then drawn this much of that size, in width and height, still standing on the bars against the timer
 // Eldest God's is a little larger than the rest in Deadly Alliance, its foot behind the bars. The three Mortal Kombat
 // ranks above it (2026-12-02, the owner: 50% larger than Eldest God, in width and not height, so they don't bleed
 // into the health bars) are as tall as Eldest God's shows and 1.5 times as wide; their names are at their foot, so
 // none of them goes behind the bars. Their pictures already have about that shape (make_ranks.py WIDER), which their
 // box lets through when Eldest God's picture is missing. (For a while they were Eldest God's size; with their art's
-// words resized, the owner asked for this wide shape again: "two times bigger like before".)
+// words resized, the owner asked for this wide shape again: "two times bigger like before". Then, with the words
+// resized again, "make the size of them fifteen percent smaller": size 0.85.)
 struct Special {
     const char* rank;
     float scale;
     float box;
     const char* than = nullptr;
     float wider = 1.0f;
+    float size = 1.0f;
 };
 constexpr float kWide = 3.2f;  // the Mortal Kombat ranks' box: their pictures are 2.5 (regular) and 3 (-big) to 1
+constexpr float kMkSize = 0.85f;  // the Mortal Kombat ranks: 15% smaller than Eldest God's height x 1.5
 constexpr Special kSpecial[] = {
     {"eldest-god", 1.3f, kBox},
-    {"mortal-kombat-king", 1.3f, kWide, "eldest-god", 1.5f},
-    {"mortal-kombat-emperor", 1.3f, kWide, "eldest-god", 1.5f},
-    {"mortal-kombat-god", 1.3f, kWide, "eldest-god", 1.5f},
+    {"mortal-kombat-king", 1.3f, kWide, "eldest-god", 1.5f, kMkSize},
+    {"mortal-kombat-emperor", 1.3f, kWide, "eldest-god", 1.5f, kMkSize},
+    {"mortal-kombat-god", 1.3f, kWide, "eldest-god", 1.5f, kMkSize},
 };
 
 // set once at start (Install, before any frame), then read only
@@ -201,15 +205,17 @@ Size SizeOf(const std::string& rank, const Place& place, float box, int depth = 
     // goes behind the bars (drawn over it), never lower than they cover
     s.h = std::min(box, box * BoxOf(rank) / s.pic.aspect);
     if (big) s.h = std::min(s.h * scale, place.room + place.behind);
+    const Special* sp = SpecialOf(rank);
+    if (sp && depth == 0) s.h *= sp->size;
     s.w = s.h * s.pic.aspect;
     s.under = place.room > 0 ? std::max(0.0f, s.h - place.room) : 0.0f;
     // sized after another rank's (kSpecial::than): as tall as that one shows above the bars, `wider` times as wide,
     // nothing behind the bars
-    if (const Special* sp = SpecialOf(rank); sp && sp->than && depth == 0) {
+    if (sp && sp->than && depth == 0) {
         const Size like = SizeOf(sp->than, place, box, depth + 1);
         if (like.pic.id) {
-            s.h = like.h - like.under;
-            s.w = like.w * sp->wider;
+            s.h = (like.h - like.under) * sp->size;
+            s.w = like.w * sp->wider * sp->size;
             s.under = 0;
         }
     }

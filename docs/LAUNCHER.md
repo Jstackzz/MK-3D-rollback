@@ -351,9 +351,9 @@ line of the panel instead of a button or a box.
    rank's badge and yours by your place, the ranked *Match found* window your
    rank, and a set's end the rank change (up or down by the ladder's order, so
    a set won that ends the wins rule's Fighter at an Elo under 675 reads as
-   down). The three Mortal Kombat ranks' pictures are as tall as Eldest God's
-   and 1.5 times as wide (`tools/py/make_ranks.py`), and drawn at their own
-   shape. The badges (`style::rankBadge`, built in
+   down). The three Mortal Kombat ranks' pictures are 0.85 of Eldest God's
+   height and 1.5 x 0.85 of its width (`tools/py/make_ranks.py`), and drawn at
+   their own shape. The badges (`style::rankBadge`, built in
    from `launcher/data/ranks`, by the title in lower case with dashes for
    spaces) show in a lobby by each member's name too, and the start line names
    both players' (`p1_rank`, `p2_rank`) for the games' own, beside the timer
