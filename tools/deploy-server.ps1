@@ -3,13 +3,15 @@
   Puts the MK3D Online server on a Linux machine you reach over SSH (an Oracle Cloud VM, a VPS) and installs it as
   an always-on service there: copies server/ over, runs server/deploy/install.sh as root, and prints the certificate
   fingerprint for tools\package.ps1. Run it again after changing the server: it updates the server and keeps the
-  accounts and the certificate. After a release every player must take, -MinClient with its version has older
-  launchers told to update when they connect; later runs keep it.
+  accounts and the certificate. -MinClient sets the oldest launcher let in, whatever the update file says; later
+  runs keep it.
 
-  -Release with a release's zip, once its GitHub release is published, announces it: launchers from 0.1.7 on offer
-  it as an update and install it themselves (docs/LAUNCHER.md, Updates). The server's update.json gets the zip's
-  version, link, size and SHA-256, after a check that the link serves this very zip; connected launchers are told
-  within seconds. -ReleaseOnly does only that, without reinstalling (or restarting) the server.
+  -Release with a release's zip, once its GitHub release is published, announces it, and every release is required
+  (the owner, 2026-12-03): the server lets in no launcher older than it, and turns each connected older one away
+  to update within seconds (one in a match or a set once that is over); launchers from 0.1.7 on install it
+  themselves (docs/LAUNCHER.md, Updates). The server's update.json gets the zip's version, link, size and SHA-256,
+  after a check that the link serves this very zip. -ReleaseOnly does only that, without reinstalling (or
+  restarting) the server: no match in play is cut, and no -MinClient is needed.
 
 .EXAMPLE
   powershell -File tools\deploy-server.ps1 -Address 129.153.10.20 -Key "$HOME\Downloads\ssh-key-2026-10-25.key"
@@ -101,11 +103,12 @@ if ($updateJson) {
     "Announcing $version ..."
     & scp @sshArgs $updateJson "${target}:/tmp/mk3d-update.json"
     if ($LASTEXITCODE) { throw "could not copy update.json to $target" }
-    # read again by the server within seconds; launchers connected are offered it at once
+    # read again by the server within seconds: older launchers connected are turned away to update, each once
+    # its match or set is over
     & ssh @sshArgs $target 'sudo install -m 644 /tmp/mk3d-update.json /var/lib/mk3d/update.json && rm -f /tmp/mk3d-update.json'
     if ($LASTEXITCODE) { throw 'could not put update.json in place' }
     Remove-Item -Force $updateJson -ErrorAction SilentlyContinue
-    "Launchers from 0.1.7 on now offer $version as an update."
+    "Every launcher older than $version must now update: the server turns each away with it (one in a match or a set once that is over)."
 }
 if (-not $ReleaseOnly) {
     ''

@@ -1,10 +1,11 @@
-"""The release launchers are offered to update to: the update file, welcome, the outdated reply, the push."""
+"""The release every launcher must update to: the update file, the outdated reply, turning connected launchers away."""
 
 from __future__ import annotations
 
 import asyncio
 import json
 import os
+from types import SimpleNamespace
 
 import pytest
 import pytest_asyncio
@@ -13,6 +14,8 @@ from server import protocol as P
 from server.app import Server, ServerConfig
 from server.client import Connection, ServerError
 from server.matchmaking import MatchmakingConfig
+
+from .conftest import PASSWORD, queue_msg
 
 RELEASE = {
     "version": "0.1.8",
@@ -67,22 +70,29 @@ def test_parse_update_checks_every_field():
         P.parse_update([RELEASE])
 
 
-async def test_welcome_offers_a_newer_release(server):
+async def test_every_release_is_required(server):
+    """The owner, 2026-12-03: "make it so that every update is required, there are no optional updates". A release in
+    the update file turns away an older launcher's hello, with the release to install (no restart with a new
+    --min-client); no welcome offers one."""
     conn, welcome = await launcher(server, "0.1.7")
-    assert "update" not in welcome  # no update file yet
+    assert "update" not in welcome and welcome["min_client"] == "0.1.7"  # no update file yet
     await conn.close()
 
     write_update(server, json.dumps(RELEASE), 1_800_000_000)
-    older, welcome = await launcher(server, "0.1.7")
-    assert welcome["update"] == RELEASE
+    older = Connection("127.0.0.1", server.tcp_port, fingerprint=server.fingerprint)
+    with pytest.raises(ServerError) as exc:
+        await older.connect(version="0.1.7")
+    assert exc.value.code == "client_outdated" and exc.value.msg["min_client"] == "0.1.8"
+    assert exc.value.msg["message"] == f"Update the launcher to 0.1.8 or newer: {RELEASE['page']}"
+    assert exc.value.msg["update"] == RELEASE
+    await older.close()
     current, welcome = await launcher(server, "0.1.8")
-    assert "update" not in welcome
-    for c in (older, current):
-        await c.close()
+    assert "update" not in welcome and welcome["min_client"] == "0.1.8"
+    await current.close()
 
-    write_update(server, '{"version": "0.1.9"', 1_800_000_100)  # broken: ignored, nothing offered
+    write_update(server, '{"version": "0.1.9"', 1_800_000_100)  # broken: ignored, --min-client alone
     conn, welcome = await launcher(server, "0.1.7")
-    assert "update" not in welcome
+    assert "update" not in welcome and welcome["min_client"] == "0.1.7"
     await conn.close()
 
 
@@ -99,18 +109,59 @@ async def test_outdated_launcher_gets_the_link_and_the_release(server):
     with pytest.raises(ServerError) as exc:
         await old.connect(version="0.1.6")
     # what a launcher before 0.1.7 shows, and what one with the updater installs
-    assert exc.value.msg["message"] == f"Update the launcher to 0.1.7 or newer: {RELEASE['page']}"
+    assert exc.value.msg["message"] == f"Update the launcher to 0.1.8 or newer: {RELEASE['page']}"
     assert exc.value.msg["update"] == RELEASE
     await old.close()
 
 
-async def test_a_release_announced_reaches_connected_launchers(server):
+async def test_a_release_announced_turns_connected_older_launchers_away(server):
     older, _ = await launcher(server, "0.1.7")
     current, _ = await launcher(server, "0.1.8")
     write_update(server, json.dumps(RELEASE), 1_800_000_000)
-    pushed = await older.expect("update", timeout=3)
-    assert {k: pushed[k] for k in RELEASE} == RELEASE
-    await asyncio.sleep(0.3)  # more ticks: offered once, and not to a launcher that has it
-    assert not older.take_all("update") and not current.take_all("update")
+    turned = await older.expect("error", timeout=3)
+    assert turned["code"] == "client_outdated" and turned["min_client"] == "0.1.8" and turned["update"] == RELEASE
+    assert turned["message"] == f"Update the launcher to 0.1.8 or newer: {RELEASE['page']}"
+    await asyncio.sleep(0.3)  # more ticks: no offer it could put off (an `update`), nothing to the launcher that has it
+    assert older.closed and not older.take_all("update")
+    assert not current.closed and not current.take_all("update") and not current.take_all("error")
     for c in (older, current):
         await c.close()
+
+
+async def player(server: Server, name: str, version: str) -> Connection:
+    conn = Connection("127.0.0.1", server.tcp_port, fingerprint=server.fingerprint)
+    await conn.connect(version=version)
+    await conn.register(name, PASSWORD)
+    return conn
+
+
+async def test_a_launcher_in_a_match_is_turned_away_once_it_is_over(server):
+    """A release announced during a match (from its finding on) waits for it: leaving would spoil it."""
+    a, b = await player(server, "Kitana", "0.1.7"), await player(server, "Jade", "0.1.7")
+    for c in (a, b):
+        await c.request(queue_msg())
+    found = await a.expect("match_found")
+    await b.expect("match_found")
+    write_update(server, json.dumps(RELEASE), 1_800_000_000)
+    await asyncio.sleep(0.5)  # several update checks and ticks
+    assert not a.closed and not b.closed and not a.take_all("error") and not b.take_all("error")
+    a.send({"type": "match_decline", "match": found["match"]})  # over: both search on, nothing of their own under way
+    for c in (a, b):
+        turned = await c.expect("error", timeout=3)
+        assert turned["code"] == "client_outdated" and turned["update"] == RELEASE
+        await c.close()
+
+
+async def test_a_set_between_its_matches_is_not_cut(server):
+    """Leaving a series or a ranked set between two of its matches loses it: the turn-away waits for its end too."""
+    s = SimpleNamespace(match=None, account_id=7)
+    assert server._free_to_update(s)
+    server.series_of[7] = SimpleNamespace(state="between")
+    try:  # no await in here: no tick runs with this stand-in series
+        assert not server._free_to_update(s)
+        server.series_of[7].state = "playing"
+        assert not server._free_to_update(s)
+        server.series_of[7].state = "over"
+        assert server._free_to_update(s)
+    finally:
+        del server.series_of[7]

@@ -77,8 +77,8 @@ class ServerConfig:
     motd: str = ""
     admins: tuple[str, ...] = ()
     min_client: str = "0.1.0"
-    # the release launchers are offered to update to (JSON, protocol.parse_update), read again when it changes; a
-    # launcher older than it gets it in welcome, or pushed once it is announced
+    # the release every launcher must update to (JSON, protocol.parse_update), read again when it changes: an older
+    # launcher is turned away with it, at its hello or once its match or set is over (Server._push_update)
     update_file: str | None = None
     reports_dir: str | None = None  # where F3 reports are kept (None: this server takes none)
     update_check_interval: float = 10.0
@@ -576,7 +576,7 @@ class Server:
         self._update: dict[str, Any] | None = None  # the update file's release (_latest_release)
         self._update_stamp: tuple[int, int] | None = None
         self._update_checked = 0.0
-        self._update_pushed: str | None = None  # the release connected launchers were last offered
+        self._update_pushed: str | None = None  # the release last announced in the log
         self._dummy_hash: str | None = None
         self._handlers: dict[str, Callable[[Session, dict[str, Any]], Any]] = {
             "hello": self.on_hello,
@@ -643,7 +643,7 @@ class Server:
         )
         self._udp = transport  # type: ignore[assignment]
         self.udp_port = transport.get_extra_info("sockname")[1]
-        self._update_pushed = (self._latest_release() or {}).get("version")  # nobody connected yet to offer it to
+        self._update_pushed = (self._latest_release() or {}).get("version")  # nobody connected yet to turn away
         self._ticker_task = asyncio.create_task(self._ticker(), name="mk3d-ticker")
         scheme = "tcp" if self.cfg.plain else "tls"
         log.info("MK3D server %s listening on %s://%s:%d, UDP rendezvous on %d, database %s",
@@ -867,7 +867,7 @@ class Server:
             return
         mk3d = product == P.DEFAULT_PRODUCT
         # MK3D's oldest launcher and its update file are MK3D's; another app has its own oldest version, no updates
-        min_client = self.cfg.min_client if mk3d else P.PRODUCT_MIN_CLIENT.get(product, "0")
+        min_client = self._min_client(product)
         update = self._update_for(version) if mk3d else None
         if not P.version_at_least(version, min_client):
             # launchers before 0.1.7 show only the message: it says where the release is
@@ -919,7 +919,7 @@ class Server:
                 try:
                     with open(path, encoding="utf-8") as f:
                         self._update = P.parse_update(json.load(f))
-                    log.info("update file: launchers older than %s are offered it", self._update["version"])
+                    log.info("update file: launchers older than %s must take it", self._update["version"])
                 except (OSError, ValueError) as exc:  # a JSON syntax error is a ValueError too
                     log.warning("update file %s ignored: %s", path, exc)
         return self._update
@@ -931,25 +931,52 @@ class Server:
             return None
         return latest
 
-    def _push_update(self, now: float) -> None:
-        """A release announced while launchers are connected: offered to the older ones at once."""
-        if now - self._update_checked < self.cfg.update_check_interval:
-            return
-        self._update_checked = now
+    def _min_client(self, product: str) -> str:
+        """The oldest launcher let in. MK3D's: --min-client, or the update file's release when that is newer. Every
+        release is one every player must take (the owner, 2026-12-03: "make it so that every update is required,
+        there are no optional updates"): announcing it is enough, no restart with a new --min-client. Another app
+        has its own oldest version and no updates."""
+        if product != P.DEFAULT_PRODUCT:
+            return P.PRODUCT_MIN_CLIENT.get(product, "0")
         latest = self._latest_release()
-        version = latest["version"] if latest else None
-        if version == self._update_pushed:
-            return
-        self._update_pushed = version
+        if latest is not None and not P.version_at_least(self.cfg.min_client, latest["version"]):
+            return latest["version"]
+        return self.cfg.min_client
+
+    def _free_to_update(self, s: Session) -> bool:
+        """Nothing of this launcher's own under way that leaving would spoil: no match (from its finding on), and no
+        series or ranked set between two of its matches (leaving one between matches loses a set). A search, a lobby
+        seat or a lobby match watched it leaves (a lobby keeps its place a while: _detach_account)."""
+        if s.match is not None:
+            return False
+        series = self.series_of.get(s.account_id) if s.account_id is not None else None
+        return series is None or series.state == "over"
+
+    def _push_update(self, now: float) -> None:
+        """A release announced while launchers are connected: every release is required (_min_client). Each older
+        MK3D launcher is turned away with it, as a hello of its version is (client_outdated, with the release to
+        install), once nothing of its own is under way (_free_to_update): a match, a series or a ranked set plays on
+        to its end first. No `update` goes out before that: a launcher shows one as an offer it may put off (LATER)."""
+        if now - self._update_checked >= self.cfg.update_check_interval:
+            self._update_checked = now
+            latest = self._latest_release()
+            version = latest["version"] if latest else None
+            if version != self._update_pushed:
+                self._update_pushed = version
+                if latest is not None:
+                    log.info("release %s announced: every older launcher is turned away once nothing of its own is "
+                             "under way", version)
+        latest = self._update
         if latest is None:
             return
-        offered = 0
         for s in list(self.sessions):
-            if (s.hello and s.product == P.DEFAULT_PRODUCT
-                    and not P.version_at_least(s.client_version, latest["version"])):
-                s.send({"type": "update", **latest})
-                offered += 1
-        log.info("release %s announced to %d connected launcher(s)", version, offered)
+            if (s.hello and not s.closed and s.product == P.DEFAULT_PRODUCT
+                    and not P.version_at_least(s.client_version, latest["version"]) and self._free_to_update(s)):
+                log.info("%r turned away: launcher %s, %s required", s, s.client_version, latest["version"])
+                s.send({**self._error("client_outdated",
+                                      f"Update the launcher to {latest['version']} or newer: {latest['page']}", None),
+                        "min_client": latest["version"], "update": latest})
+                s.close()
 
     def _check_rate(self, ip: str) -> None:
         q = self.login_failures.get(ip)

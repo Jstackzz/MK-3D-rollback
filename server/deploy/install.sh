@@ -10,9 +10,9 @@
 # journal), and opens TCP 7777 and UDP 7778 in the machine's own firewall: ufw or firewalld when one is active, and
 # the iptables rules Oracle Cloud's Ubuntu images keep in /etc/iptables/rules.v4 (they let in only SSH). Running it
 # again updates the server and keeps the certificate and the accounts. The cloud's network firewall (Oracle's
-# security list, a security group) must allow the same two ports. Given an oldest launcher version (after a release
-# every player must take), the server tells older launchers to update; it is kept in /var/lib/mk3d/min-client for
-# later runs.
+# security list, a security group) must allow the same two ports. Given an oldest launcher version, the server tells
+# older launchers to update; it is kept in /var/lib/mk3d/min-client for later runs. Every release is required: the
+# release in /var/lib/mk3d/update.json, when newer, is the oldest let in without a new min-client.
 set -eu
 
 repo=$(cd "$(dirname "$0")/../.." && pwd)
@@ -90,7 +90,7 @@ if ! systemctl is-active --quiet mk3d-server; then
     exit 1
 fi
 echo
-echo "MK3D server running on TCP 7777 and UDP 7778; launchers older than $min_client are told to update."
+echo "MK3D server running on TCP 7777 and UDP 7778; launchers older than $min_client (or than a newer release in update.json) are told to update."
 echo "Certificate fingerprint:"
 (cd "$app" && python3 -m server.makecert --out-dir "$data" --show)
 echo "Make the player package on Windows with:"

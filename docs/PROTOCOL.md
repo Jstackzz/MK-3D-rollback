@@ -145,9 +145,11 @@ S: {"type":"welcome","proto":1,"server":"mk3d-server","version":"0.1.0","udp_por
   address tries a direct connection when its ping through the relay is over
   this (1.7 `relay`; 0: never), for the launcher's Settings to say.
 - `version` is compared component-wise with `min_client` (server option
-  `--min-client`); older clients get `error{code:"client_outdated"}`, whose
-  `message` ends with where to download the release (launchers before 0.1.7
-  show only the message). Both errors close the connection.
+  `--min-client`, or the update file's release when that is newer: every
+  release is required, 2026-12-03); older clients get
+  `error{code:"client_outdated"}`, whose `message` ends with where to
+  download the release (launchers before 0.1.7 show only the message). Both
+  errors close the connection.
 - **Updates** (0.1.7). The server's update file (`--update-file`, by default
   `update.json` beside the database; read again when it changes, a bad one is
   logged and ignored) names the latest release:
@@ -159,11 +161,15 @@ S: {"type":"welcome","proto":1,"server":"mk3d-server","version":"0.1.0","udp_por
    "page":"https://github.com/Jstackzz/MK-3D-rollback/releases/tag/v0.1.8"}
   ```
 
-  A client older than it gets it as `welcome.update`, and in the
-  `client_outdated` error as `update` when the release is new enough to let
-  it in. Once the file names a new release, connected clients older than it
-  get `{"type":"update", ...the same fields}` within
-  `update_check_interval` (10 s). `url` is `https://` (or `http://` to
+  Every release is required (2026-12-03): a client older than it is turned
+  away at `hello` with the `client_outdated` error, which carries it as
+  `update` (and `min_client`, its version). Once the file names a new
+  release, each connected client older than it gets the same error and is
+  disconnected within `update_check_interval` (10 s), or, while it has a
+  match (from `match_found` on) or a series between its matches, once that
+  is over. The server no longer sends `welcome.update` or an
+  `{"type":"update", ...the same fields}` push to MK3D launchers (a launcher
+  offers those as an update it may put off). `url` is `https://` (or `http://` to
   127.0.0.1 / localhost, for tests); the launcher checks the zip's size and
   SHA-256 against these before it installs anything (docs/LAUNCHER.md,
   Updates). `tools/deploy-server.ps1 -Release <zip>` writes the file.
@@ -1507,7 +1513,7 @@ characters, a sentence about 60.
   lines. `lobby.text`, `queue.text`, `series.text` and `lobbies.list[].text`
   ("Kombat 1/2 KING 2 IN LINE PLAYING LOCKED") are ready to show.
 - `message`: shown once per `id` for 6 s. `update`: a release the server
-  offers.
+  names (every one is required).
 
 **ask.txt (game -> launcher).** One line, `ask n=<count> <verb> key=value
 ...`, values percent-encoded (bytes other than `[A-Za-z0-9_.-]` as `%XX`). The

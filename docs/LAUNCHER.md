@@ -658,10 +658,14 @@ with `-Exe launcher\tools\fake_game.py` and `QT_QPA_PLATFORM=offscreen` the
 whole path runs without a window).
 
 **Updates** (from 0.1.7, `src/Updater.cpp`). The server names the latest
-release (PROTOCOL.md 1.3: `welcome.update`, an `update` push, the
-`client_outdated` reply): a player package offers it in a window (UPDATE NOW,
-LATER, the notes and a link to the release page; after LATER a footer button
-brings it back), every time when the server turns this launcher away. UPDATE
+release, and every release is required (the owner, 2026-12-03): the server
+turns an older launcher away with it (PROTOCOL.md 1.3, the `client_outdated`
+reply) at its hello, or, connected when the release comes out, once its match
+or set is over. A player package then shows it in a window (UPDATE NEEDED:
+UPDATE NOW, LATER, the notes and a link to the release page; after LATER a
+footer button brings it back, and the launcher stays off the server), every
+time the server turns it away. (`welcome.update` and an `update` push, which
+it offers as UPDATE AVAILABLE, are no longer sent.) UPDATE
 NOW downloads the zip into `update\` beside the launcher, checks its size and
 SHA-256 against the server's (whose certificate is pinned; the download host is
 not trusted), unpacks it with Windows' `tar` (PowerShell's `Expand-Archive` if
@@ -690,7 +694,8 @@ Making a release that installs itself: `tools\package.ps1 -Build`, publish
 the zip on GitHub as `MK3D-Online-<version>-windows.zip` under the tag
 `v<version>`, then `tools\deploy-server.ps1 ... -Release <the zip> -Notes "..."`
 (add `-ReleaseOnly` to leave the server running as it is): it checks that the
-link serves that zip and writes the server's `update.json`.
+link serves that zip and writes the server's `update.json`. From then on
+every older launcher must take it: no `-MinClient` is needed.
 
 ### Without the game
 

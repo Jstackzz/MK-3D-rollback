@@ -31,7 +31,7 @@ def build_parser() -> argparse.ArgumentParser:
     ap.add_argument("--plain", action="store_true", help="development only: plain TCP without TLS")
     ap.add_argument("--motd", default="", help="message of the day sent in welcome")
     ap.add_argument("--admins", default="", help="comma-separated account names allowed to send notices")
-    ap.add_argument("--min-client", default="0.1.0", help="oldest launcher version accepted (default 0.1.0)")
+    ap.add_argument("--min-client", default="0.1.0", help="oldest launcher version accepted (default 0.1.0); a newer release in the update file raises it")
     ap.add_argument("--update-file", default=None,
                     help="the release launchers are offered to update to (default: update.json next to the database)")
     ap.add_argument("--allow-same-ip", action="store_true",
