@@ -185,6 +185,30 @@ constexpr auto kLateFrame = std::chrono::milliseconds(25);
 uint32_t g_timed = 0;              // the last frame timed so, at its first run
 uint32_t g_rolled = 0;             // the frame whose top last began a rollback
 Clock::time_point g_timed_t0;      // when that run began, after its waits
+// Stalls named in the log (2026-12-03, the owner: a player's log should say whose PC froze), a line each.
+//  - This PC stood still: a frame took kStallLine or more here, its waits for the other game not counted.
+//  - This game waited that long for the other one's inputs, and the other game's packets say why:
+//    - they kept coming while it waited: the other game was waiting too, for this one's inputs, which were held up on
+//      their way to it (the connection);
+//    - nothing came, then it said it ran half the prediction window or more behind this one: it stood still (its PC,
+//      or its game), and this one ran on as far as it may;
+//    - nothing came, then it did not: it had run on, its packets held up on the way (the connection).
+//  What it says comes with its packets for a moment after the wait (its first one may still be written before its
+//  game caught up with what this one sent meanwhile), so that line waits kStallLine. Lines are only written: no
+//  timing changes. At most kStallLinesMax a match; the match's end counts them all.
+constexpr auto kStallLine = std::chrono::milliseconds(100);
+constexpr uint32_t kStallLinesMax = 100;
+enum StallKind { kStallHere, kStallThere, kStallConnection, kStallKinds };
+uint32_t g_stall_count[kStallKinds] = {};
+Clock::time_point g_input_heard;   // when the other game's last input packet of this match came
+struct StallWait {                 // a long wait whose line waits for what the other game's packets say next
+    bool pending = false;
+    uint32_t frame = 0;
+    int waited_ms = 0, quiet_ms = 0;
+    int behind = 0;                // the most frames behind this one the other game said it ran, since the wait
+    Clock::time_point ended;
+};
+StallWait g_stall_wait;
 
 std::atomic<uint32_t> g_rand_calls{0};
 std::atomic<uint32_t> g_rand_last{0};
@@ -800,11 +824,13 @@ void Receive() {
             }
             uint16_t want = InSync() ? g_seq : uint16_t(g_seq + 1);
             if (seq != want) continue;
+            g_input_heard = Clock::now();
             g_their_ack = std::max(g_their_ack, u32(8));
             uint32_t now = u32(12);
             if (now >= g_their_now) {
                 g_their_now = now;
                 g_their_adv = int(u32(16));
+                if (g_stall_wait.pending) g_stall_wait.behind = std::max(g_stall_wait.behind, -g_their_adv);
             }
             uint32_t first = u32(20);
             uint8_t cnt = b[24];
@@ -1510,8 +1536,51 @@ void DetailPump() {
     if (now - d.last_send > kDetailResend) SendDetail();
 }
 
+// a stall's line (kStallLine), the first kStallLinesMax of a match, in the net log too
+void NoteStall(StallKind kind, const char* line) {
+    const uint32_t before = g_stall_count[kStallHere] + g_stall_count[kStallThere] + g_stall_count[kStallConnection];
+    g_stall_count[kind]++;
+    if (before < kStallLinesMax) {
+        LOGR("netplay: %s", line);
+        if (g_cfg.log) std::fprintf(g_cfg.log, "# %s\n", line);
+    } else if (before == kStallLinesMax) {
+        LOGR("netplay: more than %u stalls this match: the rest are only counted", kStallLinesMax);
+    }
+}
+
+// a long wait's line, once the other game's packets have said for a moment how far behind it runs (`now`: the match
+// ends, with what they said so far)
+void FinishStallWait(bool now) {
+    StallWait& w = g_stall_wait;
+    if (!w.pending || (!now && Clock::now() - w.ended < kStallLine)) return;
+    w.pending = false;
+    char line[320];
+    if (w.behind >= int(kMaxPredict / 2)) {
+        std::snprintf(line, sizeof line,
+                      "stall on the other PC: frame %u waited %d ms for the other game's inputs; nothing came from it "
+                      "for %d ms, then it ran %d frames behind this one (it stood still)",
+                      w.frame, w.waited_ms, w.quiet_ms, w.behind);
+        NoteStall(kStallThere, line);
+    } else {
+        std::snprintf(line, sizeof line,
+                      "stall on the connection: frame %u waited %d ms for the other game's inputs; nothing came from it "
+                      "for %d ms, then its packets came late (it had run on)",
+                      w.frame, w.waited_ms, w.quiet_ms);
+        NoteStall(kStallConnection, line);
+    }
+}
+
 void Leave(const char* why, Status st = Status::Local) {
     LOGR("netplay: leaving the match in sync at frame %u: %s", g_frame, why);
+    FinishStallWait(true);
+    if (const uint32_t* c = g_stall_count; c[kStallHere] + c[kStallThere] + c[kStallConnection]) {
+        char line[160];
+        std::snprintf(line, sizeof line, "stalls this match: %u on this PC, %u on the other PC, %u on the connection",
+                      c[kStallHere], c[kStallThere], c[kStallConnection]);
+        LOGR("netplay: %s", line);
+        if (g_cfg.log) std::fprintf(g_cfg.log, "# %s\n", line);
+    }
+    std::fill(std::begin(g_stall_count), std::end(g_stall_count), 0u);
     FeedEnd(g_frame, st == Status::Local && !g_desynced ? 0 : 1);
     g_left_seq = g_seq;
     StopRollback();
@@ -1611,6 +1680,9 @@ void StartSync(X86Context& ctx) {
     g_sync_t0 = g_second_t0 = Clock::now();
     g_second_stalls = g_second_rollbacks = 0;
     g_timed = g_rolled = 0;
+    g_stall_wait = StallWait{};
+    std::fill(std::begin(g_stall_count), std::end(g_stall_count), 0u);
+    g_input_heard = Clock::now();
     g_reads_seen = kernel::RecordedFileReads();
     g_switches_seen = game::StateSwitches();
     {
@@ -1805,6 +1877,39 @@ const bool g_old_sync = Env("NET_OLD_SYNC") != nullptr;
 const bool g_log_times = Env("NET_LOG_TIMES") != nullptr;
 uint32_t g_replay_depth = 0;
 
+// this PC stood still (kStallLine): frame g_timed took `took` here, from the end of its waits to the next frame's top
+void NoteStallHere(Clock::duration took) {
+    char line[200], rolled[64] = "";
+    if (g_rolled && g_rolled == g_timed)  // its top began with a rollback, which counts in its time
+        std::snprintf(rolled, sizeof rolled, ", a %u-frame rollback in it", g_replay_depth);
+    std::snprintf(line, sizeof line, "stall on this PC: frame %u took %d ms here, not waiting for the other game%s",
+                  g_timed, int(std::chrono::duration_cast<std::chrono::milliseconds>(took).count()), rolled);
+    NoteStall(kStallHere, line);
+}
+
+// this game waited `took` (kStallLine or more) for the other one's inputs at frame `next`: `came` of its input packets
+// came meanwhile without ending the wait, the last before it at `heard0`
+void NoteWait(uint32_t next, Clock::duration took, uint32_t came, Clock::time_point heard0) {
+    FinishStallWait(true);  // one still waiting for its line goes with what it has
+    const int ms = int(std::chrono::duration_cast<std::chrono::milliseconds>(took).count());
+    if (came >= 2) {
+        char line[260];
+        std::snprintf(line, sizeof line,
+                      "stall on the connection: frame %u waited %d ms for the other game's inputs while its packets "
+                      "kept coming (it waited for this game's, held up on their way to it)",
+                      next, ms);
+        NoteStall(kStallConnection, line);
+        return;
+    }
+    StallWait& w = g_stall_wait;
+    w.pending = true;
+    w.frame = next;
+    w.waited_ms = ms;
+    w.quiet_ms = int(std::chrono::duration_cast<std::chrono::milliseconds>(g_input_heard - heard0).count());
+    w.behind = -g_their_adv;
+    w.ended = Clock::now();
+}
+
 // a game gives up frames once it has led this many frames in a row; <prefix>_NET_TEST_LEAD_FRAMES (tests) sets it, 0 as before
 const int g_lead_needed = [] {
     const char* v = Env("NET_TEST_LEAD_FRAMES");
@@ -1817,8 +1922,16 @@ const int g_lead_needed = [] {
 bool Throttle(uint32_t next) {
     auto t0 = Clock::now(), last_send = t0;
     bool waited = false, warned = false;
+    // the other game's input packets while this waits (NoteWait): those that came and did not end the wait
+    const Clock::time_point heard0 = g_input_heard;
+    Clock::time_point heard = heard0;
+    uint32_t came = 0;
     WaitScope waiting;
     while (next >= g_confirmed + kMaxPredict && FirstMispredicted(next) == next) {
+        if (g_input_heard != heard) {  // some came in the round before, and the wait goes on
+            came++;
+            heard = g_input_heard;
+        }
         waited = true;
         Receive();
         AdvanceConfirmed(next);
@@ -1838,10 +1951,14 @@ bool Throttle(uint32_t next) {
         std::this_thread::sleep_for(std::chrono::microseconds(500));
     }
     if (waited) {
+        const auto took = Clock::now() - t0;
         // the frames from here keep their pace instead of catching up the time waited
-        app::PaceShift(std::chrono::duration_cast<std::chrono::nanoseconds>(Clock::now() - t0).count());
-        std::lock_guard<std::mutex> lock(g_stats_lock);
-        g_stats.stalls++;
+        app::PaceShift(std::chrono::duration_cast<std::chrono::nanoseconds>(took).count());
+        {
+            std::lock_guard<std::mutex> lock(g_stats_lock);
+            g_stats.stalls++;
+        }
+        if (took >= kStallLine && !g_loading) NoteWait(next, took, came, heard0);
     }
     // both games estimate how far ahead they run; the one further ahead gives up half the difference, a frame at a
     // time: every quarter second at first, sooner the further ahead it is. A game far ahead of a slower one otherwise
@@ -1961,11 +2078,16 @@ void RollbackFrameStart(X86Context& ctx) {
     }
     if (!g_replaying) {
         NoteTiming(next);
+        FinishStallWait(false);
         const bool first_run = next > g_timed;  // not the top again after the rollback it began with
-        if (first_run && g_timed && !g_loading && Clock::now() - g_timed_t0 > kLateFrame) {
-            std::lock_guard<std::mutex> lock(g_stats_lock);
-            g_stats.late++;
-            if (g_rolled && g_rolled + 2 >= g_timed) g_stats.late_rollback++;  // the frames still behind its drawing
+        if (first_run && g_timed && !g_loading) {
+            const auto took = Clock::now() - g_timed_t0;
+            if (took > kLateFrame) {
+                std::lock_guard<std::mutex> lock(g_stats_lock);
+                g_stats.late++;
+                if (g_rolled && g_rolled + 2 >= g_timed) g_stats.late_rollback++;  // the frames still behind its drawing
+            }
+            if (took >= kStallLine) NoteStallHere(took);
         }
         if (g_cfg.sparring && BackPressed(next)) {
             Settle();
