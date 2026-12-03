@@ -890,7 +890,9 @@ class Server:
             "udp_port": self.udp_port, "motd": self.cfg.motd, "online": self._online_count(product),
             "min_client": min_client, "games": {g: list(P.GAMES[g]) for g in P.PRODUCTS[product]},
             "regions": list(P.REGIONS), "direct_above_ms": self.cfg.direct_above_ms,
-            "ranks": elo.ladder(),  # the ranked titles by Elo (0.1.21)
+            "ranks": elo.ladder(),  # the ranked titles by Elo (0.1.21): since 2026-12-03 the ones every game has
+            # each game's own ladder (2026-12-03: MK God Prime is Deadly Alliance's only)
+            "ranks_by_game": {g: elo.ladder(g) for g in P.PRODUCTS[product]},
             "rank_wins": elo.wins_rule(),  # the titles a record shows by its wins first (2026-12-02)
             "features": list(P.FEATURES),  # King of the Hill lobbies and their Respect Points
         }
@@ -1145,8 +1147,8 @@ class Server:
         games = P.PRODUCTS.get(product, ())
         stats = {g: v for g, v in self.db.stats(int(row["id"])).items() if g in games}
         # a mode never played ranked comes with the rating it starts from: the launcher's own default is the old start's
-        start = elo.record(elo.INITIAL, 0, 0)
         for game in games:
+            start = elo.record(elo.INITIAL, 0, 0, game=game)
             for mode in P.GAMES[game]:
                 if mode in P.RANKED_MODES:  # Online Practice keeps no records, the side modes no ranked one (1.0.15)
                     stats.setdefault(game, {}).setdefault(mode, {}).setdefault("ranked", dict(start))
@@ -1300,7 +1302,7 @@ class Server:
         self._quit_series(s)
         now = time.time()
         record = self.db.rating(s.account_id, game, mode)
-        rating, title = record["elo"], elo.title(record["elo"], record["wins"])
+        rating, title = record["elo"], elo.title(record["elo"], record["wins"], game=game)
         entry = QueueEntry(
             account_id=s.account_id, name=s.name, game=game, mode=mode, ranked=ranked, region=region,
             max_ping=max_ping, strict=strict, character=character, delay=delay, since=now, elo=rating, title=title,
@@ -1423,7 +1425,7 @@ class Server:
         if self.db is None or account_id is None:
             return None
         record = self.db.rating(account_id, game, P.TITLE_MODE.get(mode, mode))
-        return elo.title(record["elo"], record["wins"])
+        return elo.title(record["elo"], record["wins"], game=game)
 
     # --- match flow -------------------------------------------------------------------------------
 
@@ -2214,8 +2216,8 @@ class Server:
                 # each record's title before and after the set: by its Elo and its wins (the winner's one more)
                 for p in series.players:
                     won = self.db.rating(p.account_id, series.game, series.mode)["wins"]
-                    titles[p.account_id] = (elo.title(changes[p.account_id][0], won - (p is winner)),
-                                            elo.title(changes[p.account_id][1], won))
+                    titles[p.account_id] = (elo.title(changes[p.account_id][0], won - (p is winner), game=series.game),
+                                            elo.title(changes[p.account_id][1], won, game=series.game))
                 extra["elo"] = {p.name: {"before": changes[p.account_id][0], "after": changes[p.account_id][1],
                                          "delta": changes[p.account_id][1] - changes[p.account_id][0],
                                          "title_before": titles[p.account_id][0],

@@ -27,6 +27,10 @@ public:
     void quit();
     void kill();
     bool isRunning() const;
+    // some game is open, whoever started it (a match, the player's own game, single player, practice, versus, the
+    // first start that builds a game's code); not a --prepare run, which builds the code with no window. The launcher
+    // makes no sound of its own meanwhile (Storm.h)
+    static bool anyOpen();
     qint64 pid() const;  // 0 when not running
 
     QString gameId() const { return gameId_; }

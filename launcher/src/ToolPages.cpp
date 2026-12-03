@@ -357,7 +357,8 @@ SettingsPage::SettingsPage(ServerClient* server, QWidget* parent) : Page(parent)
     const auto go = [this](int index) { return [this, index] { showSection(index); }; };
     const auto ask = [this](const char* what) { return [this, what] { emit open(QString::fromLatin1(what)); }; };
     hub->action(tr("Display"), go(1), tr("The games' window, resolution, v-sync, brightness, and frame data in practice."));
-    hub->action(tr("Sound"), go(2), tr("The games' music, effects, voices and announcer, each its own level."));
+    hub->action(tr("Sound"), go(2),
+                tr("The games' music, effects, voices and announcer, each its own level; the launcher's music."));
     hub->action(tr("Online"), go(3), tr("Region, max ping, input delay, the game port, hiding your IP address."));
     hub->action(tr("Account"), ask("account"), tr("Sign in, create an account, or sign out."))->value = [this] {
         return server_->isLoggedIn() ? server_->accountName().toUpper() : tr("NOT SIGNED IN");
@@ -549,6 +550,17 @@ SettingsPage::SettingsPage(ServerClient* server, QWidget* parent) : Page(parent)
     }
     soundRows->note(tr("100 % is each game as it sounds on its own. A running game follows at once; a sound already "
                        "playing keeps its level until it starts again."));
+    // the launcher's own sound: Deception's menu storm behind its screens (Storm.h), heard at once
+    auto* launcherMusic = new QSlider(Qt::Horizontal);
+    launcherMusic->setRange(0, 150);  // as the games' levels: 100 % is the game's own menu
+    launcherMusic->setSingleStep(5);
+    launcherMusic->setPageStep(10);
+    launcherMusic->setValue(cfg::stormVolume());
+    soundRows->slider(tr("Launcher music"), launcherMusic,
+                      tr("Deception's menu music, rain and thunder behind the launcher's screens (from your own "
+                         "Deception); never while a game is open. 0 turns it off."));
+    connect(launcherMusic, &QSlider::valueChanged, this,
+            [](int v) { cfg::set(QStringLiteral("launcher/storm_volume"), v); });
 
     // games
     for (const Game& g : GameData::instance().games()) {

@@ -66,15 +66,28 @@ QString otherRelease(const QString& gameId, const QString& exeDir) {
     return modified ? QString() : other;
 }
 
+QList<const GameProcess*>& everyGame() {  // for anyOpen
+    static QList<const GameProcess*> all;
+    return all;
+}
+
 }  // namespace
 
 GameProcess::GameProcess(const QString& gameId, int instance, QObject* parent)
     : QObject(parent), gameId_(gameId), instance_(instance) {
+    everyGame() << this;
     poll_.setInterval(100);
     connect(&poll_, &QTimer::timeout, this, &GameProcess::poll);
 }
 
+bool GameProcess::anyOpen() {
+    for (const GameProcess* g : std::as_const(everyGame()))
+        if (g->isRunning() && !g->extraArgs_.contains(QStringLiteral("--prepare"))) return true;
+    return false;
+}
+
 GameProcess::~GameProcess() {
+    everyGame().removeAll(this);
     if (isRunning()) {
         proc_->kill();
         proc_->waitForFinished(2000);

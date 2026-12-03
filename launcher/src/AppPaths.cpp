@@ -140,6 +140,7 @@ bool pickInGame() { return get(QStringLiteral("online/pick_in_game"), true).toBo
 bool practiceWhileWaiting() { return get(QStringLiteral("online/practice_while_waiting"), true).toBool(); }
 bool searchAgain() { return get(QStringLiteral("online/search_again"), true).toBool(); }
 bool matchSound() { return get(QStringLiteral("online/match_sound"), true).toBool(); }
+int stormVolume() { return qBound(0, get(QStringLiteral("launcher/storm_volume"), 100).toInt(), 150); }
 bool deathTraps() { return get(QStringLiteral("online/death_traps"), true).toBool(); }
 // 1 frame unless changed: rollback covers the rest of a match's ping, and every frame of it is felt
 int inputDelay() { return qBound(0, get(QStringLiteral("online/delay"), 1).toInt(), 4); }

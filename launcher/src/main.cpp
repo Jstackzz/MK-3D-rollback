@@ -296,8 +296,8 @@ int main(int argc, char* argv[]) {
 
     MainWindow window(opts);
     window.show();
-    // --play: the player's own game at once, as PLAY will start it (the sign-in goes on as usual meanwhile)
-    // (MK3D_TEST_PLAY_HOME=1, tests: through the home's own PLAY, MainWindow::playGame, as a click on it goes)
+    // --play: the player's own game at once, as PLAY ONLINE will start it (the sign-in goes on as usual meanwhile)
+    // (MK3D_TEST_PLAY_HOME=1, tests: through the home's own PLAY ONLINE, MainWindow::playGame, as a click on it goes)
     if (const QString play = cli.value(playOpt); !play.isEmpty() && qEnvironmentVariableIsSet("MK3D_TEST_PLAY_HOME"))
         QTimer::singleShot(0, &window, [&window, play] {
             applog::write(QStringLiteral("cli: --play %1 through the home's PLAY: %2")

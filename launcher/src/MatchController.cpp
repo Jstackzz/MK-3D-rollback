@@ -809,7 +809,7 @@ GameProcess* MatchController::ensureGame(const QString& gameId, QString* error) 
         return nullptr;
     }
     if (playerSession() && !playerGameRunning()) {
-        if (error) *error = tr("Your game is closed: start it with PLAY to play online.");
+        if (error) *error = tr("Your game is closed: start it with PLAY ONLINE.");
         return nullptr;
     }
     if (playerGameRunning()) {  // the player's own game is the only one: never another beside it, never closed for one
@@ -1016,7 +1016,7 @@ void MatchController::onGameAway() {
 
 bool MatchController::findMatch(const QueueRequest& req, QString* error) {
     if (playerSession() && !playerGameRunning()) {  // no search without the player's game
-        if (error) *error = tr("Your game is closed: start it with PLAY to play online.");
+        if (error) *error = tr("Your game is closed: start it with PLAY ONLINE.");
         return false;
     }
     if (!server_->isLoggedIn()) {

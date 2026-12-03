@@ -41,8 +41,15 @@ void fillCharacters(QComboBox* box, const QList<Character>& roster, const QStrin
     box->setCurrentIndex(i >= 0 ? i : qMin(fallback, box->count() - 1));
 }
 
-// The ranked titles by Elo as the server names them (welcome's ranks, lowest first: each from its Elo up to the next
-// one's), a line each: for the tooltips that show the whole ladder
+// a game's ranked titles by Elo (welcome's ranks_by_game, from servers of 2026-12-03 on: MK God Prime is Deadly
+// Alliance's only), or the ladder every game has (welcome's ranks) from an older server
+QJsonArray gameLadder(const QJsonObject& welcome, const QString& game) {
+    const QJsonArray own = welcome.value(QStringLiteral("ranks_by_game")).toObject().value(game).toArray();
+    return own.isEmpty() ? welcome.value(QStringLiteral("ranks")).toArray() : own;
+}
+
+// The ranked titles by Elo as the server names them (a game's ladder, gameLadder, lowest first: each from its Elo up
+// to the next one's), a line each: for the tooltips that show the whole ladder
 QString rankLadder(const QJsonArray& ranks) {
     QStringList lines;
     for (qsizetype i = 0; i < ranks.size(); ++i) {
@@ -98,10 +105,10 @@ QString nextRank(const QJsonValue& next) {
     return elo.isDouble() ? QueuePage::tr("%1 at %2").arg(title).arg(elo.toInt()) : title;
 }
 
-// the whole ladder for a tooltip: the titles by wins first (welcome's rank_wins, from servers of 2026-12-02 on), then
-// by Elo; "" without the server's ladder
-QString rankTip(const QJsonObject& welcome) {
-    const QJsonArray ranks = welcome.value(QStringLiteral("ranks")).toArray();
+// a game's whole ladder for a tooltip: the titles by wins first (welcome's rank_wins, from servers of 2026-12-02 on),
+// then by Elo; "" without the server's ladder
+QString rankTip(const QJsonObject& welcome, const QString& game) {
+    const QJsonArray ranks = gameLadder(welcome, game);
     if (ranks.isEmpty()) return {};
     const QJsonArray byWins = welcome.value(QStringLiteral("rank_wins")).toArray();
     if (byWins.isEmpty()) return QueuePage::tr("Ranks by Elo:\n%1").arg(rankLadder(ranks));
@@ -538,7 +545,7 @@ void QueuePage::updateStats() {
     losses_->setText(online ? QString::number(entry.value(QStringLiteral("losses")).toInt()) : QStringLiteral("-"));
     if (rank_) {
         // a mode never played has no entry: the title of the Elo everyone starts with, from the ladder
-        const QJsonArray ranks = server_->welcome().value(QStringLiteral("ranks")).toArray();
+        const QJsonArray ranks = gameLadder(server_->welcome(), gameId_);
         const int elo = entry.value(QStringLiteral("elo")).toInt(1500);
         const QString title = entry.contains(QStringLiteral("title")) ? entry.value(QStringLiteral("title")).toString()
                                                                       : rankTitle(ranks, elo);
@@ -548,7 +555,7 @@ void QueuePage::updateStats() {
         rank_->setText(!online || title.isEmpty() ? QString()
                        : next.isEmpty()           ? tr("RANK: %1").arg(title.toUpper())
                                                   : tr("RANK: %1\nnext: %2").arg(title.toUpper(), next));
-        rank_->setToolTip(rankTip(server_->welcome()));
+        rank_->setToolTip(rankTip(server_->welcome(), gameId_));
         const qreal scale = style::rankScale(title, gameId_);
         const QPixmap badge = online ? style::rankBadge(title, qRound(kRankBadge * scale), scale > 1) : QPixmap();
         QLabel* shown = scale > 1 ? bigBadge_ : rankBadge_;  // a larger one beside the figures, as wide as it shows
@@ -803,7 +810,7 @@ QString QueuePage::seriesOverText(const QJsonObject& s) const {
         const QString was = e.value(QStringLiteral("title_before")).toString();
         const QString now = e.value(QStringLiteral("title_after")).toString();
         if (!now.isEmpty() && was != now) {
-            const QJsonArray ranks = server_->welcome().value(QStringLiteral("ranks")).toArray();
+            const QJsonArray ranks = gameLadder(server_->welcome(), s.value(QStringLiteral("game")).toString(gameId_));
             const int from = rankPlace(ranks, was), to = rankPlace(ranks, now);
             const bool up = from >= 0 && to >= 0 ? to > from : delta > 0;
             text += (up ? tr(" Ranked up to %1!") : tr(" Ranked down to %1.")).arg(now);
@@ -1176,7 +1183,8 @@ void LeaderboardPage::onMessage(const QJsonObject& msg) {
             i, qRound(kBoardBadge * style::rankScale(r.value(QStringLiteral("title")).toString(), gameId_)) + 8);
     }
     // every rank's wins and Elo, from the server's ladder
-    if (QTableWidgetItem* head = table_->horizontalHeaderItem(2)) head->setToolTip(rankTip(server_->welcome()));
+    if (QTableWidgetItem* head = table_->horizontalHeaderItem(2))
+        head->setToolTip(rankTip(server_->welcome(), gameId_));
     if (QTableWidgetItem* head = table_->horizontalHeaderItem(7))
         head->setToolTip(tr("Respect Points in this game and mode: what King of the Hill spectators gave each win, "
                             "1 to 10 each"));

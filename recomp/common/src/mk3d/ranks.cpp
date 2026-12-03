@@ -52,7 +52,10 @@ constexpr size_t kLongestRank = 32;
 // words resized, the owner asked for this wide shape again: "two times bigger like before". Then, with the words
 // resized again, "make the size of them fifteen percent smaller": size 0.85.) That large wide badge is Deadly
 // Alliance's only (the owner: "the mortal kombat sizes should be bigger only in DA"): in Deception and Armageddon, from
-// the regular picture, they are the size of Eldest God's there, like every other rank's.
+// the regular picture, they are the size of Eldest God's there, like every other rank's. MK God Prime above them
+// (2026-12-03) is Deadly Alliance's only (the owner: "make sure that the new rank mk god prime is a mk da exclusive"):
+// the server gives it in no other game (server/elo.py ONLY_IN), and the games have only its larger picture, which
+// Deadly Alliance draws as it draws theirs (make_ranks.py DA_ONLY).
 struct Special {
     const char* rank;
     float scale;
@@ -68,6 +71,7 @@ constexpr Special kSpecial[] = {
     {"mortal-kombat-king", 1.3f, kWide, "eldest-god", 1.5f, kMkSize},
     {"mortal-kombat-emperor", 1.3f, kWide, "eldest-god", 1.5f, kMkSize},
     {"mortal-kombat-god", 1.3f, kWide, "eldest-god", 1.5f, kMkSize},
+    {"mk-god-prime", 1.3f, kWide, "eldest-god", 1.5f, kMkSize},
 };
 
 // set once at start (Install, before any frame), then read only

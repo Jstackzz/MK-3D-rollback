@@ -1,7 +1,7 @@
 #pragma once
 // The launcher's side of the game's own online menu (docs/PROTOCOL.md 3.6). The player does everything online in the
-// game PLAY started (MatchController::startPlayerGame); the launcher keeps the connection, the matchmaking, the lobbies
-// and the matches in the background, and this class is where the two meet:
+// game PLAY ONLINE started (MatchController::startPlayerGame); the launcher keeps the connection, the matchmaking, the
+// lobbies and the matches in the background, and this class is where the two meet:
 //
 //  - ui.json: the launcher's state for the game's menu (the account, the server's counts, the modes and settings, the
 //    search, the series, the lobbies and the lobby the player is in, a message, an update), written
