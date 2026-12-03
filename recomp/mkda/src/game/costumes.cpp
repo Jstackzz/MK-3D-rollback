@@ -1169,7 +1169,7 @@ std::vector<Fighter> g_fighters = {
       {false, true, Shown::Square, "SHANG_TSUNG_BLACK_GOLD_IN_COLOURS.SEC", kShangBlackGoldRebuild, kShangBlackGold},
       {false, false, Shown::Triangle, "SHANG_TSUNG_WHITE_GOLD.SEC", kShangWhiteGoldRebuild, {}},
       {false, true, Shown::Triangle, "SHANG_TSUNG_WHITE_GOLD_IN_COLOURS.SEC", kShangWhiteGoldRebuild, {}}}},
-    // on his second costume, picked with LT held: SQUARE Gold Vest, TRIANGLE Yellow Pants (made from its other colours,
+    // on his second costume, picked with the plain buttons (the first costume's with LT held, WithLook): SQUARE Gold Vest, TRIANGLE Yellow Pants (made from its other colours,
     // the game's navy)
     {kShangTsung, "SHANG TSUNG", true, "alt_shangtsung.ssf", {}, "x_alt_shangtsung.ssf",
      {{true, false, Shown::Square, "SHANG_TSUNG_GOLD_VEST.SEC", kShangGoldVest, {}},
@@ -1548,7 +1548,9 @@ void Make(uint64_t) {
 // a fighter's looks are made on one costume, each on a costume of its own (Hsu Hao), or two on each costume (Shang
 // Tsung; an entry of g_fighters per costume): the fighter's entry made on costume `second` (bit 0 of a costume word),
 // or the one with a look shown on `bit` (kThird: Triangle, kFourth: Square), with that look on both costumes the
-// second's when `lt` (LT held with the press), else the first's; null when it has none
+// second's when `lt` (LT held with the press), else the first's; null when it has none. Shang Tsung the other way
+// round (2.0.2, the owner: his Gold Vest and Yellow Pants are THE Square and Triangle looks): plain SQUARE/TRIANGLE
+// gives his second costume's, LT held his first costume's (black and gold, white and gold)
 const Fighter* Find(uint32_t character, bool second) {
     if (!g_ready.load(std::memory_order_acquire)) return nullptr;
     for (const Fighter& f : g_fighters)
@@ -1557,10 +1559,11 @@ const Fighter* Find(uint32_t character, bool second) {
 }
 const Fighter* WithLook(uint32_t character, uint32_t bit, bool lt = false) {
     if (!g_ready.load(std::memory_order_acquire)) return nullptr;
+    const bool second = lt != (character == kShangTsung);
     const Fighter* other = nullptr;
     for (const Fighter& f : g_fighters) {
         if (f.character != character || !f.ready || !(bit == kFourth ? f.HasSquare() : f.HasTriangle())) continue;
-        if (f.second == lt) return &f;
+        if (f.second == second) return &f;
         if (!other) other = &f;
     }
     return other;
@@ -1635,7 +1638,7 @@ bool Share(uint32_t word[2]) {
 }
 
 // SQUARE (the pad's X) picks a fighter's Square look, TRIANGLE (the pad's Y) its Triangle look; held with LT, a
-// fighter with looks on both costumes (Shang Tsung) gives its second costume's (LT alone picks nothing; with A or START
+// fighter with looks on both costumes gives its other costume's (Shang Tsung: his first's, WithLook) (LT alone picks nothing; with A or START
 // it asks for the other colours, colours.cpp, which a look does not take). The game picks with A and START only: a
 // player choosing (state 2) on such a fighter who presses one of them gets, that frame, the press that picks the
 // costume the look is made on (A for the first costume, START for the second), right after the pad update and before

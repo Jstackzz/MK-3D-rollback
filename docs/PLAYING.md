@@ -442,16 +442,16 @@ whether to trust it: compare it with your host's.
   - Drahmin: Square, Bronze (black wraps, a bronze club and shoulder pads, a
     red banner, a white mask with black markings; before, his green mask);
     Triangle, Crimson.
-  - Shang Tsung: Square, black and gold; Triangle, white and gold (from
-    1.0.21). On his second costume, with LT (L2) held as you press Square or
-    Triangle: Square, Gold Vest (a vest in his belt's gold with every rope
+  - Shang Tsung (from 2.0.2), on his second costume: Square, Gold Vest (a vest in his belt's gold with every rope
     black: the closures across his chest, the trims round his armholes and the
     trim round his neck and down the vest's opening; a black line along the
     top of the belt, his arm bands edged in gold, jet black trousers with
     their gold emblem, black hair, his cap black like his hair); Triangle,
     Yellow Pants (yellow trousers with a black emblem; a black vest, belt, cap
     and bracelets; every rope yellow, a yellow line along the top of the belt,
-    his arm bands edged in yellow).
+    his arm bands edged in yellow). His looks from 1.0.21 are on his first
+    costume with LT (L2) held as you press Square or Triangle: Square, black
+    and gold; Triangle, white and gold.
   - Frost: Square, All Black; Triangle, Deep Blue (neither has the medallion
     on her strap any more).
   - Sonya: Square, Forest (a deep green jacket, a black top, grey cuffs, her

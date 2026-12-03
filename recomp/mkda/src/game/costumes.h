@@ -1,8 +1,9 @@
 #pragma once
 // Costumes: every fighter's own two costumes and their other colours as the game has them (A, START, LT with either for
 // the other colours, colours.h), and new looks on two buttons of their own, SQUARE (the pad's X) and TRIANGLE (the
-// pad's Y); a fighter with one new look has it on SQUARE, and one with looks on both costumes (Shang Tsung) gives its
-// second costume's with LT held (costumes.cpp, g_fighters, has each one's detail):
+// pad's Y); a fighter with one new look has it on SQUARE, and Shang Tsung, with looks on both costumes, gives his
+// second costume's on the plain buttons and his first's with LT held (2.0.2; costumes.cpp, g_fighters, has each one's
+// detail):
 //   RAIDEN       on his first costume: SQUARE a deeper blue, TRIANGLE red
 //   SCORPION     on his first costume: SQUARE black with its own gold, TRIANGLE black and orange
 //   BO' RAI CHO  on his second costume: SQUARE black pants, TRIANGLE Scorpion's yellow pants
@@ -10,9 +11,9 @@
 //                TRIANGLE his red jacket with dark red gloves; neither with shades
 //   DRAHMIN      on his second costume: SQUARE Bronze (its other colours, a white mask with black markings), TRIANGLE
 //                Crimson (an ivory mask with red markings); each mask a copy of his shared section
-//   SHANG TSUNG  on his first costume: SQUARE black and gold, TRIANGLE white and gold; on his second costume's other
-//                colours, LT held: SQUARE Gold Vest (black trousers, a gold vest, black ropes), TRIANGLE Yellow Pants
-//                (black above, yellow ropes)
+//   SHANG TSUNG  on his second costume's other colours: SQUARE Gold Vest (black trousers, a gold vest, black ropes),
+//                TRIANGLE Yellow Pants (black above, yellow ropes); LT held, on his first costume: SQUARE black and
+//                gold, TRIANGLE white and gold
 //   JOHNNY CAGE  on his second costume's other colours: SQUARE White, TRIANGLE Red/Gold
 //   SONYA        on her first costume: SQUARE Forest, TRIANGLE Black
 //   FROST        on her first costume: SQUARE All Black, TRIANGLE Deep Blue
