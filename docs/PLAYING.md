@@ -172,9 +172,12 @@ whether to trust it: compare it with your host's.
   The three Mortal Kombat ranks above it have large wide badges in Deadly
   Alliance, in its fights and on its pages of the launcher: standing on the
   health bars, so none of them goes behind them. In Deception and Armageddon
-  their badges are the size of every other rank's. Launchers from before them show these three
-  ranks by name without a badge, and games from before them show no badge for
-  them. Each game has its own: your rank in Deadly Alliance comes from your
+  their badges are the size of every other rank's. MK God Prime, above them, is
+  Deadly Alliance's only: its top rank, with a large wide badge like theirs. In
+  Deception and Armageddon Mortal Kombat God is the top rank, from 2335 up.
+  Launchers from before them show these ranks by name without a badge, and
+  games from before them show no badge for them. Each game has its own: your
+  rank in Deadly Alliance comes from your
   Deadly Alliance wins and Elo. New players start at 475, a Beginner, and show
   as one until they play ranked. Each rank is 100 Elo above the one before it,
   except Elder God, Titan and Eldest God, 120 above theirs:
@@ -199,7 +202,8 @@ whether to trust it: compare it with your host's.
   | Eldest God | 2035 to 2134 |
   | Mortal Kombat King | 2135 to 2234 |
   | Mortal Kombat Emperor | 2235 to 2334 |
-  | Mortal Kombat God | 2335 and up |
+  | Mortal Kombat God | 2335 to 2434 (2335 and up in Deception and Armageddon) |
+  | MK God Prime | 2435 and up (Deadly Alliance only) |
 
   A set against a player with your Elo gains you 32 if you win it and costs
   you 16 if you lose it; against a better player a win gains more and a loss

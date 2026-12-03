@@ -10,7 +10,8 @@ K_FACTOR = 32
 # The ranked titles by Elo, lowest to highest: each holds from its Elo up to the next one's, the lowest below 575.
 # Each has its badge (art/ranks, the launcher and the games draw them by title). A new player starts at INITIAL, a
 # Beginner, one step below Learner. The steps up (2026-11-10): 100 Elo a rank up to God, 120 a rank from God on; the
-# three Mortal Kombat ranks above Eldest God (2026-12-02) 100 apart again.
+# three Mortal Kombat ranks above Eldest God (2026-12-02) 100 apart again, and MK God Prime 100 above them (2026-12-03,
+# the owner: "make this a new rank, the threshold 2435"), Deadly Alliance's only (ONLY_IN).
 RANKS: tuple[tuple[int | None, str], ...] = (
     (None, "Beginner"),
     (575, "Learner"),
@@ -31,6 +32,7 @@ RANKS: tuple[tuple[int | None, str], ...] = (
     (2135, "Mortal Kombat King"),
     (2235, "Mortal Kombat Emperor"),
     (2335, "Mortal Kombat God"),
+    (2435, "MK God Prime"),
 )
 
 # Titles by ranked wins first (2026-12-02, the user: "3 wins or less beginner, 4-10 wins fighter"): a ranked record
@@ -42,61 +44,74 @@ WINS_TITLES: tuple[tuple[int, str], ...] = (
     (10, "Fighter"),
 )
 
+# The ranks only some games have, and those games (2026-12-03, the owner: "make sure that the new rank mk god prime is
+# a mk da exclusive"). Every other game's ladder ends below them: a record there at their Elo keeps the title under
+# them (Mortal Kombat God, from 2335 up, in Deception and Armageddon).
+ONLY_IN: dict[str, tuple[str, ...]] = {
+    "MK God Prime": ("mkda",),
+}
 
-def ladder_title(rating: int) -> str:
-    """The title a rating holds on the Elo ladder alone."""
-    for floor, name in reversed(RANKS):
+
+def ranks_of(game: str | None = None) -> tuple[tuple[int | None, str], ...]:
+    """A game's ladder: RANKS without the ranks only other games have (ONLY_IN). Without a game (None), the ladder
+    every game has (none of those ranks)."""
+    return tuple((floor, name) for floor, name in RANKS if name not in ONLY_IN or game in ONLY_IN[name])
+
+
+def ladder_title(rating: int, *, game: str | None = None) -> str:
+    """The title a rating holds on a game's Elo ladder alone (ranks_of)."""
+    for floor, name in reversed(ranks_of(game)):
         if floor is None or rating >= floor:
             return name
     raise AssertionError("RANKS starts with a title for every rating")
 
 
-def title(rating: int, wins: int | None = None) -> str:
-    """The ranked title a record shows: by its wins while they are few (WINS_TITLES), then by its rating. Without the
-    wins (None), the rating's alone."""
+def title(rating: int, wins: int | None = None, *, game: str | None = None) -> str:
+    """The ranked title a record in a game shows: by its wins while they are few (WINS_TITLES), then by its rating on
+    the game's ladder (ranks_of; without a game, the ladder every game has). Without the wins (None), the rating's
+    alone."""
     if wins is not None:
         for most, name in WINS_TITLES:
             if wins <= most:
                 return name
-    return ladder_title(rating)
+    return ladder_title(rating, game=game)
 
 
-def _index(name: str) -> int:
-    return next(i for i, (_, n) in enumerate(RANKS) if n == name)
-
-
-def next_rank(rating: int, wins: int | None = None) -> dict[str, Any] | None:
-    """The next title up from a record and what reaches it: {"title", "elo"} (that rating), {"title", "wins"} (that
-    many wins) or both; None at the top. While the wins decide the title (WINS_TITLES), the next one is the next step's
-    at its first win count; at the last step's end the rating's title takes over, or, when that is no higher, the first
-    title above the step's that the rating has yet to reach."""
+def next_rank(rating: int, wins: int | None = None, *, game: str | None = None) -> dict[str, Any] | None:
+    """The next title up from a record in a game (on its ladder, ranks_of) and what reaches it: {"title", "elo"} (that
+    rating), {"title", "wins"} (that many wins) or both; None at the top. While the wins decide the title
+    (WINS_TITLES), the next one is the next step's at its first win count; at the last step's end the rating's title
+    takes over, or, when that is no higher, the first title above the step's that the rating has yet to reach."""
+    ranks = ranks_of(game)
+    place = {name: i for i, (_, name) in enumerate(ranks)}
     if wins is not None:
         for i, (most, name) in enumerate(WINS_TITLES):
             if wins > most:
                 continue
             if i + 1 < len(WINS_TITLES):
                 return {"title": WINS_TITLES[i + 1][1], "wins": most + 1}
-            then = ladder_title(rating)
-            if _index(then) > _index(name):
+            then = ladder_title(rating, game=game)
+            if place[then] > place[name]:
                 return {"title": then, "wins": most + 1}
-            floor, above = RANKS[_index(name) + 1]
+            floor, above = ranks[place[name] + 1]
             return {"title": above, "elo": floor, "wins": most + 1}
-    for floor, name in RANKS:
+    for floor, name in ranks:
         if floor is not None and floor > rating:
             return {"title": name, "elo": floor}
     return None
 
 
-def record(rating: int, wins: int, losses: int) -> dict[str, Any]:
-    """A ranked record as the server sends it (a profile's stats): its rating, the title it shows, its wins and losses
-    and the next title up (next_rank; None at the top)."""
-    return {"elo": rating, "title": title(rating, wins), "wins": wins, "losses": losses,
-            "next": next_rank(rating, wins)}
+def record(rating: int, wins: int, losses: int, *, game: str | None = None) -> dict[str, Any]:
+    """A ranked record in a game as the server sends it (a profile's stats): its rating, the title it shows, its wins
+    and losses and the next title up (next_rank; None at the top)."""
+    return {"elo": rating, "title": title(rating, wins, game=game), "wins": wins, "losses": losses,
+            "next": next_rank(rating, wins, game=game)}
 
 
-def ladder() -> list[dict[str, Any]]:
-    """The titles in order with the Elo each starts at (None: the lowest, below the next one's)."""
-    return [{"title": name, "from": floor} for floor, name in RANKS]
+def ladder(game: str | None = None) -> list[dict[str, Any]]:
+    """A game's titles in order (ranks_of; without a game, the ladder every game has) with the Elo each starts at (None:
+    the lowest, below the next one's)."""
+    return [{"title": name, "from": floor} for floor, name in ranks_of(game)]
 
 
 def wins_rule() -> list[dict[str, Any]]:

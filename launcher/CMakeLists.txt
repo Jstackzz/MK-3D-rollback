@@ -97,8 +97,9 @@ qt_add_resources(MK3DLauncher "ranks"
           data/ranks/grandmaster.png data/ranks/warlord.png data/ranks/chosen-one.png data/ranks/demi-god.png
           data/ranks/god.png data/ranks/elder-god.png data/ranks/titan.png data/ranks/eldest-god.png
           data/ranks/mortal-kombat-king.png data/ranks/mortal-kombat-emperor.png data/ranks/mortal-kombat-god.png
+          data/ranks/mk-god-prime.png
           data/ranks/eldest-god-big.png data/ranks/mortal-kombat-king-big.png data/ranks/mortal-kombat-emperor-big.png
-          data/ranks/mortal-kombat-god-big.png
+          data/ranks/mortal-kombat-god-big.png data/ranks/mk-god-prime-big.png
 )
 
 qt_add_resources(MK3DLauncher "sounds"

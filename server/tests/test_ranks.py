@@ -1,6 +1,7 @@
 """Ranked titles by Elo (0.1.21; the 16 badges' ladder since 2026-11-07, the three Mortal Kombat ranks above Eldest God
-since 2026-12-02): the ladder, the titles a record shows by its wins first (2026-12-02), and the title the server sends
-with every rating, ranked or not (lobby members, a match's players)."""
+since 2026-12-02, MK God Prime above them since 2026-12-03, Deadly Alliance's only): the ladder, the titles a record
+shows by its wins first (2026-12-02), and the title the server sends with every rating, ranked or not (lobby members, a
+match's players)."""
 
 from __future__ import annotations
 
@@ -16,27 +17,46 @@ from .conftest import hello_and_accept, queue_msg
 from .test_lobby import create_msg
 from .test_series import play
 
+# the ladder every game has (Deception's and Armageddon's), and Deadly Alliance's with MK God Prime on top
 LADDER = [
     ("Beginner", None), ("Learner", 575), ("Fighter", 675), ("Expert", 775), ("Warrior", 875), ("Gladiator", 975),
     ("Master", 1075), ("Commander", 1175), ("Grandmaster", 1275), ("Warlord", 1375), ("Chosen One", 1475),
     ("Demi God", 1575), ("God", 1675), ("Elder God", 1795), ("Titan", 1915), ("Eldest God", 2035),
     ("Mortal Kombat King", 2135), ("Mortal Kombat Emperor", 2235), ("Mortal Kombat God", 2335),
 ]
+DA_LADDER = LADDER + [("MK God Prime", 2435)]
 
 
 def test_titles_by_elo():
+    assert [(r["title"], r["from"]) for r in elo.ladder("mkda")] == DA_LADDER
     assert [(r["title"], r["from"]) for r in elo.ladder()] == LADDER
     assert elo.title(elo.INITIAL) == "Beginner"  # where a new player starts
-    for (name, floor), (_, upper) in zip(LADDER, LADDER[1:] + [(None, None)]):
-        if floor is not None:
-            assert elo.title(floor) == name
-        if upper is not None:
-            assert elo.title(upper - 1) == name
-    assert elo.title(-40) == "Beginner" and elo.title(30000) == "Mortal Kombat God"
-    # the Mortal Kombat ranks: 100 Elo apart from Eldest God on
-    assert [elo.title(r) for r in (2134, 2135, 2234, 2235, 2334, 2335)] == [
+    for ladder, game in ((DA_LADDER, "mkda"), (LADDER, "mkd"), (LADDER, "mka"), (LADDER, None)):
+        for (name, floor), (_, upper) in zip(ladder, ladder[1:] + [(None, None)]):
+            if floor is not None:
+                assert elo.title(floor, game=game) == name
+            if upper is not None:
+                assert elo.title(upper - 1, game=game) == name
+    assert elo.title(-40) == "Beginner" and elo.title(30000, game="mkda") == "MK God Prime"
+    # the Mortal Kombat ranks and MK God Prime: 100 Elo apart from Eldest God on
+    assert [elo.title(r, game="mkda") for r in (2134, 2135, 2234, 2235, 2334, 2335, 2434, 2435)] == [
         "Eldest God", "Mortal Kombat King", "Mortal Kombat King", "Mortal Kombat Emperor", "Mortal Kombat Emperor",
-        "Mortal Kombat God"]
+        "Mortal Kombat God", "Mortal Kombat God", "MK God Prime"]
+
+
+def test_mk_god_prime_is_deadly_alliances_only():
+    # the owner, 2026-12-03: "make sure that the new rank mk god prime is a mk da exclusive"
+    assert elo.ONLY_IN == {"MK God Prime": ("mkda",)}
+    for game in ("mkd", "mka", None):
+        assert elo.ladder(game) == elo.ladder() and "MK God Prime" not in [r["title"] for r in elo.ladder(game)]
+        assert elo.title(2435, 11, game=game) == elo.title(30000, game=game) == "Mortal Kombat God"
+        assert elo.next_rank(2335, 40, game=game) is None and elo.next_rank(2405, game=game) is None
+        assert elo.next_rank(2405, 7, game=game) == {"title": "Mortal Kombat God", "wins": 11}
+    assert elo.title(2435, 11, game="mkda") == "MK God Prime"
+    assert elo.record(2475, 40, 3, game="mkda") == {"elo": 2475, "title": "MK God Prime", "wins": 40, "losses": 3,
+                                                   "next": None}
+    assert elo.record(2475, 40, 3, game="mkd") == {"elo": 2475, "title": "Mortal Kombat God", "wins": 40,
+                                                  "losses": 3, "next": None}
 
 
 def test_titles_by_wins_first():
@@ -46,6 +66,7 @@ def test_titles_by_wins_first():
     assert [elo.title(420, w) for w in (3, 4, 10, 11)] == ["Beginner", "Fighter", "Fighter", "Beginner"]
     assert elo.title(600, 11) == "Learner" and elo.title(1915, 50) == "Titan"
     assert elo.title(2405) == "Mortal Kombat God"  # the rating's alone, without the wins
+    assert elo.title(2475, 11, game="mkda") == "MK God Prime" and elo.title(2475, 10, game="mkda") == "Fighter"
     assert elo.wins_rule() == [{"title": "Beginner", "wins_to": 3}, {"title": "Fighter", "wins_to": 10}]
 
 
@@ -53,7 +74,9 @@ def test_the_next_rank_up():
     # by Elo once the wins no longer decide, and none at the top
     assert elo.next_rank(475) == {"title": "Learner", "elo": 575}
     assert elo.next_rank(2035, 40) == {"title": "Mortal Kombat King", "elo": 2135}
-    assert elo.next_rank(2335, 40) is None and elo.next_rank(2405) is None
+    assert elo.next_rank(2335, 40, game="mkda") == {"title": "MK God Prime", "elo": 2435} == elo.next_rank(2405,
+                                                                                                         game="mkda")
+    assert elo.next_rank(2435, 40, game="mkda") is None and elo.next_rank(2475, game="mkda") is None
     # while the wins decide: Fighter at 4 wins, then the Elo's title at 11 (or, when it is no higher than Fighter,
     # the first one above it, at its Elo)
     assert elo.next_rank(2405, 2) == {"title": "Fighter", "wins": 4}
@@ -73,7 +96,11 @@ def set_rating(server, name, rating, game="mkd", mode="kombat", wins=20, losses=
 
 async def test_every_ranked_rating_comes_with_its_title(server, connect, udp_peers):
     conns = [await connect(n) for n in ("Fujin", "Raijin", "Shinnok")]
-    assert conns[0].welcome["ranks"] == elo.ladder()  # the ladder, for the launcher to show
+    assert conns[0].welcome["ranks"] == elo.ladder()  # the ladder every game has, for the launcher to show
+    # and each game's own (MK God Prime in Deadly Alliance's only)
+    assert conns[0].welcome["ranks_by_game"] == {g: elo.ladder(g) for g in P.PRODUCTS[P.DEFAULT_PRODUCT]}
+    assert [g for g, ladder in conns[0].welcome["ranks_by_game"].items()
+            if "MK God Prime" in [r["title"] for r in ladder]] == ["mkda"]
     assert conns[0].welcome["rank_wins"] == elo.wins_rule()  # and the titles by wins before it
     for name, rating in (("Fujin", 1840), ("Raijin", 1780), ("Shinnok", 500)):
         set_rating(server, name, rating)
@@ -168,7 +195,36 @@ async def test_few_wins_show_beginner_or_fighter_everywhere(server, connect, udp
     assert (over["elo"]["Cyrax"]["title_before"], over["elo"]["Cyrax"]["title_after"]) == ("Fighter", "Fighter")
     prof = await conns[0].request({"type": "profile"})
     assert prof["stats"]["mkd"]["kombat"]["ranked"]["title"] == "Fighter"
+    # the set won took Sektor's 2405 to 2435 (2 x 15): Mortal Kombat God's Elo, shown from the 11th win (in
+    # Deadly Alliance MK God Prime's, which Deception's ladder does not have)
+    assert prof["stats"]["mkd"]["kombat"]["ranked"]["elo"] == 2435
     assert prof["stats"]["mkd"]["kombat"]["ranked"]["next"] == {"title": "Mortal Kombat God", "wins": 11}
+
+
+async def test_mk_god_prime_shows_in_deadly_alliance_only(server, connect):
+    # one player at 2475 Elo with 40 wins in every game: MK God Prime in Deadly Alliance, Mortal Kombat God elsewhere
+    conns = [await connect(n) for n in ("Blaze", "Mokap")]
+    for game in ("mkda", "mkd", "mka"):
+        set_rating(server, "Blaze", 2475, game=game, wins=40)
+        set_rating(server, "Mokap", 2140, game=game, wins=40)
+    prof = await conns[0].request({"type": "profile"})
+    assert prof["stats"]["mkda"]["kombat"]["ranked"] == {"elo": 2475, "title": "MK God Prime", "wins": 40,
+                                                         "losses": 2, "next": None}
+    for game in ("mkd", "mka"):
+        assert prof["stats"][game]["kombat"]["ranked"] == {"elo": 2475, "title": "Mortal Kombat God", "wins": 40,
+                                                           "losses": 2, "next": None}
+    top = {"mkda": "MK God Prime", "mkd": "Mortal Kombat God", "mka": "Mortal Kombat God"}
+    for game, title in top.items():
+        board = await conns[0].request({"type": "leaderboard", "game": game, "mode": "kombat"})
+        assert [(r["name"], r["title"]) for r in board["rows"]] == [("Blaze", title), ("Mokap", "Mortal Kombat King")]
+        assert board["me"]["title"] == title
+        # a ranked search and a lobby in that game say the same
+        queued = await conns[0].request(queue_msg(game=game, ranked=True))
+        assert (queued["elo"], queued["title"]) == (2475, title)
+        await conns[0].request({"type": "queue_leave"})
+        created = await conns[0].request(create_msg(game=game))
+        assert [(m["name"], m["title"]) for m in created["lobby"]["members"]] == [("Blaze", title)]
+        await conns[0].request({"type": "lobby_leave"})
 
 
 async def test_lobby_members_come_with_their_titles_in_its_game_and_mode(server, connect):

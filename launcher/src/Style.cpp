@@ -322,11 +322,13 @@ QString rankKey(const QString& title) {
 }
 
 qreal rankScale(const QString& title, const QString& gameId) {
-    // Eldest God and the three Mortal Kombat ranks above it (whose -big pictures are 1.5 x 0.85 times as wide as its
-    // and 0.85 as tall, the badge in the middle of the box: drawn 15% smaller at the same scale; their regular ones,
-    // the other games' pages', are Eldest God's size: large only in Deadly Alliance)
+    // Eldest God and the three Mortal Kombat ranks above it, and MK God Prime above them (2026-12-03), whose -big
+    // pictures are 1.5 x 0.85 times as wide as its and 0.85 as tall, the badge in the middle of the box: drawn 15%
+    // smaller at the same scale; their regular ones, the other games' pages', are Eldest God's size (MK God Prime's,
+    // 3 to 1, its own shape with as much area): large only in Deadly Alliance
     static const QStringList larger = {QStringLiteral("eldest-god"), QStringLiteral("mortal-kombat-king"),
-                                       QStringLiteral("mortal-kombat-emperor"), QStringLiteral("mortal-kombat-god")};
+                                       QStringLiteral("mortal-kombat-emperor"), QStringLiteral("mortal-kombat-god"),
+                                       QStringLiteral("mk-god-prime")};
     return gameId == QLatin1String("mkda") && larger.contains(rankKey(title)) ? 1.3 : 1.0;
 }
 

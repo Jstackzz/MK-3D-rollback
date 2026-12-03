@@ -351,10 +351,14 @@ line of the panel instead of a button or a box.
    rank's badge and yours by your place, the ranked *Match found* window your
    rank, and a set's end the rank change (up or down by the ladder's order, so
    a set won that ends the wins rule's Fighter at an Elo under 675 reads as
-   down). The three Mortal Kombat ranks' larger pictures (`-big`, Deadly
-   Alliance's pages) are 0.85 of Eldest God's height and 1.5 x 0.85 of its
-   width, their regular ones (the other games' pages) Eldest God's size
-   (`tools/py/make_ranks.py`); both drawn at their own shape. The badges (`style::rankBadge`, built in
+   down). The three Mortal Kombat ranks' and MK God Prime's larger pictures
+   (`-big`, Deadly Alliance's pages) are 0.85 of Eldest God's height and
+   1.5 x 0.85 of its width, their regular ones (the other games' pages) Eldest
+   God's size (`tools/py/make_ranks.py`); both drawn at their own shape. MK God
+   Prime is Deadly Alliance's rank only (the server's `ranks_by_game`; the
+   Ranked page's and leaderboard's ladder tooltips show the game's own): its
+   regular picture, for the top bar's name, keeps its art's shape (3 to 1) with
+   Eldest God's area. The badges (`style::rankBadge`, built in
    from `launcher/data/ranks`, by the title in lower case with dashes for
    spaces) show in a lobby by each member's name too, and the start line names
    both players' (`p1_rank`, `p2_rank`) for the games' own, beside the timer
