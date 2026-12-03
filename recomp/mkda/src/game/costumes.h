@@ -1,15 +1,18 @@
 #pragma once
 // Costumes: every fighter's own two costumes and their other colours as the game has them (A, START, LT with either for
 // the other colours, colours.h), and new looks on two buttons of their own, SQUARE (the pad's X) and TRIANGLE (the
-// pad's Y); a fighter with one new look has it on SQUARE (costumes.cpp, g_fighters, has each one's detail):
+// pad's Y); a fighter with one new look has it on SQUARE, and one with looks on both costumes (Shang Tsung) gives its
+// second costume's with LT held (costumes.cpp, g_fighters, has each one's detail):
 //   RAIDEN       on his first costume: SQUARE a deeper blue, TRIANGLE red
 //   SCORPION     on his first costume: SQUARE black with its own gold, TRIANGLE black and orange
 //   BO' RAI CHO  on his second costume: SQUARE black pants, TRIANGLE Scorpion's yellow pants
-//   JAX          on his second costume's other colours: SQUARE a yellow jacket and gloves, TRIANGLE his red jacket with
-//                dark red gloves; both with painted shades
+//   JAX          on his second costume's other colours: SQUARE a yellow jacket and gold gloves (Scorpion's gi's gold),
+//                TRIANGLE his red jacket with dark red gloves; neither with shades
 //   DRAHMIN      on his second costume: SQUARE Bronze (its other colours, a white mask with black markings), TRIANGLE
 //                Crimson (an ivory mask with red markings); each mask a copy of his shared section
-//   SHANG TSUNG  on his first costume: SQUARE black and gold, TRIANGLE white and gold
+//   SHANG TSUNG  on his first costume: SQUARE black and gold, TRIANGLE white and gold; on his second costume's other
+//                colours, LT held: SQUARE Gold Vest (black trousers, a gold vest, black ropes), TRIANGLE Yellow Pants
+//                (black above, yellow ropes)
 //   JOHNNY CAGE  on his second costume's other colours: SQUARE White, TRIANGLE Red/Gold
 //   SONYA        on her first costume: SQUARE Forest, TRIANGLE Black
 //   FROST        on her first costume: SQUARE All Black, TRIANGLE Deep Blue
@@ -17,9 +20,10 @@
 //   NITARA       on her first costume: SQUARE black and red (her wings outlined black), TRIANGLE dark purple
 //   KUNG LAO     on his second costume: SQUARE Blue, TRIANGLE Dark Yellow (each with its own hat band)
 //   HSU HAO      SQUARE Red/Black on his first costume, TRIANGLE Black/Red on his second (an entry of g_fighters each)
-//   KENSHI       on his first costume, one template: SQUARE Deep Blue, TRIANGLE Red (shorts, the backs of his
-//                pants and his left shoulder pad in the colour, the fronts and the knee pads jet black)
-//   MAVADO       on his first costume: SQUARE Deep Purple/Black, TRIANGLE Deep Red/Black
+//   KENSHI       on his first costume, one template: SQUARE Deep Blue, TRIANGLE Red (a very deep red; shorts, the
+//                backs of his pants and his left shoulder pad in the colour, the fronts and the knee pads jet black)
+//   MAVADO       on his first costume: SQUARE Deep Purple/Black (a red emblem), TRIANGLE Deep Red/Black (a black
+//                emblem)
 //   LI MEI       on her first costume: SQUARE Deep Blue/White, TRIANGLE Deep Red/White
 //   CYRAX        on his first costume: SQUARE Amber Orange/Black, TRIANGLE Yellow/Black
 //   KITANA       on her first costume (alt_kitana.ssf): SQUARE White/Black, TRIANGLE Deep Blue/Black
