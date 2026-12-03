@@ -21,6 +21,7 @@
 #include "mk3d/netplay.h"
 
 X86_EXTERN_FUNC(__imp__sub_0029B8AC);
+X86_EXTERN_FUNC(__imp__sub_00086370);
 
 namespace mkd {
 namespace {
@@ -437,4 +438,29 @@ X86_FUNC(sub_0029B8AC) {
     }
     __imp__sub_0029B8AC(ctx, base);
     mk3d::net::CountRand(ctx.eax);
+}
+
+// The round's result, which the fight asks for every frame (sub_000832A0 keeps it in 0x46BE58): 0 while the round goes
+// on, 1 or 2 for its winner, 3 for none. At a time-out with equal health the game flips a coin (its rand(2)) and drops
+// the loser's health to 0, but not after a round neither fighter lost any health in while no profile is in use
+// (0x620F24 bit 0, clear in every launcher match): that round has no winner, and the round end (sub_00085790) resets
+// both fighters and sends the game to its attract sequence after a 45-tick wait, as an unattended console does. That
+// sequence's first frame plays a movie to its end inside the frame, which never comes under rollback (aio.cpp): both
+// games stood still for good at the round's end. In a match in sync (the players' games and a spectator's) such a round
+// gets the coin flip, as this function gives it in a chess battle. The draw is keyed by the match (rng.cpp), so every
+// game in the match picks the same winner.
+X86_FUNC(sub_00086370) {
+    __imp__sub_00086370(ctx, base);
+    if (ctx.eax != 3) return;
+    const mk3d::net::Status st = mk3d::net::GetStatus();
+    if (st != mk3d::net::Status::Lockstep && st != mk3d::net::Status::Rollback) return;
+    const uint32_t coin = kernel::CallGuest(ctx, 0x1BC1A0, {2}) & 0xFFFF;  // the game's rand(2), read as the game does
+    kernel::W32(coin == 0 ? mkd::kP2Health : mkd::kP1Health, 0);            // the loser's health: 0.0
+    ctx.eax = coin == 0 ? 1 : 2;
+    static uint32_t logged = ~0u;  // a frame run again after a rollback is not logged again
+    const uint32_t frame = kernel::R32(mkd::kGameFrameCounter);
+    if (frame != logged) {
+        logged = frame;
+        LOGR("netplay: a round nobody was hurt in timed out: the coin flip gives it to P%u", ctx.eax);
+    }
 }

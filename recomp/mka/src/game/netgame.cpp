@@ -21,6 +21,7 @@
 #include "mk3d/netplay.h"
 
 X86_EXTERN_FUNC(__imp__sub_0007B650);
+X86_EXTERN_FUNC(__imp__sub_0009C230);
 
 namespace mka {
 namespace {
@@ -428,4 +429,28 @@ X86_FUNC(sub_0007B650) {
     if (st == mk3d::net::Status::Barrier || st == mk3d::net::Status::Lockstep || st == mk3d::net::Status::Rollback)
         kernel::W32(ctx.esp + 8, mka::kDefaultButtons);
     __imp__sub_0007B650(ctx, base);
+}
+
+// The round's result, as Deception's sub_00086370 (its netgame.cpp): 0 while the round goes on, 1 or 2 for its winner,
+// 3 for none. A round that times out with neither fighter hurt while no profile is in use (0x831A44 bit 0, clear in
+// every launcher match) has no winner, and the round end (sub_0009B2F0, from 0x98BD5) then resets both fighters and
+// sends the game to its attract sequence (task 0x27BE0) after a 45-tick wait, as an unattended console does. Online,
+// MatchOver then ended the match for both players with no winner (where Deception's two games stood still for good).
+// In a match in sync (the players' games and a spectator's) such a round gets the coin flip the game gives any other
+// drawn time-out, and the match goes on. The draw is keyed by the match (rng.cpp), so every game in the match picks
+// the same winner.
+X86_FUNC(sub_0009C230) {
+    __imp__sub_0009C230(ctx, base);
+    if (ctx.eax != 3) return;
+    const mk3d::net::Status st = mk3d::net::GetStatus();
+    if (st != mk3d::net::Status::Lockstep && st != mk3d::net::Status::Rollback) return;
+    const uint32_t coin = kernel::CallGuest(ctx, 0x2591D0, {2}) & 0xFFFF;  // the game's rand(2), read as the game does
+    kernel::W32(coin == 0 ? mka::kP2Health : mka::kP1Health, 0);            // the loser's health: 0.0
+    ctx.eax = coin == 0 ? 1 : 2;
+    static uint32_t logged = ~0u;  // a frame run again after a rollback is not logged again
+    const uint32_t frame = kernel::R32(mka::kGameCounter);
+    if (frame != logged) {
+        logged = frame;
+        LOGR("netplay: a round nobody was hurt in timed out: the coin flip gives it to P%u", ctx.eax);
+    }
 }
