@@ -53,6 +53,7 @@ qt_add_executable(MK3DLauncher WIN32
     src/Theme.cpp src/Theme.h
     src/Rows.cpp src/Rows.h
     src/Shell.cpp src/Shell.h
+    src/Storm.cpp src/Storm.h  # Deception's menu storm behind the new layout, its music and rain
     src/GameArt.cpp src/GameArt.h
     src/HomeScreen.cpp src/HomeScreen.h
     src/OnlinePage.cpp src/OnlinePage.h
@@ -115,7 +116,7 @@ target_compile_definitions(MK3DLauncher PRIVATE
     $<$<BOOL:${MK3D_JUKEBOX}>:MK3D_JUKEBOX=1>
 )
 target_link_libraries(MK3DLauncher PRIVATE Qt6::Widgets Qt6::Network SDL3::SDL3-static dwmapi advapi32 winmm
-    mfplat mfreadwrite mfuuid xaudio2 ole32)  # the jukebox: Media Foundation decoding, XAudio2 previews
+    mfplat mfreadwrite mfuuid xaudio2 ole32)  # the jukebox: Media Foundation decoding, XAudio2 previews; the storm
 set_target_properties(MK3DLauncher PROPERTIES OUTPUT_NAME "MK3DLauncher")
 
 if(MSVC)

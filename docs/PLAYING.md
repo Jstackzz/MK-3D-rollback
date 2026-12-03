@@ -56,7 +56,7 @@ Build a game (once for each game)
 
 The first time, with no game built yet, the launcher opens on Build game. Once a
 game is ready it opens on its home screen instead, where you choose a game. To
-add another game later, choose it there and press PLAY: that sets it up.
+add another game later, choose it there and press PLAY ONLINE: that sets it up.
 
 1. Choose the game at the top of the launcher and open Build game.
 2. Browse to your disc image and press EXTRACT AND BUILD.
@@ -73,18 +73,23 @@ From 2.0.0 the launcher is where you choose a game, and playing online is
 inside the game itself.
 
 The home screen shows your three games (LB and RB, or the arrow keys, go from
-one to the next) and, under them, PLAY, OFFLINE VERSUS, CONTROLS, OPTIONS, JUKEBOX,
-LEADERBOARD and QUIT. Your name, rank badge and Elo are at the top right.
+one to the next) and, under them, PLAY ONLINE, OFFLINE VERSUS, CONTROLS,
+OPTIONS, JUKEBOX, LEADERBOARD and QUIT. Your name, rank badge and Elo are at
+the top right.
 
-- **PLAY** opens the game with its own menus: arcade, practice and the rest as
-  on the console, and **ONLINE** in the game's main menu (where XBOX LIVE was
-  in Deception and Armageddon; the last entry in Deadly Alliance).
+- **PLAY ONLINE** opens the game with its own menus: arcade, practice and the
+  rest as on the console, and **ONLINE** in the game's main menu (where XBOX
+  LIVE was in Deception and Armageddon; the last entry in Deadly Alliance).
 - **OFFLINE VERSUS** is two players on this PC.
 - **CONTROLS**, **OPTIONS** (picture, sound, online options, your games) and
   **JUKEBOX** are the launcher's own.
 - **LEADERBOARD** (from 2.0.1 on the home again, no longer in the games) is the
   chosen game's ranked ladder: everyone's place, rank, Elo, wins and losses,
   by Elo or by Respect Points, with your own place under it.
+- Behind the launcher's screens is Deception's main-menu storm, with its
+  music, rain and thunder, once you have Deception set up (taken from your own
+  copy). It goes quiet while a game is open and comes back when you close it.
+  OPTIONS, Sound, **Launcher music** sets how loud it is (0 turns it off).
 
 ONLINE in the game opens the online menu: RANKED MATCH, KASUAL MATCH, LOBBIES,
 ONLINE PRACTICE, MODE (Kombat, and Chess, Puzzle or Motor Kombat
@@ -515,7 +520,8 @@ whether to trust it: compare it with your host's.
   (environment), each a percent of the game's own level (100 %: as the game
   sounds on its own). A running game follows a change at once; a sound that
   already plays keeps its level until it starts again (a fight's music starts
-  again every round).
+  again every round). **Launcher music** is the launcher's own storm music,
+  rain and thunder (0 turns it off).
 - Practice options (all three games):
   practice is set up from a menu. Pause with START, then press **BACK**
   (Backspace): PRACTICE OPTIONS opens over the pause menu. UP and DOWN pick a

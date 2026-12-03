@@ -156,11 +156,12 @@ two looks around the same pages:
     gold, its year, a line about it and whether it is READY (with the
     server's count of who plays it); the three games as a **carousel**, the
     chosen one in the middle in a gold frame, its neighbours dimmed at the
-    sides; and one row of **pills**: PLAY, OFFLINE VERSUS, CONTROLS, OPTIONS, JUKEBOX,
-    LEADERBOARD, QUIT. You choose the game, then PLAY. LEADERBOARD opens the
-    Leaderboard page for the chosen game (connecting first when offline; it
-    needs no account), B goes back to the home.
-  - **PLAY** starts the chosen game with its own menus, as on the console
+    sides; and one row of **pills**: PLAY ONLINE, OFFLINE VERSUS, CONTROLS,
+    OPTIONS, JUKEBOX, LEADERBOARD, QUIT. You choose the game, then PLAY
+    ONLINE. LEADERBOARD opens the Leaderboard page for the chosen game
+    (connecting first when offline; it needs no account), B goes back to the
+    home.
+  - **PLAY ONLINE** starts the chosen game with its own menus, as on the console
     (practice is in the game); **OFFLINE VERSUS** goes straight to its two-player
     select screen. Both go through `MainWindow::playGame`, the one place the
     layout starts a game. The launcher stays open behind the game, connected
@@ -174,10 +175,11 @@ two looks around the same pages:
     (`launcher-controls.png`) is player 2's controller for versus, the
     keyboard's keys and what each controller button presses (the same
     controls file as before). OPTIONS (`launcher-options.png`,
-    `launcher-options-sound.png`) leads to Display, Sound (the volume
-    sliders), Online (region, max ping, input delay, the game port, hiding
-    the IP address), Account (sign in, create an account, sign out), Set up
-    games, Game folders, Server, Update and Support. The Jukebox
+    `launcher-options-sound.png`) leads to Display, Sound (the games' volume
+    sliders and the launcher's music), Online (region, max ping, input delay,
+    the game port, hiding the IP address), Account (sign in, create an
+    account, sign out), Set up games, Game folders, Server, Update and
+    Support. The Jukebox
     (`launcher-jukebox.png`) and the set-up screen keep their own layout, in a
     panel.
   - The launcher's own online screens (Ranked, Kasual, the lobbies, King of
@@ -201,6 +203,21 @@ two looks around the same pages:
     plugged in); a click on a hint presses it. While something is going on (a
     search, a match, a game running) a chip beside the account says so on
     every screen; a press opens its screen.
+  - **Behind every screen** stands Deception's main-menu storm
+    (`src/Storm.cpp`): its sky, clouds and lightning moving as the game's do
+    (no temple, fighter, menu or DECEPTION banner), with its music (the intro
+    once, then its loop), rain and thunder at the game's own levels. All of it
+    is read from the player's own Deception (`assets\art\screen_engine.ssf`'s
+    main menu, `assets\sndsxbox\shell_music.msx` and `shell.msx`) and kept
+    beside the launcher's settings (`storm\`, made again when those files
+    change); none of it ships. Without Deception the backdrop is the chosen
+    game's picture over stone and embers, and the launcher is silent. The
+    sound fades out while any game is open (the player's game, versus, a
+    match's game: `GameProcess::anyOpen`) or a jukebox song is previewed, and
+    comes back where it was when the last one closes (the log's `storm: sound
+    paused` and `storm: sound back`). OPTIONS, Sound, *Launcher music* sets
+    its level (0 turns it off); `MK3D_STORM_VOLUME=0` silences it for tests,
+    and the offscreen platform and `dev/background` never play it.
 
 **How the screens are made** (`Rows.h`). The pages keep the controls and the
 logic they always had (`PlayPages.cpp`, `LobbyPage.cpp`, `ToolPages.cpp`,

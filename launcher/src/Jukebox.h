@@ -216,6 +216,9 @@ QList<int> endStreams(const QByteArray& mbx, const QMap<int, double>& seconds);
 QByteArray fitCueTimes(const QByteArray& mbx, const QMap<int, double>& newSeconds);
 // the streams of a bank: (id, seconds) for every sound that is not resident
 QList<QPair<int, double>> bankStreams(const QByteArray& bank);
+// one sound of a bank (.msx) by its id, decoded to interleaved 16-bit PCM as the game plays it; false when the bank
+// has no such sound or it is not Xbox ADPCM (the launcher's storm reads Deception's menu sounds with it: Storm.cpp)
+bool bankSound(const QByteArray& bank, int id, QVector<int16_t>& pcm, int& rate, int& channels);
 
 // --- applying a plan: the cache and the map file --------------------------------------------------------------
 
@@ -274,6 +277,7 @@ public:
     void stop();
     bool playing() const;
     QString file() const;
+    static bool anyPlaying();  // some preview is playing (the launcher's storm keeps quiet meanwhile)
 
 signals:
     void stateChanged(bool playing, const QString& file);

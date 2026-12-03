@@ -46,6 +46,8 @@ bool practiceWhileWaiting();
 bool searchAgain();
 bool deathTraps();  // the arenas' death traps in Kasual matches (a search meets only the same choice; Ranked never)
 bool matchSound();  // a chime when a Ranked or Kasual match is found (the MATCH FOUND window comes up)
+// the launcher's own sound, 0 to 150 percent (100: as Deception's menu sounds): its music, rain and thunder (Storm.h)
+int stormVolume();
 int inputDelay();
 // a match's delay raised for its ping (MatchController autoDelayFor: about the one-way trip's frames but one, 6 at
 // most), so a laggy match rolls back less; both games play the larger of their two

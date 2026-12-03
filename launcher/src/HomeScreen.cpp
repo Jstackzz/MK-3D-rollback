@@ -319,7 +319,8 @@ HomeScreen::HomeScreen(ServerClient* server, MatchController* controller, QWidge
     v->addWidget(carousel_, 1);
     pills_ = new PillRow;
     struct PillSpec { const char* what; QString label; QString tag; };
-    QList<PillSpec> pills = {{"play", tr("PLAY"), QString()},        {"versus", tr("OFFLINE\nVERSUS"), QStringLiteral("2P")},
+    QList<PillSpec> pills = {{"play", tr("PLAY\nONLINE"), QString()},
+                             {"versus", tr("OFFLINE\nVERSUS"), QStringLiteral("2P")},
                              {"controls", tr("CONTROLS"), QString()}, {"options", tr("OPTIONS"), QString()},
                              {"jukebox", tr("JUKEBOX"), QString()},   {"leaderboard", tr("LEADERBOARD"), QString()},
                              {"quit", tr("QUIT"), QString()}};
@@ -414,7 +415,7 @@ void HomeScreen::paintEvent(QPaintEvent*) {
     p.drawText(QRectF(x, y, w, pxf(30)), Qt::AlignLeft | Qt::AlignVCenter, blurbOf(g->id));
     y += pxf(30 + 10);
     const bool ready = cfg::gameReady(g->id);
-    QString status = ready ? tr("READY") : tr("NOT SET UP ON THIS PC  ·  PLAY SETS IT UP");
+    QString status = ready ? tr("READY") : tr("NOT SET UP ON THIS PC  ·  PLAY ONLINE SETS IT UP");
     // who plays it right now, as the server counts them
     const QJsonObject counts = online_.value(QStringLiteral("games")).toObject().value(g->id).toObject();
     if (ready && server_->isOnline() && !counts.isEmpty())

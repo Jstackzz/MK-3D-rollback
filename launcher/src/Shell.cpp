@@ -19,6 +19,7 @@ std::function<bool()> Backdrop::quiet;
 namespace {
 float rnd(float from, float to) { return from + float(QRandomGenerator::global()->generateDouble()) * (to - from); }
 constexpr int kFadeMs = 700;
+constexpr int kStormVeil = 60;  // the storm a little darker than the game draws it, for the words over it
 }  // namespace
 
 // --- Backdrop ---------------------------------------------------------------------------------------
@@ -51,6 +52,12 @@ void Backdrop::setArt(const QImage& art) {
     update();
 }
 
+void Backdrop::setStorm(storm::Storm* s) {
+    storm_ = s;
+    if (s) connect(s, &storm::Storm::readyChanged, this, qOverload<>(&QWidget::update));
+    update();
+}
+
 void Backdrop::spawn(Ember& e, bool anywhere) {
     e.x = rnd(0, float(width()));
     e.y = anywhere ? rnd(0, float(height())) : float(height()) + rnd(0, 30);
@@ -70,6 +77,10 @@ void Backdrop::tick() {
     // only where it is looked at: a hidden or minimized window, one behind a game, or a game running costs nothing
     QWidget* win = window();
     const bool still = !isVisible() || win->isMinimized() || !win->isActiveWindow() || (quiet && quiet());
+    if (storm_ && storm_->ready()) {  // the storm moves by itself (Storm::tick): a frame of it now and then
+        if (!still || storm_->opacity() < 1) update();
+        return;
+    }
     if (still && !fading) return;
     const int want = qBound(10, width() * height() / 30000, 60);
     while (embers_.size() < want) {
@@ -123,6 +134,37 @@ void Backdrop::paintEvent(QPaintEvent*) {
         v.fillRect(rect(), vg);
         art_ = QPixmap();
         flat_ = QPixmap();
+    }
+    if (storm_ && storm_->ready()) {
+        // Deception's storm, fading in over what was there: dressed at its own small size (a little darker for the
+        // words over it, the edges dark as ever), then over the whole window in one go; drawn again only when it moved
+        if (stormFrame_.isNull() || stormAt_ != storm_->time() || stormFor_ != size()) {
+            stormFrame_ = storm_->frame(size());
+            stormAt_ = storm_->time();
+            stormFor_ = size();
+            if (!stormFrame_.isNull()) {
+                if (stormEdges_.size() != stormFrame_.size()) {
+                    stormEdges_ = QImage(stormFrame_.size(), QImage::Format_ARGB32_Premultiplied);
+                    stormEdges_.fill(Qt::transparent);
+                    QPainter e(&stormEdges_);
+                    const qreal fw = stormFrame_.width(), fh = stormFrame_.height();
+                    QRadialGradient vg(QPointF(fw / 2, fh * 0.45), qMax(fw, fh) * 0.72);
+                    vg.setColorAt(0.45, QColor(0, 0, 0, 0));
+                    vg.setColorAt(1.0, QColor(0, 0, 0, 0xe6));
+                    e.fillRect(stormEdges_.rect(), vg);
+                }
+                QPainter d(&stormFrame_);
+                d.fillRect(stormFrame_.rect(), QColor(0, 0, 0, kStormVeil));
+                d.drawImage(0, 0, stormEdges_);
+            }
+        }
+        QPainter p(this);
+        const qreal shown = storm_->opacity();
+        if (shown < 1) p.drawPixmap(0, 0, flat_.isNull() ? base_ : flat_);
+        p.setOpacity(shown);
+        p.setRenderHint(QPainter::SmoothPixmapTransform);
+        if (!stormFrame_.isNull()) p.drawImage(QRectF(rect()), stormFrame_);
+        return;
     }
     if (art_.isNull() && !source_.isNull()) {
         // the game's picture across the window, soft, then darkened

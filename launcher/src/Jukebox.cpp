@@ -1663,6 +1663,20 @@ QList<QPair<int, double>> bankStreams(const QByteArray& bank) {
     return out;
 }
 
+bool bankSound(const QByteArray& bank, int id, QVector<int16_t>& pcm, int& rate, int& channels) {
+    Bank b;
+    if (!parseBank(bank, b, nullptr)) return false;
+    for (const BankEntry& e : b.entries) {
+        if (e.id != id) continue;
+        if (e.tag != 0x69) return false;
+        pcm = decodeXboxAdpcm(bank.constData() + e.data, qsizetype(e.dataSize), e.channels);
+        rate = e.rate;
+        channels = e.channels;
+        return !pcm.isEmpty();
+    }
+    return false;
+}
+
 bool replaceStreamsMany(const QByteArray& bank, const QList<StreamSong>& songs, double maxSeconds, QByteArray& out,
                         QString* error, QList<int>* streamedIds, QList<double>* gainsDb, QMap<int, double>* newSeconds,
                         const QMap<int, SongPart>* parts, QList<LoopInfo>* loops) {
@@ -2486,7 +2500,21 @@ struct Preview::Impl {
     }
 };
 
+namespace {
+QList<Preview*>& previews() {  // every preview player there is, for anyPlaying
+    static QList<Preview*> all;
+    return all;
+}
+}  // namespace
+
+bool Preview::anyPlaying() {
+    for (const Preview* p : std::as_const(previews()))
+        if (p->playing()) return true;
+    return false;
+}
+
 Preview::Preview(QObject* parent) : QObject(parent), impl_(new Impl) {
+    previews() << this;
     impl_->poll.setInterval(250);
     connect(&impl_->poll, &QTimer::timeout, this, [this] {
         if (!impl_->queued()) {
@@ -2500,6 +2528,7 @@ Preview::Preview(QObject* parent) : QObject(parent), impl_(new Impl) {
 }
 
 Preview::~Preview() {
+    previews().removeAll(this);
     impl_->dropVoice();
     if (impl_->master) impl_->master->DestroyVoice();
     if (impl_->xa) impl_->xa->Release();

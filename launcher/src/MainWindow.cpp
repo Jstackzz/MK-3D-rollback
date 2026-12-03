@@ -33,9 +33,11 @@
 #include "GameProcess.h"
 #include "GameArt.h"
 #include "HomeScreen.h"
+#include "Jukebox.h"
 #include "OnlinePage.h"
 #include "Rows.h"
 #include "Shell.h"
+#include "Storm.h"
 #include "Theme.h"
 #include "LobbyPage.h"
 #include "MatchController.h"
@@ -142,6 +144,11 @@ MainWindow::MainWindow(const LaunchOptions& opts, QWidget* parent)
             if (g && g->isRunning()) return true;
         return false;
     };
+    // Deception's menu storm behind every screen, its music, rain and thunder through all of them (Storm.h); not a
+    // sound while any game is open or a song is previewed, nor in the classic launcher (nothing set up yet)
+    storm::Storm::silent = [this] { return setupMode_ || GameProcess::anyOpen() || jukebox::Preview::anyPlaying(); };
+    storm_ = new storm::Storm(this);
+    backdrop_->setStorm(storm_);
     classicHeader_ = buildHeader();
     v->addWidget(classicHeader_);
     top_ = new TopBar;
@@ -1007,9 +1014,9 @@ void MainWindow::openFromHome(const QString& what) {
     }
 }
 
-// PLAY and OFFLINE VERSUS: the game with its own menus, as on the console (versus: straight to its two-player select
-// screen). The launcher stays open behind it, connected and signed in, for the game's own ONLINE menu to talk to: this
-// is the one place the new layout starts a game from, and where that link goes in. True: the game is starting.
+// PLAY ONLINE and OFFLINE VERSUS: the game with its own menus, as on the console (versus: straight to its two-player
+// select screen). The launcher stays open behind it, connected and signed in, for the game's own ONLINE menu to talk
+// to: this is the one place the new layout starts a game from, and where that link goes in. True: the game is starting.
 bool MainWindow::playGame(const QString& gameId, bool versus) {
     const Game* g = GameData::instance().game(gameId);
     if (!cfg::gameReady(gameId)) {  // not on this PC yet: its set-up
@@ -1030,9 +1037,9 @@ bool MainWindow::playGame(const QString& gameId, bool versus) {
         showNotice(tr("A game is open already. Close it to start another."), false);
         return false;
     }
-    // PLAY in a game whose own main menu has ONLINE (kOnlineMenuGames) starts the player's game: one game for single
-    // player and online, which the launcher serves from behind (MatchController::startPlayerGame, MenuBridge). The
-    // other games, and OFFLINE VERSUS, start as plain single player until their menu is proven.
+    // PLAY ONLINE in a game whose own main menu has ONLINE (kOnlineMenuGames) starts the player's game: one game for
+    // single player and online, which the launcher serves from behind (MatchController::startPlayerGame, MenuBridge).
+    // The other games, and OFFLINE VERSUS, start as plain single player until their menu is proven.
     static const QStringList kOnlineMenuGames = {QStringLiteral("mkd"), QStringLiteral("mka"), QStringLiteral("mkda")};
     const bool online = !versus && kOnlineMenuGames.contains(gameId);
     QString error;

@@ -1376,8 +1376,9 @@ files) and `online.{h,cpp}` (the menu); the launcher side is
 Online's (its PROTOCOL.md 3.8).
 
 **One game for everything.** `MatchController::startPlayerGame(gameId,
-&error)` (what PLAY calls; `--play <game>` for tests) starts ONE game process
-with `MK3D_NET=1` and `MK3D_MENUS=1` and everything a match's game gets (3.1).
+&error)` (what PLAY ONLINE calls; `--play <game>` for tests) starts ONE game
+process with `MK3D_NET=1` and `MK3D_MENUS=1` and everything a match's game gets
+(3.1).
 Single player, the game's own practice and online matches all happen in that
 process: no second match process, no freezing, and the launcher never starts a
 practice or single-player process of its own beside it (practice while
@@ -1539,4 +1540,4 @@ one, gets a ninth main menu row after KONTENT, its label made of the game's
 own label art as the game runs. `MK3D_ONLINE_OPEN=1` opens the menu by itself
 once the main menu is up (a game started again for a side mode's match, tests);
 `MK3D_TEST_PLAY_HOME=1` sends the launcher's `--play` through the home's own
-PLAY (`MainWindow::playGame`).
+PLAY ONLINE (`MainWindow::playGame`).
