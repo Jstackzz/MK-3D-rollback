@@ -171,15 +171,16 @@ whether to trust it: compare it with your host's.
   player's beside the timer, above their health bar (player 1's on the left,
   player 2's on the right). Practice from the launcher shows yours there too,
   alone or while a search waits (from 1.0.20; signed in). The Leaderboard is in
-  Elo order, so a player with few wins and a high Elo can sit above a Mortal
-  Kombat God while showing Beginner. In Deadly Alliance Eldest God has a larger
-  badge than the ranks below it, in its fights and on its pages of the launcher.
-  The three Mortal Kombat ranks above it have large wide badges in Deadly
-  Alliance, in its fights and on its pages of the launcher: standing on the
-  health bars, so none of them goes behind them. In Deception and Armageddon
-  their badges are the size of every other rank's. MK God Prime, above them, is
-  Deadly Alliance's only: its top rank, with a large wide badge like theirs. In
-  Deception and Armageddon Mortal Kombat God is the top rank, from 2335 up.
+  Elo order, so a player with few wins and a high Elo can sit above an MK God
+  while showing Beginner. In Deadly Alliance Eldest God has a larger badge than
+  the ranks below it, in its fights and on its pages of the launcher. The three
+  MK ranks above it (MK King, MK Emperor and MK God) have large wide badges in
+  Deadly Alliance, in its fights and on its pages of the launcher: standing on
+  the health bars, so none of them goes behind them. In Deception and
+  Armageddon their badges cover as much of the screen as every other rank's, in
+  their own wide shape. MK God Prime, above them, is Deadly Alliance's only:
+  its top rank, with a large wide badge like theirs. In Deception and
+  Armageddon MK God is the top rank, from 2335 up.
   Launchers from before them show these ranks by name without a badge, and
   games from before them show no badge for them. Each game has its own: your
   rank in Deadly Alliance comes from your
@@ -205,9 +206,9 @@ whether to trust it: compare it with your host's.
   | Elder God | 1795 to 1914 |
   | Titan | 1915 to 2034 |
   | Eldest God | 2035 to 2134 |
-  | Mortal Kombat King | 2135 to 2234 |
-  | Mortal Kombat Emperor | 2235 to 2334 |
-  | Mortal Kombat God | 2335 to 2434 (2335 and up in Deception and Armageddon) |
+  | MK King | 2135 to 2234 |
+  | MK Emperor | 2235 to 2334 |
+  | MK God | 2335 to 2434 (2335 and up in Deception and Armageddon) |
   | MK God Prime | 2435 and up (Deadly Alliance only) |
 
   A set against a player with your Elo gains you 32 if you win it and costs

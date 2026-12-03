@@ -93,9 +93,9 @@ S: {"type":"welcome","proto":1,"server":"mk3d-server","version":"0.1.0","udp_por
     "games":{"mkda":["kombat"],"mkd":["kombat","chess","puzzle"],"mka":["kombat","motor"]},
     "regions":["na","sa","eu","me","af","as","oc"],"direct_above_ms":100,
     "ranks":[{"title":"Beginner","from":null},{"title":"Learner","from":575},
-             {"title":"Fighter","from":675}, ...,{"title":"Mortal Kombat God","from":2335}],
+             {"title":"Fighter","from":675}, ...,{"title":"MK God","from":2335}],
     "ranks_by_game":{"mkda":[{"title":"Beginner","from":null}, ...,{"title":"MK God Prime","from":2435}],
-                     "mkd":[{"title":"Beginner","from":null}, ...,{"title":"Mortal Kombat God","from":2335}],
+                     "mkd":[{"title":"Beginner","from":null}, ...,{"title":"MK God","from":2335}],
                      "mka":[...]},
     "rank_wins":[{"title":"Beginner","wins_to":3},{"title":"Fighter","wins_to":10}],
     "features":["koth"]}
@@ -113,15 +113,15 @@ S: {"type":"welcome","proto":1,"server":"mk3d-server","version":"0.1.0","udp_por
   Beginner below 575 (a new player starts at 475), Learner 575, Fighter 675,
   Expert 775, Warrior 875, Gladiator 975, Master 1075, Commander 1175,
   Grandmaster 1275, Warlord 1375, Chosen One 1475, Demi God 1575, God 1675,
-  Elder God 1795, Titan 1915, Eldest God 2035, Mortal Kombat King 2135,
-  Mortal Kombat Emperor 2235, Mortal Kombat God 2335: 100 Elo a rank, 120
-  from God to Eldest God (server/elo.py `RANKS`; these 16, each with its badge,
-  replaced 0.1.21's 12 titles, and the three Mortal Kombat ranks came on top
-  on 2026-12-02). In Deadly Alliance only, MK God Prime 2435 above them
-  (2026-12-03, server/elo.py `ONLY_IN`): `ranks` is the ladder every game has,
-  `ranks_by_game` (2026-12-03) each game's own (the games of the launcher's
-  product), and every `title` the server sends is worked out on its game's
-  ladder (a Deception record at 2475 Elo shows Mortal Kombat God, with no next
+  Elder God 1795, Titan 1915, Eldest God 2035, MK King 2135, MK Emperor 2235,
+  MK God 2335: 100 Elo a rank, 120 from God to Eldest God (server/elo.py
+  `RANKS`; these 16, each with its badge, replaced 0.1.21's 12 titles, and the
+  three MK ranks came on top on 2026-12-02, named Mortal Kombat King, Emperor
+  and God until 2026-12-03). In Deadly Alliance only, MK God Prime 2435 above
+  them (2026-12-03, server/elo.py `ONLY_IN`): `ranks` is the ladder every game
+  has, `ranks_by_game` (2026-12-03) each game's own (the games of the
+  launcher's product), and every `title` the server sends is worked out on its
+  game's ladder (a Deception record at 2475 Elo shows MK God, with no next
   title). Every ranked rating the server sends comes with its `title`
   (1.5, 1.7, 1.8, 1.9.1, 1.11), and so does every player in a lobby or a match,
   ranked or not (1.8 `match_go`, 1.10, 1.10.1); the launcher shows the ladder

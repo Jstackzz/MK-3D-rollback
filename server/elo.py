@@ -10,8 +10,10 @@ K_FACTOR = 32
 # The ranked titles by Elo, lowest to highest: each holds from its Elo up to the next one's, the lowest below 575.
 # Each has its badge (art/ranks, the launcher and the games draw them by title). A new player starts at INITIAL, a
 # Beginner, one step below Learner. The steps up (2026-11-10): 100 Elo a rank up to God, 120 a rank from God on; the
-# three Mortal Kombat ranks above Eldest God (2026-12-02) 100 apart again, and MK God Prime 100 above them (2026-12-03,
-# the owner: "make this a new rank, the threshold 2435"), Deadly Alliance's only (ONLY_IN).
+# three MK ranks above Eldest God (2026-12-02; named Mortal Kombat King, Emperor and God until 2026-12-03, the owner:
+# "make these MK [ranks]") 100 apart again, and MK God Prime 100 above them (2026-12-03, the owner: "make this a new
+# rank, the threshold 2435"), Deadly Alliance's only (ONLY_IN). A title is worked out from the Elo whenever it is sent,
+# never stored: a new name needs no change to the database.
 RANKS: tuple[tuple[int | None, str], ...] = (
     (None, "Beginner"),
     (575, "Learner"),
@@ -29,9 +31,9 @@ RANKS: tuple[tuple[int | None, str], ...] = (
     (1795, "Elder God"),
     (1915, "Titan"),
     (2035, "Eldest God"),
-    (2135, "Mortal Kombat King"),
-    (2235, "Mortal Kombat Emperor"),
-    (2335, "Mortal Kombat God"),
+    (2135, "MK King"),
+    (2235, "MK Emperor"),
+    (2335, "MK God"),
     (2435, "MK God Prime"),
 )
 
@@ -46,7 +48,7 @@ WINS_TITLES: tuple[tuple[int, str], ...] = (
 
 # The ranks only some games have, and those games (2026-12-03, the owner: "make sure that the new rank mk god prime is
 # a mk da exclusive"). Every other game's ladder ends below them: a record there at their Elo keeps the title under
-# them (Mortal Kombat God, from 2335 up, in Deception and Armageddon).
+# them (MK God, from 2335 up, in Deception and Armageddon).
 ONLY_IN: dict[str, tuple[str, ...]] = {
     "MK God Prime": ("mkda",),
 }

@@ -10,6 +10,7 @@
 
 #include <algorithm>
 #include <atomic>
+#include <cmath>
 #include <cstdio>
 #include <cstdlib>
 #include <filesystem>
@@ -55,7 +56,9 @@ constexpr size_t kLongestRank = 32;
 // the regular picture, they are the size of Eldest God's there, like every other rank's. MK God Prime above them
 // (2026-12-03) is Deadly Alliance's only (the owner: "make sure that the new rank mk god prime is a mk da exclusive"):
 // the server gives it in no other game (server/elo.py ONLY_IN), and the games have only its larger picture, which
-// Deadly Alliance draws as it draws theirs (make_ranks.py DA_ONLY).
+// Deadly Alliance draws as it draws theirs (make_ranks.py DA_ONLY). The same day the three became MK King, MK Emperor
+// and MK God, with new art 3 to 1 like MK God Prime's: their regular picture keeps its own shape, with as much area as
+// Eldest God's badge shows (Eldest God's shape would squash it to half its width).
 struct Special {
     const char* rank;
     float scale;
@@ -64,13 +67,13 @@ struct Special {
     float wider = 1.0f;
     float size = 1.0f;
 };
-constexpr float kWide = 3.2f;  // the Mortal Kombat ranks' box: their pictures are 2.5 (regular) and 3 (-big) to 1
-constexpr float kMkSize = 0.85f;  // the Mortal Kombat ranks: 15% smaller than Eldest God's height x 1.5
+constexpr float kWide = 3.2f;  // the MK ranks' box: their pictures are 2.6 to 3 (regular) and 3 (-big) to 1
+constexpr float kMkSize = 0.85f;  // the MK ranks: 15% smaller than Eldest God's height x 1.5
 constexpr Special kSpecial[] = {
     {"eldest-god", 1.3f, kBox},
-    {"mortal-kombat-king", 1.3f, kWide, "eldest-god", 1.5f, kMkSize},
-    {"mortal-kombat-emperor", 1.3f, kWide, "eldest-god", 1.5f, kMkSize},
-    {"mortal-kombat-god", 1.3f, kWide, "eldest-god", 1.5f, kMkSize},
+    {"mk-king", 1.3f, kWide, "eldest-god", 1.5f, kMkSize},
+    {"mk-emperor", 1.3f, kWide, "eldest-god", 1.5f, kMkSize},
+    {"mk-god", 1.3f, kWide, "eldest-god", 1.5f, kMkSize},
     {"mk-god-prime", 1.3f, kWide, "eldest-god", 1.5f, kMkSize},
 };
 
@@ -219,13 +222,19 @@ Size SizeOf(const std::string& rank, const Place& place, float box, int depth = 
     if (sp && depth == 0) s.h *= size;
     s.w = s.h * s.pic.aspect;
     s.under = place.room > 0 ? std::max(0.0f, s.h - place.room) : 0.0f;
-    // sized after another rank's (kSpecial::than): as tall as that one shows above the bars and as wide (`wider`
-    // times as wide with the larger picture), nothing behind the bars
+    // sized after another rank's (kSpecial::than), nothing behind the bars: the larger picture as tall as that one
+    // shows above the bars and `wider` times as wide, then `size` of that; the regular one in its own shape with as
+    // much area as that one shows
     if (sp && sp->than && depth == 0) {
         const Size like = SizeOf(sp->than, place, box, depth + 1);
         if (like.pic.id) {
-            s.h = (like.h - like.under) * size;
-            s.w = like.w * wider * size;
+            if (big) {
+                s.h = (like.h - like.under) * size;
+                s.w = like.w * wider * size;
+            } else {
+                s.h = std::sqrt((like.h - like.under) * like.w / s.pic.aspect);
+                s.w = s.h * s.pic.aspect;
+            }
             s.under = 0;
         }
     }

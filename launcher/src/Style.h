@@ -22,9 +22,9 @@ QString linkName(const QString& link);  // its tooltip: "Wi-Fi", "Wired (Etherne
 QIcon appIcon();
 // a ranked title's badge (launcher/data/ranks, as the server names the title: "Chosen One"), height pixels tall before
 // display scaling, as wide as the badges' box (2.4 times its height; each badge centred in it, so they line up; the
-// three Mortal Kombat ranks' and MK God Prime's -big ones are wider, 1.5 x 0.85 times Eldest God's badge and 0.85 of
-// its height, their regular ones Eldest God's size, MK God Prime's (Deadly Alliance's only rank: the top bar's name) in
-// its own wider shape); a null pixmap for a title without one
+// MK ranks' (MK King, MK Emperor, MK God, MK God Prime) -big ones are wider, 1.5 x 0.85 times Eldest God's badge and
+// 0.85 of its height, their regular ones Eldest God's area in their own wider shape (MK God Prime's, Deadly Alliance's
+// only rank, for the top bar's name)); a null pixmap for a title without one
 // big: the title's larger picture (<key>-big.png) where it has one, as rankScale above 1 draws it
 QPixmap rankBadge(const QString& title, int height, bool big = false);
 // the title as the badges' files and the games name it: lower case, dashes for spaces ("chosen-one"); "" for none

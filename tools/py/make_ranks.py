@@ -36,6 +36,12 @@ the regular picture (OWN): the art is 3 to 1, and stretched to Eldest God's shap
 narrower, so it keeps its own shape with as much area as Eldest God's regular picture has, in the middle of the box
 like every other rank's.
 
+The three ranks below MK God Prime are MK King, MK Emperor and MK God since 2026-12-03 (they were Mortal Kombat King,
+Emperor and God; the owner: "make these MK [ranks], then your Mortal Kombat [ranks]", with new art). Their new art is
+3 to 1 like MK God Prime's, so they are made like it (OWN): their -big pictures keep the wide shape above (the art's own
+now), and their regular pictures, the ones Deception and Armageddon and the launcher's other pages show, keep the art's
+shape with as much area as Eldest God's regular picture has (ranks.cpp draws them so).
+
     python tools/py/make_ranks.py [art dir]
 """
 import math
@@ -49,8 +55,8 @@ ROOT = Path(__file__).resolve().parents[2]
 BOX = 2.4  # width : height of the box every badge fits in (the badges run 1.6 : 1 to 2.9 : 1)
 LAUNCHER = ROOT / "launcher" / "data" / "ranks", 160      # 80 px on the Ranked page at 200 % display scaling
 GAMES = ROOT / "recomp" / "common" / "data" / "ranks", 240  # some 45 of the frame's 480 lines, sharp at 4K
-MK = ("mortal-kombat-king", "mortal-kombat-emperor", "mortal-kombat-god", "mk-god-prime")  # the ranks above Eldest God
-OWN = ("mk-god-prime",)  # of those, the ones whose regular picture keeps its art's shape (with THAN's area)
+MK = ("mk-king", "mk-emperor", "mk-god", "mk-god-prime")  # the ranks above Eldest God
+OWN = MK  # of those, the ones whose regular picture keeps its art's shape (with THAN's area)
 DA_ONLY = ("mk-god-prime",)  # Deadly Alliance's only ranks: the games get only their -big picture (DA draws that one)
 # a -big picture this many times the others' size (the launcher's rankScale, Deadly Alliance's: ranks.cpp kSpecial)
 BIG = {"eldest-god": 1.3, **{rank: 1.3 for rank in MK}}

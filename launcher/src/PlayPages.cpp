@@ -1177,7 +1177,7 @@ void LeaderboardPage::onMessage(const QJsonObject& msg) {
                                      : tr("From %1 ratings").arg(r.value(QStringLiteral("ratings")).toInt()));
             table_->setItem(i, c, item);
         }
-        // a larger badge (Eldest God's, the Mortal Kombat ranks') gets a row as tall as it needs; the rest keep the
+        // a larger badge (Eldest God's, the MK ranks') gets a row as tall as it needs; the rest keep the
         // table's own
         table_->setRowHeight(
             i, qRound(kBoardBadge * style::rankScale(r.value(QStringLiteral("title")).toString(), gameId_)) + 8);

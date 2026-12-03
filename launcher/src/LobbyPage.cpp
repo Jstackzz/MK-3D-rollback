@@ -579,7 +579,7 @@ void LobbyPage::showLobby(const QJsonObject& lobby) {
             members_->item(i, kPlayer)->setData(Qt::DecorationRole, badge);
             members_->item(i, kPlayer)->setToolTip(tr("Rank: %1").arg(title));
         }
-        // a larger badge (Eldest God's, the Mortal Kombat ranks') gets a row as tall as it needs
+        // a larger badge (Eldest God's, the MK ranks') gets a row as tall as it needs
         members_->setRowHeight(i, badgeHeight + 8);
         if (const QPixmap icon = style::linkIcon(link, 16); !icon.isNull()) {
             members_->item(i, kConnection)->setIcon(QIcon(icon));

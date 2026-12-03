@@ -322,12 +322,12 @@ QString rankKey(const QString& title) {
 }
 
 qreal rankScale(const QString& title, const QString& gameId) {
-    // Eldest God and the three Mortal Kombat ranks above it, and MK God Prime above them (2026-12-03), whose -big
-    // pictures are 1.5 x 0.85 times as wide as its and 0.85 as tall, the badge in the middle of the box: drawn 15%
-    // smaller at the same scale; their regular ones, the other games' pages', are Eldest God's size (MK God Prime's,
-    // 3 to 1, its own shape with as much area): large only in Deadly Alliance
-    static const QStringList larger = {QStringLiteral("eldest-god"), QStringLiteral("mortal-kombat-king"),
-                                       QStringLiteral("mortal-kombat-emperor"), QStringLiteral("mortal-kombat-god"),
+    // Eldest God and the MK ranks above it (MK King, MK Emperor, MK God, and MK God Prime in Deadly Alliance only),
+    // whose -big pictures are 1.5 x 0.85 times as wide as its and 0.85 as tall, the badge in the middle of the box:
+    // drawn 15% smaller at the same scale; their regular ones, the other games' pages', have as much area as Eldest
+    // God's in their own shape (3 to 1): large only in Deadly Alliance
+    static const QStringList larger = {QStringLiteral("eldest-god"), QStringLiteral("mk-king"),
+                                       QStringLiteral("mk-emperor"), QStringLiteral("mk-god"),
                                        QStringLiteral("mk-god-prime")};
     return gameId == QLatin1String("mkda") && larger.contains(rankKey(title)) ? 1.3 : 1.0;
 }
@@ -360,7 +360,7 @@ QPixmap rankBadge(const QString& title, int height, bool big) {
     static QHash<QString, QPixmap> made;
     const QString id = QStringLiteral("%1/%2/%3/%4").arg(key).arg(height).arg(dpr).arg(big ? 1 : 0);
     if (auto it = made.constFind(id); it != made.constEnd()) return *it;
-    // a larger one's own picture (Eldest God's and the Mortal Kombat ranks' in Deadly Alliance), else the regular one
+    // a larger one's own picture (Eldest God's and the MK ranks' in Deadly Alliance), else the regular one
     QImage img = big ? QImage(QStringLiteral(":/ranks/%1-big.png").arg(key)) : QImage();
     if (img.isNull()) img = QImage(QStringLiteral(":/ranks/%1.png").arg(key));
     QPixmap pm;
