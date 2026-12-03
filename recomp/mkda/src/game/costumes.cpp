@@ -168,17 +168,18 @@ constexpr Ramp kRampForest{{4, 14, 3}, {48, 132, 40}}, kRampScales{{3, 3, 3}, {6
 // Shang Tsung: a robe's white, mid grey in its folds
 constexpr Ramp kRampRobeWhite{{112, 114, 118}, {242, 244, 246}};
 // Shang Tsung's second costume: Gold Vest's vest in the belt's gold (the woven band's own colours: the vest's texels'
-// mean colour lands on the belt's, RGB 165 119 55 against 175 126 57) and his hair black with a sheen (also his cap,
-// its headband and its badge: a palette's alpha does not hide a costume's texels, so the cap stays, black like his
-// hair; and the rope closures across his chest); Yellow Pants' rich yellow (hue 38 in its shadows to 48 in its light;
-// the game's light turns it about 5 degrees toward green: a golden yellow, hue 48 in the game; narrow, so that the
-// velvet's blotches stay soft folds, not brown stains; also the rope closures), black metal (the bracelets, the cap's
-// badge, the hair clip: a little shine kept) and black with the weave kept (the belt, the vest's collar, the braid's
-// cuff); Gold Vest's edges of his arm bands in the vest's gold, its light half (on the bands' dark texels the whole
-// ramp would make a brown line)
+// mean colour lands on the belt's, RGB 165 119 55 against 175 126 57; hue 40, saturation 0.62 in the game), also Yellow
+// Pants' trousers and ropes (the user's: its yellow the shade of Gold Vest's gold; its own rich yellow, hue 48 and
+// saturation 0.87 in the game, until then), and his hair black with a sheen (also his cap, its headband and its badge:
+// a palette's alpha does not hide a costume's texels, so the cap stays, black like his hair; and the rope closures
+// across his chest); black metal (the bracelets, the cap's badge, the hair clip: a little shine kept) and black with
+// the weave kept (the belt, the vest's collar, the braid's cuff); the edges of his arm bands in the vest's gold, its
+// light half (on the bands' dark texels the whole ramp would make a brown line); Yellow Pants' trousers in the vest's
+// gold narrowed (its ramp from 0.25 to 0.70, round the vest's texels' mean at 0.46: the same gold in the game, hue 39,
+// saturation 0.6, value 0.4, but the velvet's blotches soft folds; on the whole ramp they were brown stains)
 constexpr Ramp kRampShangBeltGold{{8, 48, 100}, {112, 204, 242}}, kRampShangHair{{4, 4, 5}, {78, 76, 74}},
-               kRampShangYellow{{0, 118, 186}, {40, 212, 255}}, kRampShangBlackMetal{{4, 4, 4}, {96, 94, 92}},
-               kRampShangBlack{{4, 4, 4}, {60, 58, 56}}, kRampShangGoldLine{{40, 110, 160}, {112, 204, 242}};
+               kRampShangBlackMetal{{4, 4, 4}, {96, 94, 92}}, kRampShangBlack{{4, 4, 4}, {60, 58, 56}},
+               kRampShangGoldLine{{40, 110, 160}, {112, 204, 242}}, kRampShangGoldSoft{{34, 88, 136}, {81, 158, 200}};
 // Sonya: her jacket's lining in deep green, the cuffs' light grey, silver
 constexpr Ramp kRampSonyaGreen{{10, 22, 10}, {58, 118, 54}}, kRampCuffGrey{{88, 88, 90}, {212, 212, 216}},
                kRampSilver{{70, 70, 72}, {236, 236, 240}};
@@ -188,14 +189,17 @@ constexpr Ramp kRampKungLaoBlue{{38, 7, 4}, {240, 62, 32}}, kRampKungLaoYellow{{
 // Hsu Hao: the concept's red (Johnny Cage's suit red, a little deeper and warmer: the graphic on Black's trousers), the
 // Red look's very deep red, Kenshi's Red as the game shows it (the user's: its trousers and cap, hue 357, saturation
 // 0.80, value 0.14 to 0.15 in the game beside Kenshi's 0.14; Kenshi's own ramp reads lighter on these trousers), a
-// polished silver (dark reflections, white highlights: his thigh band and the strap round it)
+// polished silver (dark reflections, white highlights: his thigh band and the strap round it), the Black look's
+// trousers as black as his knee pads and boots (the user's: on kRampJet, theirs, the trousers read value 0.09 in the
+// game against the knee pads' 0.02 and the boots' 0.035: the trousers' light grey cloth spreads over the whole ramp,
+// the black leather keeps to its dark end; neutral, kRampJet's light end is a little blue)
 constexpr Ramp kRampHsuHaoRed{{6, 7, 72}, {30, 34, 200}}, kRampHsuHaoDeepRed{{4, 3, 32}, {22, 20, 92}},
-               kRampHsuHaoChrome{{52, 52, 54}, {255, 255, 255}};
+               kRampHsuHaoChrome{{52, 52, 54}, {255, 255, 255}}, kRampHsuHaoJet{{2, 2, 2}, {17, 17, 17}};
 // Kenshi: Deep Blue's deep blue (hue 230, saturation 0.91, value 0.38 in the game on his plates) and Red's very deep
 // red (the user's: hue 357, saturation 0.77, value 0.16 in the game on his plates, half his own costume's red, which
 // the look had before), their blindfolds' lighter (the blindfold takes about a quarter of the light his plates do);
-// both looks' knee pads jet black with a little shine (they are armour: on kRampJet they would be lost in his jet black
-// pants) and black suit (neutral: kRampBlack is a little blue)
+// both looks' knee pads and the plate over his crotch jet black with a little shine (they are armour: on kRampJet they
+// would be lost in his jet black pants) and black suit (neutral: kRampBlack is a little blue)
 constexpr Ramp kRampKenshiDeepBlue{{64, 8, 4}, {220, 64, 24}}, kRampKenshiBlindDeepBlue{{170, 40, 20}, {255, 130, 90}},
                kRampKenshiRed{{5, 4, 40}, {28, 26, 112}}, kRampKenshiBlindRed{{15, 12, 85}, {60, 55, 128}},
                kRampKenshiKneePads{{4, 4, 4}, {84, 82, 80}}, kRampKenshiSuit{{4, 4, 5}, {52, 54, 56}};
@@ -680,19 +684,20 @@ const std::vector<Rebuild> kJaxRedGlovesRebuild = {
     {"ap-alt_vest", "c3-alt_vest", &kJaxShirt, {&kRampBlack}, 1}};
 const std::vector<Recolouring> kJaxRedGlovesRecolour = {{"altJX_hoodie", &kAllDark, "blkJX_hoodie"}};
 
-// Johnny Cage's White (SQUARE) and Red/Gold (TRIANGLE), the concept's, on his second costume's other colours (the white
-// tuxedo): White a white jacket and trousers, the whole of its lapels and collar black (out to the lapels' seams and
-// round the back of the neck), its trim (pocket slits, buttons) black, a black shirt and a white bow tie; Red/Gold a red
-// jacket and trousers, gold lapels, collar and trim, a black shirt and a gold bow tie. Both keep his sunglasses, hands
-// and shoes
+// Johnny Cage's White (SQUARE), the concept's, and Red/Black (TRIANGLE; the concept's Red/Gold until the user made its
+// gold black and its bow tie red after 2.0.3), on his second costume's other colours (the white tuxedo): White a white
+// jacket and trousers, the whole of its lapels and collar black (out to the lapels' seams and round the back of the
+// neck), its trim (pocket slits, buttons) black, a black shirt and a white bow tie; Red/Black a red jacket and
+// trousers, the inside of the jacket (the strip along its front edges, from the collar down: gold before) and its trim
+// and seams black, a black shirt and a red bow tie (the suit's red). Both keep his sunglasses, hands and shoes
 const std::vector<Rebuild> kCageWhite = {
     {"ap_tux_vest", "jw_tux_vest", &kCageVestWhite, {&kRampWhite, &kRampJet, &kRampJet}, 3},
     {"ap_altJC_sleeve", "jw_altJC_sleeve", &kCageSleeve, {&kRampWhite, &kRampWhite, &kRampJet}, 3},
     {"altJC_stuff", "jw_JC_stuff", &kCageShirt, {&kRampJet}, 1},
     {"altJC_pants", "jw_JC_pants", &kCagePants, {&kRampWhite}, 1}};
-const std::vector<Rebuild> kCageRedGold = {
-    {"ap_tux_vest", "jr_tux_vest", &kCageVest, {&kRampSuitRed, &kRampGold, &kRampGold}, 3},
-    {"ap_altJC_sleeve", "jr_altJC_sleeve", &kCageSleeve, {&kRampSuitRed, &kRampGold, &kRampGold}, 3},
+const std::vector<Rebuild> kCageRedBlack = {
+    {"ap_tux_vest", "jr_tux_vest", &kCageVest, {&kRampSuitRed, &kRampJet, &kRampJet}, 3},
+    {"ap_altJC_sleeve", "jr_altJC_sleeve", &kCageSleeve, {&kRampSuitRed, &kRampSuitRed, &kRampJet}, 3},
     {"altJC_stuff", "jr_JC_stuff", &kCageShirt, {&kRampJet}, 1},
     {"altJC_pants", "jr_JC_pants", &kCagePants, {&kRampSuitRed}, 1}};
 
@@ -743,35 +748,38 @@ const std::vector<Rebuild> kShangWhiteGoldRebuild = {
     {"ShangTsungTexture1", "ShangTsungTexturZ1", &kShangHands, {&kRampRobeWhite, &kRampRobeWhite}, 2, &kKeepGoldWide, 1},
     {"ShangTsungTexture2", "ShangTsungTexturZ2", &kShangRobe, {&kRampRobeWhite}, 1, &kKeepGoldWide, 0}};
 // Shang Tsung's Gold Vest (SQUARE), the user's, on his second costume, made from its other colours (the game's navy):
-// the vest in the belt's gold (smoothed: the velvet's blotches gone), its dragon on the back and its collar gold as
-// they are; every rope black: the closures across his chest (the braid's tip too: the same texels), the rope trims
-// round his armholes and the brown rope trim round his neck and down the vest's opening; a black line along the top of
-// the belt; his arm bands edged in the vest's gold; his cap (it cannot be removed), its headband and its badge black
-// like his hair, his hair and braid black; the trousers jet black with their emblem in its own gold (the dragon in a
-// shield-shaped frame on the outer side of each hip, the frame's lines the piping down the front and back of each leg);
-// the belt, the bracelets, the hair clip, the braid's cuff, calf wraps and shoes as they are
+// the vest in the belt's gold (smoothed: the velvet's blotches gone), the dragon on its back black like its ropes (the
+// user's, after 2.0.3: the game's gold until then), its collar gold as it is; every rope black: the closures across his
+// chest (the braid's tip too: the same texels), the rope trims round his armholes and the brown rope trim round his
+// neck and down the vest's opening; a black line along the top of the belt; his arm bands edged in the vest's gold; his
+// cap (it cannot be removed), its headband and its badge black like his hair, his hair and braid black; the trousers
+// jet black with their emblem in its own gold (the dragon in a shield-shaped frame on the outer side of each hip, the
+// frame's lines the piping down the front and back of each leg); the belt, the bracelets, the hair clip, the braid's
+// cuff, calf wraps and shoes as they are
 const std::vector<Rebuild> kShangGoldVest = {
     {.texture = "APAltSTvesthat", .rename = "APGldSTvesthat", .map = &kShang2VestHat,
-     .ramps = {&kRampShangBeltGold, &kRampShangHair}, .ramp_count = 2, .blur_class = 0, .blur = 2},
+     .ramps = {&kRampShangBeltGold, &kRampShangHair, &kRampShangHair}, .ramp_count = 3, .blur_class = 0, .blur = 2},
     {"APAltSTpants", "APGldSTpants", &kShang2Pants, {&kRampJet}, 1},
     {"APAltSTgold", "APGldSTgold", &kShang2GoldBlack, {&kRampShangHair, &kRampJet}, 2},
     {"APAltSThair", "APGldSThair", &kShang2Hair, {&kRampShangHair, &kRampShangHair}, 2},
     {"APAltSTlegborder", "APGldSTlegborder", &kShang2Legborder, {&kRampShangHair, &kRampShangGoldLine}, 2}};
 // Shang Tsung's Yellow Pants (TRIANGLE), the user's, on his second costume, made from its other colours: every gold
-// black (the belt, the bracelets, the vest's collar, the dragon on its back, the cap's badge, the hair clip, the
-// braid's cuff), the vest and the cap with its headband jet black (the cap kept: the user did not mention it); the
-// trousers yellow (smoothed: one even yellow with soft folds) with their emblem black; every rope the trousers' yellow:
-// the closures across his chest (the braid's tip too: the same texels), the rope trims round his armholes and the brown
-// rope trim round his neck and down the vest's opening; a yellow line along the top of the belt; his arm bands edged in
-// yellow; his brown hair and braid, calf wraps and shoes as they are
+// black (the belt, the bracelets, the vest's collar, the cap's badge, the hair clip, the braid's cuff) but the dragon
+// on the vest's back, in the trousers' gold (the user's, after 2.0.3: black until then), the vest and the cap with its
+// headband jet black (the cap kept: the user did not mention it); the trousers in Gold Vest's gold (smoothed, narrowed:
+// one even gold with soft folds) with their emblem black; every rope that gold: the closures across his chest (the
+// braid's tip too: the same texels), the rope trims round his armholes and the brown rope trim round his neck and down
+// the vest's opening; a gold line along the top of the belt; his arm bands edged in gold as Gold Vest's are; his calf
+// wraps white (the user's, after 2.0.3: their own beige until then); his brown hair and braid and his shoes as they are
 const std::vector<Rebuild> kShangYellowPants = {
-    {"APAltSTvesthat", "APYelSTvesthat", &kShang2VestHat, {&kRampJet, &kRampJet, &kRampJet}, 3},
-    {.texture = "APAltSTpants", .rename = "APYelSTpants", .map = &kShang2Pants, .ramps = {&kRampShangYellow, &kRampJet},
-     .ramp_count = 2, .blur_class = 0, .blur = 3},
+    {"APAltSTvesthat", "APYelSTvesthat", &kShang2VestHat, {&kRampJet, &kRampJet, &kRampShangBeltGold}, 3},
+    {.texture = "APAltSTpants", .rename = "APYelSTpants", .map = &kShang2Pants,
+     .ramps = {&kRampShangGoldSoft, &kRampJet}, .ramp_count = 2, .blur_class = 0, .blur = 3},
     {"APAltSTgold", "APYelSTgold", &kShang2GoldYellow,
-     {&kRampShangYellow, &kRampShangYellow, &kRampShangBlackMetal, &kRampShangBlack}, 4},
+     {&kRampShangBeltGold, &kRampShangBeltGold, &kRampShangBlackMetal, &kRampShangBlack}, 4},
     {"APAltSThair", "APYelSThair", &kShang2HairClip, {&kRampShangBlackMetal, &kRampJet}, 2},
-    {"APAltSTlegborder", "APYelSTlegborder", &kShang2Legborder, {&kRampShangYellow, &kRampShangYellow}, 2}};
+    {"APAltSTlegborder", "APYelSTlegborder", &kShang2Legborder,
+     {&kRampShangBeltGold, &kRampShangGoldLine, &kRampWhite}, 3}};
 
 // Frost's All Black (Jet Black, SQUARE) and Deep Blue (TRIANGLE), the concept's, both made on her first costume: her
 // gi (the straps, the front panel, the mask) one deep sapphire blue, its marks and the Lin Kuei medallion on her strap
@@ -891,30 +899,33 @@ const std::vector<Rebuild> kHsuHaoRedBlack = {
      .blur_class = 0, .blur = 2},
     {"APHH_hat", "RBHH_hat", &kHsuHaoCap, {&kRampHsuHaoDeepRed, &kRampBlack, &kRampWhite}, 3},
     {"APHH_mech", "RBHH_mech", &kHsuHaoMech, {&kRampBlack}, 1}};
-// Hsu Hao's Black / Red (TRIANGLE), the concept's, on his second costume's own colours (light grey trousers): black
-// trousers, the tribal graphic on the front of each thigh red (its other shape, on the outer side and back, gone: made
-// of the nearest trousers), the thigh band polished silver and the spiked strap round it too, spikes and all, so the
-// whole thing on his thigh is silver all the way round (the strap is drawn with the harness's texture: its shoulder
+// Hsu Hao's Black / Red (TRIANGLE), the concept's, on his second costume's own colours (light grey trousers): jet black
+// trousers, the same jet black as his knee pads and boots (the user's, after 2.0.3: kRampBlack's lighter, bluer black
+// until then), the tribal graphic on the front of each thigh red (its other shape, on the outer side and back, gone:
+// made of the nearest trousers), the thigh band polished silver and the spiked strap round it too, spikes and all, so
+// the whole thing on his thigh is silver all the way round (the strap is drawn with the harness's texture: its shoulder
 // piece, the ring round the core and the spikes on his shoulders and back turn silver with it), the belt (its studs
 // kept), gloves, knee pads, boots and their light cuffs jet black, the rest of the chest harness black; the buckle and
 // the red core as they are
 const std::vector<Rebuild> kHsuHaoBlackRed = {
     {.texture = "AltHH_pants", .rename = "BlkHH_pants", .map = &kHsuHaoPants,
-     .ramps = {&kRampBlack, &kRampHsuHaoRed, &kRampHsuHaoChrome, &kRampJet}, .ramp_count = 4, .fill = 1u << 4,
+     .ramps = {&kRampHsuHaoJet, &kRampHsuHaoRed, &kRampHsuHaoChrome, &kRampJet}, .ramp_count = 4, .fill = 1u << 4,
      .fill_from = 0, .blur_class = 0, .blur = 1},
     {"AltHHmech", "BlkHHmech", &kHsuHaoMech2, {&kRampBlack, &kRampHsuHaoChrome}, 2}};
 
-// Kenshi's Deep Blue (SQUARE) and Red (TRIANGLE), in place of the concept's Gold and Silver (the user's colours, one
+// Kenshi's Red (SQUARE) and Deep Blue (TRIANGLE), in place of the concept's Gold and Silver (the user's colours, one
 // template in two colours), both made on his first costume's own colours (the game's red): his armour plates
-// (shoulders, upper arms, forearms, crotch) and blindfold the look's colour (made again in Red too, renamed like every
-// look's) but the knee pads jet black, a white sash with a dragon and an outline (its border strips; their glyphs
-// black) in the colour, his shorts (the seat, the front of the hips, the crotch) and the back of his pants (the thighs'
-// and lower legs' backs) in the colour, the front of his pants jet black, the pad on his left shoulder in the colour
-// (his right shoulder's round pad black) (kKenshiArmorKnees, kKenshiLegsBack, kKenshiStuffPad); his undersuit, gloves,
-// belt and boots black (the game's dark grey blue), the mark on the back of each glove and the design on the belt's
-// front flap in the colour, the belt's buckles as they are
+// (shoulders, upper arms, forearms) and blindfold the look's colour (made again in Red too, renamed like every look's)
+// but the knee pads and the plate over his crotch (the user's, after 2.0.3: the look's colour until then) jet black, a
+// white sash with a dragon and an outline (its border strips; their glyphs black) in the colour, his shorts (the seat,
+// the front of the hips, the crotch) and the back of his pants (the thighs' and lower legs' backs) in the colour, the
+// front of his pants jet black, the pad on his left shoulder in the colour (his right shoulder's round pad black)
+// (kKenshiArmorKnees, kKenshiLegsBack, kKenshiStuffPad); his undersuit, gloves, belt and boots black (the game's dark
+// grey blue), the mark on the back of each glove and the design on the belt's front flap in the colour, the belt's
+// buckles as they are
 const std::vector<Rebuild> kKenshiDeepBlue = {
-    {"hi-redarmor", "kd-redarmor", &kKenshiArmorKnees, {&kRampKenshiDeepBlue, &kRampKenshiKneePads}, 2},
+    {"hi-redarmor", "kd-redarmor", &kKenshiArmorKnees,
+     {&kRampKenshiDeepBlue, &kRampKenshiKneePads, &kRampKenshiKneePads}, 3},
     {"hi-headband", "kd-headband", &kKenshiHeadband, {&kRampKenshiBlindDeepBlue}, 1},
     {"hi-sash", "kd-sash", &kKenshiSash, {&kRampKenshiDeepBlue, &kRampKenshiDeepBlue, &kRampJet, &kRampWhite}, 4},
     {"hi-legs", "kd-legs", &kKenshiLegsBack,
@@ -923,7 +934,8 @@ const std::vector<Rebuild> kKenshiDeepBlue = {
     {"hi-torso", "kd-torso", &kKenshiTorso, {&kRampKenshiSuit}, 1},
     {"hi-underarmor", "kd-underarmor", &kKenshiUnderarmor, {&kRampKenshiSuit}, 1}};
 const std::vector<Rebuild> kKenshiRed = {
-    {"hi-redarmor", "kr-redarmor", &kKenshiArmorKnees, {&kRampKenshiRed, &kRampKenshiKneePads}, 2},
+    {"hi-redarmor", "kr-redarmor", &kKenshiArmorKnees,
+     {&kRampKenshiRed, &kRampKenshiKneePads, &kRampKenshiKneePads}, 3},
     {"hi-headband", "kr-headband", &kKenshiHeadband, {&kRampKenshiBlindRed}, 1},
     {"hi-sash", "kr-sash", &kKenshiSash, {&kRampKenshiRed, &kRampKenshiRed, &kRampJet, &kRampWhite}, 4},
     {"hi-legs", "kr-legs", &kKenshiLegsBack, {&kRampJet, &kRampKenshiRed, &kRampKenshiRed, &kRampKenshiSuit}, 4},
@@ -973,7 +985,7 @@ const std::vector<Rebuild> kLiMeiRedRebuild = {
 const std::vector<Recolouring> kLiMeiRed = {{"LR_pantsfinal", &kLiMeiPinkToGrey, nullptr},
                                             {"LR_chestsash", &kLiMeiPinkToGrey, nullptr}};
 
-// Cyrax's Amber Orange / Black (SQUARE) and Yellow / Black (TRIANGLE), the concept's, on his first costume: his
+// Cyrax's Amber Orange / Black (TRIANGLE) and Yellow / Black (SQUARE), the concept's, on his first costume: his
 // helmet's dome, chest, collar, the plate on his back, the forearm guards round his wrists, the pelvis' sides, the knee
 // pads' panels and the boots' shells (shins and feet) amber orange (yellow); the face plate (his mask), the shoulder
 // pads' middles, the segmented stomach and the knee pads' centre strips jet black; his arms, hands, thighs, neck and
@@ -1007,7 +1019,7 @@ const std::vector<Rebuild> kCyraxYellow = {
     {.texture = "#13", .rename = nullptr, .map = &kCyraxHead,
      .ramps = {&kRampCyraxYellow, &kRampJet, &kRampCyraxYellow}, .ramp_count = 3, .blur_class = 2, .blur = 2}};
 
-// Kitana's White / Black (SQUARE), the concept's, on her first costume: her bodice's panels, shorts, boots (knee caps
+// Kitana's White / Black (TRIANGLE), the concept's, on her first costume: her bodice's panels, shorts, boots (knee caps
 // to heels; their gold trim and rivets kept), mask (its cyan ornament gone, its lower edge black: with the black strap
 // of the model's own along its top edge, its black edging), earrings' drops and hair ties white; her stockings, bracers
 // and choker (their studs kept) jet black; the black centre panel, lacing, arm bands, belt and gloves as they are. The
@@ -1021,7 +1033,7 @@ const std::vector<Rebuild> kKitanaWhite = {
     {"hi-metal", "kw-metal", &kKitanaEarrings, {&kRampWhite}, 1},
     {"hi-hair", "kw-hair", &kKitanaHairTies, {&kRampWhite}, 1},
     {"hi-leather", "kw-leather", &kKitanaLeather, {&kRampJet}, 1}};
-// Kitana's Deep Blue / Black (TRIANGLE), the concept's, on her first costume: her bodice's panels, shorts, boots (their
+// Kitana's Deep Blue / Black (SQUARE), the concept's, on her first costume: her bodice's panels, shorts, boots (their
 // gold trim and rivets kept), mask (its cyan ornament gone), earrings' drops and hair ties deep blue; her stockings jet
 // black; the black centre panel, lacing, arm bands, belt, gloves and the grey bracers and choker as they are (no sash
 // tails: see White)
@@ -1176,12 +1188,13 @@ std::vector<Fighter> g_fighters = {
       {true, true, Shown::Square, "SHANG_TSUNG_GOLD_VEST_IN_COLOURS.SEC", kShangGoldVest, {}},
       {true, false, Shown::Triangle, "SHANG_TSUNG_YELLOW_PANTS.SEC", kShangYellowPants, {}},
       {true, true, Shown::Triangle, "SHANG_TSUNG_YELLOW_PANTS_IN_COLOURS.SEC", kShangYellowPants, {}}}},
-    // on his second costume's other colours (the white tuxedo): SQUARE White, TRIANGLE Red/Gold
+    // on his second costume's other colours (the white tuxedo): SQUARE White, TRIANGLE Red/Black (Red/Gold until the
+    // user's word after 2.0.3)
     {kJohnnyCage, "JOHNNY CAGE", true, "alt_cage.ssf", {}, "x_cage2.ssf",
      {{true, false, Shown::Square, "JOHNNY_CAGE_WHITE.SEC", kCageWhite, {}},
       {true, true, Shown::Square, "JOHNNY_CAGE_WHITE_IN_COLOURS.SEC", kCageWhite, {}},
-      {true, false, Shown::Triangle, "JOHNNY_CAGE_RED_GOLD.SEC", kCageRedGold, {}},
-      {true, true, Shown::Triangle, "JOHNNY_CAGE_RED_GOLD_IN_COLOURS.SEC", kCageRedGold, {}}}},
+      {true, false, Shown::Triangle, "JOHNNY_CAGE_RED_BLACK.SEC", kCageRedBlack, {}},
+      {true, true, Shown::Triangle, "JOHNNY_CAGE_RED_BLACK_IN_COLOURS.SEC", kCageRedBlack, {}}}},
     // on her first costume: SQUARE Forest, TRIANGLE Black
     {kSonya, "SONYA", false, "sonya.ssf", {}, "x_sonya.ssf",
      {{false, false, Shown::Square, "SONYA_FOREST.SEC", kSonyaForestRebuild, kSonyaForest},
@@ -1225,13 +1238,14 @@ std::vector<Fighter> g_fighters = {
     {kHsuHao, "HSU HAO", true, "alt_khan.ssf", {}, "x_khan2.ssf",
      {{false, false, Shown::Triangle, "HSU_HAO_BLACK.SEC", kHsuHaoBlackRed, {}},
       {false, true, Shown::Triangle, "HSU_HAO_BLACK_IN_COLOURS.SEC", kHsuHaoBlackRed, {}}}},
-    // on his first costume, one template in two colours: SQUARE Deep Blue, TRIANGLE Red (shorts, the backs of his pants
-    // and his left shoulder pad in the colour, the fronts of his pants and his knee pads jet black)
+    // on his first costume, one template in two colours: SQUARE Red, TRIANGLE Deep Blue (the user swapped them after
+    // 2.0.3; shorts, the backs of his pants and his left shoulder pad in the colour, the fronts of his pants and his
+    // knee pads jet black)
     {kKenshi, "KENSHI", false, "blind.ssf", {}, "x_blind.ssf",
-     {{false, false, Shown::Square, "KENSHI_DEEP_BLUE.SEC", kKenshiDeepBlue, {}},
-      {false, true, Shown::Square, "KENSHI_DEEP_BLUE_IN_COLOURS.SEC", kKenshiDeepBlue, {}},
-      {false, false, Shown::Triangle, "KENSHI_RED.SEC", kKenshiRed, {}},
-      {false, true, Shown::Triangle, "KENSHI_RED_IN_COLOURS.SEC", kKenshiRed, {}}}},
+     {{false, false, Shown::Square, "KENSHI_RED.SEC", kKenshiRed, {}},
+      {false, true, Shown::Square, "KENSHI_RED_IN_COLOURS.SEC", kKenshiRed, {}},
+      {false, false, Shown::Triangle, "KENSHI_DEEP_BLUE.SEC", kKenshiDeepBlue, {}},
+      {false, true, Shown::Triangle, "KENSHI_DEEP_BLUE_IN_COLOURS.SEC", kKenshiDeepBlue, {}}}},
     // on his first costume: SQUARE Deep Purple / Black, TRIANGLE Deep Red / Black (the red look's lining black)
     {kMavado, "MAVADO", false, "mavado.ssf", {}, "x_mavado.ssf",
      {{false, false, Shown::Square, "MAVADO_PURPLE.SEC", kMavadoPurple, {}},
@@ -1244,18 +1258,19 @@ std::vector<Fighter> g_fighters = {
       {false, true, Shown::Square, "LI_MEI_BLUE_IN_COLOURS.SEC", kLiMeiBlueRebuild, kLiMeiBlue},
       {false, false, Shown::Triangle, "LI_MEI_RED.SEC", kLiMeiRedRebuild, kLiMeiRed},
       {false, true, Shown::Triangle, "LI_MEI_RED_IN_COLOURS.SEC", kLiMeiRedRebuild, kLiMeiRed}}},
-    // on his first costume: SQUARE Amber Orange / Black, TRIANGLE Yellow / Black
+    // on his first costume: SQUARE Yellow / Black, TRIANGLE Amber Orange / Black (the user swapped them after 2.0.3)
     {kCyrax, "CYRAX", false, "cyrax.ssf", {}, "x_cyrax.ssf",
-     {{false, false, Shown::Square, "CYRAX_AMBER.SEC", kCyraxAmber, {}},
-      {false, true, Shown::Square, "CYRAX_AMBER_IN_COLOURS.SEC", kCyraxAmber, {}},
-      {false, false, Shown::Triangle, "CYRAX_YELLOW.SEC", kCyraxYellow, {}},
-      {false, true, Shown::Triangle, "CYRAX_YELLOW_IN_COLOURS.SEC", kCyraxYellow, {}}}},
-    // on her first costume (alt_kitana.ssf: her table's first row): SQUARE White / Black, TRIANGLE Deep Blue / Black
+     {{false, false, Shown::Square, "CYRAX_YELLOW.SEC", kCyraxYellow, {}},
+      {false, true, Shown::Square, "CYRAX_YELLOW_IN_COLOURS.SEC", kCyraxYellow, {}},
+      {false, false, Shown::Triangle, "CYRAX_AMBER.SEC", kCyraxAmber, {}},
+      {false, true, Shown::Triangle, "CYRAX_AMBER_IN_COLOURS.SEC", kCyraxAmber, {}}}},
+    // on her first costume (alt_kitana.ssf: her table's first row): SQUARE Deep Blue / Black, TRIANGLE White / Black
+    // (the user swapped them after 2.0.3)
     {kKitana, "KITANA", false, "alt_kitana.ssf", {}, "x_kitana.ssf",
-     {{false, false, Shown::Square, "KITANA_WHITE.SEC", kKitanaWhite, {}},
-      {false, true, Shown::Square, "KITANA_WHITE_IN_COLOURS.SEC", kKitanaWhite, {}},
-      {false, false, Shown::Triangle, "KITANA_DEEP_BLUE.SEC", kKitanaDeepBlue, {}},
-      {false, true, Shown::Triangle, "KITANA_DEEP_BLUE_IN_COLOURS.SEC", kKitanaDeepBlue, {}}}},
+     {{false, false, Shown::Square, "KITANA_DEEP_BLUE.SEC", kKitanaDeepBlue, {}},
+      {false, true, Shown::Square, "KITANA_DEEP_BLUE_IN_COLOURS.SEC", kKitanaDeepBlue, {}},
+      {false, false, Shown::Triangle, "KITANA_WHITE.SEC", kKitanaWhite, {}},
+      {false, true, Shown::Triangle, "KITANA_WHITE_IN_COLOURS.SEC", kKitanaWhite, {}}}},
     // the concept's Deep Blue (SQUARE) and Sky Blue (TRIANGLE), on his second costume's own colours (START): a black gi
     // with a blue sash, belt, arm bands, knee pads, straps and soles
     {kSubZero, "SUB-ZERO", true, "alt_subzero.ssf", {}, "x_subzero2.ssf",

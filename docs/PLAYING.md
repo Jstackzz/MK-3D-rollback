@@ -436,22 +436,24 @@ whether to trust it: compare it with your host's.
     white jacket with red gloves; both had painted shades for a while, and
     Square's gloves were yellow before they were gold).
   - Johnny Cage: Square, White (a white suit with black lapels and collar, a
-    black shirt, a white bow tie); Triangle, Red/Gold (a red suit with gold
-    lapels and trim, a black shirt, a gold bow tie); both on his second
-    costume.
+    black shirt, a white bow tie); Triangle, Red/Black (a red suit, black
+    inside the jacket's front edges, black trim, a black shirt, a red bow
+    tie; it was Red/Gold before); both on his second costume.
   - Drahmin: Square, Bronze (black wraps, a bronze club and shoulder pads, a
     red banner, a white mask with black markings; before, his green mask);
     Triangle, Crimson.
-  - Shang Tsung (from 2.0.2), on his second costume: Square, Gold Vest (a vest in his belt's gold with every rope
-    black: the closures across his chest, the trims round his armholes and the
-    trim round his neck and down the vest's opening; a black line along the
-    top of the belt, his arm bands edged in gold, jet black trousers with
+  - Shang Tsung (from 2.0.2), on his second costume: Square, Gold Vest (a
+    vest in his belt's gold with a black dragon on its back and every rope
+    black: the closures across his chest, the trims round his armholes and
+    the trim round his neck and down the vest's opening; a black line along
+    the top of the belt, his arm bands edged in gold, jet black trousers with
     their gold emblem, black hair, his cap black like his hair); Triangle,
-    Yellow Pants (yellow trousers with a black emblem; a black vest, belt, cap
-    and bracelets; every rope yellow, a yellow line along the top of the belt,
-    his arm bands edged in yellow). His looks from 1.0.21 are on his first
-    costume with LT (L2) held as you press Square or Triangle: Square, black
-    and gold; Triangle, white and gold.
+    Yellow Pants (trousers in Gold Vest's gold with a black emblem; a black
+    vest with a gold dragon on its back, a black belt, cap and bracelets;
+    every rope gold, a gold line along the top of the belt, his arm bands
+    edged in gold, white calf wraps; a brighter yellow before). His looks
+    from 1.0.21 are on his first costume with LT (L2) held as you press
+    Square or Triangle: Square, black and gold; Triangle, white and gold.
   - Frost: Square, All Black; Triangle, Deep Blue (neither has the medallion
     on her strap any more).
   - Sonya: Square, Forest (a deep green jacket, a black top, grey cuffs, her
@@ -464,11 +466,12 @@ whether to trust it: compare it with your host's.
   - Nitara: Square, black and red (her first costume: a black jacket, a
     crimson top and lining, deep red wings with a black outline); Triangle,
     the same in dark purple and crimson (from 1.0.21).
-  - Kenshi: Triangle, Red (a very deep red: red armour and blindfold, a red
+  - Kenshi: Square, Red (a very deep red: red armour and blindfold, a red
     pad on his left shoulder, a white sash with a red dragon and a red
     outline, red shorts, his pants jet black in front and red at the back,
-    jet black knee pads); Square, Deep Blue (the same in deep blue); both on
-    his first costume.
+    jet black knee pads and plate over his crotch); Triangle, Deep Blue (the
+    same in deep blue); both on his first costume (Deep Blue was on Square
+    before).
   - Mavado: Square, Deep Purple (a purple coat and trousers with the red
     emblem on the coat's back, his long glove, chest strap, shoulder armour
     and boots black, the dark red lining); Triangle, Deep Red (a deep red
@@ -480,20 +483,22 @@ whether to trust it: compare it with your host's.
     yellow, the front panel too); both on his second costume.
   - Hsu Hao: Square, Red/Black on his first costume (a cap and trousers in
     Kenshi's very deep red, a black harness, belt and boots); Triangle,
-    Black/Red on his second (black trousers with a red graphic, the thigh band
-    and the spiked strap round it silver all the way round).
+    Black/Red on his second (jet black trousers like his knee pads and boots,
+    with a red graphic; the thigh band and the spiked strap round it silver
+    all the way round).
   - Sub-Zero: Square, Deep Blue (a black gi with a deep blue sash, belt, arm
     bands, knee pads, boot plates and mask); Triangle, Sky Blue (the same in
     sky blue); both on his second costume.
   - Quan Chi: Square, Purple/Black (a purple shirt and trousers, black armour
     and boots); Triangle, Blue/Black (a deep blue shirt and trousers, black
     armour and boots); both on his second costume.
-  - Cyrax: Square, Amber Orange/Black; Triangle, Yellow/Black (the colour on
+  - Cyrax: Square, Yellow/Black; Triangle, Amber Orange/Black (the colour on
     his helmet, chest, wrist guards, knee pads and boots; black arms, hands,
-    mask, shoulders, stomach and thighs); both on his first costume.
-  - Kitana: Square, White/Black (a white bodice, shorts, boots and mask, black
-    leggings); Triangle, Deep Blue/Black (the same in deep blue); both on her
-    first costume.
+    mask, shoulders, stomach and thighs); both on his first costume (Amber
+    Orange was on Square before).
+  - Kitana: Square, Deep Blue/Black (a deep blue bodice, shorts, boots and
+    mask, black leggings); Triangle, White/Black (the same in white); both on
+    her first costume (White was on Square before).
   - Li Mei: Square, Deep Blue/White; Triangle, Deep Red/White (her top,
     trousers and sash, the white flowers and trims as they are); both on her
     first costume.
