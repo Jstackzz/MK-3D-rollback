@@ -104,6 +104,8 @@ uint64_t LastFightSetupFrame();
 // main menu starts (the state task 0xE24E0) and main menu confirmations (sub_000E3CC0) so far
 uint32_t MainMenus();
 uint32_t MenuActions();
+// the main menu took an item and is on its way to the next screen (its task still the main menu's, its menus off)
+bool MainMenuLeaving();
 // state task switches (sub_000CB140) so far: the frame that switches ends there, the new task loads from the next one
 uint32_t StateSwitches();
 uint32_t GameMode();

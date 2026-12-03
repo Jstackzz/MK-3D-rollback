@@ -65,6 +65,8 @@ uint32_t FightSetups();
 // main menu task starts and front end menu confirmations so far
 uint32_t MainMenus();
 uint32_t MenuActions();
+// the main menu took an item and is on its way to the next screen (its task still the main menu's)
+bool MainMenuLeaving();
 // state task switches (sub_000E0190) so far: the frame that switches ends there, the new task loads from the next one
 uint32_t StateSwitches();
 uint64_t LastFightSetupFrame();

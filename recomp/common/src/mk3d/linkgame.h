@@ -45,6 +45,11 @@ void ExpectMenu();
 // on the main thread at the top of a frame: switch the game to its main menu (through the engine's own state switch;
 // it may leave the frame and not return)
 void Park(X86Context& ctx);
+// on the main thread: why that switch must wait a moment (link.cpp asks again every frame, 10 s at most), or nullptr.
+// While the main menu is on its way to its next screen (its task still the main menu's), a park found the game "at the
+// main menu already", and the next screen came anyway; in the middle of a fight's load (Armageddon) a switch left the
+// game standing still.
+const char* ParkWaits();
 // still pressing buttons
 bool AutopilotActive();
 // the game's main menu is its screen now

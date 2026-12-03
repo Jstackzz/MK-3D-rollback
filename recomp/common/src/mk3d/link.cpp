@@ -202,6 +202,13 @@ bool g_practice_off_menu = false;  // the game has left its main menu for practi
 // state switch in the middle of that load left Armageddon hung ("I got a game while I was loading in in training
 // mode and when I pressed accept it completely messed up everything", the owner, 2026-12-01): the start waits.
 bool g_handover_wait = false;
+// Nothing else ends that wait: whatever kept practice from becoming leavable (the autopilot's walk to it blanked by the
+// wait itself, a park that left practice's flags behind, 2026-12-03) left the game behind NEW CHALLENGER until its
+// player closed it, charged with leaving. After this long the match is called off (Update).
+constexpr auto kHandoverLimit = std::chrono::seconds(15);  // the slowest good handover took about 4 s (a fight loading)
+std::chrono::steady_clock::time_point g_handover_since;
+// an error status kept up this long before "ready" may replace it: the launcher reads the status every 100 ms
+std::chrono::steady_clock::time_point g_error_until;
 uint64_t g_setups_seen = 0;  // fights set up as practice's select screen was last seen
 std::chrono::steady_clock::time_point g_fight_up_at;  // when the fight after it was first seen set up ({}: not yet)
 
@@ -232,6 +239,7 @@ void Start(const Command& c) {
     if (g_search_practice && Key(c, "handover") != "1") {
         g_pending = c;
         g_handover_wait = true;  // out of practice at its next safe moment (Update, PracticeLeavable)
+        g_handover_since = std::chrono::steady_clock::now();
         LOGR("link: a match's start in practice: by the main menu to its select screen%s",
              PracticeLeavable() ? "" : ", once practice can be left (its fight loads, or the game is paused)");
         g_curtain_in = true;
@@ -394,6 +402,22 @@ void Park() {
     g_park = true;  // the frame hook switches the game to the main menu
 }
 
+// The launcher's park ends practice while searching too, with a match's start still waiting in it: the launcher has
+// called that match off. Park alone left them set (2026-12-03): practice never started again (the online menu stayed
+// in its overlay), the pad stayed blanked, and the next match's start waited for practice to be left, on a main menu
+// where it never could be; a start waiting for the main menu (g_have_pending) began a match already called off.
+void EndSearchPractice() {
+    if (!g_search_practice && !g_handover_wait && !g_have_pending) return;
+    LOGR("link: practice while searching ended%s",
+         g_handover_wait || g_have_pending ? ", with the match's start waiting in it" : "");
+    g_search_practice = false;
+    g_handover_wait = false;
+    g_have_pending = false;
+    g_curtain_in = false;
+    rematch::Curtain(false);
+    online::SetPractice(false);
+}
+
 bool InSync() {
     const net::Status ns = net::GetStatus();
     return ns == net::Status::Lockstep || ns == net::Status::Rollback;
@@ -403,6 +427,7 @@ bool InSync() {
 // while the game still plays the match's end: the finisher, a fatality, the winner's pose. Both games leave the match
 // in sync together after that (netplay.cpp, MatchOver), so the park waits for it, and for 30 s at most.
 void RequestPark() {
+    EndSearchPractice();
     if (g_in_match && g_online && g_reported) {
         if (!g_park_after_end) {
             g_park_after_end = true;
@@ -570,6 +595,7 @@ void Update() {
         rematch::SetVisible(true);
         if (game::AtHoldPoint()) {
             g_reached_hold = true;
+            if (std::chrono::steady_clock::now() < g_error_until) return;  // the launcher reads the error first
             if (online::Enabled()) {
                 // the game's own online menu: on screen again after a match, and "ready" for one only while it is up
                 // ("away": the player is somewhere else in the game, no match is started there)
@@ -602,6 +628,19 @@ void Update() {
                 online::SetPractice(false);
                 g_have_pending = true;
                 g_curtain_in_until = std::chrono::steady_clock::now() + std::chrono::seconds(25);
+                Park();
+            } else if (std::chrono::steady_clock::now() - g_handover_since > kHandoverLimit) {
+                // the match is called off: an error from the game is a match without a result for the launcher
+                // (MatchController, "error"), no contest for the server, nobody charged; the game goes back to its
+                // main menu, where the search goes on
+                LOGE("link: practice could not be left for the match in %lld s (main menu %d, autopilot %d, paused %d, "
+                     "select screen %d): the match is called off",
+                     (long long)std::chrono::duration_cast<std::chrono::seconds>(kHandoverLimit).count(),
+                     int(game::AtMainMenu()), int(game::AutopilotActive()), int(record::GamePaused()),
+                     int(g_select.up && g_select.up()));
+                EndSearchPractice();
+                WriteStatus("error practice could not be left match=" + Key(g_pending, "match", "none"));
+                g_error_until = std::chrono::steady_clock::now() + std::chrono::seconds(2);
                 Park();
             }
             return;
@@ -741,7 +780,25 @@ void Loop() {
     }
 }
 
+// a park waiting for a moment its state switch is safe (game::ParkWaits): since when ({}: not waiting)
+std::chrono::steady_clock::time_point g_park_waits_since;
+
 void FrameStart(uint64_t) {
+    if (!g_park.load()) return;
+    // the game says when the switch must wait (the main menu on its way to its next screen, a fight loading): 10 s
+    // at most, then as before
+    if (const char* why = game::ParkWaits()) {
+        const auto now = std::chrono::steady_clock::now();
+        if (g_park_waits_since == std::chrono::steady_clock::time_point{}) {
+            g_park_waits_since = now;
+            LOGR("link: the park waits: %s", why);
+        }
+        if (now - g_park_waits_since < std::chrono::seconds(10)) return;
+        LOGR("link: the park waited 10 s (%s): now", why);
+    } else if (g_park_waits_since != std::chrono::steady_clock::time_point{}) {
+        LOGR("link: the park's wait is over");
+    }
+    g_park_waits_since = {};
     if (!g_park.exchange(false)) return;
     X86Context* ctx = MainContext();
     if (!ctx) return;

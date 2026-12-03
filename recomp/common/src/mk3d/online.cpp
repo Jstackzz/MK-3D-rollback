@@ -938,6 +938,17 @@ void Pad(int port, input::Pad& pad) {
             return;
         }
     }
+    // Practice while a search runs begins with the autopilot walking the main menu to practice's select screen, the
+    // player's controller kept out of the game meanwhile (link.cpp SuppressPhysicalPads): what is in the pad then is
+    // the autopilot's. Its presses are the game's, a match found or not, and never an answer to MATCH FOUND. Fed to
+    // that, its A accepted the match for the player (Deception, Armageddon) and its UP and DOWN turned the choice to
+    // DECLINE (Deadly Alliance); taken from the game, the walk stopped where it was, and a match's start taken
+    // meanwhile waited for practice's select screen that never came (link.cpp PracticeLeavable): the game stood on its
+    // main menu behind NEW CHALLENGER until its player closed it (2026-12-02).
+    if (link::InSearchPractice() && link::game::AutopilotActive()) {
+        menu::FeedMore(port, input::Pad{});
+        return;
+    }
     // the after-match menu too (rematch.h), in a game with this menu: its choice is made with the controllers, and
     // the select screen the game holds on behind it gets none of it
     // (and while a match's start waits to take the game out of practice: the curtain is up, the controls are ours)

@@ -17,6 +17,7 @@
 
 #include <atomic>
 #include <cctype>
+#include <chrono>
 #include <cstdlib>
 #include <cstring>
 #include <vector>
@@ -52,6 +53,13 @@ std::atomic<uint32_t> g_menus{0};
 std::atomic<uint32_t> g_actions{0};
 std::atomic<uint32_t> g_switches{0};
 std::atomic<uint64_t> g_fight_frame{0};
+std::atomic<uint32_t> g_actions_at_menu{0};  // g_actions as the main menu task last started
+std::atomic<int64_t> g_action_ms{0};         // when a menu item was last confirmed
+
+int64_t NowMs() {
+    return std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now().time_since_epoch())
+        .count();
+}
 
 bool Logging() {
     static const bool on = std::getenv("MKDA_EVENT_LOG") != nullptr;
@@ -143,6 +151,13 @@ uint32_t MenuActions() { return g_actions.load(); }
 uint32_t StateSwitches() { return g_switches.load(); }
 uint32_t GameMode() { return kernel::R32(kGameMode); }
 
+// the main menu took an item (a mode) a moment ago and is on its way to that mode's screen: its task stays the main
+// menu's, with its menus off, for about 2.6 s more (5 s at most here)
+bool MainMenuLeaving() {
+    return kernel::R32(kMainTask) == kMainMenuTask && !kernel::R32(kMenuActive) &&
+           g_actions.load() != g_actions_at_menu.load() && NowMs() - g_action_ms.load() < 5000;
+}
+
 bool InFrontEnd() {
     uint32_t task = kernel::R32(kMainTask);
     return task == kMainMenuTask || task == kSelectTask;
@@ -175,6 +190,7 @@ X86_FUNC(sub_000E3CC0) {
         return;
     }
     __imp__sub_000E3CC0(ctx, base);
+    mkda::g_action_ms = mkda::NowMs();
     uint32_t n = ++mkda::g_actions;
     if (redirect) {
         uint32_t player = kernel::R32(mkda::kMenuPlayer) ? 1 : 0;
@@ -214,6 +230,7 @@ X86_FUNC(sub_000CB140) {
 // the main menu's state task (title, a match or a select screen switch to it); it sets the menu up, then hands over
 // to the menu page loop sub_000E25C0
 X86_FUNC(sub_000E24E0) {
+    mkda::g_actions_at_menu = mkda::g_actions.load();
     uint32_t n = ++mkda::g_menus;
     if (mkda::Logging()) LOGI("event: frame %llu main menu #%u", mkda::F(), n);
     __imp__sub_000E24E0(ctx, base);

@@ -91,6 +91,10 @@ uint64_t LastFightSetupFrame();
 // main menu task starts and front end menu confirmations so far
 uint32_t MainMenus();
 uint32_t MenuActions();
+// the main menu took an item and is on its way to the next screen (its task still the main menu's)
+bool MainMenuLeaving();
+// a fight loads (its task, kFightLoadTask, not set up since the switch into it, or set up a moment ago)
+bool FightLoading();
 // state task switches (sub_0019CA30) so far: the frame that switches ends there, the new task loads from the next one
 uint32_t StateSwitches();
 uint32_t GameMode();

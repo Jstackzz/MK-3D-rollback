@@ -22,6 +22,7 @@
 #include "game/events.h"
 
 #include <atomic>
+#include <chrono>
 #include <cstdlib>
 #include <cstring>
 #include <vector>
@@ -48,6 +49,15 @@ std::atomic<uint32_t> g_actions{0};
 std::atomic<uint32_t> g_state_switches{0};
 std::atomic<uint64_t> g_fight_frame{0};
 uint32_t g_seen_mode = 0xFFFFFFFF;  // the mode as the setter or the last frame left it (main thread)
+std::atomic<uint32_t> g_actions_at_menu{0};     // g_actions as the main menu task last started
+std::atomic<int64_t> g_action_ms{0};            // when the main menu last took an item
+std::atomic<uint32_t> g_switches_at_setup{0};   // g_state_switches as the last fight was set up
+std::atomic<int64_t> g_setup_ms{0};             // when that was
+
+int64_t NowMs() {
+    return std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now().time_since_epoch())
+        .count();
+}
 
 bool Logging() {
     static const bool on = std::getenv("MKA_EVENT_LOG") != nullptr;
@@ -132,6 +142,20 @@ uint64_t LastFightSetupFrame() { return g_fight_frame.load(); }
 uint32_t MainMenus() { return g_menus.load(); }
 uint32_t MenuActions() { return g_actions.load(); }
 uint32_t StateSwitches() { return g_state_switches.load(); }
+
+// the main menu took an item (a mode) a moment ago and is on its way to that mode's screen: its task stays the main
+// menu's for about 1.5 s more (5 s at most here)
+bool MainMenuLeaving() {
+    return kernel::R32(kMainTask) == kMainMenuTask && g_actions.load() != g_actions_at_menu.load() &&
+           NowMs() - g_action_ms.load() < 5000;
+}
+
+// from the switch into the fight's task until 1.5 s after its setup (as link.cpp's handover waits): a state switch in
+// the middle of that load left the game standing still for good
+bool FightLoading() {
+    if (kernel::R32(kMainTask) != kFightLoadTask) return false;
+    return g_switches_at_setup.load() != g_state_switches.load() || NowMs() - g_setup_ms.load() < 1500;
+}
 uint32_t GameMode() { return kernel::R32(kGameMode); }
 
 std::atomic<uint32_t> g_select_block{0};
@@ -190,6 +214,8 @@ X86_FUNC(sub_000E9F60) {
 X86_FUNC(sub_000983A0) {
     for (mka::FightSetupHook hook : mka::SetupHooks()) hook(ctx);
     __imp__sub_000983A0(ctx, base);
+    mka::g_setup_ms = mka::NowMs();
+    mka::g_switches_at_setup = mka::g_state_switches.load();
     mka::g_fight_frame = mka::Frame();
     uint32_t n = ++mka::g_fights;
     if (mka::Logging())
@@ -218,6 +244,7 @@ X86_FUNC(sub_001D9530) {
         LOGR("event: frame %llu menu action %u from player %u%s", (unsigned long long)mka::Frame(), action,
              kernel::R32(ctx.esp + 4), redirect ? " (redirected)" : "");
     __imp__sub_001D9530(ctx, base);
+    mka::g_action_ms = mka::NowMs();
     mka::g_actions++;
     if (armed) {
         // both players take part (the original does this only for versus, or when both have joined), except in
@@ -256,6 +283,7 @@ X86_FUNC(sub_0019CA30) {
 // the front end's main menu task (started through a task pointer, runs until the player leaves the menu; its first
 // start switches to the profile screen sub_001FA0C0, which comes back here)
 X86_FUNC(sub_0019F3D0) {
+    mka::g_actions_at_menu = mka::g_actions.load();
     uint32_t n = ++mka::g_menus;
     if (mka::Logging()) LOGR("event: frame %llu main menu #%u", (unsigned long long)mka::Frame(), n);
     __imp__sub_0019F3D0(ctx, base);

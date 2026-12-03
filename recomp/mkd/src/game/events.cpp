@@ -14,6 +14,7 @@
 
 #include <vector>
 #include <atomic>
+#include <chrono>
 #include <cstdlib>
 
 #include "core/log.h"
@@ -36,6 +37,13 @@ std::atomic<uint32_t> g_fights{0};
 std::atomic<uint32_t> g_menus{0};
 std::atomic<uint32_t> g_actions{0};
 std::atomic<uint64_t> g_fight_frame{0};
+std::atomic<uint32_t> g_actions_at_menu{0};  // g_actions as the main menu task last started
+std::atomic<int64_t> g_action_ms{0};         // when the main menu last took an item
+
+int64_t NowMs() {
+    return std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now().time_since_epoch())
+        .count();
+}
 
 bool Logging() {
     static const bool on = std::getenv("MKD_EVENT_LOG") != nullptr;
@@ -43,6 +51,13 @@ bool Logging() {
 }
 
 }  // namespace
+
+// the main menu took an item (a mode) a moment ago and is on its way to that mode's screen: its task stays the main
+// menu's for about 0.6 s more (5 s at most here)
+bool MainMenuLeaving() {
+    return kernel::R32(kMainTask) == kMainMenuTask && g_actions.load() != g_actions_at_menu.load() &&
+           NowMs() - g_action_ms.load() < 5000;
+}
 
 int g_action_override = [] {
     const char* s = std::getenv("MKD_ACTION");
@@ -157,6 +172,7 @@ X86_FUNC(sub_0014EF20) {
         LOGI("event: frame %llu menu action %u from port %u%s", (unsigned long long)mkd::Frame(), action,
              kernel::R32(ctx.esp + 4), redirect ? " (redirected)" : "");
     __imp__sub_0014EF20(ctx, base);
+    mkd::g_action_ms = mkd::NowMs();
     mkd::g_actions++;
     if (redirect) {
         // both players take part (the original only does this for versus), except in practice, where port 0 picks
@@ -180,6 +196,7 @@ X86_FUNC(sub_000E0190) {
 
 // the front end's main menu task (started through a task pointer, runs until the player leaves the menu)
 X86_FUNC(sub_000E3770) {
+    mkd::g_actions_at_menu = mkd::g_actions.load();
     uint32_t n = ++mkd::g_menus;
     if (mkd::Logging()) LOGI("event: frame %llu main menu #%u", (unsigned long long)mkd::Frame(), n);
     __imp__sub_000E3770(ctx, base);

@@ -261,6 +261,14 @@ void Park(X86Context& ctx) {
     kernel::CallGuest(ctx, kStateSwitch, {4, kMainMenuTask});
 }
 
+// Once the main menu has taken an item (VERSUS for a match's start) its task stays the main menu's, its menus off, for
+// about 2.6 s while the next screen loads: a park then took the game for being at the main menu already, the select
+// screen came anyway, and practice while searching, started again at once, waited on that screen for a main menu that
+// was gone (2026-12-03). The park waits for the select screen and goes back from there.
+const char* ParkWaits() {
+    return MainMenuLeaving() ? "the main menu is on its way to its next screen" : nullptr;
+}
+
 bool AutopilotActive() { return autopilot::Active(); }
 
 // (the main menu's own menu on top: OPTIONS and KONTENT push theirs on the stack within the same task)
