@@ -114,7 +114,7 @@ ControlsPage::ControlsPage(QWidget* parent) : Page(parent) {
     // versus: whose controller is player 2's
     rows->header(tr("Versus"));
     player2_ = new QComboBox;
-    player2_->setToolTip(tr("Which controller plays as player 2 in VERSUS (and on the second port anywhere). A running "
+    player2_->setToolTip(tr("Which controller plays as player 2 in OFFLINE VERSUS (and on the second port anywhere). A running "
                             "game follows it within a second."));
     rows->choice(tr("Player 2's controller"), player2_);
     connect(player2_, &QComboBox::activated, this, [this] {

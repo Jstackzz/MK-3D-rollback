@@ -1007,7 +1007,7 @@ void MainWindow::openFromHome(const QString& what) {
     }
 }
 
-// PLAY and VERSUS: the game with its own menus, as on the console (versus: straight to its two-player select
+// PLAY and OFFLINE VERSUS: the game with its own menus, as on the console (versus: straight to its two-player select
 // screen). The launcher stays open behind it, connected and signed in, for the game's own ONLINE menu to talk to: this
 // is the one place the new layout starts a game from, and where that link goes in. True: the game is starting.
 bool MainWindow::playGame(const QString& gameId, bool versus) {
@@ -1032,7 +1032,7 @@ bool MainWindow::playGame(const QString& gameId, bool versus) {
     }
     // PLAY in a game whose own main menu has ONLINE (kOnlineMenuGames) starts the player's game: one game for single
     // player and online, which the launcher serves from behind (MatchController::startPlayerGame, MenuBridge). The
-    // other games, and VERSUS, start as plain single player until their menu is proven.
+    // other games, and OFFLINE VERSUS, start as plain single player until their menu is proven.
     static const QStringList kOnlineMenuGames = {QStringLiteral("mkd"), QStringLiteral("mka"), QStringLiteral("mkda")};
     const bool online = !versus && kOnlineMenuGames.contains(gameId);
     QString error;
@@ -1041,7 +1041,7 @@ bool MainWindow::playGame(const QString& gameId, bool versus) {
         return false;
     }
     applog::write(QStringLiteral("play: %1 started from the home%2").arg(gameId, versus ? QStringLiteral(" (versus)") : online ? QStringLiteral(" (with its online menu)") : QString()));
-    showNotice(versus ? tr("%1 is starting: versus, player 2 on the controller chosen in CONTROLS.").arg(g ? g->title : gameId)
+    showNotice(versus ? tr("%1 is starting: offline versus, player 2 on the controller chosen in CONTROLS.").arg(g ? g->title : gameId)
                       : tr("%1 is starting.").arg(g ? g->title : gameId), false);
     return true;
 }

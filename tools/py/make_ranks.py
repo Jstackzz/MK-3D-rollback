@@ -23,7 +23,10 @@ were resized, the user asked for this wide shape again: "make the size of the ba
 with the fixed text size".) Then, with their words resized again (MORTAL KOMBAT 10% larger, the rank word 10%
 smaller), the owner: "make the size of them fifteen percent smaller": SMALLER, in both width and height. The launcher's
 pictures keep their box's height with the badge 0.85 of it in the middle, so the launcher draws them 15% smaller as it
-is; the games' are 0.85 of the size and ranks.cpp kSpecial draws them that much smaller.
+is; the games' are 0.85 of the size and ranks.cpp kSpecial draws them that much smaller. That large wide badge is
+Deadly Alliance's only (the owner: "the mortal kombat sizes should be bigger only in DA"), which draws the -big
+pictures: their regular pictures, the ones Deception and Armageddon and the launcher's other pages show, are Eldest
+God's regular picture's size and shape, like every other rank's.
 
     python tools/py/make_ranks.py [art dir]
 """
@@ -91,8 +94,11 @@ def main() -> int:
     least = min(shown.values())
     even = {name: math.sqrt(least / shown[name]) for name in shown}
 
-    def sized(name: str, height: int, wide: float) -> Image.Image:
-        """the badge as a picture `height` pixels tall shows it, `wide` times wider than its art"""
+    def sized(name: str, height: int, wide: float, big: bool = False) -> Image.Image:
+        """the badge as a picture `height` pixels tall shows it, `wide` times wider than its art (big: the -big one)"""
+        if name in WIDER and not big:  # the regular picture: THAN's size and shape
+            like = sized(THAN, height, wide)
+            return stretched(arts[name], like.width, like.height)
         if name in WIDER:
             like = sized(THAN, height, wide)
             k = SMALLER.get(name, 1)
@@ -106,21 +112,23 @@ def main() -> int:
         out.mkdir(parents=True, exist_ok=True)
     for name, art in arts.items():
         for (out, base), boxed in ((LAUNCHER, True), (GAMES, False)):
-            # the regular picture, and a larger one for a BIG rank (a WIDER rank's as wide as THAN's of each, so its
-            # -big one goes by THAN's WIDE)
+            # the regular picture, and a larger one for a BIG rank (a WIDER rank's -big one goes by THAN's of it, and
+            # its WIDE; its regular one is THAN's regular one's size)
             for file, scale in ((name, 1), (f"{name}-big", BIG.get(name))):
                 if scale is None:
                     continue
                 height = round(base * scale)
-                small = sized(name, height, WIDE.get(THAN if name in WIDER else name, 1) if scale != 1 else 1)
+                big = scale != 1
+                small = sized(name, height, WIDE.get(THAN if name in WIDER else name, 1) if big else 1, big)
                 w = max(round(height * BOX), small.width) if boxed else small.width
-                if not boxed and name in SMALLER:  # the games' as tall as the badge, shorter than the box
+                if not boxed and big and name in SMALLER:  # the games' as tall as the badge, shorter than the box
                     height = small.height
                 canvas = Image.new("RGBA", (w, height), (0, 0, 0, 0))
                 y = (height - small.height) // 2 if boxed else height - small.height
                 canvas.paste(small, ((w - small.width) // 2, y))
                 canvas.save(out / f"{file}.png", optimize=True)
-        how = f"{WIDER[name]} times {THAN}'s width, {SMALLER[name]} of that" if name in WIDER else f"{even[name]:.2f} of its fit"
+        how = (f"{THAN}'s size; -big {WIDER[name]} times {THAN}'s width, {SMALLER[name]} of that" if name in WIDER
+               else f"{even[name]:.2f} of its fit")
         print(f"{name}: {art.width}x{art.height}, shown at {how}")
     return 0
 

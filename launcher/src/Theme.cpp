@@ -162,8 +162,17 @@ void pill(QPainter& p, const QRectF& r, const QString& label, bool current, bool
         edge.setAlphaF(0.6f);
         p.fillRect(QRectF(r.left() + pxf(4), r.top() + pxf(3), r.width() - pxf(8), pxf(2)), edge);
     }
+    // a label of two lines ("OFFLINE\nVERSUS"): the font shrinks until both fit its height, the widest its width
     QFont f = font(24, QFont::Bold, 2.5);
-    while (QFontMetricsF(f).horizontalAdvance(label) > r.width() - pxf(16) && f.pixelSize() > 10) f.setPixelSize(f.pixelSize() - 1);
+    const QStringList lines = label.split(QLatin1Char('\n'));
+    auto widest = [&lines](const QFont& font) {
+        qreal w = 0;
+        for (const QString& l : lines) w = qMax(w, QFontMetricsF(font).horizontalAdvance(l));
+        return w;
+    };
+    while ((widest(f) > r.width() - pxf(16) || QFontMetricsF(f).height() * lines.size() > r.height() - pxf(4)) &&
+           f.pixelSize() > 10)
+        f.setPixelSize(f.pixelSize() - 1);
     p.setFont(f);
     p.setPen(current ? QColor(Qt::white) : enabled ? text : faint);
     p.drawText(r, Qt::AlignCenter, label);

@@ -319,7 +319,7 @@ HomeScreen::HomeScreen(ServerClient* server, MatchController* controller, QWidge
     v->addWidget(carousel_, 1);
     pills_ = new PillRow;
     struct PillSpec { const char* what; QString label; QString tag; };
-    QList<PillSpec> pills = {{"play", tr("PLAY"), QString()},        {"versus", tr("VERSUS"), QStringLiteral("2P")},
+    QList<PillSpec> pills = {{"play", tr("PLAY"), QString()},        {"versus", tr("OFFLINE\nVERSUS"), QStringLiteral("2P")},
                              {"controls", tr("CONTROLS"), QString()}, {"options", tr("OPTIONS"), QString()},
                              {"jukebox", tr("JUKEBOX"), QString()},   {"leaderboard", tr("LEADERBOARD"), QString()},
                              {"quit", tr("QUIT"), QString()}};
@@ -332,7 +332,7 @@ HomeScreen::HomeScreen(ServerClient* server, MatchController* controller, QWidge
         auto* pill = new Pill(s.label);
         pill->setTag(s.tag);
         pill->setProperty("what", QString::fromLatin1(s.what));
-        pill->setAccessibleName(s.label);
+        pill->setAccessibleName(QString(s.label).replace(QLatin1Char('\n'), QLatin1Char(' ')));
         const QString what = QString::fromLatin1(s.what);
         connect(pill, &QAbstractButton::clicked, this, [this, what, pill] {
             lastPill_ = pill;

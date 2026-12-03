@@ -874,7 +874,7 @@ SinglePlayerPage::SinglePlayerPage(MatchController* controller, QWidget* parent)
     title_->setParent(rows->attic());
     play_ = new QPushButton(tr("PLAY"));
     practice_ = new QPushButton(tr("PRACTICE"));
-    versus_ = new QPushButton(tr("VERSUS"));
+    versus_ = new QPushButton(tr("OFFLINE VERSUS"));
     close_ = new QPushButton(tr("Close the game"));
     const auto busyOr = [](QPushButton* b, const QString& help) {
         return [b, help] { return b->toolTip().isEmpty() ? help : b->toolTip(); };
@@ -889,7 +889,7 @@ SinglePlayerPage::SinglePlayerPage(MatchController* controller, QWidget* parent)
                                                          "costume and stage unlocked: player 1 on the first controller "
                                                          "(and the keyboard), player 2 on the controller chosen below."));
     player2_ = new QComboBox;
-    player2_->setToolTip(tr("Which controller plays as player 2 in VERSUS (and on the second port anywhere). Saved in the "
+    player2_->setToolTip(tr("Which controller plays as player 2 in OFFLINE VERSUS (and on the second port anywhere). Saved in the "
                             "controls file; a running game follows it within a second."));
     rows->choice(tr("Player 2's controller"), player2_);
     auto* p2Refresh = new QPushButton(tr("Look for controllers again"));
@@ -995,7 +995,7 @@ void SinglePlayerPage::updateButtons() {
     practice_->setText(practicing ? tr("PRACTICING") : tr("PRACTICE"));
     practice_->setEnabled(!open && idle);
     practice_->setToolTip(busy);
-    versus_->setText(versus ? tr("PLAYING VERSUS") : tr("VERSUS"));
+    versus_->setText(versus ? tr("PLAYING OFFLINE VERSUS") : tr("OFFLINE VERSUS"));
     versus_->setEnabled(!open && idle);
     versus_->setToolTip(busy);
     close_->setEnabled(open);

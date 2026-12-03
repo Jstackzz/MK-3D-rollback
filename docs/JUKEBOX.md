@@ -1,7 +1,7 @@
 # The jukebox and the offline versus
 
 Added 2026-11-11, the jukebox reworked like Tekken 8's on 2026-11-12. The offline versus is in MK3D Online from 1.0.3
-(Single Player's VERSUS button). The jukebox is in MK3D Online from 1.0.6 (the JUKEBOX page; the launcher's
+(Single Player's OFFLINE VERSUS button). The jukebox is in MK3D Online from 1.0.6 (the JUKEBOX page; the launcher's
 `MK3D_JUKEBOX` build option, on by default); before that it was a test-build feature (Deadly Alliance tests 15 to 19).
 The games carry the hook either way (harmless without a map file).
 
@@ -213,7 +213,7 @@ versus fight load that arena;
 
 ## The offline versus
 
-VERSUS on the Single Player page starts the game with `MK3D_VERSUS=1`: the autopilot goes to the versus select
+OFFLINE VERSUS on the Single Player page (and the home's OFFLINE VERSUS pill) starts the game with `MK3D_VERSUS=1`: the autopilot goes to the versus select
 screen with every character, costume and arena unlocked, and the two players pick with their own controllers. Player
 2's controller is chosen on the same page (the controls file's `[ports] player2 = "<name>"`; patch 0046): a
 controller by that name takes port 1 whenever it is plugged in, every other controller keeps clear of port 1, and

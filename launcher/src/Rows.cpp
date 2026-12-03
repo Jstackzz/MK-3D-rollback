@@ -655,7 +655,9 @@ void Pill::setTag(const QString& tag) {
 }
 
 QSize Pill::sizeHint() const {
-    const int w = int(theme::textWidth(theme::font(24, QFont::Bold, 2.5), text())) + px(padding_);
+    int w = 0;  // by its widest line (theme::pill draws a label of two lines smaller, so this is room enough)
+    for (const QString& line : text().split(QLatin1Char('\n')))
+        w = qMax(w, int(theme::textWidth(theme::font(24, QFont::Bold, 2.5), line)) + px(padding_));
     return {qMax(px(minWidth_), w), px(66)};
 }
 

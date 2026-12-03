@@ -38,17 +38,21 @@ constexpr size_t kLongestRank = 32;
 // ranks whose badge is drawn unlike the rest:
 // - scale: this many times the box's height where the game gives it the room (Place::room, ::behind: Deadly
 //   Alliance), from its own picture (<rank>-big.png); elsewhere the regular picture at the box's height
-// - box: the widest it may be, its width over its height as seen (the rest: kBox)
-// - than, wider: sized after another rank's badge as this game draws it: as tall as that one shows above the bars and
-//   `wider` times as wide, standing on the bars with nothing of it behind them (stretched to that shape)
-// - size: then drawn this much of that size, in width and height, still standing on the bars against the timer
+// - box: the widest its larger picture may be, its width over its height as seen (the rest, and the regular
+//   picture: kBox)
+// - than: sized after another rank's badge as this game draws it: as tall as that one shows above the bars and as
+//   wide, standing on the bars with nothing of it behind them (stretched to that shape)
+// - wider, size: with the larger picture (Deadly Alliance) `wider` times as wide as that, then this much of that size,
+//   in width and height, still standing on the bars against the timer
 // Eldest God's is a little larger than the rest in Deadly Alliance, its foot behind the bars. The three Mortal Kombat
 // ranks above it (2026-12-02, the owner: 50% larger than Eldest God, in width and not height, so they don't bleed
 // into the health bars) are as tall as Eldest God's shows and 1.5 times as wide; their names are at their foot, so
 // none of them goes behind the bars. Their pictures already have about that shape (make_ranks.py WIDER), which their
 // box lets through when Eldest God's picture is missing. (For a while they were Eldest God's size; with their art's
 // words resized, the owner asked for this wide shape again: "two times bigger like before". Then, with the words
-// resized again, "make the size of them fifteen percent smaller": size 0.85.)
+// resized again, "make the size of them fifteen percent smaller": size 0.85.) That large wide badge is Deadly
+// Alliance's only (the owner: "the mortal kombat sizes should be bigger only in DA"): in Deception and Armageddon, from
+// the regular picture, they are the size of Eldest God's there, like every other rank's.
 struct Special {
     const char* rank;
     float scale;
@@ -203,19 +207,21 @@ Size SizeOf(const std::string& rank, const Place& place, float box, int depth = 
     // as large as fits in the box (a wider one's for kSpecial's), its own shape kept, standing on the bar. A larger
     // one is taller than the room above the bars, which the box fills: it reaches up to the room's top and its foot
     // goes behind the bars (drawn over it), never lower than they cover
-    s.h = std::min(box, box * BoxOf(rank) / s.pic.aspect);
+    s.h = std::min(box, box * (big ? BoxOf(rank) : kBox) / s.pic.aspect);
     if (big) s.h = std::min(s.h * scale, place.room + place.behind);
     const Special* sp = SpecialOf(rank);
-    if (sp && depth == 0) s.h *= sp->size;
+    // the larger picture's width and size (Deadly Alliance); the regular one is as large as `than`'s
+    const float wider = sp && big ? sp->wider : 1.0f, size = sp && big ? sp->size : 1.0f;
+    if (sp && depth == 0) s.h *= size;
     s.w = s.h * s.pic.aspect;
     s.under = place.room > 0 ? std::max(0.0f, s.h - place.room) : 0.0f;
-    // sized after another rank's (kSpecial::than): as tall as that one shows above the bars, `wider` times as wide,
-    // nothing behind the bars
+    // sized after another rank's (kSpecial::than): as tall as that one shows above the bars and as wide (`wider`
+    // times as wide with the larger picture), nothing behind the bars
     if (sp && sp->than && depth == 0) {
         const Size like = SizeOf(sp->than, place, box, depth + 1);
         if (like.pic.id) {
-            s.h = (like.h - like.under) * sp->size;
-            s.w = like.w * sp->wider * sp->size;
+            s.h = (like.h - like.under) * size;
+            s.w = like.w * wider * size;
             s.under = 0;
         }
     }

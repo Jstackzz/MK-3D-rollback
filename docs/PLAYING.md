@@ -73,13 +73,13 @@ From 2.0.0 the launcher is where you choose a game, and playing online is
 inside the game itself.
 
 The home screen shows your three games (LB and RB, or the arrow keys, go from
-one to the next) and, under them, PLAY, VERSUS, CONTROLS, OPTIONS, JUKEBOX,
+one to the next) and, under them, PLAY, OFFLINE VERSUS, CONTROLS, OPTIONS, JUKEBOX,
 LEADERBOARD and QUIT. Your name, rank badge and Elo are at the top right.
 
 - **PLAY** opens the game with its own menus: arcade, practice and the rest as
   on the console, and **ONLINE** in the game's main menu (where XBOX LIVE was
   in Deception and Armageddon; the last entry in Deadly Alliance).
-- **VERSUS** is two players on this PC.
+- **OFFLINE VERSUS** is two players on this PC.
 - **CONTROLS**, **OPTIONS** (picture, sound, online options, your games) and
   **JUKEBOX** are the launcher's own.
 - **LEADERBOARD** (from 2.0.1 on the home again, no longer in the games) is the
@@ -169,10 +169,10 @@ whether to trust it: compare it with your host's.
   Elo order, so a player with few wins and a high Elo can sit above a Mortal
   Kombat God while showing Beginner. In Deadly Alliance Eldest God has a larger
   badge than the ranks below it, in its fights and on its pages of the launcher.
-  The three Mortal Kombat ranks above it have wide badges, half as wide again as
-  Eldest God's, in all three games; in Deadly Alliance they are as tall as the
-  part of Eldest God's badge above the health bars and stand on the bars, so
-  none of them goes behind them. Launchers from before them show these three
+  The three Mortal Kombat ranks above it have large wide badges in Deadly
+  Alliance, in its fights and on its pages of the launcher: standing on the
+  health bars, so none of them goes behind them. In Deception and Armageddon
+  their badges are the size of every other rank's. Launchers from before them show these three
   ranks by name without a badge, and games from before them show no badge for
   them. Each game has its own: your rank in Deadly Alliance comes from your
   Deadly Alliance wins and Elo. New players start at 475, a Beginner, and show
@@ -334,7 +334,7 @@ whether to trust it: compare it with your host's.
   with one controller.
   What your profile has unlocked stays as it is. You can search for a match
   while you practice, as below: accepting a match closes practice.
-- Single player, then VERSUS, goes straight to the two-player select screen
+- Single player, then OFFLINE VERSUS, goes straight to the two-player select screen
   with every fighter, costume and arena unlocked: player 1 on the first
   controller (and the keyboard), player 2 on the controller chosen under the
   buttons ("Player 2's controller": a controller by name, or the second one

@@ -23,7 +23,7 @@ launcher/                Qt 6 Widgets, C++20, CMake + Ninja + MSVC
   build.cmd              configure + build + windeployqt
 ```
 
-The jukebox (page JUKEBOX) and the offline versus (Single Player's VERSUS button, player 2's controller) are
+The jukebox (page JUKEBOX) and the offline versus (Single Player's OFFLINE VERSUS button, player 2's controller) are
 described in [JUKEBOX.md](JUKEBOX.md): `launcher/src/Jukebox.cpp` and `JukeboxPage.cpp`, `data/jukebox.json` (each
 game's stages and music banks), `data/soundtracks/*.json`, the games' `MK3D_JUKEBOX` map file and `MK3D_VERSUS`.
 
@@ -156,12 +156,12 @@ two looks around the same pages:
     gold, its year, a line about it and whether it is READY (with the
     server's count of who plays it); the three games as a **carousel**, the
     chosen one in the middle in a gold frame, its neighbours dimmed at the
-    sides; and one row of **pills**: PLAY, VERSUS, CONTROLS, OPTIONS, JUKEBOX,
+    sides; and one row of **pills**: PLAY, OFFLINE VERSUS, CONTROLS, OPTIONS, JUKEBOX,
     LEADERBOARD, QUIT. You choose the game, then PLAY. LEADERBOARD opens the
     Leaderboard page for the chosen game (connecting first when offline; it
     needs no account), B goes back to the home.
   - **PLAY** starts the chosen game with its own menus, as on the console
-    (practice is in the game); **VERSUS** goes straight to its two-player
+    (practice is in the game); **OFFLINE VERSUS** goes straight to its two-player
     select screen. Both go through `MainWindow::playGame`, the one place the
     layout starts a game. The launcher stays open behind the game, connected
     and signed in: online play is reached from the games' own main menu, and
@@ -351,9 +351,10 @@ line of the panel instead of a button or a box.
    rank's badge and yours by your place, the ranked *Match found* window your
    rank, and a set's end the rank change (up or down by the ladder's order, so
    a set won that ends the wins rule's Fighter at an Elo under 675 reads as
-   down). The three Mortal Kombat ranks' pictures are 0.85 of Eldest God's
-   height and 1.5 x 0.85 of its width (`tools/py/make_ranks.py`), and drawn at
-   their own shape. The badges (`style::rankBadge`, built in
+   down). The three Mortal Kombat ranks' larger pictures (`-big`, Deadly
+   Alliance's pages) are 0.85 of Eldest God's height and 1.5 x 0.85 of its
+   width, their regular ones (the other games' pages) Eldest God's size
+   (`tools/py/make_ranks.py`); both drawn at their own shape. The badges (`style::rankBadge`, built in
    from `launcher/data/ranks`, by the title in lower case with dashes for
    spaces) show in a lobby by each member's name too, and the start line names
    both players' (`p1_rank`, `p2_rank`) for the games' own, beside the timer

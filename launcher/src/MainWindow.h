@@ -3,7 +3,7 @@
 // - the new layout, once a game is set up (cfg::gameReady), after MK Arcade Online's launcher: a home with the three
 //   games as a carousel and one row of pills (HomeScreen), and from there screens of rows in a centred panel (Rows.h)
 //   under a big gold title, with the account chip top right and the button hints along the bottom (Shell.h). The
-//   pills are PLAY and VERSUS (the chosen game with its own menus: playGame), CONTROLS, OPTIONS (the settings' groups,
+//   pills are PLAY and OFFLINE VERSUS (the chosen game with its own menus: playGame), CONTROLS, OPTIONS (the settings' groups,
 //   the account, the games' set-up, the update, the support links), JUKEBOX, LEADERBOARD (the server's ladder for
 //   the chosen game) and QUIT. Online play is reached from the games' own menus; the launcher's own screens for it
 //   (Ranked, Kasual, the lobbies) are still here for the command line's tests and behind a developer switch
@@ -84,7 +84,7 @@ class MainWindow : public QMainWindow {
     Q_OBJECT
 public:
     explicit MainWindow(const LaunchOptions& opts, QWidget* parent = nullptr);
-    // PLAY (and VERSUS) for a game: started with its own menus, the launcher staying open behind it, connected and
+    // PLAY (and OFFLINE VERSUS) for a game: started with its own menus, the launcher staying open behind it, connected and
     // signed in. The one place the new layout starts a game: the games' own ONLINE menu links to the launcher here.
     bool playGame(const QString& gameId, bool versus = false);
 
