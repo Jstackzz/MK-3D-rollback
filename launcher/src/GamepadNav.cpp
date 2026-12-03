@@ -1,6 +1,7 @@
 #include "GamepadNav.h"
 
 #include "AppPaths.h"
+#include "Controls.h"
 #include "Theme.h"
 
 #include <QAbstractButton>
@@ -122,6 +123,7 @@ void GamepadNav::openPads() {
             SDL_CloseGamepad(pads_[i]);
             pads_.removeAt(i);
         }
+    controls::mapRaphnetPads();
     int count = 0;
     SDL_JoystickID* ids = SDL_GetGamepads(&count);
     for (int i = 0; ids && i < count; i++) {

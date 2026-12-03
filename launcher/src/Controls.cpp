@@ -214,9 +214,32 @@ Map defaults() {
 
 QString file() { return QDir(paths::dataDir()).filePath(QStringLiteral("controls.toml")); }
 
+// raphnet's PlayStation adapters (USB vendor 0x289B) have no mapping in SDL: the layout of SDL_GameControllerDB's
+// "Raphnet PlayStation Adapter", mapped by each device's own GUID. The games have the same (runtime core/input.cpp).
+void mapRaphnetPads() {
+    static const char* const kLayout =
+        "a:b1,b:b2,x:b0,y:b3,back:b5,start:b4,leftshoulder:b6,rightshoulder:b7,lefttrigger:b8,righttrigger:b9,"
+        "leftstick:b10,rightstick:b11,dpup:b12,dpdown:b13,dpleft:b14,dpright:b15,leftx:a0,lefty:a1,rightx:a3,righty:a4";
+    int count = 0;
+    SDL_JoystickID* ids = SDL_GetJoysticks(&count);
+    for (int i = 0; ids && i < count; i++) {
+        if (SDL_IsGamepad(ids[i]) || SDL_GetJoystickVendorForID(ids[i]) != 0x289B) continue;
+        const QString name = QString::fromUtf8(SDL_GetJoystickNameForID(ids[i])).toLower();
+        const bool psx = SDL_GetJoystickProductForID(ids[i]) == 0x0044 || name.contains(QLatin1String("psx")) ||
+                         name.contains(QLatin1String("ps1")) || name.contains(QLatin1String("ps2")) ||
+                         name.contains(QLatin1String("playstation"));
+        if (!psx) continue;
+        char guid[64];
+        SDL_GUIDToString(SDL_GetJoystickGUIDForID(ids[i]), guid, sizeof(guid));
+        SDL_AddGamepadMapping((QByteArray(guid) + ",Raphnet PlayStation Adapter," + kLayout).constData());
+    }
+    SDL_free(ids);
+}
+
 QStringList connectedControllers() {
     QStringList out;
     if (!SDL_WasInit(SDL_INIT_GAMEPAD) && !SDL_Init(SDL_INIT_GAMEPAD)) return out;
+    mapRaphnetPads();
     int count = 0;
     SDL_JoystickID* ids = SDL_GetGamepads(&count);
     for (int i = 0; ids && i < count; i++) {

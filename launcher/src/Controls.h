@@ -42,6 +42,9 @@ struct Map {
 };
 // the controllers plugged in now, by name as the games see them (SDL), for the player 2 choice
 QStringList connectedControllers();
+// gives raphnet-technologies' PS1/PS2-to-USB adapters (plain joysticks to SDL) the gamepad mapping, before a look for
+// gamepads
+void mapRaphnetPads();
 Map defaults();
 QString file();  // controls.toml beside the launcher's settings file
 Map load();      // the file's controls over the defaults
