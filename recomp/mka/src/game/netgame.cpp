@@ -305,6 +305,35 @@ void Agree(X86Context&, int, const std::vector<uint32_t>& mine, const std::vecto
     for (uint32_t port = 0; port < 4; port++)
         if (kernel::R32(kPortBlock + port * kPortStride + kPortButtonMap))
             kernel::W32(kPortBlock + port * kPortStride + kPortButtonMap, kDefaultButtons);
+    // The engine's input event rings, 30 events of 5 words each, as in Deception: P1's and P2's button presses
+    // (0x8306A0 and 0x830440, writer's place 0x54E5F0 / 0x54E5F4, reader's 0x54E600 / 0x54E604) and their directions
+    // (0x8301E0 and 0x82FF80, writer's place 0x54E5F8 / 0x54E5FC). Some of the fighters' states ask for a button
+    // press, and sub_001CDFC0 / sub_001CE1B0, as one is taken, drop the events after it but the few sub_001CE190 keeps
+    // and move the newest up behind those; when the unread events run past the ring's end they move no event up (the
+    // writer's place goes past the reader's and the older events stay, the place past 29 when the reader's is near the
+    // end). A game whose rings lie at other places, from its own menus and practice, then finds another press next, or
+    // none, and the two games part mid-string. Both games start the match with the rings as the game boots: every
+    // place -1, every event cleared, and the last press taken (0x734FC4..0x734FD0, written by the takes) 0.
+    struct Ring {
+        uint32_t events, writer, reader;  // a direction ring has no reader's place (0)
+    };
+    constexpr Ring kRings[4] = {{0x8306A0, 0x54E5F0, 0x54E600}, {0x830440, 0x54E5F4, 0x54E604},
+                                {0x8301E0, 0x54E5F8, 0}, {0x82FF80, 0x54E5FC, 0}};
+    constexpr uint32_t kRingEvents = 30, kEventBytes = 0x14;
+    uint32_t unread[2], places[2];
+    for (int i = 0; i < 2; i++) {  // the press rings
+        const uint32_t w = kernel::R32(kRings[i].writer), r = kernel::R32(kRings[i].reader);
+        unread[i] = w < kRingEvents && r < kRingEvents ? (w + kRingEvents - r) % kRingEvents : 0;
+        places[i] = w;
+    }
+    for (const Ring& ring : kRings) {
+        kernel::W32(ring.writer, 0xFFFFFFFFu);
+        if (ring.reader) kernel::W32(ring.reader, 0xFFFFFFFFu);
+        for (uint32_t o = 0; o < kRingEvents * kEventBytes; o += 4) kernel::W32(ring.events + o, 0);
+    }
+    for (uint32_t va = 0x734FC4; va <= 0x734FD0; va += 4) kernel::W32(va, 0);
+    LOGR("netplay: input events unread before the match: %u and %u, P1's and P2's press rings at %d and %d (now empty "
+         "as at boot)", unread[0], unread[1], int(places[0]), int(places[1]));
 }
 
 // the engine's random generator drew differently in the two games' menus (and main seeds it from the time stamp

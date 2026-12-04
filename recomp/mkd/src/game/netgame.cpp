@@ -307,20 +307,37 @@ void Agree(X86Context&, int side, const std::vector<uint32_t>& mine, const std::
          port0, port1);
     if (log) std::fprintf(log, "# P1 plays from port %u, P2 from port %u (ports 0 and 1 drive %08X and %08X)\n",
                           p1_port, p2_port, port0, port1);
-    // The engine's two input event rings (P1's at 0x6200A0, P2's at 0x61FE40, 30 events each) are what some of the
-    // fighters' states ask for a button press (sub_00070480: the event after the reader's place, 0x3EBB38 / 0x3EBB3C,
-    // while that is not the writer's, 0x3EBB28 / 0x3EBB2C). What was pressed before the match (the menus, a practice
-    // fight) leaves events unread, another number in each game, and a state that asks then finds a press in one game
-    // and none in the other: a game that had practised counted one at a match's end (the fighter's +0x698) where the
-    // other game did not, a desync. Both games start the match with nothing unread.
-    constexpr uint32_t kRingWriter[2] = {0x3EBB28, 0x3EBB2C}, kRingReader[2] = {0x3EBB38, 0x3EBB3C};
-    uint32_t unread[2];
-    for (int i = 0; i < 2; i++) {
-        const uint32_t w = kernel::R32(kRingWriter[i]), r = kernel::R32(kRingReader[i]);
-        unread[i] = w < 30 && r < 30 ? (w + 30 - r) % 30 : 0;
-        kernel::W32(kRingReader[i], w);
+    // The engine's input event rings, 30 events of 5 words each: P1's and P2's button presses (0x6200A0 and 0x61FE40,
+    // writer's place 0x3EBB28 / 0x3EBB2C, reader's 0x3EBB38 / 0x3EBB3C) and their directions (0x61FBE0 and 0x61F980,
+    // writer's place 0x3EBB30 / 0x3EBB34). Some of the fighters' states ask for a button press: sub_00070480 looks at
+    // the event after the reader's place, while that is not the writer's, and as one is taken sub_001477E0 /
+    // sub_001479B0 drop the events between it and the newest and move the newest up behind it. The places must be the
+    // same in both games, not only the number of events unread: when the unread events run past the ring's end the
+    // engine moves no event up (it puts the writer's place one past the reader's and leaves the older event there, and
+    // at 30 when the reader's is 29), so a game whose rings lie at other places, from its own menus and practice, finds
+    // another press next, or none: one fighter goes on with a string (+0x698 counts the presses taken) where the other
+    // does not, the main Deception desync. Both games start the match with the rings as the game boots: every place
+    // -1, every event cleared, and the press words a flush notes beside them (0x5FE9B4..0x5FE9C0, sub_001476E0) 0.
+    struct Ring {
+        uint32_t events, writer, reader;  // a direction ring has no reader's place (0)
+    };
+    constexpr Ring kRings[4] = {{0x6200A0, 0x3EBB28, 0x3EBB38}, {0x61FE40, 0x3EBB2C, 0x3EBB3C},
+                                {0x61FBE0, 0x3EBB30, 0}, {0x61F980, 0x3EBB34, 0}};
+    constexpr uint32_t kRingEvents = 30, kEventBytes = 0x14;
+    uint32_t unread[2], places[2];
+    for (int i = 0; i < 2; i++) {  // the press rings
+        const uint32_t w = kernel::R32(kRings[i].writer), r = kernel::R32(kRings[i].reader);
+        unread[i] = w < kRingEvents && r < kRingEvents ? (w + kRingEvents - r) % kRingEvents : 0;
+        places[i] = w;
     }
-    LOGR("netplay: input events unread before the match: %u and %u (now none)", unread[0], unread[1]);
+    for (const Ring& ring : kRings) {
+        kernel::W32(ring.writer, 0xFFFFFFFFu);
+        if (ring.reader) kernel::W32(ring.reader, 0xFFFFFFFFu);
+        for (uint32_t o = 0; o < kRingEvents * kEventBytes; o += 4) kernel::W32(ring.events + o, 0);
+    }
+    for (uint32_t va = 0x5FE9B4; va <= 0x5FE9C0; va += 4) kernel::W32(va, 0);
+    LOGR("netplay: input events unread before the match: %u and %u, P1's and P2's press rings at %d and %d (now empty "
+         "as at boot)", unread[0], unread[1], int(places[0]), int(places[1]));
 }
 
 // the engine's random generator (a Mersenne Twister variant, state 0x5FE9F4 + 0x5FEA00) drew differently in the two
