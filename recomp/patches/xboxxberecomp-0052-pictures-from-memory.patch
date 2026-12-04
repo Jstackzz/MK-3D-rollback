@@ -1,0 +1,126 @@
+diff --git a/runtime/gpu/backend.h b/runtime/gpu/backend.h
+--- a/runtime/gpu/backend.h
++++ b/runtime/gpu/backend.h
+@@ -4,6 +4,7 @@
+ #include <filesystem>
+ #include <functional>
+ #include <memory>
++#include <vector>
+ 
+ #include "gpu/state.h"
+ 
+@@ -83,5 +84,8 @@
+ 
+ // a game's picture for d3d::DrawPicture (id 1 and up), read at its first draw; any thread
+ void SetPicture(uint32_t id, const std::filesystem::path& file);
++// ... or from the picture file's bytes in memory (one built into the program, which nobody can swap for another),
++// decoded at its first draw; any thread
++void SetPictureData(uint32_t id, std::vector<uint8_t> bytes);
+ 
+ }  // namespace gpu
+diff --git a/runtime/gpu/d3d12.cpp b/runtime/gpu/d3d12.cpp
+--- a/runtime/gpu/d3d12.cpp
++++ b/runtime/gpu/d3d12.cpp
+@@ -1403,22 +1403,31 @@
+     return tex;
+ }
+ 
+-// a picture file (PNG, or whatever else Windows' imaging decodes) as BGRA rows, its colour times its alpha when
+-// premultiplied, none when it cannot be read
+-static std::vector<uint8_t> LoadPicture(const std::filesystem::path& path, uint32_t& w, uint32_t& h,
+-                                        bool premultiplied = false) {
++// a picture file (PNG, or whatever else Windows' imaging decodes), from its path or from its bytes in memory, as BGRA
++// rows, its colour times its alpha when premultiplied, none when it cannot be read
++static std::vector<uint8_t> LoadPicture(const std::filesystem::path& path, const std::vector<uint8_t>* bytes,
++                                        uint32_t& w, uint32_t& h, bool premultiplied = false) {
+     std::vector<uint8_t> px;
+     const HRESULT co = CoInitializeEx(nullptr, COINIT_MULTITHREADED);  // fails harmlessly where COM already runs
+     {
+         ComPtr<IWICImagingFactory> wic;
++        ComPtr<IWICStream> stream;
+         ComPtr<IWICBitmapDecoder> decoder;
+         ComPtr<IWICBitmapFrameDecode> frame;
+         ComPtr<IWICBitmapSource> bgra;
+         UINT pw = 0, ph = 0;
+         const GUID format = premultiplied ? GUID_WICPixelFormat32bppPBGRA : GUID_WICPixelFormat32bppBGRA;
++        const auto open = [&] {
++            if (!bytes)
++                return SUCCEEDED(wic->CreateDecoderFromFilename(path.c_str(), nullptr, GENERIC_READ,
++                                                                WICDecodeMetadataCacheOnDemand, &decoder));
++            return !bytes->empty() && bytes->size() <= (64u << 20) && SUCCEEDED(wic->CreateStream(&stream)) &&
++                   SUCCEEDED(stream->InitializeFromMemory(const_cast<BYTE*>(bytes->data()), DWORD(bytes->size()))) &&
++                   SUCCEEDED(wic->CreateDecoderFromStream(stream.Get(), nullptr, WICDecodeMetadataCacheOnDemand,
++                                                          &decoder));
++        };
+         if (SUCCEEDED(CoCreateInstance(CLSID_WICImagingFactory, nullptr, CLSCTX_INPROC_SERVER, IID_PPV_ARGS(&wic))) &&
+-            SUCCEEDED(wic->CreateDecoderFromFilename(path.c_str(), nullptr, GENERIC_READ,
+-                                                     WICDecodeMetadataCacheOnDemand, &decoder)) &&
++            open() &&
+             SUCCEEDED(decoder->GetFrame(0, &frame)) &&
+             SUCCEEDED(WICConvertBitmapSource(format, frame.Get(), &bgra)) &&
+             SUCCEEDED(bgra->GetSize(&pw, &ph)) && pw && ph && pw <= 8192 && ph <= 8192) {
+@@ -1432,9 +1441,11 @@
+     return px;
+ }
+ 
+-// gpu::SetPicture's files by id, read by the render thread at each picture's first draw
++// gpu::SetPicture's files and gpu::SetPictureData's bytes by id, read by the render thread at each picture's first
++// draw
+ std::mutex g_picture_lock;
+ std::unordered_map<uint32_t, std::filesystem::path> g_picture_files;
++std::unordered_map<uint32_t, std::shared_ptr<const std::vector<uint8_t>>> g_picture_data;
+ 
+ // a picture into the bound target (kUserImagePrim). Picture 0, select_background.png beside the exe, goes over the
+ // whole target: as much of it as the frame's shape on screen holds (app::FrameAspect: the window's own when Settings
+@@ -1445,25 +1456,31 @@
+     if (!pic.tried) {
+         pic.tried = true;
+         std::filesystem::path path;
++        std::shared_ptr<const std::vector<uint8_t>> bytes;
+         if (id == 0) {
+             path = app::ExeDir() / "select_background.png";
+         } else {
+             std::lock_guard lock(g_picture_lock);
+-            auto it = g_picture_files.find(id);
+-            if (it != g_picture_files.end()) path = it->second;
++            if (auto it = g_picture_data.find(id); it != g_picture_data.end()) bytes = it->second;
++            else if (auto file = g_picture_files.find(id); file != g_picture_files.end()) path = file->second;
+         }
+         uint32_t w = 0, h = 0;
+-        std::vector<uint8_t> px = path.empty() ? std::vector<uint8_t>() : LoadPicture(path, w, h, id != 0);
++        std::vector<uint8_t> px = bytes            ? LoadPicture({}, bytes.get(), w, h, true)
++                                  : path.empty() ? std::vector<uint8_t>()
++                                                 : LoadPicture(path, nullptr, w, h, id != 0);
+         if (px.empty()) {
+             if (id == 0)
+                 LOGR("d3d12: no picture in %s: the select screen keeps its own background", path.string().c_str());
++            else if (bytes)
++                LOGR("d3d12: picture %u: nothing to draw (%zu bytes in memory)", id, bytes->size());
+             else
+                 LOGR("d3d12: picture %u: nothing to draw (%s)", id, path.empty() ? "no file named" : path.string().c_str());
+         } else {
+             pic.tex = CreatePixelTexture(px, w * 4, w, h);
+             pic.w = w;
+             pic.h = h;
+-            LOGR("d3d12: picture %u: %ux%u from %s", id, w, h, path.string().c_str());
++            if (bytes) LOGR("d3d12: picture %u: %ux%u from memory", id, w, h);
++            else LOGR("d3d12: picture %u: %ux%u from %s", id, w, h, path.string().c_str());
+         }
+     }
+     if (!pic.tex) return;
+@@ -3750,7 +3767,15 @@
+ 
+ void SetPicture(uint32_t id, const std::filesystem::path& file) {
+     std::lock_guard lock(g_picture_lock);
++    g_picture_data.erase(id);
+     g_picture_files[id] = file;
+ }
+ 
++void SetPictureData(uint32_t id, std::vector<uint8_t> bytes) {
++    auto data = std::make_shared<const std::vector<uint8_t>>(std::move(bytes));
++    std::lock_guard lock(g_picture_lock);
++    g_picture_files.erase(id);
++    g_picture_data[id] = std::move(data);
++}
++
+ }  // namespace gpu

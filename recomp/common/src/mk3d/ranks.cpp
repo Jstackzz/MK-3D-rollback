@@ -12,11 +12,12 @@
 #include <atomic>
 #include <cmath>
 #include <cstdio>
+#include <cctype>
 #include <cstdlib>
-#include <filesystem>
-#include <fstream>
 #include <map>
 #include <mutex>
+#include <span>
+#include <vector>
 
 #include "app/app.h"
 #include "core/log.h"
@@ -87,12 +88,11 @@ struct Picture {
 };
 
 std::mutex g_lock;  // everything below, between the main thread's frame start, the drawing thread's filter and the UI
-bool g_ready = false;                       // the test switches read and the pictures' folder found
+bool g_ready = false;                       // the test switches read
 std::string g_match[2], g_test[2];          // the match's ranks (the link's), the test switch's
 std::string g_own[2];                       // practice: the player's own rank on P1's side (MK3D_PLAYER_RANK)
 float g_test_height = 0;                    // the test switch's badge height, 0: the game's
 bool g_big = true;                          // kSpecial's drawn larger (<prefix>_TEST_RANK_BIG=0: not)
-std::filesystem::path g_dir;                // where the badges' pictures are
 std::map<std::string, Picture> g_pictures;  // a rank's picture (id 0: none), named to the renderer at first sight
 std::string g_logged[2];                    // the ranks the log last named
 
@@ -115,25 +115,27 @@ std::string Clean(const std::string& rank) {
     return rank;
 }
 
-// the badges' folder: MK3D_RANKS_DIR (tests), the game's own ranks folder, or the package's, two folders up
-// (games\<game>\<GAME>.exe beside ranks\ in the launcher's folder)
-std::filesystem::path PictureDir() {
-    std::error_code ec;
-    if (const char* v = std::getenv("MK3D_RANKS_DIR"); v && *v && std::filesystem::is_directory(v, ec)) return v;
-    const std::filesystem::path exe = app::ExeDir();
-    for (const std::filesystem::path& dir : {exe / "ranks", exe.parent_path().parent_path() / "ranks"})
-        if (std::filesystem::is_directory(dir, ec)) return dir;
-    return {};
+// a badge's picture as built into the executable (recomp/common/data/ranks.cmake: the RCDATA resource RANK_<NAME>,
+// the picture's name in capitals with '_' for '-'): its PNG's bytes, none when this game has no such picture. Until
+// 2.0.5 the package had them in a ranks folder beside the games, where a player could swap one badge's picture for
+// another's; now nothing on disk is read.
+std::span<const uint8_t> BuiltIn(const std::string& name) {
+    std::string id = "RANK_";
+    for (const char c : name) id += c == '-' ? '_' : char(std::toupper(static_cast<unsigned char>(c)));
+    const HMODULE exe = GetModuleHandleW(nullptr);  // this code is the executable's own
+    const HRSRC res = FindResourceA(exe, id.c_str(), MAKEINTRESOURCEA(10));  // RT_RCDATA
+    const HGLOBAL data = res ? LoadResource(exe, res) : nullptr;
+    const void* bytes = data ? LockResource(data) : nullptr;
+    const DWORD size = res ? SizeofResource(exe, res) : 0;
+    if (!bytes || !size) return {};
+    return {static_cast<const uint8_t*>(bytes), size};
 }
 
 // a PNG's width over its height (its IHDR chunk), 0 when it is none
-float PngAspect(const std::filesystem::path& file) {
-    unsigned char head[24] = {};
-    std::ifstream f(file, std::ios::binary);
-    if (!f.read(reinterpret_cast<char*>(head), sizeof head) || head[1] != 'P' || head[2] != 'N' || head[3] != 'G')
-        return 0;
-    const auto be = [&](int at) {
-        return uint32_t(head[at]) << 24 | uint32_t(head[at + 1]) << 16 | uint32_t(head[at + 2]) << 8 | head[at + 3];
+float PngAspect(std::span<const uint8_t> png) {
+    if (png.size() < 24 || png[1] != 'P' || png[2] != 'N' || png[3] != 'G') return 0;
+    const auto be = [&](size_t at) {
+        return uint32_t(png[at]) << 24 | uint32_t(png[at + 1]) << 16 | uint32_t(png[at + 2]) << 8 | png[at + 3];
     };
     const uint32_t w = be(16), h = be(20);
     return w && h && w < 16384 && h < 16384 ? float(w) / float(h) : 0;
@@ -155,8 +157,7 @@ void Ready() {
     // the launcher's practice (alone, or while a search waits) names the player's own rank: theirs is P1's fighter,
     // the dummy has none
     if (const char* v = std::getenv("MK3D_PLAYER_RANK"); v && *v) g_own[0] = Clean(v);
-    g_dir = PictureDir();
-    LOGR("ranks: badges from %s", g_dir.empty() ? "nowhere (no ranks folder)" : g_dir.string().c_str());
+    LOGR("ranks: badges built in%s", BuiltIn("beginner").empty() ? ": NONE (built without them)" : "");
 }
 
 // with g_lock: a rank's picture, named to the renderer the first time; id 0 for no rank or no picture of it
@@ -164,11 +165,10 @@ Picture PictureOf(const std::string& rank) {
     if (rank.empty()) return {};
     if (auto it = g_pictures.find(rank); it != g_pictures.end()) return it->second;
     Picture pic;
-    std::error_code ec;
-    const std::filesystem::path file = g_dir / (rank + ".png");
-    if (!g_dir.empty() && std::filesystem::is_regular_file(file, ec) && (pic.aspect = PngAspect(file)) > 0) {
+    const std::span<const uint8_t> png = BuiltIn(rank);
+    if ((pic.aspect = PngAspect(png)) > 0) {
         pic.id = kFirstPicture + uint32_t(g_pictures.size());
-        gpu::SetPicture(pic.id, file);
+        gpu::SetPictureData(pic.id, std::vector<uint8_t>(png.begin(), png.end()));
     } else {
         LOGR("ranks: no badge for %s", rank.c_str());
     }

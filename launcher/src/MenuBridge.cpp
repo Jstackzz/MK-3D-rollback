@@ -613,23 +613,40 @@ QJsonObject MenuBridge::lobbyJson() const {
         const bool spectator = m.value(QStringLiteral("spectator")).toBool();
         const bool ready = m.value(QStringLiteral("ready")).toBool();
         const int line = m.value(QStringLiteral("line")).toInt();
+        const bool host = m.value(QStringLiteral("host")).toBool() || s(m, "name") == s(lobby_, "host");
+        // the game's grid (online.cpp Members): what they are doing in its STATUS column, beside their ping and, in
+        // King of the Hill, their Respect Points; `text` all of it in one line (a game from before the grids)
+        QString status;
+        if (hill && !spectator && s(m, "name") == king) {
+            const int streak = lobby_.value(QStringLiteral("streak")).toInt();
+            status = ready ? tr("King, ready")
+                     : streak > 0 ? (streak == 1 ? tr("King, 1 win") : tr("King, %1 wins").arg(streak))
+                                  : tr("King");
+        } else if (spectator) {
+            status = line == 1 ? tr("Next") : line > 1 ? tr("In line %1").arg(line) : tr("Watching");
+        } else {
+            status = ready ? tr("Ready") : tr("Not ready");
+        }
         QStringList words;
-        if (m.value(QStringLiteral("host")).toBool() || s(m, "name") == s(lobby_, "host")) words << tr("Host");
+        if (host) words << tr("Host");
         if (hill && !spectator && s(m, "name") == king) {
             const int streak = lobby_.value(QStringLiteral("streak")).toInt();
             words << (streak == 1 ? tr("King, 1 win") : tr("King, %1 wins").arg(streak));
             if (ready) words << tr("ready");
-        } else if (spectator) {
-            words << (line == 1 ? tr("Next") : line > 1 ? tr("In line %1").arg(line) : tr("Watching"));
         } else {
-            words << (ready ? tr("Ready") : tr("Not ready"));
+            words << status;
         }
-        if (hill && m.value(QStringLiteral("respect")).toInt() > 0)
-            words << tr("%1 RP").arg(m.value(QStringLiteral("respect")).toInt());
-        list.append(QJsonObject{{QStringLiteral("name"), plain(s(m, "name"))},
-                                {QStringLiteral("me"), s(m, "name") == server_->accountName()},
-                                {QStringLiteral("ready"), ready},
-                                {QStringLiteral("text"), plain(words.join(QStringLiteral(", ")))}});
+        const int respect = m.value(QStringLiteral("respect")).toInt();
+        if (hill && respect > 0) words << tr("%1 RP").arg(respect);
+        QJsonObject member{{QStringLiteral("name"), plain(s(m, "name"))},
+                           {QStringLiteral("me"), s(m, "name") == server_->accountName()},
+                           {QStringLiteral("ready"), ready},
+                           {QStringLiteral("host"), host},
+                           {QStringLiteral("status"), plain(status)},
+                           {QStringLiteral("ping"), m.value(QStringLiteral("ping")).toInt(-1)},
+                           {QStringLiteral("text"), plain(words.join(QStringLiteral(", ")))}};
+        if (hill) member.insert(QStringLiteral("rp"), respect);
+        list.append(member);
     }
     const bool inMatch = s(lobby_, "state") == QLatin1String("in_match");
     const QString mode = lobbyOnly() ? kPractice : s(lobby_, "mode");
@@ -670,7 +687,13 @@ QJsonObject MenuBridge::state() const {
                                 {QStringLiteral("koth"), lb.value(QStringLiteral("koth")).toBool()},
                                 {QStringLiteral("locked"), lb.value(QStringLiteral("locked")).toBool()},
                                 {QStringLiteral("region"), s(lb, "region")},
-                                {QStringLiteral("text"), plain(text)}});
+                                {QStringLiteral("text"), plain(text)},
+                                // the game's grid (online.cpp Lobbies): the mode's name there (a practice lobby's
+                                // "Practice"), the line, a match on
+                                {QStringLiteral("mode_name"), m && m->lobbyOnly ? tr("Practice")
+                                                                                : plain(m ? m->name : s(lb, "mode"))},
+                                {QStringLiteral("in_line"), inLine},
+                                {QStringLiteral("playing"), s(lb, "state") == QLatin1String("in_match")}});
     }
     const QJsonObject lobby = lobbyJson();
     return {{QStringLiteral("v"), 1},
@@ -1029,7 +1052,7 @@ void MenuBridge::askLobbyAct(const QString& what, const QString& value) {
 
 void MenuBridge::addChat(const QString& line) {
     chat_ << plain(line).left(80);
-    while (chat_.size() > 8) chat_.removeFirst();
+    while (chat_.size() > 12) chat_.removeFirst();  // the game's chat panel shows as many of the newest as it holds
 }
 
 void MenuBridge::leftLobby() {

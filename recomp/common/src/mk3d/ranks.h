@@ -3,12 +3,13 @@
 // (P1's on the timer's left, P2's on its right). The launcher's start line names each side's ranked title (p1_rank,
 // p2_rank: lower case, dashes for spaces, "chosen-one"; "-" none), which the link hands over for an online or a
 // watched match. In the launcher's practice (alone, or while a search waits) MK3D_PLAYER_RANK names the player's own,
-// shown on P1's side, the player's fighter (the dummy has none). Its picture (ranks/<title>.png: the package's ranks folder, two up from the game, or one beside the
-// game) goes into the game's own frame just before the HUD draws its bars, so the bars, the timer and the rest of the
-// HUD go over it where they meet, and it slides off and fades with the HUD (runtime patch 0043, d3d::DrawPicture). Each
+// shown on P1's side, the player's fighter (the dummy has none). Its picture (recomp/common/data/ranks/<title>.png, built
+// into the executable: ranks.cmake) goes into the game's own frame just before the HUD draws its bars, so the bars,
+// the timer and the rest of the HUD go over it where they meet, and it slides off and fades with the HUD (runtime
+// patch 0043, d3d::DrawPicture; the picture from memory: patch 0052). Each
 // game says where its bars and timer are; the players' names above the bars (names.h) keep clear of the badges.
 // In Deadly Alliance Eldest God's badge is larger than the others' (1.3 times, from its own wider picture
-// ranks/eldest-god-big.png): taller than the room above the bars (which every badge's box fills), it reaches up to near
+// eldest-god-big.png): taller than the room above the bars (which every badge's box fills), it reaches up to near
 // the top of the screen and its foot goes further behind the bars, which the HUD draws over it. A game whose Place gives
 // no room for it (Deception, Armageddon) shows the regular one. The MK ranks above it (MK King, MK Emperor, MK God,
 // and MK God Prime in Deadly Alliance only) are, in Deadly Alliance, 0.85 as tall as Eldest God's badge shows above the

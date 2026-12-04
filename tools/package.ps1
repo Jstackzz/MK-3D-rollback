@@ -121,9 +121,8 @@ foreach ($g in $Games) {
         ForEach-Object { Copy-Item -Recurse $_.FullName "$dst\compiler\" }
     foreach ($dll in 'msvcp140.dll', 'vcruntime140.dll') { Copy-Item "$crt\$dll" "$dst\compiler\" }
 }
-# the rank badges the games draw beside the timer, once for all three (recomp/common/src/mk3d/ranks.cpp
-# looks two folders up from a game); the launcher has its own smaller ones built in
-Copy-Item -Recurse (Join-Path $root 'recomp\common\data\ranks') "$stage\ranks"
+# (no ranks folder since 2.0.5's: the games' rank badges are built into their executables, recomp/common/data/ranks.cmake,
+# and the launcher's into it, so no player can swap one badge's picture for another's)
 
 # what the package sets up, what it is, and the licenses
 if ($Server) {

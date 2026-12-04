@@ -28,6 +28,7 @@
 // letters (fonts 3 and 4, where they are loaded; font 0 else), and every text is written twice, the second a little
 // to the right (Look, its test switches).
 #include <algorithm>
+#include <cctype>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -130,6 +131,34 @@ int FontHeight(uint32_t font) {
     return h >= 8 && h <= 64 ? h : kLine;
 }
 
+// The grids' cells and the chat (the menu's style 3) are written in font 8, a serif one with small letters (font 0 has
+// none, and is wide): the game's fights and its Konquest write in it. It is taken from the game's font bank, which is
+// in memory at the main menu, as the game's own screens take theirs (sub_000688D0, which does nothing while it is
+// taken), and let go with every font at the next screen change (sub_00068AF0). The widths of fonts 0, 8 and 4 (the
+// titles'), ' ' to '~', as the game's own measure gives them (sub_00151900: a letter's at its record + 4 * letter -
+// 0x73); 0 where the font has no letter (font 8 draws the controller's buttons for most signs, and a cross for '_').
+constexpr uint32_t kLoadFont = 0x688D0, kCellFont = 8;
+constexpr uint8_t kFont0Widths[95] = {
+    6,  9,  15, 0,  0,  29, 0,  8,  8,  8,  0,  0,  10, 12, 9,  16, 15, 10, 14, 14, 14, 14, 14, 14, 14, 14, 9,  11,
+    0,  0,  0,  16, 0,  15, 16, 15, 16, 13, 13, 15, 16, 7,  13, 16, 13, 17, 17, 16, 15, 17, 16, 16, 14, 16, 16, 18,
+    15, 16, 14, 0,  0,  0,  0,  14, 12, 0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,
+    0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0};
+constexpr uint8_t kFont8Widths[95] = {
+    13, 5,  7,  0,  0,  13, 0,  5,  8,  7,  0,  0,  5,  6,  5,  8,  11, 7,  11, 10, 11, 10, 11, 11, 11, 10, 6,  6,
+    0,  0,  0,  9,  0,  15, 14, 14, 16, 14, 13, 16, 16, 7,  11, 14, 13, 19, 14, 16, 14, 15, 15, 13, 15, 14, 14, 21,
+    14, 14, 12, 0,  0,  0,  0,  0,  0,  11, 11, 10, 11, 10, 9,  11, 13, 7,  7,  13, 7,  18, 12, 11, 11, 11, 9,  9,
+    8,  12, 11, 16, 12, 11, 9,  0,  0,  0,  0};
+constexpr uint8_t kFont4Widths[95] = {
+    26, 14, 18, 0,  0,  30, 0,  12, 0,  0,  0,  0,  12, 20, 13, 21, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 13, 13,
+    0,  0,  0,  22, 0,  24, 21, 22, 24, 21, 19, 24, 23, 12, 19, 24, 20, 28, 20, 25, 21, 26, 22, 20, 22, 23, 20, 28,
+    21, 20, 20, 0,  0,  0,  0,  23, 0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,
+    0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0};
+
+bool CellFontReady(X86Context& ctx) {
+    if (!FontReady(kCellFont)) kernel::CallGuest(ctx, kLoadFont, {kCellFont});
+    return FontReady(kCellFont);
+}
+
 uint32_t Text(X86Context& ctx, uint32_t type, int align, uint32_t text, int x, int y, uint32_t argb, uint32_t font = 0,
               float right = 0) {
     if (!FontReady(font)) return 0;
@@ -183,20 +212,35 @@ void Show(X86Context& ctx, const std::vector<mk3d::online::Text>& lines) {
     const bool menu = g_ours && kernel::R32(kMainTask) == kMainMenuTask;
     const Look& look = Looks();
     const size_t n = std::min<size_t>(lines.size(), kSlots);
+    const bool cells =
+        std::any_of(lines.begin(), lines.begin() + ptrdiff_t(n), [](const auto& t) { return t.style == 3; });
+    const bool serif = cells && CellFontReady(ctx);
+    static bool told = false;
+    if (cells && !serif && !told) {
+        told = true;
+        LOGR("online: font 8 could not be had for the grids: their cells in font 0");
+    }
     for (size_t i = 0; i < n; i++) {
         const mk3d::online::Text& t = lines[i];
         const uint32_t at = g_pool + uint32_t(i) * kSlotBytes;
-        std::snprintf(static_cast<char*>(kernel::HostPtr(at)), kSlotBytes, "%s", t.s.c_str());
-        // the style's font where it is loaded (font 0 is wherever the menu is written)
-        uint32_t font = look.font[std::clamp(t.style, 0, 2)];
+        char* text = static_cast<char*>(kernel::HostPtr(at));
+        std::snprintf(text, kSlotBytes, "%s", t.s.c_str());
+        // the style's font where it is loaded (font 0 is wherever the menu is written); a grid's cell and the chat
+        // (style 3) in font 8, else in font 0's capitals (it has no small letters, and stands its letters lower)
+        const bool cell = t.style == 3;
+        uint32_t font = cell ? (serif ? kCellFont : 0) : look.font[std::clamp(t.style, 0, 2)];
         if (!FontReady(font)) font = 0;
+        if (cell && font != kCellFont)
+            for (char* c = text; *c; c++) *c = char(std::toupper(static_cast<unsigned char>(*c)));
         // over the main menu its profile bar keeps the bottom left: the menu's bottom lines go beside it
         // (right aligned at the frame's edge: this font is wide)
         const bool beside = menu && t.align == 1 && t.y >= 410;
         // (a title in a bigger font than font 0 a little lower, by half the difference: clear of the card's rank
-        // line beside OPPONENT FOUND)
+        // line beside OPPONENT FOUND; a cell's line where the grids measured its letters' middle)
         const int lower = t.style == 2 ? std::max(0, FontHeight(font) - kLine) / 2 : 0;
-        const int x = beside ? 628 : int(t.x), y = 480 - int(t.y) - FontHeight(font) - lower;  // the game's y counts up
+        const int x = beside ? 628 : int(t.x);
+        const int y = cell ? 480 - int(t.y) - kLine + (font == kCellFont ? 0 : 5)
+                           : 480 - int(t.y) - FontHeight(font) - lower;  // the game's y counts up
         Text(ctx, kOurTexts, beside ? 2 : t.align, at, x, y, t.argb, font);
         if (look.bold != 0) Text(ctx, kOurTexts, beside ? 2 : t.align, at, x, y, t.argb, font, look.bold);
     }
@@ -467,7 +511,16 @@ void ShowLabelsAway() {
 }
 
 const bool g_installed = [] {
-    mk3d::online::Install({&Show, &Hide, &Sound, &Backdrop, &FontReady});
+    // its frame is the menu's 640 x 480; its fonts' sizes for the menu's grids (the capitals' middles measured on its
+    // captures, a title's with the 5 lines Show drops it by)
+    mk3d::online::Install({.show = &Show,
+                           .hide = &Hide,
+                           .sound = &Sound,
+                           .backdrop = &Backdrop,
+                           .ready = &FontReady,
+                           .menu = {.line = float(kLine), .middle = 8.7f, .widths = kFont0Widths},
+                           .cells = {.line = 19, .middle = 4, .widths = kFont8Widths},
+                           .title = {.line = 27, .middle = 15.3f, .widths = kFont4Widths}});
     mk3d::online::SetDrawSpy(&Spy);
     return true;
 }();

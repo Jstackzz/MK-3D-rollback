@@ -1456,10 +1456,12 @@ characters, a sentence about 60.
   "series":  { "kind": "" | "ranked" | "casual", "opponent": "", "mine": 0, "theirs": 0, "to": 0,
                "state": "" | "playing" | "choosing" | "waiting" | "over", "text": "" },
   "lobbies": { "at": 0, "list": [ { "code": "", "name": "", "host": "", "players": 0, "max": 2, "mode": "",
-               "koth": false, "locked": false, "region": "", "text": "" } ] },
+               "koth": false, "locked": false, "region": "", "text": "",
+               "mode_name": "Kombat", "in_line": 0, "playing": false } ] },
   "lobby":   null | { "code": "", "name": "", "host": "", "mode": "", "koth": false,
                "state": "waiting" | "starting" | "match", "text": "", "locked": false, "password": "",
-               "members": [ { "name": "", "me": false, "ready": false, "text": "King, 3 wins" } ],
+               "members": [ { "name": "", "me": false, "ready": false, "host": false, "status": "King, 3 wins",
+                              "ping": 48, "rp": 643, "text": "King, 3 wins, 643 RP" } ],
                "chat": [ "name: text", "-- a line from the lobby" ],
                "actions": [ { "key": "ready", "name": "Ready" }, { "key": "leave", "name": "Leave lobby" } ] },
   "message": { "id": 0, "kind": "info" | "error", "text": "" },
@@ -1516,11 +1518,17 @@ characters, a sentence about 60.
   `leave_line` (Leave line) for a spectator; none of these in Online Practice;
   `death_traps` (Death traps, On/Off, for the host in a mode with them); and
   always `leave` (Leave lobby) last.
-- `lobby.members[].text`: "Host", then the role and state: "Ready", "Not
-  ready", "King, 3 wins" (and ", ready"), "Next", "In line 2", "Watching", and
-  in King of the Hill ", 12 RP" (Respect Points). `lobby.chat`: the last 8
-  lines. `lobby.text`, `queue.text`, `series.text` and `lobbies.list[].text`
-  ("Kombat 1/2 KING 2 IN LINE PLAYING LOCKED") are ready to show.
+- `lobby.members[]`, the lobby's grid (2.0.6): `status` the role and state,
+  "Ready", "Not ready", "King, 3 wins" ("King, ready", "King"), "Next", "In
+  line 2", "Watching"; `host`; `ping` to the server in ms (-1: not known); `rp`
+  their Respect Points in King of the Hill only. `text` is all of it in one
+  line ("Host", then the status, then ", 12 RP"), for a game from before the
+  grids. `lobby.chat`: the last 12 lines (8 until 2.0.6).
+- `lobbies.list[]`, the lobbies' grid (2.0.6): `mode_name` the mode as the
+  grid writes it ("Practice" for Online Practice), `in_line` King of the
+  Hill's line, `playing` a match on. `lobby.text`, `queue.text`, `series.text`
+  and `lobbies.list[].text` ("Kombat 1/2 KING 2 IN LINE PLAYING LOCKED") are
+  ready to show.
 - `message`: shown once per `id` for 6 s. `update`: a release the server
   names (every one is required).
 

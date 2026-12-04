@@ -249,6 +249,15 @@ void Text(const std::string& text, float x, float y, int align, float size, uint
                 text);
 }
 
+void Rect(float x0, float y0, float x1, float y1, uint32_t argb) {
+    const ImGuiIO& io = ImGui::GetIO();
+    const app::Rect frame = app::FrameRect(io.DisplaySize.x, io.DisplaySize.y);
+    const float kx = frame.w / 640.0f, ky = frame.h / 480.0f;
+    ImGui::GetForegroundDrawList()->AddRectFilled(
+        ImVec2(frame.x + x0 * kx, frame.y + y0 * ky), ImVec2(frame.x + x1 * kx, frame.y + y1 * ky),
+        IM_COL32((argb >> 16) & 0xFF, (argb >> 8) & 0xFF, argb & 0xFF, argb >> 24));
+}
+
 void Veil(float amount) {
     if (amount <= 0) return;
     ImGui::GetForegroundDrawList()->AddRectFilled(ImVec2(0, 0), ImGui::GetIO().DisplaySize,

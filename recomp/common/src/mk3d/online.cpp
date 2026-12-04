@@ -8,15 +8,13 @@
 #include <imgui.h>
 
 #include <algorithm>
+#include <array>
 #include <atomic>
 #include <chrono>
 #include <cstdio>
 #include <cstdlib>
 #include <map>
 #include <mutex>
-
-#include <filesystem>
-#include <fstream>
 
 #include "app/app.h"
 #include "core/input.h"
@@ -48,9 +46,24 @@ constexpr uint32_t kRed = 0xFFE86A5A, kDimLit = 0xFF96908A;
 constexpr uint32_t kCursor = 0xFFFFE600;
 // the frame: the rows' column, their values', the right edge, the lines
 constexpr float kLeft = 100, kValue = 330, kRight = 592, kTitleY = 62, kRowsY = 112, kStep = 27;
-// lists end here on the right: the games show a fighter beside the menu, under the player's card
-constexpr float kEdge = 468;
 constexpr float kNoteY = 388, kInfoY = 418, kHintY = 446;
+// The lobby and the lobbies' list are grids with lines, as the launcher's tables were (2026-12-04, the owner: "more
+// like a list like a grid with lines ... a list on the left and the chat on the right"): in the lobby its players on
+// the left with what the player can do under them, the chat on the right; the title and what goes on along the top.
+// Their edges in the 640 frame (a wider frame's grids reach out into what it has beside it: EdgeLeft), the players'
+// share of the lobby's width and the room between its two panels, the lines' heights, a cell's room beside its text
+constexpr float kEdgeLeft = 16, kEdgeRight = 624, kSplit = 0.69f, kGap = 12;
+constexpr float kRoomTitleY = 18, kRoomNoteY = 46, kGridTop = 74, kHeadH = 28, kRowH = 25, kPad = 6;
+constexpr int kMemberRows = 7;
+constexpr float kActionsY = 287, kActionStep = 24, kChatBottom = 414, kIndent = 10;
+constexpr float kListTop = 196;  // the lobbies' grid, under CREATE LOBBY, JOIN BY CODE and REFRESH
+constexpr int kListRows = 6;
+constexpr int kCellStyle = 3;  // Text::style of a grid's cell and of the chat: the game's lettering for them
+// the grids' colours (straight ARGB): their ground (near black, as the veil), their frame and the line under their
+// heads (the menus' gold), the lines between rows and columns, the ground of the heads, and of the player's own row
+// or the row under the cursor
+constexpr uint32_t kGround = 0xB8060507, kEdgeLine = 0xE0F4CC6A, kRule = 0x4CF4CC6A, kHeadGround = 0x2CF4CC6A;
+constexpr uint32_t kRowLit = 0x2AF4CC6A;
 
 std::mutex g_lock;  // what the render path and the main thread share: the view, the sounds
 GameUi g_ui{};
@@ -109,6 +122,23 @@ DrawSpy g_spy = nullptr;
 std::atomic<bool> g_veil_armed{false};  // wanted this frame and not in it yet
 std::atomic<bool> g_veil_next{false};   // before the game's next draw
 
+// the grids' rectangles, drawn the veil's way: pictures of one colour each (SolidPng) into the frame before the
+// menu's first text of it, every frame the menu shows them
+struct Box {
+    float x0, y0, x1, y1;  // in the 640 x 480 frame
+    uint32_t argb;         // straight
+    bool operator==(const Box&) const = default;
+};
+std::vector<Box> g_box_view;             // with g_lock: the menu's now (render path writes, main thread takes)
+std::mutex g_frame_lock;                 // between the main thread and the drawing thread:
+std::vector<Box> g_frame_boxes;          //   the frame's boxes
+float g_frame_width = 640;               //   the game's 2D frame's width then (GameUi::frame_width)
+std::atomic<bool> g_boxes_armed{false};  // wanted this frame and not in it yet
+std::atomic<bool> g_boxes_next{false};   // before the game's next draw
+// the renderer's ids for their colours (0x3F0 is the veil's, 0x3F1 and 0x3F2 Deadly Alliance's ONLINE label's,
+// 0x100 on the rank badges')
+constexpr uint32_t kFirstBoxPicture = 0x3E0, kLastBoxPicture = 0x3EE;
+
 // ---- render path only: the menu's state ----
 
 enum class Screen { Top, Search, Lobbies, Create, Room, Settings, Code };
@@ -129,6 +159,7 @@ Clock::time_point g_message_until;
 std::string g_code;
 size_t g_code_at = 0;
 std::string g_code_for;  // the locked lobby's code (a password is being entered), empty: a lobby's code
+std::vector<Box> g_boxes;  // what the screen being made draws under its text (the grids)
 
 struct Row {
     std::string id, label, value;
@@ -197,16 +228,18 @@ void Move(int& cursor, const std::vector<Row>& rows, uint32_t& pressed) {
 // a column of rows, the one under the cursor lit, a row's value beside it; `shown` rows from `first`. With
 // `values_right` the values end at the right edge instead of starting in their column: the pages of settings, whose
 // long names ("PRACTICE WHILE SEARCHING", "AUTO DELAY FOR PING") ran over a value that began at kValue (2.0.1).
+// `left` and `step`: the column and the lines' distance (the lobby's rows, under its grid).
 void Rows(std::vector<Text>& out, const std::vector<Row>& rows, int cursor, float y = kRowsY, int first = 0,
-          int shown = 99, bool values_right = false) {
+          int shown = 99, bool values_right = false, float left = kLeft, float step = kStep) {
     for (int i = first; i < int(rows.size()) && i < first + shown; i++) {
         const Row& r = rows[size_t(i)];
         const bool on = i == cursor;
-        const float ry = y + kStep * float(i - first);
-        out.push_back({r.label, kLeft, ry, 0, !r.enabled ? (on ? kDimLit : kDim) : on ? kCursor : kPlain, 0});
+        const float ry = y + step * float(i - first);
+        out.push_back({r.label, left, ry, 0, !r.enabled ? (on ? kDimLit : kDim) : on ? kCursor : kPlain, 0});
         if (!r.value.empty())
-            out.push_back({on && r.values.size() > 1 ? "< " + r.value + " >" : r.value, values_right ? kRight : kValue,
-                           ry, values_right ? 2 : 0, !r.enabled ? kDim : on ? kGold : kSoft, 0});
+            out.push_back({on && r.values.size() > 1 ? "< " + r.value + " >" : r.value,
+                           values_right ? kRight : left + (kValue - kLeft), ry, values_right ? 2 : 0,
+                           !r.enabled ? kDim : on ? kGold : kSoft, 0});
     }
 }
 
@@ -306,6 +339,12 @@ std::string ModeName(const Json& ui, const std::string& id) {
         if (m["id"].Str() == id) return Upper(Plain(m["name"].Str(), 24));
     return Upper(id);
 }
+// ... as the launcher writes it (a grid's cell)
+std::string ModeTitle(const Json& ui, const std::string& id) {
+    for (const Json& m : ui["modes"].a)
+        if (m["id"].Str() == id) return Plain(m["name"].Str(), 24);
+    return id;
+}
 
 // the player's card, top right: the name, the rank and Elo, then the two records apart, Ranked's (a ranked mode's
 // only; it counts sets) and Kasual's, all above the rows (the second record's line reaches over their column); and
@@ -339,8 +378,181 @@ void Card(std::vector<Text>& out, const Json& ui, bool usable, bool records = tr
     }
 }
 
+// ---- the grids ----
+
+std::atomic<float> g_wide{640};  // the game's 2D frame's width (GameUi::frame_width), as the main thread last read it
+
+// the grids' outer edges: the 640 frame's less a margin, out into what a wider frame has beside it (Deception's and
+// Armageddon's online 16:9)
+float Spare() { return std::clamp((g_wide.load() - 640.0f) / 2, 0.0f, 64.0f); }
+float EdgeLeft() { return kEdgeLeft - Spare(); }
+float EdgeRight() { return kEdgeRight + Spare(); }
+
+// how wide a text is in a font (GameUi): by the font's own table, else by its letters' kinds
+float Width(const std::string& s, const FontSize& f) {
+    float w = 0;
+    for (const unsigned char c : s) {
+        if (f.widths) {
+            w += c >= 32 && c < 127 ? float(f.widths[c - 32]) : 0;
+        } else if (c == ' ' || c == '.' || c == ',' || c == ':' || c == ';' || c == '\'' || c == '!' || c == '|' ||
+                   c == 'I' || c == 'i' || c == 'l' || c == 'j' || c == '(' || c == ')') {
+            w += f.narrow;
+        } else if (c >= 'a' && c <= 'z') {
+            w += c == 'm' || c == 'w' ? f.small * 1.6f : f.small;
+        } else if (c >= '0' && c <= '9') {
+            w += f.digit;
+        } else {
+            w += c == 'M' || c == 'W' ? f.capital * 1.3f : f.capital;
+        }
+    }
+    return w;
+}
+
+// a text with what the font has no letter for as spaces (Deadly Alliance's cells' font draws controller buttons for
+// most signs)
+std::string Letters(std::string s, const FontSize& f) {
+    if (!f.widths) return s;
+    for (char& c : s) {
+        const unsigned char u = static_cast<unsigned char>(c);
+        if (u < 32 || u >= 127 || !f.widths[u - 32]) c = ' ';
+    }
+    return s;
+}
+
+// as much of a text as fits in `width`, cut short with a full stop
+std::string Fit(const std::string& s, float width, const FontSize& f) {
+    if (Width(s, f) <= width) return s;
+    std::string cut = s;
+    while (!cut.empty() && Width(cut + ".", f) > width) cut.pop_back();
+    while (!cut.empty() && cut.back() == ' ') cut.pop_back();
+    return cut.empty() ? cut : cut + ".";
+}
+
+// a text in lines no wider than `first` (the first) and `rest` (the others), broken between words (a word too long
+// for a line across it)
+std::vector<std::string> Wrap(const std::string& s, float first, float rest, const FontSize& f) {
+    std::vector<std::string> lines;
+    std::string line;
+    const auto room = [&] { return lines.empty() ? first : rest; };
+    size_t at = 0;
+    while (at < s.size()) {
+        const size_t end = std::min(s.find(' ', at), s.size());
+        std::string word = s.substr(at, end - at);
+        at = end + 1;
+        if (word.empty()) continue;
+        const std::string tried = line.empty() ? word : line + " " + word;
+        if (Width(tried, f) <= room()) {
+            line = tried;
+            continue;
+        }
+        if (!line.empty()) lines.push_back(line);
+        line.clear();
+        while (Width(word, f) > room()) {
+            size_t n = word.size();
+            while (n > 1 && Width(word.substr(0, n), f) > room()) n--;
+            lines.push_back(word.substr(0, n));
+            word.erase(0, n);
+        }
+        line = word;
+    }
+    if (!line.empty()) lines.push_back(line);
+    return lines;
+}
+
+// a rectangle under the screen's text
+void Fill(float x0, float y0, float x1, float y1, uint32_t argb) { g_boxes.push_back({x0, y0, x1, y1, argb}); }
+
+// a grid's ground and frame
+void Panel(float x0, float y0, float x1, float y1) {
+    Fill(x0, y0, x1, y1, kGround);
+    Fill(x0, y0, x1, y0 + 1, kEdgeLine);
+    Fill(x0, y1 - 1, x1, y1, kEdgeLine);
+    Fill(x0, y0 + 1, x0 + 1, y1 - 1, kEdgeLine);
+    Fill(x1 - 1, y0 + 1, x1, y1 - 1, kEdgeLine);
+}
+
+// a grid's column: its head, its cells' edges, its text's alignment (0 left, 1 centred, 2 right)
+struct Column {
+    std::string head;
+    float left = 0, right = 0;
+    int align = 0;
+};
+
+// what a column needs: its head, its alignment, the width of its widest text (in the cells' lettering) and the most
+// it may take
+struct Want {
+    std::string head;
+    int align = 0;
+    float text = 0;
+    float most = 1e9f;
+};
+
+// a grid's columns from x0 to x1: each as wide as its head (the menu's lettering) or its widest text and the room
+// beside them, the first one what the others leave
+std::vector<Column> Lay(float x0, float x1, const std::vector<Want>& wants) {
+    std::vector<Column> cols(wants.size());
+    float right = x1;
+    for (size_t i = wants.size(); i-- > 1;) {
+        const Want& w = wants[i];
+        const float width =
+            std::min(w.most, std::ceil(std::max(Width(w.head, g_ui.menu), w.text)) + 2 * kPad);
+        cols[i] = {w.head, right - width, right, w.align};
+        right -= width;
+    }
+    cols[0] = {wants[0].head, x0, right, wants[0].align};
+    return cols;
+}
+
+float CellX(const Column& c) {
+    return c.align == 0 ? c.left + kPad : c.align == 2 ? c.right - kPad : (c.left + c.right) / 2;
+}
+
+// where a text in font `f` goes to stand in the middle of a line `height` tall from `top`
+float Middle(float top, float height, const FontSize& f) { return top + height / 2 - f.middle; }
+
+// a grid of `rows` rows under its heads, the lines between them all: the first row's top
+float Grid(std::vector<Text>& out, const std::vector<Column>& cols, float top, int rows) {
+    const float x0 = cols.front().left, x1 = cols.back().right, head = top + kHeadH;
+    const float bottom = head + kRowH * float(rows);
+    Panel(x0, top, x1, bottom);
+    Fill(x0 + 1, top + 1, x1 - 1, head - 1, kHeadGround);
+    for (int i = 1; i < rows; i++) Fill(x0 + 1, head + kRowH * float(i), x1 - 1, head + kRowH * float(i) + 1, kRule);
+    for (size_t c = 1; c < cols.size(); c++) Fill(cols[c].left, top + 1, cols[c].left + 1, bottom - 1, kRule);
+    Fill(x0 + 1, head - 1, x1 - 1, head + 1, kEdgeLine);  // under the heads
+    for (const Column& c : cols) out.push_back({c.head, CellX(c), Middle(top, kHeadH, g_ui.menu), c.align, kGold, 1});
+    return head + 1;
+}
+
+// a cell's text (the cells' lettering) in the row from `top`, cut to its width
+void Cell(std::vector<Text>& out, const Column& c, float top, const std::string& s, uint32_t argb) {
+    const std::string fit = Fit(Letters(s, g_ui.cells), c.right - c.left - 2 * kPad, g_ui.cells);
+    if (!fit.empty())
+        out.push_back({fit, CellX(c), Middle(top, kRowH - 1, g_ui.cells), c.align, argb, kCellStyle});
+}
+
+// where a screen's note goes, with the launcher's word over it for a while (Ui): under the name in the lobby, else
+// above the hints
+struct NoteAt {
+    float x, y;
+    int align;
+    float width;  // cut to this (0: as it is)
+};
+// the lobby's note's line: under its name's, lower under a taller titles' lettering (Deadly Alliance's)
+float RoomNoteY() { return kRoomTitleY + std::max(kRoomNoteY - kRoomTitleY, g_ui.title.line + 5); }
+
+NoteAt NotePlace() {
+    if (g_screen == Screen::Room) return {EdgeLeft(), RoomNoteY(), 0, EdgeRight() - EdgeLeft()};
+    return {320, kNoteY, 1, 0};
+}
+
+Text NoteText(const std::string& text, uint32_t colour) {
+    const NoteAt at = NotePlace();
+    const std::string plain = Plain(text, 64);
+    return {at.width > 0 ? Fit(plain, at.width, g_ui.menu) : plain, at.x, at.y, at.align, colour, 1};
+}
+
 void Note(std::vector<Text>& out, const std::string& text, uint32_t colour = kGold) {
-    if (!text.empty()) out.push_back({Plain(text, 64), 320, kNoteY, 1, colour, 1});
+    if (!text.empty()) out.push_back(NoteText(text, colour));
 }
 
 std::string Time(int secs) {
@@ -500,8 +712,7 @@ void Lobbies(uint32_t pressed, std::vector<Text>& out, const Json& ui) {
     }
     int& cursor = g_cursor[Screen::Lobbies];
     Move(cursor, rows, pressed);
-    constexpr int kShown = 6;
-    Window(cursor, 3, kShown, int(list.size()));
+    Window(cursor, 3, kListRows, int(list.size()));
     if (pressed & menu::kBack) {
         Play(kSoundBack);
         return Go(Screen::Top);
@@ -535,16 +746,57 @@ void Lobbies(uint32_t pressed, std::vector<Text>& out, const Json& ui) {
     out.push_back({"LOBBIES", kLeft, kTitleY, 0, kGold, 2});
     const std::vector<Row> head(rows.begin(), rows.begin() + 3);
     Rows(out, head, cursor);
-    const float y = kRowsY + kStep * 3.5f;
-    if (list.empty()) out.push_back({"NO OPEN LOBBIES", kLeft, y, 0, kDim, 0});
-    for (int i = g_scroll; i < int(list.size()) && i < g_scroll + kShown; i++) {
-        const Row& r = rows[size_t(i + 3)];
-        const bool on = cursor == i + 3;
-        const float ry = y + kStep * float(i - g_scroll);
-        out.push_back({r.label, kLeft, ry, 0, on ? kCursor : kPlain, 0});
-        out.push_back({r.value, kEdge, ry, 2, on ? kGold : kSoft, 1});
+    // the open lobbies in a grid, as the launcher listed them: their name, mode and players, and how each stands (a
+    // password asked, King of the Hill's line, a match on); each column as wide as its texts in the whole list (they
+    // stay as it scrolls), the names' what is left
+    const FontSize& f = g_ui.cells;
+    const float x0 = EdgeLeft(), x1 = EdgeRight();
+    struct Line {
+        std::string name, mode, players, state;
+    };
+    std::vector<Line> lines;
+    float mode_w = 0, players_w = 0, state_w = 0;
+    for (const Json& l : list) {
+        Line line;
+        line.name = Plain(l["name"].Str(), 32);
+        // its mode by the launcher's name for it in this list (an older launcher's: the modes' list's), King of the
+        // Hill's Kombat "KOTH"
+        const std::string id = l["mode"].Str();
+        line.mode = Plain(l["mode_name"].Str(), 24);
+        if (line.mode.empty()) line.mode = ModeTitle(ui, id);
+        if (l["koth"].Bool()) line.mode = id == "kombat" ? "KOTH" : line.mode + " KOTH";
+        line.players = std::to_string(l["players"].Int()) + "/" + std::to_string(l["max"].Int());
+        line.state = l["locked"].Bool()                     ? "Locked"
+                     : l["in_line"].Int() > 0               ? std::to_string(l["in_line"].Int()) + " in line"
+                     : l["playing"].Bool()                  ? "Playing"
+                     : l["players"].Int() >= l["max"].Int() ? "Full"
+                                                            : "Open";
+        mode_w = std::max(mode_w, Width(Letters(line.mode, f), f));
+        players_w = std::max(players_w, Width(line.players, f));
+        state_w = std::max(state_w, Width(line.state, f));
+        lines.push_back(std::move(line));
     }
-    Note(out, list.size() > size_t(kShown) ? std::to_string(cursor > 2 ? cursor - 2 : 1) + " OF " + std::to_string(list.size()) : "");
+    const float w = x1 - x0;
+    const std::vector<Column> cols = Lay(x0, x1,
+                                         {{"NAME"},
+                                          {"MODE", 0, mode_w, w * 0.24f},
+                                          {"PLAYERS", 1, players_w, w * 0.2f},
+                                          {"STATUS", 0, state_w, w * 0.2f}});
+    const float top = Grid(out, cols, kListTop, kListRows);
+    if (list.empty()) Cell(out, {"", x0, x1}, top, "No open lobbies", kDim);
+    for (int i = g_scroll; i < int(lines.size()) && i < g_scroll + kListRows; i++) {
+        const Line& l = lines[size_t(i)];
+        const bool on = cursor == i + 3;
+        const float y = top + kRowH * float(i - g_scroll);
+        if (on) Fill(x0 + 1, y, x1 - 1, y + kRowH - 1, kRowLit);
+        Cell(out, cols[0], y, l.name, on ? kCursor : kPlain);
+        Cell(out, cols[1], y, l.mode, on ? kCursor : kSoft);
+        Cell(out, cols[2], y, l.players, on ? kGold : kSoft);
+        Cell(out, cols[3], y, l.state, on ? kCursor : kSoft);
+    }
+    Note(out, list.size() > size_t(kListRows)
+                  ? std::to_string(cursor > 2 ? cursor - 2 : 1) + " OF " + std::to_string(list.size())
+                  : "");
     Hint(out, "A  SELECT      B  BACK");
 }
 
@@ -573,6 +825,97 @@ void Create(uint32_t pressed, std::vector<Text>& out, const Json& ui) {
     out.push_back({"CREATE LOBBY", kLeft, kTitleY, 0, kGold, 2});
     Rows(out, rows, cursor, kRowsY, 0, 99, true);
     Hint(out, "LEFT RIGHT  CHANGE      A  SELECT      B  BACK");
+}
+
+// the lobby's players in a grid from x0 to x1, as the launcher's table had them: their name (the player's own row lit,
+// the host's marked), what they are doing (gold: ready), their ping to the server and, in King of the Hill, their
+// Respect Points; each column as wide as its texts, the names' what is left
+void Members(std::vector<Text>& out, const Json& lobby, float x0, float x1) {
+    const FontSize& f = g_ui.cells;
+    const bool hill = lobby["koth"].Bool();
+    const std::vector<Json>& members = lobby["members"].a;
+    const int n = int(members.size());
+    const int shown = n > kMemberRows ? kMemberRows - 1 : n;  // with more, the last row says how many
+    struct Line {
+        std::string name, status, ping, rp;
+        int ms = -1;
+        bool me = false, ready = false, host = false;
+    };
+    std::vector<Line> lines;
+    float status_w = 0, ping_w = 0, rp_w = 0;
+    for (int i = 0; i < shown; i++) {
+        const Json& m = members[size_t(i)];
+        Line l;
+        l.name = Plain(m["name"].Str(), 24);
+        l.status = Plain(m["status"].Str(), 24);
+        if (l.status.empty()) l.status = Plain(m["text"].Str(), 24);  // a launcher from before the grids
+        if (m["ping"].kind == Json::kNumber && m["ping"].Int() >= 0) {
+            l.ms = int(m["ping"].Int());
+            l.ping = std::to_string(l.ms);
+        }
+        if (hill && m["rp"].kind == Json::kNumber) l.rp = std::to_string(m["rp"].Int());
+        l.me = m["me"].Bool();
+        l.ready = m["ready"].Bool();
+        l.host = m["host"].Bool();
+        status_w = std::max(status_w, Width(Letters(l.status, f), f));
+        ping_w = std::max(ping_w, Width(l.ping, f));
+        rp_w = std::max(rp_w, Width(l.rp, f));
+        lines.push_back(std::move(l));
+    }
+    std::vector<Want> wants = {{"PLAYER"}, {"STATUS", 0, status_w, (x1 - x0) * 0.42f}, {"PING", 2, ping_w}};
+    if (hill) wants.push_back({"RP", 2, rp_w});
+    const std::vector<Column> cols = Lay(x0, x1, wants);
+    const float top = Grid(out, cols, kGridTop, kMemberRows);
+    for (size_t i = 0; i < lines.size(); i++) {
+        const Line& l = lines[i];
+        const float y = top + kRowH * float(i);
+        if (l.me) Fill(x0 + 1, y, x1 - 1, y + kRowH - 1, kRowLit);
+        std::string name = l.name;
+        if (l.host) {
+            const std::string host = " (host)";
+            name = Fit(Letters(name, f), cols[0].right - cols[0].left - 2 * kPad - Width(host, f), f) + host;
+        }
+        Cell(out, cols[0], y, name, l.me ? kLit : kPlain);
+        Cell(out, cols[1], y, l.status, l.ready ? kGold : kSoft);
+        if (!l.ping.empty()) Cell(out, cols[2], y, l.ping, l.ms > 150 ? kRed : kSoft);
+        if (hill && !l.rp.empty()) Cell(out, cols[3], y, l.rp, kSoft);
+    }
+    if (n > shown) Cell(out, cols[0], top + kRowH * float(shown), std::to_string(n - shown) + " more", kDim);
+}
+
+// the lobby's chat (the launcher's last lines, oldest first) in its panel from x0 to x1, as tall as the players' grid
+// and the rows under it: as many of the newest said lines as it holds whole, each broken where it is too wide (its
+// lines after the first set in a little); what the lobby itself says ("-- ...") dimmer
+void Chat(std::vector<Text>& out, const Json& chat, float x0, float x1) {
+    const FontSize& f = g_ui.cells;
+    const float head = kGridTop + kHeadH;
+    Panel(x0, kGridTop, x1, kChatBottom);
+    Fill(x0 + 1, kGridTop + 1, x1 - 1, head - 1, kHeadGround);
+    Fill(x0 + 1, head - 1, x1 - 1, head + 1, kEdgeLine);
+    out.push_back({"CHAT", x0 + kPad + 2, Middle(kGridTop, kHeadH, g_ui.menu), 0, kGold, 1});
+    const float step = f.line + 1, top = head + 6, width = x1 - x0 - 2 * kPad - 4;
+    const size_t room = size_t(std::max(1.0f, (kChatBottom - 4 - top) / step));
+    struct Said {
+        std::vector<std::string> lines;
+        uint32_t colour;
+    };
+    std::vector<Said> said;
+    for (const Json& s : chat.a) {
+        const std::string text = Letters(Plain(s.Str(), 80), f);
+        if (text.find_first_not_of(' ') == std::string::npos) continue;
+        said.push_back({Wrap(text, width, width - kIndent, f), text.rfind("--", 0) == 0 ? kDimLit : kPlain});
+    }
+    // the newest that fit whole (the newest at least, as much of it as fits)
+    size_t first = said.size(), used = 0;
+    while (first > 0 && (used + said[first - 1].lines.size() <= room || first == said.size())) {
+        used += said[first - 1].lines.size();
+        first--;
+    }
+    float y = top;
+    for (size_t i = first; i < said.size(); i++)
+        for (size_t j = 0; j < said[i].lines.size() && y + step <= kChatBottom - 2; j++, y += step)
+            out.push_back({said[i].lines[j], x0 + kPad + 2 + (j ? kIndent : 0), y, 0, said[i].colour, kCellStyle});
+    if (said.empty()) out.push_back({"Nothing said yet", x0 + kPad + 2, top, 0, kDim, kCellStyle});
 }
 
 void Room(uint32_t pressed, std::vector<Text>& out, const Json& ui) {
@@ -608,33 +951,25 @@ void Room(uint32_t pressed, std::vector<Text>& out, const Json& ui) {
             return Go(Screen::Lobbies);
         }
     }
-    std::string title = Upper(Plain(lobby["name"].Str(), 24));
-    out.push_back({title.empty() ? "LOBBY" : title, kLeft, kTitleY, 0, kGold, 2});
+    // the lobby's name and code along the top, what goes on under them (Note: NotePlace), its players' grid on the
+    // left with what the player can do under it, the chat on the right
+    const float x0 = EdgeLeft(), x1 = EdgeRight();
+    const float split = std::round(x0 + (x1 - x0 - kGap) * kSplit);
     std::string code = "CODE " + Upper(Plain(lobby["code"].Str(), 8));
     if (!lobby["password"].Str().empty()) code += "   PASSWORD " + Plain(lobby["password"].Str(), 16);
-    out.push_back({code, kRight, kTitleY, 2, kSoft, 1});
-    Rows(out, rows, cursor);
-    // who is here, right of the rows
-    const std::vector<Json>& members = lobby["members"].a;
-    float y = kRowsY;
-    constexpr float kMembers = 300;
-    for (size_t i = 0; i < members.size() && i < 5; i++) {
-        const Json& m = members[i];
-        const std::string note = Upper(Plain(m["text"].Str(), 22));
-        out.push_back({Upper(Plain(m["name"].Str(), 14)), kMembers, y, 0, m["me"].Bool() ? kLit : kPlain, 0});
-        out.push_back({note, kMembers, y + 20, 0, m["ready"].Bool() ? kGold : kSoft, 1});
-        y += 20;
-        y += kStep;
-    }
-    if (members.size() > 5) out.push_back({"AND " + std::to_string(members.size() - 5) + " MORE", kMembers, y, 0, kDim, 1});
-    // the last things said
-    const std::vector<Json>& chat = lobby["chat"].a;
-    float cy = kNoteY - 52;
-    for (size_t i = chat.size() > 2 ? chat.size() - 2 : 0; i < chat.size(); i++) {
-        out.push_back({Plain(chat[i].Str(), 70), kLeft, cy, 0, kDim, 1});
-        cy += 22;
-    }
+    // the name in the titles' lettering, or in the menu's where that is too wide for it beside the code (Deadly
+    // Alliance's titles are bigger), the code's capitals level with the name's
+    std::string title = Upper(Plain(lobby["name"].Str(), 24));
+    if (title.empty()) title = "LOBBY";
+    const float room = x1 - x0 - Width(code, g_ui.menu) - 24;
+    const bool big = Width(title, g_ui.title) <= room;
+    const FontSize& lettering = big ? g_ui.title : g_ui.menu;
+    out.push_back({code, x1, kRoomTitleY + lettering.middle - g_ui.menu.middle, 2, kSoft, 1});
+    out.push_back({Fit(title, room, lettering), x0, kRoomTitleY, 0, kGold, big ? 2 : 1});
     Note(out, Upper(lobby["text"].Str()));
+    Members(out, lobby, x0, split);
+    Rows(out, rows, cursor, kActionsY, 0, 99, false, x0 + kPad + 2, kActionStep);
+    Chat(out, lobby["chat"], split + kGap, x1);
     Hint(out, "A  SELECT      B  LEAVE");
 }
 
@@ -874,6 +1209,75 @@ bool Options() {
     return true;
 }
 
+// a picture of one colour (straight ARGB), 1 x 1, as a PNG file's bytes (what the renderer decodes): its one row
+// stored as it is in zlib's wrapping
+std::vector<uint8_t> SolidPng(uint32_t argb) {
+    static const std::array<uint32_t, 256> crc_table = [] {
+        std::array<uint32_t, 256> t{};
+        for (uint32_t n = 0; n < 256; n++) {
+            uint32_t c = n;
+            for (int k = 0; k < 8; k++) c = (c & 1) ? 0xEDB88320u ^ (c >> 1) : c >> 1;
+            t[n] = c;
+        }
+        return t;
+    }();
+    std::vector<uint8_t> png = {0x89, 'P', 'N', 'G', 0x0D, 0x0A, 0x1A, 0x0A};
+    const auto be32 = [&png](uint32_t v) {
+        for (int shift = 24; shift >= 0; shift -= 8) png.push_back(uint8_t(v >> shift));
+    };
+    const auto chunk = [&](const char* type, const std::vector<uint8_t>& data) {
+        be32(uint32_t(data.size()));
+        const size_t from = png.size();
+        png.insert(png.end(), type, type + 4);
+        png.insert(png.end(), data.begin(), data.end());
+        uint32_t c = 0xFFFFFFFFu;
+        for (size_t i = from; i < png.size(); i++) c = crc_table[(c ^ png[i]) & 0xFF] ^ (c >> 8);
+        be32(c ^ 0xFFFFFFFFu);
+    };
+    chunk("IHDR", {0, 0, 0, 1, 0, 0, 0, 1, 8, 6, 0, 0, 0});  // 1 x 1, 8 bits a channel, RGBA
+    // the row (no filter, then R G B A) in one stored deflate block, zlib's header before and its Adler-32 after
+    const uint8_t row[5] = {0, uint8_t(argb >> 16), uint8_t(argb >> 8), uint8_t(argb), uint8_t(argb >> 24)};
+    std::vector<uint8_t> z = {0x78, 0x01, 0x01, 5, 0, 0xFA, 0xFF};
+    z.insert(z.end(), std::begin(row), std::end(row));
+    uint32_t a = 1, b = 0;
+    for (const uint8_t v : row) {
+        a = (a + v) % 65521;
+        b = (b + a) % 65521;
+    }
+    for (int shift = 24; shift >= 0; shift -= 8) z.push_back(uint8_t((b << 16 | a) >> shift));
+    chunk("IDAT", z);
+    chunk("IEND", {});
+    return png;
+}
+
+// drawing thread: a colour's picture, named to the renderer the first time; 0 once the ids are all taken
+uint32_t ColourPicture(uint32_t argb) {
+    static std::map<uint32_t, uint32_t> ids;
+    if (auto it = ids.find(argb); it != ids.end()) return it->second;
+    const uint32_t id = kFirstBoxPicture + uint32_t(ids.size());
+    if (id > kLastBoxPicture) return 0;
+    gpu::SetPictureData(id, SolidPng(argb));
+    ids[argb] = id;
+    return id;
+}
+
+// drawing thread, before the game's draw of the menu's first text: the frame's boxes into the bound target, `w` x `h`
+// of its own pixels, which span the game's 2D frame (its width, the menu's 640 in its middle) and the 480 lines
+void DrawBoxes(uint32_t w, uint32_t h) {
+    static std::vector<Box> boxes;
+    float width = 640;
+    {
+        std::lock_guard<std::mutex> lock(g_frame_lock);
+        boxes = g_frame_boxes;
+        width = g_frame_width;
+    }
+    if (!w || !h || width < 320 || width > 2048) return;
+    const float sx = float(w) / width, sy = float(h) / 480.0f, shift = (width - 640.0f) / 2;
+    for (const Box& b : boxes)
+        if (const uint32_t id = ColourPicture(b.argb))
+            d3d::DrawPicture(id, (b.x0 + shift) * sx, b.y0 * sy, (b.x1 + shift) * sx, b.y1 * sy);
+}
+
 // main thread, the top of a frame: the game's own text and sounds
 void FrameStart(uint64_t frame) {
     if (!g_has_ui) return;
@@ -881,6 +1285,7 @@ void FrameStart(uint64_t frame) {
     if (!ctx) return;
     std::vector<Text> view;
     std::vector<int> sounds;
+    std::vector<Box> boxes;
     bool fresh = false;
     Badge badge;
     {
@@ -892,6 +1297,7 @@ void FrameStart(uint64_t frame) {
             fresh = true;
         }
         badge = g_badge;
+        boxes = g_box_view;
     }
     for (int s : sounds) {
         if (s == kSoundFound) spear::Play(*ctx);  // GET OVER HERE!: the game's own sound, not its menu's
@@ -903,13 +1309,21 @@ void FrameStart(uint64_t frame) {
     static bool backdrop = false, again = false;
     if (fresh) last = std::move(view);
     const bool open = g_open.load(), visible = (Visible() || g_practice.load()) && !g_opts.load();
+    const float fw = g_ui.frame_width ? std::clamp(g_ui.frame_width(), 640.0f, 2000.0f) : 640.0f;
+    // the grids' boxes into this frame, under the menu's text (TextDrawBegins, OnDraw)
+    {
+        std::lock_guard<std::mutex> lock(g_frame_lock);
+        g_frame_boxes = visible ? std::move(boxes) : std::vector<Box>();
+        g_frame_width = fw;
+        g_wide = fw;
+        g_boxes_armed = !g_frame_boxes.empty();
+    }
     // the opponent's badge, in the game's frame: the menu's 640 lines across in the middle of its width, the badge as
     // wide as its own shape on screen (as ranks.cpp: the frame's units over the 480 lines, stretched to the window)
     BadgeDraw draw;
     uint32_t picture = 0;
     float aspect = 0;
     if (visible && !last.empty() && !badge.rank.empty() && ranks::Badge(badge.rank, picture, aspect) && aspect > 0) {
-        const float fw = g_ui.frame_width ? std::clamp(g_ui.frame_width(), 640.0f, 2000.0f) : 640.0f;
         const float unit = fw / (app::FrameAspect() * 480.0f);
         float h = badge.h, w = h * aspect * unit;
         if (w > kBadgeMaxW) h *= kBadgeMaxW / w, w = kBadgeMaxW;
@@ -968,6 +1382,7 @@ void Enter() {
         std::lock_guard<std::mutex> lock(g_lock);
         g_view.clear();
         g_view_new = false;
+        g_box_view.clear();
     }
     g_screen_since = Clock::now();
     LOGR("online: the menu opened");
@@ -979,44 +1394,43 @@ bool OptionsOpen() { return g_opts.load(); }
 
 void TextDrawBegins() {
     if (g_veil_armed.exchange(false)) g_veil_next = true;
+    if (g_boxes_armed.exchange(false)) g_boxes_next = true;
     if (g_badge_armed.exchange(false)) g_badge_next = true;
 }
 
 void SetDrawSpy(DrawSpy spy) { g_spy = spy; }
 
-namespace {
-// the dark picture over the whole frame (w x h of the target's pixels)
-void Veil(uint32_t w, uint32_t h) {
-    static const bool made = [] {
-        // the picture as a file of the session's (the renderer reads pictures from files)
-        std::error_code ec;
-        std::filesystem::path dir;
-        if (const wchar_t* d = _wgetenv(L"MK3D_SESSION_DIR"); d && *d) dir = d;
-        else dir = std::filesystem::temp_directory_path(ec);
-        const std::filesystem::path file = dir / "online-veil.png";
-        std::ofstream(file, std::ios::binary).write(reinterpret_cast<const char*>(kVeilPng), sizeof kVeilPng);
-        gpu::SetPicture(kVeilPicture, file);
-        return true;
-    }();
-    (void)made;
-    if (w && h) d3d::DrawPicture(kVeilPicture, 0, 0, float(w), float(h));
-}
-}  // namespace
-
+// The veil, the grids' boxes, then the opponent's badge over them, before the menu's first text of the frame
 void OnDraw(const gpu::State& s, uint32_t prim, uint32_t count, const uint8_t* vertices, uint32_t stride) {
     if (g_spy) g_spy(s, prim, count, vertices, stride);
-    if (!g_veil_next.load(std::memory_order_relaxed) && !g_badge_next.load(std::memory_order_relaxed)) return;
+    const bool veil = g_veil_next.load(std::memory_order_relaxed), boxes = g_boxes_next.load(std::memory_order_relaxed),
+               badge = g_badge_next.load(std::memory_order_relaxed);
+    if (!veil && !boxes && !badge) return;
     uint32_t w = 0, h = 0;
     gpu::SurfaceSize(s.rt, w, h);
-    if (g_veil_next.exchange(false)) Veil(w, h);
-    if (g_badge_next.exchange(false) && w && h) {
+    if (veil) {
+        g_veil_next = false;
+        static const bool made = [] {
+            gpu::SetPictureData(kVeilPicture, std::vector<uint8_t>(std::begin(kVeilPng), std::end(kVeilPng)));
+            return true;
+        }();
+        (void)made;
+        if (w && h) d3d::DrawPicture(kVeilPicture, 0, 0, float(w), float(h));
+    }
+    if (boxes) {
+        g_boxes_next = false;
+        DrawBoxes(w, h);
+    }
+    if (badge) {
+        g_badge_next = false;
         BadgeDraw d;
         {
             std::lock_guard<std::mutex> lock(g_lock);
             d = g_badge_draw;
         }
         const float sx = float(w) / d.frame_width, sy = float(h) / 480.0f;
-        if (d.picture) d3d::DrawPicture(d.picture, d.rect[0] * sx, d.rect[1] * sy, d.rect[2] * sx, d.rect[3] * sy);
+        if (d.picture && w && h)
+            d3d::DrawPicture(d.picture, d.rect[0] * sx, d.rect[1] * sy, d.rect[2] * sx, d.rect[3] * sy);
     }
 }
 
@@ -1121,20 +1535,26 @@ void Ui() {
         if (!GameDraws()) {
             if (g_capture.load() || g_panel.load()) menu::Veil(0.55f);
             for (const Text& t : out)
-                menu::Text(t.s, t.x, t.y, t.align, t.style == 2 ? 26.0f : t.style == 1 ? 14.0f : 19.0f, t.argb);
+                menu::Text(t.s, t.x, t.y, t.align, t.style == 2 ? 26.0f : t.style == 0 ? 19.0f : 14.0f, t.argb);
             std::lock_guard<std::mutex> lock(g_lock);
             g_badge = {};
             return;
         }
         std::lock_guard<std::mutex> lock(g_lock);
         g_badge = std::move(badge);
+        g_box_view.clear();
         if (out != g_view) {
             g_view = std::move(out);
             g_view_new = true;
         }
         return;
     }
-    if (!Visible()) return;
+    if (!Visible()) {
+        std::lock_guard<std::mutex> lock(g_lock);
+        g_box_view.clear();
+        return;
+    }
+    g_boxes.clear();
     const uilink::Reading r = uilink::Now();
     const Json& ui = *r.ui;
     const std::string why = Why(r);
@@ -1165,18 +1585,21 @@ void Ui() {
     if (!g_open.load()) return;
     // the launcher's word on the last thing asked (refused, or done), over a screen's own note for a while
     if (!g_message.empty() && Clock::now() < g_message_until) {
-        out.erase(std::remove_if(out.begin(), out.end(), [](const Text& t) { return t.y == kNoteY; }), out.end());
-        out.push_back({g_message, 320, kNoteY, 1, g_message_error ? kRed : kGold, 1});
+        const NoteAt at = NotePlace();
+        out.erase(std::remove_if(out.begin(), out.end(), [&at](const Text& t) { return t.y == at.y; }), out.end());
+        out.push_back(NoteText(g_message, g_message_error ? kRed : kGold));
     }
     if (!g_has_ui) {
         // no drawing of the game's own: the shared menus' lettering over the darkened game
         menu::Veil(0.8f);
+        for (const Box& b : g_boxes) menu::Rect(b.x0, b.y0, b.x1, b.y1, b.argb);
         for (const Text& t : out)
-            menu::Text(t.s, t.x, t.y, t.align, t.style == 2 ? 26.0f : t.style == 1 ? 14.0f : 19.0f, t.argb);
+            menu::Text(t.s, t.x, t.y, t.align, t.style == 2 ? 26.0f : t.style == 0 ? 19.0f : 14.0f, t.argb);
         return;
     }
     std::lock_guard<std::mutex> lock(g_lock);
     g_badge = std::move(badge);
+    if (g_boxes != g_box_view) g_box_view = g_boxes;
     if (out != g_view) {
         g_view = std::move(out);
         g_view_new = true;

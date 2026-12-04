@@ -66,6 +66,8 @@ void Draw(const Menu& menu);
 // render path: one piece of text in the menus' lettering, in a 640 x 480 frame laid over the game's (y down): its top
 // at y, its left, centre or right edge at x (`align` 0, 1, 2), letters `size` frame pixels tall
 void Text(const std::string& text, float x, float y, int align, float size, uint32_t argb);
+// render path: a rectangle of one colour (straight ARGB) in that frame, from x0,y0 to x1,y1
+void Rect(float x0, float y0, float x1, float y1, uint32_t argb);
 // render path: the game's picture darkened, 0 (as it is) to 1 (black)
 void Veil(float amount);
 // the window is up (names.cpp Window, before the renderer builds the font atlas): the menu's serif font

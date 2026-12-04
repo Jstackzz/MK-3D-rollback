@@ -73,7 +73,7 @@ uint32_t Label(int slot, const char* text) {
 }
 
 // the frame's width (640, or wider in 16:9), whose middle the menu's 640 lines across are in (Show): where the
-// opponent's rank badge goes (mk3d/online.h)
+// opponent's rank badge and the grids' lines go (mk3d/online.h)
 float FrameWidth() {
     const uint32_t w = mem::IsCommitted(kScreenWidth) ? kernel::R32(kScreenWidth) : 640;
     return w >= 640 && w <= 2000 ? float(w) : 640.0f;
@@ -121,7 +121,17 @@ void Backdrop(X86Context& ctx, bool ours) {
 }
 
 const bool g_installed = [] {
-    mk3d::online::Install({&Show, &Hide, &Sound, &Backdrop, nullptr, &FrameWidth});
+    // its menu font's size for the menu's grids: estimates of its letters' widths, its capitals' middle measured on
+    // its captures
+    constexpr mk3d::online::FontSize kFont{.line = float(kLine), .middle = 13.3f};
+    mk3d::online::Install({.show = &Show,
+                           .hide = &Hide,
+                           .sound = &Sound,
+                           .backdrop = &Backdrop,
+                           .frame_width = &FrameWidth,
+                           .menu = kFont,
+                           .cells = kFont,
+                           .title = kFont});
     return true;
 }();
 
