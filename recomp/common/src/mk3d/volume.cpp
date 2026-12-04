@@ -28,11 +28,16 @@ uint32_t Bits(float f) {
     return b;
 }
 
+// a category's float as the levels want it
+float LevelOf(Level level) {
+    return std::clamp(g_base * float(g_percent[level].load()) / 100.0f, kWhisper, 1.0f);
+}
+
 // the categories' floats as the levels want them, at the top of every frame (main thread)
 void EachFrame(uint64_t) {
     if (!g_va || !mem::IsCommitted(g_va) || !mem::IsCommitted(g_va + 19)) return;
     for (int i = 0; i < 5; i++) {
-        const float level = std::clamp(g_base * float(g_percent[kMusic + i].load()) / 100.0f, kWhisper, 1.0f);
+        const float level = LevelOf(Level(kMusic + i));
         const uint32_t va = g_va + 4 * uint32_t(i);
         if (kernel::R32(va) != Bits(level)) kernel::W32(va, Bits(level));
     }
@@ -48,6 +53,11 @@ void Set(Level level, int percent) {
     if (g_percent[level].exchange(percent) == percent) return;
     LOGR("volume: %s %d %%", kNames[level], percent);
     if (level == kMaster) audio::SetMasterVolume(float(percent) / 100.0f);
+}
+
+float Factor(Level level) {
+    if (level <= kMaster || level >= kLevels) return 1.0f;
+    return g_va ? LevelOf(level) : 1.0f;
 }
 
 void Install(uint32_t va, float base) {

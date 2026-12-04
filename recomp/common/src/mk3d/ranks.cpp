@@ -322,6 +322,15 @@ void SetPlayers(const std::string& p1, const std::string& p2) {
     g_match[1] = Clean(p2);
 }
 
+bool Badge(const std::string& rank, uint32_t& picture, float& aspect) {
+    std::lock_guard<std::mutex> lock(g_lock);
+    Ready();
+    const Picture pic = PictureOf(Clean(rank));
+    picture = pic.id;
+    aspect = pic.aspect;
+    return pic.id != 0;
+}
+
 void KeepClear(float& p1_end, float& p2_start) {
     std::lock_guard<std::mutex> lock(g_lock);
     const float k = 640.0f / g_frame.hud_width;  // the names' room is in the frame's 640 pixels across

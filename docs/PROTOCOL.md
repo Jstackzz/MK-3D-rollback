@@ -273,11 +273,11 @@ S: {"type":"queue_left","reason":"left"}
   them. In `puzzle` (and the lobby-only `sparring`; `PICK_IN_GAME_MODES`)
   `character` is ignored: both players pick on the game's select screen.
 - `max_ping` is the highest acceptable round trip in ms; `0` means any. A
-  search that finds nobody raises it (0.1.8, unless `strict`): after `after`
-  seconds by `step` ms, again every `every` seconds, up to `cap` ms (never
-  below the player's own). `queued.ping_widen` gives the rule (absent for
-  `0` or `strict`) so the launcher can show the raised limit; a match keeps
-  the limit it was made with, its rematches too.
+  search that finds nobody raises it (0.1.8; a `strict` one too since
+  2026-12-04): after `after` seconds by `step` ms, again every `every`
+  seconds, up to `cap` ms (never below the player's own). `queued.ping_widen`
+  gives the rule (absent for `0`) so the launcher can show the raised limit;
+  a match keeps the limit it was made with, its rematches too.
 - `link` (optional, 0.1.8): the network this PC reaches the server through,
   `ethernet`, `wifi` or `other` (anything else is dropped); shown to the
   opponent with `match_found.connection`.
@@ -314,14 +314,19 @@ S: {"type":"queue_left","reason":"left"}
 - **Casual pairing (first come, first served).** The queue is scanned in join
   order; each waiting player is paired with the earliest-joined compatible
   player. Compatible = same game and mode, both casual, different accounts,
-  same region (or, if neither is `strict`, different regions once both have
-  waited 20 s), and no cached ping for this pair above either player's
+  same region (or different regions once both have waited 20 s), and no
+  cached ping for this pair above either player's
   `max_ping` (ping cache below; for a relayed pair with no measurement, the
   sum of their `server_rtt`).
 - **Ranked pairing (Elo window).** The same rules plus an Elo window: a pair
   is allowed when `|elo_a - elo_b| <= min(window_a, window_b)`, with
-  `window = 100 + 50 * floor(waited / 10 s)`, capped at 1100. `strict` pins the
-  window at 100 and the region to the player's own. In the side modes
+  `window = 100 + 50 * floor(waited / 10 s)`, capped at 1100. `strict` (the
+  STRICT RANKED QUEUE option, 2026-12-04) caps that player's window at 600
+  instead (`MatchmakingConfig.elo_strict_max`): as a pair takes the tighter
+  of its two windows, a strict player never meets anyone more than 600 Elo
+  above or below, whichever of the two has it on, and the other player meets
+  someone else. It is only about the Elo: before, it pinned the window at
+  100, the region to the player's own and the max ping. In the side modes
   (`chess`, `puzzle`, `motor`, which few search) there is no window (1.0.8):
   any two ranked searches meet at once. Among the allowed
   partners of the longest-waiting player the server takes the smallest Elo
@@ -350,10 +355,14 @@ S: {"type":"queue_left","reason":"left"}
    S: {"type":"match_found","match":"5f2c9a01d4e3","game":"mkd","mode":"kombat","ranked":false,
        "side":1,"accept_timeout":20,"accept_required":true,"lobby":null,"death_traps":true,
        "opponent":{"name":"Fujin","elo":null,"title":null,"region":"eu","character":"Raiden"},
+       "opponent_title":"Fighter",
        "connection":{"link":"wifi","ping":42,"estimate":null,"measured":false}}
    ```
    In ranked, `opponent` is `null` until both have accepted (no dodging by
-   name). `connection` (0.1.8, ranked too) is the other player's: `link` from
+   name). `opponent_title` (2026-12-04, ranked too) is the other player's
+   rank title, as `match_go`'s `p1_title`/`p2_title` (their Kombat rank in the
+   side modes): the games' OPPONENT FOUND popup shows its badge at once.
+   `connection` (0.1.8, ranked too) is the other player's: `link` from
    their search (`null` unknown), `ping` their round trip to the server
    (`server_rtt`), `estimate` the round trip between the two when the server
    knows it (`measured:true`: from their match within the ping cache's 10
@@ -1443,7 +1452,7 @@ characters, a sentence about 60.
   "lobby_options": [ { "key": "mode", "name": "Mode", "value": "kombat", "values": ["kombat", ..., "practice"] }, ... ],
   "queue":   { "state": "idle" | "searching" | "found" | "accepted" | "connecting" | "starting",
                "kind": "" | "ranked" | "casual", "mode": "", "secs": 0, "accept_left": 0,
-               "opponent": "", "opponent_rank": "", "ping": 0, "text": "" },
+               "opponent": "", "opponent_rank": "", "opponent_badge": "", "ping": 0, "text": "" },
   "series":  { "kind": "" | "ranked" | "casual", "opponent": "", "mine": 0, "theirs": 0, "to": 0,
                "state": "" | "playing" | "choosing" | "waiting" | "over", "text": "" },
   "lobbies": { "at": 0, "list": [ { "code": "", "name": "", "host": "", "players": 0, "max": 2, "mode": "",
@@ -1480,11 +1489,11 @@ characters, a sentence about 60.
 | `death_traps` | Death traps (Kasual) | On, Off | `online/death_traps` (games with death traps: mkd, mka) |
 | `region` | Region | North America, South America, Europe, Middle East, Africa, Asia, Oceania | `online/region` |
 | `max_ping` | Max ping | 60 ms, 100 ms, 150 ms, 200 ms, Any | `online/max_ping` (Any: 0) |
-| `strict` | Strict ranked search | On, Off | `online/strict` |
+| `strict` | Strict ranked queue | On, Off | `online/strict` (only opponents at most 600 Elo above or below, 2026-12-04) |
 | `search_again` | Search again | On, Off | `online/search_again` |
 | `delay` | Input delay | 0 frames, 1 frame, 2 frames, 3 frames, 4 frames | `online/delay` |
 | `auto_delay` | Auto delay for ping | On, Off | `online/auto_delay` |
-| `match_sound` | Match found sound | On, Off | `online/match_sound` (the launcher's chime on a match found) |
+| `match_sound` | Match found sound | On, Off | `online/match_sound` (the launcher's chime on a match found; with the game open, the game plays Scorpion's GET OVER HERE! instead, 2026-12-04) |
 
 - `lobby_options`, the rows of CREATE LOBBY (the game keeps the player's
   choices and sends them all with `lobby_create`): `mode` (the searchable
@@ -1537,7 +1546,12 @@ first), then does it. There is no reply: an ask refused sets `message` (kind
 
 **Flow.** Search: `queue` -> `queue.state` searching (the game practising
 meanwhile, `ready at=practice`, when the setting is On) -> found
-(`accept_left` counts down) -> `accept` -> accepted -> connecting -> starting
+(`accept_left` counts down; the game plays Scorpion's GET OVER HERE! from its
+own sounds when `match_sound` is On, and its OPPONENT FOUND popup shows the
+`opponent_badge`, with the name in Kasual; `opponent_rank` is the title and
+`opponent_badge` its badge key, as `account.badge`, from match_found's
+`opponent_title`, 2026-12-04) -> `accept` -> accepted (the popup says
+OPPONENT; a ranked name comes once both accepted) -> connecting -> starting
 -> the launcher writes `start` (the game is `ready`, plain or at practice) ->
 `starting` / `in_match` / `result` -> the after-match menu (3.3 `ask`, `hold`)
 as before -> at the series' end `park` -> `ready`, and "search again" shows as

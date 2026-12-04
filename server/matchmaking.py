@@ -3,7 +3,9 @@
 Casual: first come, first served within region and ping limits; the death traps keep no one
 apart (a match has them when both searches asked for them).
 Ranked: additionally an Elo window that widens with waiting time (not in the side modes, which few
-search: any two meet); the longest-waiting player gets the closest-rated compatible partner.
+search: any two meet); the longest-waiting player gets the closest-rated compatible partner. A strict search (the
+STRICT RANKED QUEUE option) never widens past MatchmakingConfig.elo_strict_max; a pair keeps the tighter of its two
+windows, so a strict player's limit holds whoever of the two has it on.
 """
 
 from __future__ import annotations
@@ -60,12 +62,16 @@ class MatchmakingConfig:
     elo_step: int = 50
     elo_step_seconds: float = 10.0
     elo_max: int = 1100  # a new player (475) and a record from the old start (1500) can meet, after about 3 minutes
+    # STRICT RANKED QUEUE (2026-12-04, the owner's rule): a strict search widens as any other but never past this, so
+    # it only meets opponents at most 600 Elo above or below. It used to pin the window at elo_base, keep its own
+    # region and never raise its ping: it is only about the Elo now
+    elo_strict_max: int = 600
     # the side modes, which few search: there any two ranked searches meet at once, whatever their Elo (2026-11-14);
     # the closest rated is still taken when several wait
     any_elo_modes: tuple[str, ...] = ("chess", "puzzle", "motor")
     region_widen_after: float = 20.0
     allow_same_ip: bool = False
-    # a search that finds nobody raises its max ping (unless strict): after ping_widen_after seconds by
+    # a search that finds nobody raises its max ping: after ping_widen_after seconds by
     # ping_widen_step ms, again every ping_widen_every seconds, up to ping_widen_cap ms
     ping_widen_after: float = 30.0
     ping_widen_every: float = 15.0
@@ -109,15 +115,15 @@ class PingCache:
 
 
 def elo_window(entry: QueueEntry, now: float, cfg: MatchmakingConfig) -> int:
-    if entry.strict:
-        return cfg.elo_base
+    """How far from its Elo a ranked search meets others by now: widening while it waits, capped (lower when strict)."""
     steps = int(max(0.0, now - entry.since) // cfg.elo_step_seconds)
-    return min(cfg.elo_max, cfg.elo_base + cfg.elo_step * steps)
+    cap = min(cfg.elo_max, cfg.elo_strict_max) if entry.strict else cfg.elo_max
+    return min(cap, cfg.elo_base + cfg.elo_step * steps)
 
 
 def max_ping_now(entry: QueueEntry, now: float, cfg: MatchmakingConfig) -> int:
-    """A search's max_ping as waiting has raised it (MatchmakingConfig.ping_widen_*); 0 (any) and strict ones stay."""
-    if entry.max_ping <= 0 or entry.strict:
+    """A search's max_ping as waiting has raised it (MatchmakingConfig.ping_widen_*); 0 (any) stays."""
+    if entry.max_ping <= 0:
         return entry.max_ping
     over = now - entry.since - cfg.ping_widen_after
     if over < 0:
@@ -152,8 +158,6 @@ def compatible(a: QueueEntry, b: QueueEntry, now: float, cfg: MatchmakingConfig,
     if a.ranked and not cfg.allow_same_ip and a.public_ip and a.public_ip == b.public_ip:
         return False
     if a.region != b.region:
-        if a.strict or b.strict:
-            return False
         if now - a.since < cfg.region_widen_after or now - b.since < cfg.region_widen_after:
             return False
     measured = cache.get(a.account_id, b.account_id, now)
@@ -167,6 +171,7 @@ def compatible(a: QueueEntry, b: QueueEntry, now: float, cfg: MatchmakingConfig,
         limit = ping_limit(a, b, now, cfg)
         if limit and measured > limit:
             return False
+    # the tighter window of the two: a strict player's cap holds whichever of the two has it on
     if (a.ranked and a.mode not in cfg.any_elo_modes and
             abs(a.elo - b.elo) > min(elo_window(a, now, cfg), elo_window(b, now, cfg))):
         return False

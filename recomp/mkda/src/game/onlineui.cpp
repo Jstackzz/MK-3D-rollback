@@ -21,9 +21,12 @@
 // the online menu. While that is up the main menu draws nothing (its pictures and texts are taken away once, its
 // rows' drawing skipped) and its idle timer (task 0x2040, to the attract screen after 45 s) is started again and again.
 //
-// The menu's text is the game's own: text objects of a type of ours in font 0 (sub_00068950 left, sub_00068A10
-// centred, sub_000689A0 right aligned: type, font, text, x, y; the colour at +0x3C), made again whenever what the menu
-// shows changes; its sounds are the menus' (sub_00123A20).
+// The menu's text is the game's own: text objects of a type of ours (sub_00068950 left, sub_00068A10 centred,
+// sub_000689A0 right aligned: type, font, text, x, y; the colour at +0x3C, the position as floats at +0x10, +0x14),
+// made again whenever what the menu shows changes; its sounds are the menus' (sub_00123A20). Since 2026-12-04 (the
+// owner's: "DA only: the ONLINE menu's text gets bigger and bolder") its items and titles are in the game's own menu
+// letters (fonts 3 and 4, where they are loaded; font 0 else), and every text is written twice, the second a little
+// to the right (Look, its test switches).
 #include <algorithm>
 #include <cstdio>
 #include <cstdlib>
@@ -64,7 +67,14 @@ constexpr uint32_t kMenuSprites = 0x205A, kMenuTexts = 0x205B;  // the main menu
 constexpr uint32_t kOurTexts = 0x20A1, kOurLabel = 0x20A2;      // text types of ours
 constexpr uint32_t kRows = 8, kOurRow = 8;
 constexpr int kLine = 18;  // font 0's height in the 480 lines
+constexpr uint32_t kFonts = 0x266018, kFontCount = 13;  // the fonts' table, 8 bytes a font: its record (the texture
+                                                         // first, its height at +8), then its file's id
 constexpr uint32_t kSlots = 96, kSlotBytes = 192;
+// the online menu's fonts (Looks): a menu item in the game's own menus' letters (font 3, 23 lines high), small print
+// as before (font 0, 17), a title in their bigger cut (font 4, 27); each text written twice, the second 0.6 of the
+// 640 across to the right: bolder
+constexpr uint32_t kItemFont = 3, kSmallFont = 0, kTitleFont = 4;
+constexpr float kBold = 0.6f;
 
 uint32_t g_pool = 0;     // guest memory for the menu's texts
 uint32_t g_data = 0;     // and for the nine-item table and the entry's words
@@ -102,20 +112,66 @@ void NineItems() {
     LOGR("online: the main menu has a ninth entry, ONLINE");
 }
 
-// Font 0 can be written with: the fonts' table (0x266018, a font's record and its art) has its record, and the record
-// its texture (its first word, which a text object takes as it is made, sub_00151A40). The texture is gone between
-// two screens (the main menu coming up, a fight loading), and writing then reads through a null.
-bool FontReady() {
-    const uint32_t font = kernel::R32(0x266018);
-    return font && mem::IsCommitted(font) && kernel::R32(font) != 0;
+// A font can be written with: the fonts' table (0x266018, 8 bytes a font: sub_00068950 reads [font*8+0x266018]) has
+// its record, and the record its texture (its first word, which a text object takes as it is made, sub_00151A40). The
+// texture is gone between two screens (the main menu coming up, a fight loading), and writing then reads through a
+// null. At the main menu only fonts 0 (17 lines high), 3 (23) and 4 (27) have theirs.
+bool FontReady(uint32_t font) {
+    if (font >= kFontCount) return false;
+    const uint32_t record = kernel::R32(kFonts + 8 * font);
+    return record && mem::IsCommitted(record) && kernel::R32(record) != 0;
+}
+bool FontReady() { return FontReady(0); }
+
+// a font's height in the 480 lines (its record's), font 0's where it has none that makes sense
+int FontHeight(uint32_t font) {
+    const uint32_t record = font < kFontCount ? kernel::R32(kFonts + 8 * font) : 0;
+    const int h = record && mem::IsCommitted(record + 8) ? int(kernel::R32(record + 8)) : 0;
+    return h >= 8 && h <= 64 ? h : kLine;
 }
 
-uint32_t Text(X86Context& ctx, uint32_t type, int align, uint32_t text, int x, int y, uint32_t argb) {
-    if (!FontReady()) return 0;
+uint32_t Text(X86Context& ctx, uint32_t type, int align, uint32_t text, int x, int y, uint32_t argb, uint32_t font = 0,
+              float right = 0) {
+    if (!FontReady(font)) return 0;
     const uint32_t make = align == 1 ? kTextCentre : align == 2 ? kTextRight : kTextLeft;
-    const uint32_t obj = kernel::CallGuest(ctx, make, {type, 0, text, uint32_t(x), uint32_t(y)});
+    const uint32_t obj = kernel::CallGuest(ctx, make, {type, font, text, uint32_t(x), uint32_t(y)});
     if (obj && mem::IsCommitted(obj + 0x3C)) kernel::W32(obj + 0x3C, argb);
+    if (obj && right != 0 && mem::IsCommitted(obj + 0x14)) {
+        float at;
+        const uint32_t bits = kernel::R32(obj + 0x10);
+        std::memcpy(&at, &bits, 4);
+        at += right;
+        uint32_t moved;
+        std::memcpy(&moved, &at, 4);
+        kernel::W32(obj + 0x10, moved);
+    }
     return obj;
+}
+
+// The online menu's fonts (a menu item, small print, a title: mk3d::online::Text's styles) and how far to the right
+// each text is written again, in the 640 lines across (0: once). MKDA_TEST_ONLINE_FONT=<item>[,<small>[,<title>]] tries
+// other fonts, MKDA_TEST_ONLINE_BOLD=<offset> another offset.
+struct Look {
+    uint32_t font[3] = {kItemFont, kSmallFont, kTitleFont};
+    float bold = kBold;
+};
+const Look& Looks() {
+    static const Look look = [] {
+        Look l;
+        if (const char* v = std::getenv("MKDA_TEST_ONLINE_FONT"); v && *v) {
+            int f[3] = {-1, -1, -1};
+            const int n = std::sscanf(v, "%d,%d,%d", &f[0], &f[1], &f[2]);
+            for (int i = 0; i < 3; i++) {
+                const int pick = i < n ? f[i] : f[0];
+                if (pick >= 0 && pick < int(kFontCount)) l.font[i] = uint32_t(pick);
+            }
+        }
+        if (const char* v = std::getenv("MKDA_TEST_ONLINE_BOLD"); v && *v) l.bold = float(std::atof(v));
+        LOGR("online: the menu in fonts %u, %u, %u (items, small print, titles), written again %.2f to the right",
+             l.font[0], l.font[1], l.font[2], double(l.bold));
+        return l;
+    }();
+    return look;
 }
 
 void Hide(X86Context& ctx) { kernel::CallGuest(ctx, kDeleteTexts, {kOurTexts}); }
@@ -125,16 +181,24 @@ void Show(X86Context& ctx, const std::vector<mk3d::online::Text>& lines) {
     if (!FontReady()) return;  // between two screens: the menu is shown again a moment later
     kernel::CallGuest(ctx, kDeleteTexts, {kOurTexts});
     const bool menu = g_ours && kernel::R32(kMainTask) == kMainMenuTask;
+    const Look& look = Looks();
     const size_t n = std::min<size_t>(lines.size(), kSlots);
     for (size_t i = 0; i < n; i++) {
         const mk3d::online::Text& t = lines[i];
         const uint32_t at = g_pool + uint32_t(i) * kSlotBytes;
         std::snprintf(static_cast<char*>(kernel::HostPtr(at)), kSlotBytes, "%s", t.s.c_str());
+        // the style's font where it is loaded (font 0 is wherever the menu is written)
+        uint32_t font = look.font[std::clamp(t.style, 0, 2)];
+        if (!FontReady(font)) font = 0;
         // over the main menu its profile bar keeps the bottom left: the menu's bottom lines go beside it
         // (right aligned at the frame's edge: this font is wide)
         const bool beside = menu && t.align == 1 && t.y >= 410;
-        Text(ctx, kOurTexts, beside ? 2 : t.align, at, beside ? 628 : int(t.x), 480 - int(t.y) - kLine,
-             t.argb);  // the game's y counts up
+        // (a title in a bigger font than font 0 a little lower, by half the difference: clear of the card's rank
+        // line beside OPPONENT FOUND)
+        const int lower = t.style == 2 ? std::max(0, FontHeight(font) - kLine) / 2 : 0;
+        const int x = beside ? 628 : int(t.x), y = 480 - int(t.y) - FontHeight(font) - lower;  // the game's y counts up
+        Text(ctx, kOurTexts, beside ? 2 : t.align, at, x, y, t.argb, font);
+        if (look.bold != 0) Text(ctx, kOurTexts, beside ? 2 : t.align, at, x, y, t.argb, font, look.bold);
     }
     // over the main menu: its idle timer would send the game to its attract screen
     if (menu) kernel::CallGuest(ctx, kRestartIdle, {});

@@ -190,10 +190,10 @@ QueuePage::QueuePage(bool ranked, ServerClient* server, MatchController* control
     ui::fillMaxPing(maxPing_, cfg::maxPing());
     rows_->choice(tr("Region"), region_, tr("Where you play from: a search meets players of your region first."));
     rows_->choice(tr("Max ping"), maxPing_, tr("The highest ping a match may have. A long search raises it by itself."));
-    strict_ = new QCheckBox(tr("Strict: close ratings and my region only"));
+    strict_ = new QCheckBox(tr("Strict: only opponents within 600 Elo of mine"));
     strict_->setChecked(cfg::strict());
     strict_->setVisible(ranked);
-    rows_->toggle(strict_, tr("Strict matchmaking"), tr("On: only players with a rating close to yours, in your region."));
+    rows_->toggle(strict_, tr("Strict ranked queue"), tr("On: only opponents at most 600 Elo above or below yours."));
     practice_ = new QCheckBox(tr("Practice while you wait"));
     practice_->setChecked(cfg::practiceWhileWaiting());
     practice_->setToolTip(tr("While the search runs, the game opens its practice: pick your fighter and the dummy "

@@ -1344,7 +1344,7 @@ class Server:
             "max_ping": max_ping, "strict": strict, "since": now, "in_queue": waiting, "elo": rating,
             "title": title,
         }
-        if max_ping > 0 and not strict:
+        if max_ping > 0:
             queued["ping_widen"] = self.cfg.mm.widen_rule()  # how the server raises it while nobody is found
         self._reply(s, msg, queued)
         log.info("queue %s %s (elo %d %s, %s, ping<=%s%s)", s.name, entry.queue_name, rating, title, region,
@@ -1401,10 +1401,14 @@ class Server:
         self._register_match(m)
         for p in players:
             assert p.session is not None
+            o = m.other(p)
             p.session.send({
                 "type": "match_found", "match": m.id, "game": m.game, "mode": m.mode, "ranked": m.ranked,
                 "side": p.side, "accept_timeout": self.cfg.accept_timeout, "accept_required": True, "lobby": None,
-                "death_traps": m.death_traps, "opponent": None if m.ranked else self._opponent(m, m.other(p)),
+                "death_traps": m.death_traps, "opponent": None if m.ranked else self._opponent(m, o),
+                # the other player's rank badge at once, ranked too (2026-12-04, the owner's popup: OPPONENT FOUND with
+                # their badge; a ranked name still waits for match_peer, once both accepted, so nobody can dodge)
+                "opponent_title": self._title_of(o.account_id, m.game, m.mode),
                 "connection": self._connection(m, p),
             })
         log.info("match %s found: %s vs %s (%s/%s %s)", m.id, players[0].name, players[1].name, m.game, m.mode,

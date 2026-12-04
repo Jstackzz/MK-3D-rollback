@@ -6,6 +6,7 @@ import asyncio
 
 import pytest
 
+from server import elo
 from server.client import ServerError
 from server.matchmaking import MatchmakingConfig, PingCache, QueueEntry, elo_window, find_pairs, max_ping_now
 
@@ -20,6 +21,13 @@ def entry(account_id: int, since: float = 0.0, *, game: str = "mkd", mode: str =
     return QueueEntry(account_id=account_id, name=f"p{account_id}", game=game, mode=mode, ranked=ranked,
                       region=region, max_ping=max_ping, strict=strict, character="Scorpion", delay=2, since=since,
                       elo=elo, public_ip=ip or f"10.0.0.{account_id}", death_traps=death_traps)
+
+
+def set_rating(server, name, rating, wins, game="mkd", mode="kombat"):
+    account = server.db.account_by_name(name)["id"]
+    server.db.conn.execute(
+        "INSERT OR REPLACE INTO stats (account_id, game, mode, kind, elo, wins, losses, updated) "
+        "VALUES (?, ?, ?, 'ranked', ?, ?, 0, 0)", (account, game, mode, rating, wins))
 
 
 def ids(pairs):
@@ -51,12 +59,13 @@ def test_casual_death_traps_choices_meet_at_once():
     assert [e.traps for e in ranked] == [False, False]
 
 
-def test_region_widens_unless_strict():
+def test_region_widens_strict_or_not():
     a, b = entry(1, since=0, region="eu"), entry(2, since=0, region="na")
     assert find_pairs([a, b], 5, CFG, PingCache()) == []
     assert ids(find_pairs([a, b], CFG.region_widen_after + 1, CFG, PingCache())) == [(1, 2)]
-    a.strict = True
-    assert find_pairs([a, b], 1000, CFG, PingCache()) == []
+    a.strict = True  # STRICT RANKED QUEUE is only about the Elo since 2026-12-04: no region of its own
+    assert find_pairs([a, b], 5, CFG, PingCache()) == []
+    assert ids(find_pairs([a, b], CFG.region_widen_after + 1, CFG, PingCache())) == [(1, 2)]
 
 
 def test_ranked_elo_window_widens_over_time():
@@ -66,8 +75,32 @@ def test_ranked_elo_window_widens_over_time():
     assert elo_window(a, 10_000, CFG) == CFG.elo_max
     assert find_pairs([a, b], 5, CFG, PingCache()) == []
     assert ids(find_pairs([a, b], 20, CFG, PingCache())) == [(1, 2)]
-    b.strict = True  # strict keeps the base window for that player
-    assert find_pairs([a, b], 1000, CFG, PingCache()) == []
+    b.strict = True  # strict widens the same way at first
+    assert elo_window(b, 0, CFG) == 100 and elo_window(b, 25, CFG) == 200
+    assert ids(find_pairs([a, b], 20, CFG, PingCache())) == [(1, 2)]
+
+
+def test_strict_ranked_queue_never_meets_more_than_600_away():
+    # STRICT RANKED QUEUE (2026-12-04): the window widens as usual but stops at 600, however long the search waits
+    assert CFG.elo_strict_max == 600
+    strict = entry(1, since=0, ranked=True, elo=1000, strict=True)
+    assert elo_window(strict, 10_000, CFG) == 600
+    for elo, meets in ((1600, True), (1601, False), (400, True), (399, False)):
+        other = entry(2, since=0, ranked=True, elo=elo)
+        assert bool(find_pairs([strict, other], 10_000, CFG, PingCache())) is meets, elo
+        # only one of the two has it on: the tighter window decides, so the strict player's cap holds either way
+        strict.strict, other.strict = False, True
+        assert bool(find_pairs([strict, other], 10_000, CFG, PingCache())) is meets, elo
+        strict.strict = True
+    # without it the same two meet once the window has widened that far
+    a, b = entry(1, since=0, ranked=True, elo=1000), entry(2, since=0, ranked=True, elo=1900)
+    assert ids(find_pairs([a, b], 10_000, CFG, PingCache())) == [(1, 2)]
+    # a strict search still takes the closest rated it may meet, and a far one waits for someone else
+    far = entry(3, since=0, ranked=True, elo=1900)
+    near = entry(4, since=1, ranked=True, elo=1550)
+    s = entry(5, since=2, ranked=True, elo=1000, strict=True)
+    assert ids(find_pairs([far, near, s], 10_000, CFG, PingCache())) == [(3, 4)]
+    assert find_pairs([far, s], 10_000, CFG, PingCache()) == []
 
 
 def test_side_modes_ranked_meet_whatever_the_elo():
@@ -76,7 +109,7 @@ def test_side_modes_ranked_meet_whatever_the_elo():
         a = entry(1, since=0, game=game, mode=mode, ranked=True, elo=1500)
         b = entry(2, since=0, game=game, mode=mode, ranked=True, elo=475)
         assert ids(find_pairs([a, b], 0, CFG, PingCache())) == [(1, 2)], mode
-        b.strict = True  # strict is about the ping and the region there
+        b.strict = True  # strict is about Kombat's Elo window: the side modes have none
         assert ids(find_pairs([a, b], 0, CFG, PingCache())) == [(1, 2)], mode
     # Kombat keeps the window
     a, b = entry(1, since=0, ranked=True, elo=1500), entry(2, since=0, ranked=True, elo=475)
@@ -136,7 +169,7 @@ def test_relayed_matches_are_estimated_from_each_players_way_to_the_server():
 def test_a_long_search_raises_its_max_ping():
     a = entry(1, max_ping=60)
     assert [max_ping_now(a, t, CFG) for t in (0, 29.9, 30, 44.9, 45, 60, 600)] == [60, 60, 85, 85, 110, 135, 250]
-    assert max_ping_now(entry(2, max_ping=60, strict=True), 600, CFG) == 60  # strict keeps it
+    assert max_ping_now(entry(2, max_ping=60, strict=True), 600, CFG) == 250  # strict too (only the Elo since 12-04)
     assert max_ping_now(entry(3, max_ping=0), 600, CFG) == 0  # any stays any
     assert max_ping_now(entry(4, max_ping=300), 600, CFG) == 300  # never below the player's own
     # a pair measured at 100 ms meets once the 60 ms search has waited long enough for 110
@@ -184,6 +217,32 @@ async def test_ranked_hides_opponent_and_keeps_queues_apart(server, connect):
     fa, fb = await a.expect("match_found"), await b.expect("match_found")
     assert fa["match"] == fb["match"] and fa["ranked"] and fa["opponent"] is None
     assert list(server.queue) == [server.db.account_by_name("Kano")["id"]]
+    # their rank badge shows at once (the name only once both accepted): a new player holds the starting title
+    assert fa["opponent_title"] == fb["opponent_title"] == elo.title(elo.INITIAL, 0, game="mkd")
+
+
+async def test_casual_match_found_tells_the_opponents_rank(server, connect):
+    a, b = await connect("Ermac"), await connect("Rain")
+    set_rating(server, "Rain", 1300, 40)
+    await a.request(queue_msg())
+    await b.request(queue_msg())
+    fa, fb = await a.expect("match_found"), await b.expect("match_found")
+    assert fa["opponent"]["name"] == "Rain" and fa["opponent_title"] == elo.title(1300, 40, game="mkd")
+    assert fb["opponent_title"] == elo.title(elo.INITIAL, 0, game="mkd")
+
+
+async def test_strict_ranked_queue_over_the_wire(server, connect):
+    a, b = await connect("Reiko"), await connect("Havik")
+    set_rating(server, "Havik", 1100, 50)  # 625 above the new player
+    server.cfg.mm.elo_base = server.cfg.mm.elo_max  # no waiting: the window is as wide as it gets at once
+    await a.request({**queue_msg(ranked=True), "strict": True})
+    await b.request(queue_msg(ranked=True))
+    await asyncio.sleep(0.3)
+    assert not server.matches and len(server.queue) == 2  # over 600 apart: the strict search keeps them apart
+    await a.request({"type": "queue_leave"})
+    await a.request(queue_msg(ranked=True))  # the same two without it meet
+    fa = await a.expect("match_found")
+    assert fa["ranked"] and fa["opponent"] is None
 
 
 async def test_queue_validation_and_leave(server, connect):
