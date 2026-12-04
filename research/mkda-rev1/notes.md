@@ -684,6 +684,10 @@ Found with the debug monitor stepping versus fights (scratchpad r30: `versus_tra
   but the clears (0x5103A, 0x5655B) and stayed 0 in every run; sub_00051620 (+0x1A4 at 2: the knockdown 0x1198A0) has
   no caller. Checked: the opponent's own count left at 3 while frozen, Ground Ice again at 110 comes out ("offered
   past the game's own limit: the opponent at 3 hits") and the count goes on to 4; the slide still held back at 2.
+- Put back as before (2026-12-04, the user: "revert frost slide to default and put back in the old ground freze rule
+  for frost"): both changes above, which shipped silently in 2.0.0 to 2.0.5, are reverted. The slide is the Xbox
+  game's again, kLimits holds Ground Ice back at 3 hits counted across knockdowns, and the hook of sub_000E9A40 is
+  gone, so the game's own button 3 test (count under 3, +0x1A4 under 2) applies again; MKDA.lib loses that export.
 
 ## Tools
 
