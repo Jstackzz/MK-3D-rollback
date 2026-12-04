@@ -173,10 +173,10 @@ whether to trust it: compare it with your host's.
   where the game's select screen offers it). Leaving a set after one of its
   matches has counted (LEAVE SET, searching again, quitting, or not being
   back within 90 seconds) loses it: one match won and gone gains nothing.
-- Your rank comes from your ranked set wins while you have few of them: 3 or
-  fewer show Beginner, 4 to 10 show Fighter, whatever your Elo. From your 11th
-  set won your Elo gives your rank, so a player whose Elo is still under 675
-  then shows Learner or Beginner. Each rank has its badge. The Ranked page shows
+- Your rank comes from your Elo, held back while you have few ranked set wins:
+  3 or fewer show Beginner, whatever your Elo, and 4 to 10 show your Elo's rank
+  up to Fighter (Learner from 575 Elo, Beginner under it). From your 11th set
+  won your Elo alone gives your rank. Each rank has its badge. The Ranked page shows
   yours (with the next one and the wins or Elo it starts at), the Leaderboard
   everyone's, a lobby each member's by their name, and every online fight each
   player's beside the timer, above their health bar (player 1's on the left,

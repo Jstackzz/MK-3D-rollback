@@ -133,10 +133,13 @@ S: {"type":"welcome","proto":1,"server":"mk3d-server","version":"0.1.0","udp_por
   health bar (2.1 `p1_rank`). A launcher or game without a title's picture
   shows no badge for it (1.0.22 and older with the Mortal Kombat ranks: the
   launcher shows the title by name).
-- `rank_wins` (2026-12-02): the titles a ranked record shows by its set wins
-  first, lowest first: up to `wins_to` wins it shows that title whatever its
-  Elo (Beginner up to 3, Fighter up to 10); above the last one, its Elo's
-  title from `ranks` (server/elo.py `WINS_TITLES`, `title`). Every `title`
+- `rank_wins` (2026-12-02): the titles a ranked record's set wins hold it
+  down to while they are few, lowest first: up to `wins_to` wins it shows at
+  most that title, its Elo's title from `ranks` when that is lower (Beginner
+  up to 3, so Beginner whatever the Elo; Fighter up to 10, so Learner or
+  Beginner under 675 Elo: until 2026-12-04 Fighter whatever the Elo); above
+  the last one, its Elo's title alone (server/elo.py `WINS_TITLES`,
+  `title`). Every `title`
   the server sends follows it: profiles and leaderboards, `queued`, the
   opponent's in `match_found`, `match_go`'s `p1_title`/`p2_title`, lobbies and
   a set's `title_before`/`title_after` (the winner's after counts the set just
@@ -225,10 +228,12 @@ sets (1.9.1; since 1.0.1, matches before), and casual wins/losses, which count
 matches. A mode never played ranked comes with its start (Elo 475, a Beginner,
 0-0). `next` (2026-12-02): the next title up and what reaches it,
 `{"title","elo"}` (that Elo), `{"title","wins"}` (that many set wins) or both;
-`null` at the top. While the wins decide the title it is the next step's at its
-first win count; at the last step's end the Elo's title takes over, or, when
-that is no higher, the first title above Fighter the Elo has yet to reach (with
-the Elo and the wins). A mode where King of the Hill spectators rated the
+`null` at the top. Under its wins' step title it is the Elo's next title (with
+that Elo); held down by the step, the title the next step gives at its first
+win count (past the last step, the Elo's own), or, when that is no higher, the
+first title above the step's the Elo has yet to reach (with the Elo and the
+wins): a new player's is Learner at 575 Elo and 4 wins (Fighter at 4 wins
+until 2026-12-04). A mode where King of the Hill spectators rated the
 player's wins has `"respect":{"points":26,"ratings":4}` too (1.10.2).
 
 ### 1.6 Online count and notices

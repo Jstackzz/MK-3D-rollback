@@ -42,7 +42,7 @@ async def test_ranked_agreement_counts_in_the_set(server, connect, udp_peers):
     assert (series["you"], series["them"]) == (1, 0)  # the match counts in its set
 
     # a ranked record counts sets: neither has one yet, nor a place on the leaderboard (test_series.py)
-    start = {"elo": 475, "title": "Beginner", "wins": 0, "losses": 0, "next": {"title": "Fighter", "wins": 4}}
+    start = {"elo": 475, "title": "Beginner", "wins": 0, "losses": 0, "next": {"title": "Learner", "elo": 575, "wins": 4}}
     for name in (go1["p1_name"], go1["p2_name"]):
         prof = await c1.request({"type": "profile", "name": name})
         assert prof["stats"]["mkd"]["kombat"]["ranked"] == start
