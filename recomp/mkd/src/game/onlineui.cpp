@@ -72,6 +72,13 @@ uint32_t Label(int slot, const char* text) {
     return at + uint32_t(slot) * 128;
 }
 
+// the frame's width (640, or wider in 16:9), whose middle the menu's 640 lines across are in (Show): where the
+// opponent's rank badge goes (mk3d/online.h)
+float FrameWidth() {
+    const uint32_t w = mem::IsCommitted(kScreenWidth) ? kernel::R32(kScreenWidth) : 640;
+    return w >= 640 && w <= 2000 ? float(w) : 640.0f;
+}
+
 void Hide(X86Context& ctx) { kernel::CallGuest(ctx, kDeleteTexts, {kTextId}); }
 
 void Show(X86Context& ctx, const std::vector<mk3d::online::Text>& lines) {
@@ -114,7 +121,7 @@ void Backdrop(X86Context& ctx, bool ours) {
 }
 
 const bool g_installed = [] {
-    mk3d::online::Install({&Show, &Hide, &Sound, &Backdrop});
+    mk3d::online::Install({&Show, &Hide, &Sound, &Backdrop, nullptr, &FrameWidth});
     return true;
 }();
 

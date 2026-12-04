@@ -650,7 +650,7 @@ column shows every member's the same way.
 A search that finds nobody raises your Max ping by itself: after 30 s by 25 ms,
 and again every 15 s, up to 250 ms (the Kasual and Ranked pages say "Max ping
 raised to ... ms"), so two players a little too far apart for their settings
-still meet. Strict ranked matchmaking keeps your Max ping as it is.
+still meet.
 
 Searching and nobody shows up? Kasual and Ranked are separate searches, and so
 are Kasual with death traps on and with them off; the Region you search in

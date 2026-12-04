@@ -56,4 +56,9 @@ void SetPlayers(const std::string& p1, const std::string& p2);
 // starts after P2's; unchanged for a side without one. Any thread.
 void KeepClear(float& p1_end, float& p2_start);
 
+// a rank's regular badge for another screen (the online menu's OPPONENT FOUND: online.cpp), by its key as the
+// launcher names it (lower case, dashes for spaces): the renderer's picture id and its width over its height; false
+// when there is no picture of it. Any thread.
+bool Badge(const std::string& rank, uint32_t& picture, float& aspect);
+
 }  // namespace mk3d::ranks

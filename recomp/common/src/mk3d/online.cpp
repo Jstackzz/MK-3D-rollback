@@ -18,6 +18,7 @@
 #include <filesystem>
 #include <fstream>
 
+#include "app/app.h"
 #include "core/input.h"
 #include "gpu/backend.h"
 #include "gpu/state.h"
@@ -28,8 +29,10 @@
 #include "mk3d/link.h"
 #include "mk3d/linkgame.h"
 #include "mk3d/menu.h"
+#include "mk3d/ranks.h"
 #include "mk3d/record.h"
 #include "mk3d/rematch.h"
+#include "mk3d/spear.h"
 #include "mk3d/uilink.h"
 
 namespace mk3d::online {
@@ -40,6 +43,9 @@ using uilink::Json;
 
 constexpr uint32_t kGold = 0xFFF4CC6A, kLit = 0xFFFFF4D8, kPlain = 0xFFB4AEA2, kDim = 0xFF6A6660, kSoft = 0xFFD2CABA;
 constexpr uint32_t kRed = 0xFFE86A5A, kDimLit = 0xFF96908A;
+// the option under the cursor: yellow (2026-12-04, the owner's; white, kLit, before), pure enough to stand apart from
+// the gold titles (Deadly Alliance's letters darken every colour)
+constexpr uint32_t kCursor = 0xFFFFE600;
 // the frame: the rows' column, their values', the right edge, the lines
 constexpr float kLeft = 100, kValue = 330, kRight = 592, kTitleY = 62, kRowsY = 112, kStep = 27;
 // lists end here on the right: the games show a fighter beside the menu, under the player's card
@@ -66,6 +72,29 @@ std::vector<Text> g_view;          // what the menu shows now (render path write
 bool g_view_new = false;
 std::vector<int> g_sounds;         // to play on the main thread
 bool g_shown = false;              // main thread: the game's text is up
+
+// The opponent's rank badge under OPPONENT FOUND and OPPONENT (2026-12-04): its key (the launcher's queue
+// opponent_badge: ranks/<key>.png), where it goes in the menu's 640 x 480 lines (its top; its left edge, or its middle
+// with `align` 1) and its height in lines. The render path writes it with the view (g_lock), the main thread works out
+// where that is in the game's frame (FrameStart), and it goes into the frame with the veil, before the menu's first
+// text (TextDrawBegins, OnDraw).
+struct Badge {
+    std::string rank;
+    float x = 0, y = 0, h = 0;
+    int align = 0;
+    bool operator==(const Badge&) const = default;
+};
+constexpr float kBadgeH = 60, kBadgeMaxW = 200;  // lines; frame units (the MK ranks' pictures are 3 times as wide)
+Badge g_badge;                                  // with g_lock: the view's
+struct BadgeDraw {
+    uint32_t picture = 0;  // the renderer's (ranks.h Badge), 0: none
+    float rect[4] = {};    // x0 y0 x1 y1 in the frame's units across and its 480 lines down
+    float frame_width = 640;
+};
+BadgeDraw g_badge_draw;                    // with g_lock: this frame's
+std::atomic<bool> g_badge_armed{false};    // wanted this frame and not in it yet
+std::atomic<bool> g_badge_next{false};     // before the game's next draw
+std::atomic<bool> g_panel{false};          // OPPONENT over the game's practice (accepted, connecting): dimmed behind it
 
 // the dark picture under a match found over a fight (TextDrawBegins, OnDraw): 4 x 4 pixels of near black, two
 // thirds opaque
@@ -174,7 +203,7 @@ void Rows(std::vector<Text>& out, const std::vector<Row>& rows, int cursor, floa
         const Row& r = rows[size_t(i)];
         const bool on = i == cursor;
         const float ry = y + kStep * float(i - first);
-        out.push_back({r.label, kLeft, ry, 0, !r.enabled ? (on ? kDimLit : kDim) : on ? kLit : kPlain, 0});
+        out.push_back({r.label, kLeft, ry, 0, !r.enabled ? (on ? kDimLit : kDim) : on ? kCursor : kPlain, 0});
         if (!r.value.empty())
             out.push_back({on && r.values.size() > 1 ? "< " + r.value + " >" : r.value, values_right ? kRight : kValue,
                            ry, values_right ? 2 : 0, !r.enabled ? kDim : on ? kGold : kSoft, 0});
@@ -232,11 +261,44 @@ std::string Why(const uilink::Reading& r) {
     return error.empty() ? "SIGN IN IN THE LAUNCHER TO PLAY ONLINE" : error;
 }
 
-// the setting "practice while searching" (the launcher's row `practice_wait`)
-bool PracticeWait(const Json& ui) {
+// a launcher setting's value, upper case ("" when the launcher has no such row)
+std::string Setting(const Json& ui, const char* key) {
     for (const Json& o : ui["settings"].a)
-        if (o["key"].Str() == "practice_wait") return Upper(o["value"].Str()) == "ON";
-    return false;
+        if (o["key"].Str() == key) return Upper(o["value"].Str());
+    return {};
+}
+
+// the setting "practice while searching" (the launcher's row `practice_wait`)
+bool PracticeWait(const Json& ui) { return Setting(ui, "practice_wait") == "ON"; }
+
+// the game's own drawing has the menu (a badge can go in with it), not the shared menus' lettering
+bool GameDraws() { return g_has_ui && (!g_ui.ready || g_ui.ready()); }
+
+// The opponent as OPPONENT FOUND and OPPONENT show them, from `y` down at x (align 0: left edges, 1: centred): their
+// name (a ranked one's only once both accepted: the launcher has none until then), then their rank's badge (its name
+// where no picture of it can be drawn). Returns the line under them.
+float Opponent(std::vector<Text>& out, Badge& badge, const Json& q, float x, float y, int align) {
+    const std::string name = Upper(Plain(q["opponent"].Str(), 20));
+    if (!name.empty()) {
+        out.push_back({name, x, y, align, kLit, 0});
+        y += kStep;
+    }
+    const std::string key = q["opponent_badge"].Str(), rank = Upper(Plain(q["opponent_rank"].Str(), 24));
+    uint32_t picture = 0;
+    float aspect = 0;
+    if (!key.empty() && GameDraws() && ranks::Badge(key, picture, aspect)) {
+        badge = {key, x, y + 4, kBadgeH, align};
+        y += kBadgeH + 14;
+    } else if (!rank.empty()) {
+        out.push_back({rank, x, y, align, kGold, 0});
+        y += kStep;
+    }
+    return y;
+}
+
+// After ACCEPT, until the match starts
+std::string AfterAccept(const std::string& state) {
+    return state == "accepted" ? "WAITING FOR THEM TO ACCEPT" : state == "connecting" ? "CONNECTING" : "STARTING";
 }
 
 std::string ModeName(const Json& ui, const std::string& id) {
@@ -247,8 +309,9 @@ std::string ModeName(const Json& ui, const std::string& id) {
 
 // the player's card, top right: the name, the rank and Elo, then the two records apart, Ranked's (a ranked mode's
 // only; it counts sets) and Kasual's, all above the rows (the second record's line reaches over their column); and
-// the server's counts above the hints
-void Card(std::vector<Text>& out, const Json& ui, bool usable) {
+// the server's counts above the hints. Without the records (a search's screens): the title's row is the title's
+// alone, as OPPONENT FOUND needs it
+void Card(std::vector<Text>& out, const Json& ui, bool usable, bool records = true) {
     const Json& acc = ui["account"];
     if (usable) {
         out.push_back({Upper(Plain(acc["name"].Str(), 20)), kRight, 20, 2, kLit, 0});
@@ -259,15 +322,17 @@ void Card(std::vector<Text>& out, const Json& ui, bool usable) {
             y += 22;
         }
         char line[64];
-        if (acc["ranked"].Bool()) {
+        if (records && acc["ranked"].Bool()) {
             std::snprintf(line, sizeof line, "RANKED   WINS %d   LOSSES %d", int(acc["ranked_wins"].Int()),
                           int(acc["ranked_losses"].Int()));
             out.push_back({line, kRight, y, 2, kSoft, 1});
             y += 20;
         }
-        std::snprintf(line, sizeof line, "KASUAL   WINS %d   LOSSES %d", int(acc["casual_wins"].Int()),
-                      int(acc["casual_losses"].Int()));
-        out.push_back({line, kRight, y, 2, kSoft, 1});
+        if (records) {
+            std::snprintf(line, sizeof line, "KASUAL   WINS %d   LOSSES %d", int(acc["casual_wins"].Int()),
+                          int(acc["casual_losses"].Int()));
+            out.push_back({line, kRight, y, 2, kSoft, 1});
+        }
         std::snprintf(line, sizeof line, "PLAYERS ONLINE %d   IN MATCHES %d", int(ui["server"]["online"].Int()),
                       int(ui["server"]["in_matches"].Int()));
         out.push_back({line, 320, kInfoY, 1, kSoft, 1});
@@ -339,27 +404,24 @@ void Top(uint32_t pressed, std::vector<Text>& out, const Json& ui, bool usable, 
     Hint(out, rows[size_t(cursor)].id == "mode" ? "LEFT RIGHT  CHANGE      B  BACK" : "A  SELECT      B  BACK");
 }
 
-void Search(uint32_t pressed, std::vector<Text>& out, const Json& ui) {
+// The search, and an opponent found (2026-12-04, the owner's): OPPONENT FOUND with their rank's badge, the ping, ACCEPT
+// and DECLINE (a Kasual opponent's name too; a ranked one's stays hidden), then, once accepted, OPPONENT with their
+// name (a ranked one's once both accepted) and badge
+void Search(uint32_t pressed, std::vector<Text>& out, Badge& badge, const Json& ui) {
     const Json& q = ui["queue"];
     const std::string state = q["state"].Str();
     const bool ranked = q["kind"].Str() == "ranked";
     const std::string what = std::string(ranked ? "RANKED" : "KASUAL") + "  " + ModeName(ui, q["mode"].Str().empty() ? g_mode : q["mode"].Str());
+    const bool found = state == "found", after = state == "accepted" || state == "connecting" || state == "starting";
     std::vector<Row> rows;
-    std::vector<std::string> lines;
     std::string title = "SEARCHING";
-    if (state == "found") {
-        title = "MATCH FOUND";
-        lines.push_back(Upper(Plain(q["opponent"].Str(), 20)) +
-                        (q["opponent_rank"].Str().empty() ? "" : "   " + Upper(Plain(q["opponent_rank"].Str(), 20))));
-        if (q["ping"].Int() > 0) lines.push_back("PING " + std::to_string(q["ping"].Int()) + " MS");
-        lines.push_back("ACCEPT IN " + std::to_string(std::max<int64_t>(0, q["accept_left"].Int())));
+    if (found) {
+        title = "OPPONENT FOUND";
         rows = {{"accept", "ACCEPT"}, {"decline", "DECLINE"}};
-    } else if (state == "accepted" || state == "connecting" || state == "starting") {
-        title = state == "accepted" ? "ACCEPTED" : state == "connecting" ? "CONNECTING" : "STARTING";
-        lines.push_back(Upper(Plain(q["opponent"].Str(), 20)));
+    } else if (after) {
+        title = "OPPONENT";
         if (state == "accepted") rows = {{"decline", "CANCEL"}};
     } else {
-        lines.push_back(Time(int(q["secs"].Int())));
         rows = {{"cancel", "CANCEL"}};
     }
     // the search runs (the launcher has said so for a moment): the game's own practice meanwhile, when the setting
@@ -389,12 +451,21 @@ void Search(uint32_t pressed, std::vector<Text>& out, const Json& ui) {
     out.push_back({title, kLeft, kTitleY, 0, kGold, 2});
     out.push_back({what, kLeft, kRowsY, 0, kSoft, 0});
     float y = kRowsY + kStep;
+    std::vector<std::string> lines;
+    if (found || after) {
+        y = Opponent(out, badge, q, kLeft, y, 0);
+        if (found && q["ping"].Int() > 0) lines.push_back("PING " + std::to_string(q["ping"].Int()) + " MS");
+        lines.push_back(found ? "ACCEPT IN " + std::to_string(std::max<int64_t>(0, q["accept_left"].Int()))
+                              : AfterAccept(state));
+    } else {
+        lines.push_back(Time(int(q["secs"].Int())));
+    }
     for (const std::string& l : lines) {
         out.push_back({l, kLeft, y, 0, kLit, 0});
         y += kStep;
     }
     Rows(out, rows, cursor, y + kStep);
-    Card(out, ui, true);
+    Card(out, ui, true, false);
     Note(out, text);
     Hint(out, state == "found" ? "A  SELECT      B  DECLINE" : rows.empty() ? "" : "A  SELECT      B  CANCEL");
 }
@@ -470,7 +541,7 @@ void Lobbies(uint32_t pressed, std::vector<Text>& out, const Json& ui) {
         const Row& r = rows[size_t(i + 3)];
         const bool on = cursor == i + 3;
         const float ry = y + kStep * float(i - g_scroll);
-        out.push_back({r.label, kLeft, ry, 0, on ? kLit : kPlain, 0});
+        out.push_back({r.label, kLeft, ry, 0, on ? kCursor : kPlain, 0});
         out.push_back({r.value, kEdge, ry, 2, on ? kGold : kSoft, 1});
     }
     Note(out, list.size() > size_t(kShown) ? std::to_string(cursor > 2 ? cursor - 2 : 1) + " OF " + std::to_string(list.size()) : "");
@@ -626,7 +697,7 @@ void Code(uint32_t pressed, std::vector<Text>& out) {
     }
     out.push_back({password ? "PASSWORD" : "LOBBY CODE", kLeft, kTitleY, 0, kGold, 2});
     for (size_t i = 0; i < g_code.size(); i++)
-        out.push_back({std::string(1, g_code[i]), kLeft + 20 + 30 * float(i), kRowsY + kStep, 1, i == g_code_at ? kLit : kPlain, 0});
+        out.push_back({std::string(1, g_code[i]), kLeft + 20 + 30 * float(i), kRowsY + kStep, 1, i == g_code_at ? kCursor : kPlain, 0});
     out.push_back({"-", kLeft + 20 + 30 * float(g_code_at), kRowsY + kStep * 2 - 8, 1, kGold, 0});
     Hint(out, "UP DOWN  LETTER      LEFT RIGHT  MOVE      A  ENTER      B  BACK");
 }
@@ -652,9 +723,24 @@ void Follow(const Json& ui, bool usable) {
     if (!searching) g_stay_panel = false;
 }
 
-// Over the game's own practice while a search runs: the search in one line under the fight; a match found in the
-// middle of the screen, where ACCEPT and DECLINE take the controllers until it is answered
-void OverPractice(std::vector<Text>& out, const Json& ui) {
+// An opponent found (the launcher's queue state turning to found), wherever the menu is (its Search, over practice):
+// Scorpion's GET OVER HERE! when the launcher's Match found sound is On (its row match_sound; no row: On), which the
+// launcher no longer plays over the game (2026-12-04); otherwise, over practice, the menus' confirm sound as before
+void Announce(const Json& ui) {
+    static std::string was;
+    const std::string state = ui["queue"]["state"].Str();
+    if (state == was) return;
+    was = state;
+    if (state != "found") return;
+    if (Setting(ui, "match_sound") != "OFF") Play(kSoundFound);
+    else if (g_practice.load()) Play(kSoundConfirm);
+}
+
+// Over the game's own practice while a search runs: the search in one line under the fight; an opponent found in the
+// middle of the screen, where ACCEPT and DECLINE take the controllers until it is answered (OPPONENT FOUND, as the
+// menu's Search); once accepted, OPPONENT there until the match takes the game (the fight dimmed, its controls the
+// player's)
+void OverPractice(std::vector<Text>& out, Badge& badge, const Json& ui) {
     const Json& q = ui["queue"];
     const std::string state = q["state"].Str();
     static std::string was;
@@ -664,14 +750,14 @@ void OverPractice(std::vector<Text>& out, const Json& ui) {
         if (state == "found") {
             cursor = 0;
             menu::Rearm(0.7);  // the buttons held in the fight are no answer
-            Play(kSoundConfirm);
         }
         if (state == "idle" || state.empty()) idle_since = Clock::now();
         was = state;
     }
     const bool found = state == "found";
+    const bool after = state == "accepted" || state == "connecting" || state == "starting";
     g_capture = found;
-    const std::string opponent = Upper(Plain(q["opponent"].Str(), 20));
+    g_panel = after;
     if (found) {
         const uint32_t pressed = menu::Pressed();
         if (pressed & (menu::kUp | menu::kDown)) cursor ^= 1, Play(kSoundMove);
@@ -682,19 +768,23 @@ void OverPractice(std::vector<Text>& out, const Json& ui) {
             uilink::Ask(act);
             Play(act == "accept" ? kSoundConfirm : kSoundBack);
         }
-        const std::string rank = Upper(Plain(q["opponent_rank"].Str(), 20));
-        out.push_back({"MATCH FOUND", 320, 138, 1, kGold, 2});
-        out.push_back({opponent + (rank.empty() ? "" : "   " + rank), 320, 172, 1, kLit, 0});
+        float y = 116;
+        out.push_back({"OPPONENT FOUND", 320, y, 1, kGold, 2});
+        y = Opponent(out, badge, q, 320, y + 36, 1);
         std::string line = q["kind"].Str() == "ranked" ? "RANKED" : "KASUAL";
         if (q["ping"].Int() > 0) line += "   PING " + std::to_string(q["ping"].Int()) + " MS";
-        out.push_back({line, 320, 198, 1, kSoft, 1});
-        out.push_back({"ACCEPT", 320, 240, 1, cursor == 0 ? kLit : kPlain, 0});
-        out.push_back({"DECLINE", 320, 268, 1, cursor == 1 ? kLit : kPlain, 0});
-        out.push_back({"ACCEPT IN " + std::to_string(std::max<int64_t>(0, q["accept_left"].Int())), 320, 306, 1, kGold, 1});
-    } else if (state == "accepted") {
-        out.push_back({"WAITING FOR " + opponent, 320, kHintY, 1, kGold, 1});
-    } else if (state == "connecting" || state == "starting") {
-        out.push_back({"NEW CHALLENGER   " + opponent, 320, kHintY, 1, kGold, 1});
+        out.push_back({line, 320, y, 1, kSoft, 1});
+        out.push_back({"ACCEPT", 320, y + 34, 1, cursor == 0 ? kCursor : kPlain, 0});
+        out.push_back({"DECLINE", 320, y + 62, 1, cursor == 1 ? kCursor : kPlain, 0});
+        out.push_back({"ACCEPT IN " + std::to_string(std::max<int64_t>(0, q["accept_left"].Int())), 320, y + 100, 1,
+                       kGold, 1});
+    } else if (after) {
+        // OPPONENT, their name once known and their badge in the middle; where the match is on the bottom line (as
+        // before 2026-12-04), clear of the game's own words beside the middle (Deadly Alliance's select screen's)
+        out.push_back({"OPPONENT", 320, 150, 1, kGold, 2});
+        Opponent(out, badge, q, 320, 186, 1);
+        out.push_back(
+            {AfterAccept(state) + (state == "accepted" ? "      BACK  OPTIONS" : ""), 320, kHintY, 1, kGold, 1});
     } else if (state == "searching") {
         out.push_back({"SEARCHING FOR PLAYERS   " + Time(int(q["secs"].Int())) + "      BACK  OPTIONS", 320, kHintY, 1,
                        kGold, 1});
@@ -792,6 +882,7 @@ void FrameStart(uint64_t frame) {
     std::vector<Text> view;
     std::vector<int> sounds;
     bool fresh = false;
+    Badge badge;
     {
         std::lock_guard<std::mutex> lock(g_lock);
         sounds.swap(g_sounds);
@@ -800,14 +891,36 @@ void FrameStart(uint64_t frame) {
             g_view_new = false;
             fresh = true;
         }
+        badge = g_badge;
     }
-    if (g_ui.sound)
-        for (int s : sounds) g_ui.sound(*ctx, s);
-    g_veil_armed = g_capture.load();  // a match found over a fight: the fight dimmed behind it
+    for (int s : sounds) {
+        if (s == kSoundFound) spear::Play(*ctx);  // GET OVER HERE!: the game's own sound, not its menu's
+        else if (g_ui.sound) g_ui.sound(*ctx, s);
+    }
+    // an opponent found over a fight, and OPPONENT after it: the fight dimmed behind them
+    g_veil_armed = g_capture.load() || g_panel.load();
     static std::vector<Text> last;  // what the game was last asked to show
     static bool backdrop = false, again = false;
     if (fresh) last = std::move(view);
     const bool open = g_open.load(), visible = (Visible() || g_practice.load()) && !g_opts.load();
+    // the opponent's badge, in the game's frame: the menu's 640 lines across in the middle of its width, the badge as
+    // wide as its own shape on screen (as ranks.cpp: the frame's units over the 480 lines, stretched to the window)
+    BadgeDraw draw;
+    uint32_t picture = 0;
+    float aspect = 0;
+    if (visible && !last.empty() && !badge.rank.empty() && ranks::Badge(badge.rank, picture, aspect) && aspect > 0) {
+        const float fw = g_ui.frame_width ? std::clamp(g_ui.frame_width(), 640.0f, 2000.0f) : 640.0f;
+        const float unit = fw / (app::FrameAspect() * 480.0f);
+        float h = badge.h, w = h * aspect * unit;
+        if (w > kBadgeMaxW) h *= kBadgeMaxW / w, w = kBadgeMaxW;
+        const float x = badge.x + (fw - 640.0f) / 2, x0 = badge.align == 1 ? x - w / 2 : x;
+        draw = {picture, {x0, badge.y, x0 + w, badge.y + h}, fw};
+    }
+    {
+        std::lock_guard<std::mutex> lock(g_lock);
+        g_badge_draw = draw;
+    }
+    g_badge_armed = draw.picture != 0;
     if (!visible && g_shown) {
         g_ui.hide(*ctx);
         g_shown = false;
@@ -866,14 +979,14 @@ bool OptionsOpen() { return g_opts.load(); }
 
 void TextDrawBegins() {
     if (g_veil_armed.exchange(false)) g_veil_next = true;
+    if (g_badge_armed.exchange(false)) g_badge_next = true;
 }
 
 void SetDrawSpy(DrawSpy spy) { g_spy = spy; }
 
-void OnDraw(const gpu::State& s, uint32_t prim, uint32_t count, const uint8_t* vertices, uint32_t stride) {
-    if (g_spy) g_spy(s, prim, count, vertices, stride);
-    if (!g_veil_next.load(std::memory_order_relaxed)) return;
-    g_veil_next = false;
+namespace {
+// the dark picture over the whole frame (w x h of the target's pixels)
+void Veil(uint32_t w, uint32_t h) {
     static const bool made = [] {
         // the picture as a file of the session's (the renderer reads pictures from files)
         std::error_code ec;
@@ -886,14 +999,30 @@ void OnDraw(const gpu::State& s, uint32_t prim, uint32_t count, const uint8_t* v
         return true;
     }();
     (void)made;
+    if (w && h) d3d::DrawPicture(kVeilPicture, 0, 0, float(w), float(h));
+}
+}  // namespace
+
+void OnDraw(const gpu::State& s, uint32_t prim, uint32_t count, const uint8_t* vertices, uint32_t stride) {
+    if (g_spy) g_spy(s, prim, count, vertices, stride);
+    if (!g_veil_next.load(std::memory_order_relaxed) && !g_badge_next.load(std::memory_order_relaxed)) return;
     uint32_t w = 0, h = 0;
     gpu::SurfaceSize(s.rt, w, h);
-    if (w && h) d3d::DrawPicture(kVeilPicture, 0, 0, float(w), float(h));
+    if (g_veil_next.exchange(false)) Veil(w, h);
+    if (g_badge_next.exchange(false) && w && h) {
+        BadgeDraw d;
+        {
+            std::lock_guard<std::mutex> lock(g_lock);
+            d = g_badge_draw;
+        }
+        const float sx = float(w) / d.frame_width, sy = float(h) / 480.0f;
+        if (d.picture) d3d::DrawPicture(d.picture, d.rect[0] * sx, d.rect[1] * sy, d.rect[2] * sx, d.rect[3] * sy);
+    }
 }
 
 void SetPractice(bool on) {
     g_practice = on;
-    if (!on) g_capture = false;
+    if (!on) g_capture = g_panel = false;
 }
 
 void LeftPractice() { g_left_practice = true; }
@@ -982,18 +1111,23 @@ void Ui() {
     if (g_left_practice.exchange(false)) g_stay_panel = true;
     if (Options()) return;
     g_in_lobby = (*uilink::Now().ui)["lobby"].kind == Json::kObject;
+    Announce(*uilink::Now().ui);
     if (g_practice.load()) {
         // over the game's own practice: the search's line, a match found
         const uilink::Reading r = uilink::Now();
         std::vector<Text> out;
-        OverPractice(out, *r.ui);
-        if (!g_has_ui || (g_ui.ready && !g_ui.ready())) {
-            if (g_capture.load()) menu::Veil(0.55f);
+        Badge badge;
+        OverPractice(out, badge, *r.ui);
+        if (!GameDraws()) {
+            if (g_capture.load() || g_panel.load()) menu::Veil(0.55f);
             for (const Text& t : out)
                 menu::Text(t.s, t.x, t.y, t.align, t.style == 2 ? 26.0f : t.style == 1 ? 14.0f : 19.0f, t.argb);
+            std::lock_guard<std::mutex> lock(g_lock);
+            g_badge = {};
             return;
         }
         std::lock_guard<std::mutex> lock(g_lock);
+        g_badge = std::move(badge);
         if (out != g_view) {
             g_view = std::move(out);
             g_view_new = true;
@@ -1018,9 +1152,10 @@ void Ui() {
     Follow(ui, usable);
     const uint32_t pressed = menu::Pressed();
     std::vector<Text> out;
+    Badge badge;
     switch (g_screen) {
         case Screen::Top: Top(pressed, out, ui, usable, why); break;
-        case Screen::Search: Search(pressed, out, ui); break;
+        case Screen::Search: Search(pressed, out, badge, ui); break;
         case Screen::Lobbies: Lobbies(pressed, out, ui); break;
         case Screen::Create: Create(pressed, out, ui); break;
         case Screen::Room: Room(pressed, out, ui); break;
@@ -1041,6 +1176,7 @@ void Ui() {
         return;
     }
     std::lock_guard<std::mutex> lock(g_lock);
+    g_badge = std::move(badge);
     if (out != g_view) {
         g_view = std::move(out);
         g_view_new = true;

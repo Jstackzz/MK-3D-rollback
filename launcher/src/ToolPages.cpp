@@ -414,7 +414,7 @@ SettingsPage::SettingsPage(ServerClient* server, QWidget* parent) : Page(parent)
     auto* port = new QSpinBox;
     port->setRange(1024, 65535);
     port->setValue(cfg::gamePort());
-    auto* strict = new QCheckBox(tr("Strict ranked matchmaking by default"));
+    auto* strict = new QCheckBox(tr("Strict ranked queue by default (only opponents within 600 Elo)"));
     strict->setChecked(cfg::strict());
     auto* upnp = new QCheckBox(tr("Open the game port on the router (UPnP)"));
     upnp->setChecked(cfg::upnp());
@@ -454,7 +454,8 @@ SettingsPage::SettingsPage(ServerClient* server, QWidget* parent) : Page(parent)
     connect(server_, &ServerClient::loggedIn, this, updateHideIpCost);
     auto* matchSound = new QCheckBox(tr("Play a sound when a match is found"));
     matchSound->setChecked(cfg::matchSound());
-    matchSound->setToolTip(tr("A short chime with MATCH FOUND, heard over the game you wait in."));
+    matchSound->setToolTip(
+        tr("A short chime with MATCH FOUND; with the game open, Scorpion's GET OVER HERE! from the game itself."));
     routerState_ = ui::label(tr("Router: not asked"));
     onlineRows->choice(tr("Region"), region, tr("Where you play from."));
     onlineRows->choice(tr("Max ping"), maxPing, tr("The highest ping a match may have."));

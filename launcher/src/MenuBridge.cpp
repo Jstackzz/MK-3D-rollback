@@ -152,9 +152,9 @@ MenuBridge::MenuBridge(ServerClient* server, MatchController* controller, QObjec
         peerSeen_ = accepted_;
         acceptTimeout_ = found.value(QStringLiteral("accept_timeout")).toInt(15);
         foundClock_.start();
-        // the launcher's MATCH FOUND window stays away from the player's own game (its menu asks), but not its chime
-        if (!accepted_ && controller_->playerGameRunning() && cfg::matchSound())
-            winutil::playWav(QStringLiteral(":/sounds/match-found.wav"));
+        // the launcher's MATCH FOUND window stays away from the player's own game (its menu asks), and so does its
+        // chime since 2026-12-04: the game plays Scorpion's GET OVER HERE! from its own sounds instead, when the
+        // match_sound row (Match found sound) is on (mk3d/online.cpp)
         markDirty();
     });
     connect(controller_, &MatchController::matchCancelled, this, [this](const QString& reason, bool requeued) {
@@ -268,7 +268,8 @@ QJsonArray MenuBridge::settingsJson() const {
     QStringList pings;
     for (const int ms : kMaxPings) pings << pingName(ms);
     out.append(row(QStringLiteral("max_ping"), QStringLiteral("Max ping"), pingName(cfg::maxPing()), pings));
-    out.append(row(QStringLiteral("strict"), QStringLiteral("Strict ranked search"), cfg::strict() ? kOn : kOff, {kOn, kOff}));
+    // STRICT RANKED QUEUE (2026-12-04): only opponents at most 600 Elo above or below (server/matchmaking.py)
+    out.append(row(QStringLiteral("strict"), QStringLiteral("Strict ranked queue"), cfg::strict() ? kOn : kOff, {kOn, kOff}));
     out.append(row(QStringLiteral("search_again"), QStringLiteral("Search again"), cfg::searchAgain() ? kOn : kOff,
                    {kOn, kOff}));
     QStringList delays;
@@ -379,12 +380,15 @@ QJsonObject MenuBridge::queueJson() const {
                          ? std::max(0, acceptTimeout_ - int(foundClock_.elapsed() / 1000))
                          : 0;
     const QString name = s(opp, "name").isEmpty() ? tr("your opponent") : s(opp, "name");
+    // their rank at once, ranked too (match_found's opponent_title, 2026-12-04): the game's popup shows its badge; a
+    // ranked name comes with match_peer, once both accepted
+    const QString rank = !s(opp, "title").isEmpty() ? s(opp, "title") : s(found, "opponent_title");
     QString text;
     if (state == QLatin1String("searching")) {
         text = ranked ? tr("Searching for a ranked match.") : tr("Searching for a Kasual match.");
         if (const int raised = controller_->raisedMaxPing()) text += tr(" Ping limit now %1 ms.").arg(raised);
     } else if (state == QLatin1String("found")) {
-        text = tr("Match found: accept within %1 s.").arg(left);
+        text = tr("Opponent found: accept within %1 s.").arg(left);
     } else if (state == QLatin1String("accepted")) {
         text = tr("Accepted. Waiting for %1.").arg(name);
     } else if (state == QLatin1String("connecting")) {
@@ -398,7 +402,8 @@ QJsonObject MenuBridge::queueJson() const {
             {QStringLiteral("secs"), state == QLatin1String("searching") ? controller_->searchSeconds() : 0},
             {QStringLiteral("accept_left"), left},
             {QStringLiteral("opponent"), active ? plain(s(opp, "name")) : QString()},
-            {QStringLiteral("opponent_rank"), active ? plain(s(opp, "title")) : QString()},
+            {QStringLiteral("opponent_rank"), active ? plain(rank) : QString()},
+            {QStringLiteral("opponent_badge"), active ? style::rankKey(rank) : QString()},
             {QStringLiteral("ping"), active && state != QLatin1String("searching") ? ping : 0},
             {QStringLiteral("text"), plain(text)}};
 }

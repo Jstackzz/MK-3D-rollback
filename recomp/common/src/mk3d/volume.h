@@ -24,4 +24,8 @@ void Set(Level level, int percent);
 // game's own level for all five (its defaults); once, before the first frame
 void Install(uint32_t va, float base);
 
+// a category's level as the game's own sounds of it have it now (its float as written at the top of a frame: the game's
+// level times the launcher's percent; at least a whisper), for a sound of ours in it (spear.h); 1 before Install
+float Factor(Level level);
+
 }  // namespace mk3d::volume
