@@ -16,7 +16,7 @@
 //                first costume: SQUARE black and gold, TRIANGLE white and gold
 //   JOHNNY CAGE  on his second costume's other colours: SQUARE White, TRIANGLE Red/Black (a red bow tie)
 //   SONYA        on her first costume: SQUARE Forest, TRIANGLE Black
-//   FROST        on her first costume: SQUARE All Black, TRIANGLE Deep Blue
+//   FROST        on her first costume: SQUARE All Black, TRIANGLE Sky Blue (Sub-Zero's sky blue)
 //   REPTILE      on his first costume: SQUARE dark green and gold, TRIANGLE dark green (its other colours)
 //   NITARA       on her first costume: SQUARE black and red (her wings outlined black), TRIANGLE dark purple
 //   KUNG LAO     on his second costume: SQUARE Blue, TRIANGLE Dark Yellow (each with its own hat band)
