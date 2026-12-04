@@ -109,7 +109,7 @@ QString pageTitle(int index) {
 #ifdef MK3D_JUKEBOX
                                   "JUKEBOX",
 #endif
-                                  "LEADERBOARD", "SET UP GAMES", "CONTROLS", "OPTIONS", "SUPPORT", "HOME", "ONLINE",
+                                  "LEADERBOARD", "SET UP GAMES", "CONTROLS", "OPTIONS", "SOCIALS", "HOME", "ONLINE",
                                   "PLAYERS ONLINE"};
     return index >= 0 && index < int(std::size(names)) ? QString::fromLatin1(names[index]) : QString();
 }
@@ -610,7 +610,7 @@ QWidget* MainWindow::buildNav() {
 #ifdef MK3D_JUKEBOX
                                tr("JUKEBOX"),
 #endif
-                               tr("LEADERBOARD"), tr("BUILD GAME"), tr("CONTROLS"), tr("SETTINGS"), tr("SUPPORT")};
+                               tr("LEADERBOARD"), tr("BUILD GAME"), tr("CONTROLS"), tr("SETTINGS"), tr("SOCIALS")};
     for (int i = 0; i < names.size(); ++i) {
         auto* b = new QPushButton(names[i]);
         b->setObjectName(QStringLiteral("NavButton"));

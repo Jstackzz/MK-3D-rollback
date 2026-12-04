@@ -37,5 +37,5 @@ SupportPage::SupportPage(QWidget* parent) : Page(parent) {
         Row* r = rows->action(c.title, [url] { QDesktopServices::openUrl(url); }, c.text);
         r->value = [shown] { return shown; };
     }
-    rows->setHelp(tr("Support: follow ImTheBlindGuy on YouTube and Twitch."));
+    rows->setHelp(tr("Socials: follow ImTheBlindGuy on YouTube and Twitch."));
 }

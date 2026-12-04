@@ -514,8 +514,8 @@ line of the panel instead of a button or a box.
    path to every game it starts (`XBE_CONTROLS`), and a running game reads it
    again within a second (runtime patch 0016). Without the file the games keep
    the layout of patch 0013.
-10. **Support** (`SupportPage`): where to follow ImTheBlindGuy: a card each
-   for YouTube (`youtube.com/@lmTheBIindGuy`, its videos)
+10. **Socials** (`SupportPage`; SUPPORT before 2.0.7): where to follow
+   ImTheBlindGuy: a card each for YouTube (`youtube.com/@lmTheBIindGuy`, its videos)
    and Twitch (`twitch.tv/imtheblindguy`), whose button opens it in the
    browser. The tab row's buttons keep their names whole (fixed width, 10 px
    padding, letter spacing 1.5): all ten fit the narrowest window (1120).
