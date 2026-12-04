@@ -33,6 +33,9 @@ namespace {
 
 constexpr uint32_t kQuadList = 8;          // D3DPT_QUADLIST: the HUDs' sprites, four vertices each
 constexpr float kBox = 2.4f;               // a badge fits in a box this many times as wide as tall, as seen
+// the ranks below Eldest God are longer by bracket (2026-12-04, make_ranks.py LONGER: up to 1.45 times as wide, as
+// tall): their box is that much wider, so the longest still fill the box's height and none goes nearer the bars
+constexpr float kLonger = kBox * 1.45f;
 constexpr float kGap = 6.0f;               // frame pixels (of 640) between a badge and its player's name
 constexpr uint32_t kFirstPicture = 0x100;  // the renderer's picture ids for the badges (0 is the select screen's)
 constexpr size_t kLongestRank = 32;
@@ -214,9 +217,9 @@ Size SizeOf(const std::string& rank, const Place& place, float box, int depth = 
     // as large as fits in the box (a wider one's for kSpecial's), its own shape kept, standing on the bar. A larger
     // one is taller than the room above the bars, which the box fills: it reaches up to the room's top and its foot
     // goes behind the bars (drawn over it), never lower than they cover
-    s.h = std::min(box, box * (big ? BoxOf(rank) : kBox) / s.pic.aspect);
-    if (big) s.h = std::min(s.h * scale, place.room + place.behind);
     const Special* sp = SpecialOf(rank);
+    s.h = std::min(box, box * (big ? BoxOf(rank) : sp ? kBox : kLonger) / s.pic.aspect);
+    if (big) s.h = std::min(s.h * scale, place.room + place.behind);
     // the larger picture's width and size (Deadly Alliance); the regular one is as large as `than`'s
     const float wider = sp && big ? sp->wider : 1.0f, size = sp && big ? sp->size : 1.0f;
     if (sp && depth == 0) s.h *= size;

@@ -42,6 +42,14 @@ Emperor and God; the owner: "make these MK [ranks], then your Mortal Kombat [ran
 now), and their regular pictures, the ones Deception and Armageddon and the launcher's other pages show, keep the art's
 shape with as much area as Eldest God's regular picture has (ranks.cpp draws them so).
 
+The ranks below Eldest God are longer by bracket since 2026-12-04 (LONGER; the owner: "the first four base scale
+rank size then the next four 20 percent bigger than base scale and then the next four is another 40 percent base scale
+then the next three until god is 45 percent base scale ... make sure just to make it longer but not bigger height so
+the image doesn't go over to the health bars"): Beginner to Expert as they were, Warrior to Commander 1.2 times as
+wide, Grandmaster to Demi God 1.4 times, God, Elder God and Titan 1.45 times, each as tall as before, its art stretched
+sideways after the evening out. The launcher's box widens to hold them; the games' pictures are that much wider, which
+ranks.cpp (kLonger) and online.cpp let through at the same height.
+
     python tools/py/make_ranks.py [art dir]
 """
 import math
@@ -64,6 +72,10 @@ WIDE = {"eldest-god": 1.2}  # and this many times wider than the art, to show th
 THAN = "eldest-god"  # the WIDER ranks' pictures are as tall as this one's,
 WIDER = {rank: 1.5 for rank in MK}  # and this many times as wide,
 SMALLER = {rank: 0.85 for rank in MK}  # then this much of that size (the owner: "fifteen percent smaller")
+# the ranks below Eldest God by bracket: this many times as wide as their evened-out size, as tall (2026-12-04)
+LONGER = {**{r: 1.2 for r in ("warrior", "gladiator", "master", "commander")},
+          **{r: 1.4 for r in ("grandmaster", "warlord", "chosen-one", "demi-god")},
+          **{r: 1.45 for r in ("god", "elder-god", "titan")}}
 
 
 def badge(path: Path) -> Image.Image:
@@ -122,7 +134,8 @@ def main() -> int:
             k = SMALLER.get(name, 1)
             return stretched(arts[name], round(like.width * WIDER[name] * k), round(like.height * k))
         small = resized(arts[name], fit(arts[name], height) * even[name])
-        if wide != 1:  # wider than its art (the evening out above used the art as it is)
+        wide *= LONGER.get(name, 1)
+        if wide != 1:  # wider than its art (the evening out above used the art as it is; LONGER's bracket)
             small = stretched(small, round(small.width * wide), small.height)
         return small
 
@@ -146,7 +159,8 @@ def main() -> int:
                 canvas.paste(small, ((w - small.width) // 2, y))
                 canvas.save(out / f"{file}.png", optimize=True)
         how = (f"{THAN}'s {'area' if name in OWN else 'size'}; -big {WIDER[name]} times {THAN}'s width, "
-               f"{SMALLER[name]} of that" if name in WIDER else f"{even[name]:.2f} of its fit")
+               f"{SMALLER[name]} of that" if name in WIDER else
+               f"{even[name]:.2f} of its fit" + (f", {LONGER[name]} times as wide" if name in LONGER else ""))
         print(f"{name}: {art.width}x{art.height}, shown at {how}")
     return 0
 
