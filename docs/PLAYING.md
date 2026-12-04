@@ -486,7 +486,7 @@ whether to trust it: compare it with your host's.
     jet black knee pads and plate over his crotch); Triangle, Deep Blue (the
     same in deep blue); both on his first costume (Deep Blue was on Square
     before).
-  - Mavado: Square, Deep Purple (a purple coat and trousers with the red
+  - Mavado: Square, Deep Purple (a deep purple coat and trousers with the red
     emblem on the coat's back, his long glove, chest strap, shoulder armour
     and boots black, the dark red lining); Triangle, Deep Red (a deep red
     coat with a black emblem on its back and a black lining, his trousers,

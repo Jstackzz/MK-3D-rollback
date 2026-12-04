@@ -203,16 +203,17 @@ constexpr Ramp kRampHsuHaoRed{{6, 7, 72}, {30, 34, 200}}, kRampHsuHaoDeepRed{{4,
 constexpr Ramp kRampKenshiDeepBlue{{64, 8, 4}, {220, 64, 24}}, kRampKenshiBlindDeepBlue{{170, 40, 20}, {255, 130, 90}},
                kRampKenshiRed{{5, 4, 40}, {28, 26, 112}}, kRampKenshiBlindRed{{15, 12, 85}, {60, 55, 128}},
                kRampKenshiKneePads{{4, 4, 4}, {84, 82, 80}}, kRampKenshiSuit{{4, 4, 5}, {52, 54, 56}};
-// Mavado: Kazuya's deep purple (darker and redder than kRampPurple on his leather) and a deep red (hue 358 in the
-// game; his coat's usual texels are its darkest, so a coat ramp's dark end is the colour seen); the emblem's black
-// field (filled from the coat around it, then made again with the coat 3 texels around the emblem, smoothed): the part
-// of the coat's ramp their brightness takes (0.14 to 0.36 of the way up), so that they meet the coat around them;
-// Purple's red emblem (its strokes' shading kept: the game's own red is too dark to show on purple); Purple's
-// trousers' top edge and its piping a darker purple (the piping is the brightest there); his silver shoulder armour,
-// boots and buckle black, their shine kept
-constexpr Ramp kRampMavadoPurple{{46, 12, 44}, {135, 70, 132}}, kRampMavadoRed{{8, 8, 66}, {44, 44, 192}},
-               kRampMavadoPurplePatch{{58, 20, 56}, {78, 33, 76}}, kRampMavadoRedPatch{{13, 13, 83}, {21, 21, 112}},
-               kRampMavadoEmblemRed{{8, 8, 90}, {50, 50, 230}}, kRampMavadoPurpleEdge{{40, 10, 38}, {96, 40, 92}},
+// Mavado: Kazuya's deep purple (darker and redder than kRampPurple on his leather; made deeper at the user's word after
+// 2.0.5: more saturated and a little darker, its light end no longer lilac) and a deep red (hue 358 in the game; his
+// coat's usual texels are its darkest, so a coat ramp's dark end is the colour seen); the emblem's black field (filled
+// from the coat around it, then made again with the coat 3 texels around the emblem, smoothed): the part of the coat's
+// ramp their brightness takes (0.14 to 0.36 of the way up), so that they meet the coat around them; Purple's red emblem
+// (its strokes' shading kept: the game's own red is too dark to show on purple); Purple's trousers' top edge and its
+// piping a darker purple (the piping is the brightest there); his silver shoulder armour, boots and buckle black, their
+// shine kept
+constexpr Ramp kRampMavadoPurple{{41, 2, 39}, {117, 23, 112}}, kRampMavadoRed{{8, 8, 66}, {44, 44, 192}},
+               kRampMavadoPurplePatch{{51, 5, 49}, {68, 10, 65}}, kRampMavadoRedPatch{{13, 13, 83}, {21, 21, 112}},
+               kRampMavadoEmblemRed{{8, 8, 90}, {50, 50, 230}}, kRampMavadoPurpleEdge{{36, 2, 34}, {84, 12, 80}},
                kRampMavadoMetal{{4, 4, 4}, {110, 108, 106}};
 // Li Mei: one deep blue (crimson) on her top, trousers and sash: each texture's ramp puts it where that texture's usual
 // cloth texels land (0.7 of the way up the top's, 0.09 up the trousers', 0.8 up the sash's), the top's and the sash's a
