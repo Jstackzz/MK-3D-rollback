@@ -47,6 +47,7 @@
 #include "ServerClient.h"
 #include "Style.h"
 #include "TitleImage.h"
+#include "PlayersPage.h"
 #include "SupportPage.h"
 #include "ToolPages.h"
 #include "Updater.h"
@@ -55,12 +56,12 @@
 
 namespace {
 #ifdef MK3D_JUKEBOX
-enum PageIndex { kRanked, kCasual, kLobby, kSingle, kJukebox, kLeaderboard, kBuild, kControls, kSettings, kSupport, kHome, kOnline };
+enum PageIndex { kRanked, kCasual, kLobby, kSingle, kJukebox, kLeaderboard, kBuild, kControls, kSettings, kSupport, kHome, kOnline, kPlayers };
 const char* kPageNames[] = {"ranked", "casual",   "lobby",    "single",   "jukebox",
-                            "leaderboard", "build", "controls", "settings", "support", "home", "online"};
+                            "leaderboard", "build", "controls", "settings", "support", "home", "online", "players"};
 #else
-enum PageIndex { kRanked, kCasual, kLobby, kSingle, kLeaderboard, kBuild, kControls, kSettings, kSupport, kHome, kOnline };
-const char* kPageNames[] = {"ranked", "casual", "lobby", "single", "leaderboard", "build", "controls", "settings", "support", "home", "online"};
+enum PageIndex { kRanked, kCasual, kLobby, kSingle, kLeaderboard, kBuild, kControls, kSettings, kSupport, kHome, kOnline, kPlayers };
+const char* kPageNames[] = {"ranked", "casual", "lobby", "single", "leaderboard", "build", "controls", "settings", "support", "home", "online", "players"};
 #endif
 
 // the title a rating has on the server's ladder (welcome's ranks)
@@ -108,7 +109,8 @@ QString pageTitle(int index) {
 #ifdef MK3D_JUKEBOX
                                   "JUKEBOX",
 #endif
-                                  "LEADERBOARD", "SET UP GAMES", "CONTROLS", "OPTIONS", "SUPPORT", "HOME", "ONLINE"};
+                                  "LEADERBOARD", "SET UP GAMES", "CONTROLS", "OPTIONS", "SUPPORT", "HOME", "ONLINE",
+                                  "PLAYERS ONLINE"};
     return index >= 0 && index < int(std::size(names)) ? QString::fromLatin1(names[index]) : QString();
 }
 }  // namespace
@@ -182,6 +184,7 @@ MainWindow::MainWindow(const LaunchOptions& opts, QWidget* parent)
     pages_ << home_;  // kHome, after the pages the classic launcher has
     onlinePage_ = new OnlinePage(server_);
     pages_ << onlinePage_;  // kOnline
+    pages_ << new PlayersPage(server_);  // kPlayers
     connect(home_, &HomeScreen::gamePicked, this, &MainWindow::selectGame);
     connect(home_, &HomeScreen::open, this, &MainWindow::openFromHome);
     connect(home_, &HomeScreen::artChanged, this, [this] { backdrop_->setArt(home_->art()); });
@@ -269,7 +272,13 @@ MainWindow::MainWindow(const LaunchOptions& opts, QWidget* parent)
         applog::write(QStringLiteral("popup: %1 in front").arg(controller_->soloIsPractice() ? QStringLiteral("practice")
                                                                                             : QStringLiteral("single player")));
     });
+    // PLAYERS ONLINE (docs/PROTOCOL.md 1.14): whenever the game shown or the game open changes, the server hears it
+    presenceTimer_.setInterval(1000);
+    connect(&presenceTimer_, &QTimer::timeout, this, &MainWindow::sendPresence);
+    presenceTimer_.start();
     connect(server_, &ServerClient::stateChanged, this, [this](ServerClient::State st) {
+        if (st != ServerClient::State::LoggedIn) presenceSent_.clear();  // told again after the next login
+        else sendPresence();
         updateFooter();
         updateAccountButton();
         if (st == ServerClient::State::Online) {
@@ -655,6 +664,21 @@ void MainWindow::showEvent(QShowEvent* event) {
     }
 }
 
+void MainWindow::sendPresence() {
+    if (!server_->isLoggedIn() || !server_->serverHas(QStringLiteral("players"))) return;
+    QString playing;
+    for (GameProcess* g : controller_->runningGames())
+        if (g && g->isRunning()) {
+            playing = g->gameId();
+            break;
+        }
+    const QString key = gameId_ + QLatin1Char('|') + playing;
+    if (key == presenceSent_) return;
+    presenceSent_ = key;
+    server_->send({{QStringLiteral("type"), QStringLiteral("presence")}, {QStringLiteral("game"), gameId_},
+                   {QStringLiteral("playing"), playing}});
+}
+
 void MainWindow::selectGame(const QString& id) {
     gameId_ = id;
     cfg::set(QStringLiteral("ui/game"), id);
@@ -838,7 +862,7 @@ void MainWindow::updateTitles() {
     QString title = pages_[cur]->screenTitle();
     const bool inside = !title.isEmpty();  // one of the page's own screens
     QString over = game;
-    if (cur == kRanked || cur == kCasual || cur == kLeaderboard) over = game + tr("  ·  ONLINE");
+    if (cur == kRanked || cur == kCasual || cur == kLeaderboard || cur == kPlayers) over = game + tr("  ·  ONLINE");
     else if (cur == kLobby) over = game + (inside ? tr("  ·  ONLINE  ·  LOBBY") : tr("  ·  ONLINE"));
     else if (cur == kSupport) over = tr("MK3D ONLINE  ·  OPTIONS");
     else if (cur == kBuild) over = game + tr("  ·  OPTIONS");
@@ -1005,6 +1029,9 @@ void MainWindow::openFromHome(const QString& what) {
     } else if (what == QLatin1String("leaderboard")) {  // the server's ladder: it needs the connection, no account
         if (server_->state() == ServerClient::State::Offline) connectServer();
         openPage(kLeaderboard);
+    } else if (what == QLatin1String("players")) {  // PLAYERS ONLINE: the server's room for this game
+        if (server_->state() == ServerClient::State::Offline) connectServer();
+        openPage(kPlayers);
     } else if (what == QLatin1String("online")) {  // the developer switch's pill (cfg::devOnlinePages)
         if (server_->state() == ServerClient::State::Offline) connectServer();
         openPage(kOnline);

@@ -157,10 +157,17 @@ two looks around the same pages:
     server's count of who plays it); the three games as a **carousel**, the
     chosen one in the middle in a gold frame, its neighbours dimmed at the
     sides; and one row of **pills**: PLAY ONLINE, OFFLINE VERSUS, CONTROLS,
-    OPTIONS, JUKEBOX, LEADERBOARD, QUIT. You choose the game, then PLAY
-    ONLINE. LEADERBOARD opens the Leaderboard page for the chosen game
+    OPTIONS, JUKEBOX, LEADERBOARD, PLAYERS ONLINE, QUIT. You choose the game,
+    then PLAY ONLINE. LEADERBOARD opens the Leaderboard page for the chosen game
     (connecting first when offline; it needs no account), B goes back to the
-    home.
+    home. PLAYERS ONLINE (`PlayersPage`) opens the chosen game's players on the
+    left, each with what they are doing (in launcher, in game, searching
+    ranked / kasual, in ranked / kasual match, in lobby), and the game's chat
+    room on the right; LB / RB go to another game's. It needs an account
+    (docs/PROTOCOL.md 1.14). `MainWindow::sendPresence` tells the server which
+    game the home shows and which is open, once a second when either changed.
+    Development: `MK3D_TEST_CHAT="line|line"` says those lines once the room is
+    open (`MK3D_TEST_CHAT_GAP` ms apart, 1500 by default).
   - **PLAY ONLINE** starts the chosen game with its own menus, as on the console
     (practice is in the game); **OFFLINE VERSUS** goes straight to its two-player
     select screen. Both go through `MainWindow::playGame`, the one place the

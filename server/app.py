@@ -20,6 +20,7 @@ import re
 import secrets
 import ssl
 import time
+import unicodedata
 import zlib
 from collections.abc import Callable
 from contextlib import suppress
@@ -41,6 +42,7 @@ NEEDS_LOGIN = {
     "result", "lobby_create", "lobby_list", "lobby_join", "lobby_leave", "lobby_chat", "lobby_character",
     "lobby_ready", "lobby_start", "admin_notice", "series_ready", "lobby_role", "feed", "lobby_settings",
     "crash_report", "udp_tunnel", "tunnel", "desync_report", "report_file", "report_done", "lobby_rate",
+    "players_open", "players_close", "players_chat",
 }
 CRASH_REPORTS_PER_SESSION = 20  # a game crashing over and over says so this many times, then no more
 DESYNC_REPORTS_PER_SESSION = 10  # matches out of step a session reports, then no more
@@ -97,6 +99,12 @@ class ServerConfig:
     login_fail_limit: int = 10
     login_fail_window: float = 300.0
     chat_interval: float = 0.5
+    # PLAYERS ONLINE (docs/PROTOCOL.md 1.14): a game's chat room keeps its last lines for whoever opens it, and a
+    # player sends at most `players_chat_burst` lines in any `players_chat_window` seconds (and one per chat_interval)
+    players_chat_keep: int = 50
+    players_chat_burst: int = 5
+    players_chat_window: float = 10.0
+    players_max: int = 200  # the players one list shows at most
     default_rounds: int = 3
     set_wins: int = 3             # a ranked set goes to the first to win this many matches (2 before 0.1.21)
     # casual: both choose a rematch within this, or the series ends; it starts with the result, and the launcher asks
@@ -191,6 +199,12 @@ class Session:
         self.lobby: Lobby | None = None
         self.match: Match | None = None
         self.last_chat = 0.0
+        # PLAYERS ONLINE (docs/PROTOCOL.md 1.14): the game its launcher shows (`presence`), the game open on that PC
+        # ("" none), the game whose PLAYERS ONLINE screen is open (its list and chat come to it), its recent lines
+        self.presence_game = ""
+        self.playing_game = ""
+        self.room: str | None = None
+        self.room_chats: collections.deque[float] = collections.deque()
         self.closed = False
 
     def __repr__(self) -> str:
@@ -578,6 +592,11 @@ class Server:
         self._update_checked = 0.0
         self._update_pushed: str | None = None  # the release last announced in the log
         self._dummy_hash: str | None = None
+        # PLAYERS ONLINE: each game's chat room's last lines, the list each room was last sent, ranks looked up lately
+        self.room_chat: dict[str, collections.deque[dict[str, Any]]] = {}
+        self._players_last: dict[str, dict[str, Any]] = {}
+        self._players_pushed = 0.0
+        self._title_cache: dict[tuple[int, str], tuple[str | None, float]] = {}
         self._handlers: dict[str, Callable[[Session, dict[str, Any]], Any]] = {
             "hello": self.on_hello,
             "register": self.on_register,
@@ -615,6 +634,10 @@ class Server:
             "report_done": self.on_report_done,
             "udp_tunnel": self.on_udp_tunnel,
             "tunnel": self.on_tunnel,
+            "presence": self.on_presence,
+            "players_open": self.on_players_open,
+            "players_close": self.on_players_close,
+            "players_chat": self.on_players_chat,
         }
 
     # --- lifecycle --------------------------------------------------------------------------------
@@ -757,6 +780,7 @@ class Server:
                 self._koth_ready_due(lobby)
         self._run_matchmaking(now)
         self._push_online(now)
+        self._push_players(now)
         self._push_update(now)
 
     def _prune(self, now: float) -> None:
@@ -766,6 +790,8 @@ class Server:
         for account_id in [a for a, seat in self.lobby_seats.items() if seat.until < now]:
             del self.lobby_seats[account_id]
         self.ping_cache.prune(now)
+        for key in [k for k, (_, at) in self._title_cache.items() if at < now - 600]:
+            del self._title_cache[key]
 
     # --- connection handling ----------------------------------------------------------------------
 
@@ -894,7 +920,7 @@ class Server:
             # each game's own ladder (2026-12-03: MK God Prime is Deadly Alliance's only)
             "ranks_by_game": {g: elo.ladder(g) for g in P.PRODUCTS[product]},
             "rank_wins": elo.wins_rule(),  # the titles a record shows by its wins first (2026-12-02)
-            "features": list(P.FEATURES),  # King of the Hill lobbies and their Respect Points
+            "features": list(P.FEATURES),  # King of the Hill lobbies and their Respect Points, PLAYERS ONLINE
         }
         if update:
             welcome["update"] = update
@@ -1158,6 +1184,7 @@ class Server:
         s.name = None
         s.admin = False
         s.token_hash = None
+        s.room = None  # PLAYERS ONLINE is for signed-in players: the screen opens again after the next login
         self._mark_online()
 
     def on_logout(self, s: Session, msg: dict[str, Any]) -> None:
@@ -3088,6 +3115,166 @@ class Server:
         self._broadcast_lobby(lobby, reply_to=reply_to)
 
     # --- leaderboard ------------------------------------------------------------------------------
+
+    # --- PLAYERS ONLINE (docs/PROTOCOL.md 1.14) -------------------------------------------------------
+
+    # what a signed-in player is doing, as a list shows it: the first that holds, in this order
+    PLAYER_STATUSES = ("lobby", "ranked_match", "kasual_match", "searching_ranked", "searching_kasual", "game",
+                       "launcher")
+
+    def _player_status(self, s: Session) -> tuple[str, str]:
+        """(game, status) of a signed-in session: its lobby, its match or set, its search, the game open on its PC, or
+        its launcher on the game it shows ("" when its launcher never said: every game's list has it then). A game
+        played in is the one its launcher shows from then on, until it says another."""
+        game, status = self._activity(s)
+        if status:
+            s.presence_game = game
+            return game, status
+        if s.playing_game:
+            return s.playing_game, "game"
+        return s.presence_game, "launcher"
+
+    def _activity(self, s: Session) -> tuple[str, str]:
+        if s.lobby is not None:
+            return s.lobby.game, "lobby"
+        m = s.match
+        if m is not None and m.state not in ("cancelled", "done"):
+            return m.game, "ranked_match" if m.ranked else "kasual_match"
+        if s.queue is not None:
+            return s.queue.game, "searching_ranked" if s.queue.ranked else "searching_kasual"
+        series = self.series_of.get(s.account_id) if s.account_id is not None else None
+        if series is not None and series.state != "over":
+            return series.game, "ranked_match" if series.ranked else "kasual_match"
+        return "", ""
+
+    def _cached_title(self, account_id: int, game: str, now: float) -> str | None:
+        """The player's Kombat rank in the game, looked up at most once a minute (the list is sent every few seconds)."""
+        key = (account_id, game)
+        hit = self._title_cache.get(key)
+        if hit is not None and hit[1] > now - 60:
+            return hit[0]
+        title = self._title_of(account_id, game, "kombat")
+        self._title_cache[key] = (title, now)
+        return title
+
+    def _players_payload(self, game: str, product: str, now: float) -> dict[str, Any]:
+        """A game's PLAYERS ONLINE list: its signed-in players (name, status, rank), by name, and how many are in each
+        of the app's other games. Names and statuses only: never an address."""
+        games = P.PRODUCTS.get(product, ())
+        here: list[dict[str, Any]] = []
+        elsewhere = dict.fromkeys((g for g in games if g != game), 0)
+        for sess in self.by_account.values():
+            if sess.product != product or sess.name is None or sess.account_id is None:
+                continue
+            where, status = self._player_status(sess)
+            if where in elsewhere:
+                elsewhere[where] += 1
+            if where == game or where == "":
+                here.append({"name": sess.name, "status": status,
+                             "title": self._cached_title(sess.account_id, game, now)})
+        here.sort(key=lambda e: (e["name"].lower(), e["name"]))
+        return {"type": "players", "game": game, "count": len(here), "players": here[: self.cfg.players_max],
+                "elsewhere": elsewhere}
+
+    def _push_players(self, now: float) -> None:
+        """Each open PLAYERS ONLINE screen gets its game's list again when it changed, every online_push_interval."""
+        if now - self._players_pushed < self.cfg.online_push_interval:
+            return
+        self._players_pushed = now
+        watchers: dict[tuple[str, str], list[Session]] = {}
+        for sess in self.sessions:
+            if sess.room is not None and sess.account_id is not None:
+                watchers.setdefault((sess.product, sess.room), []).append(sess)
+        for key in [k for k in self._players_last if k.partition("/")[2] not in {r for _, r in watchers}]:
+            del self._players_last[key]
+        for (product, game), sessions in watchers.items():
+            payload = self._players_payload(game, product, now)
+            key = f"{product}/{game}"
+            if self._players_last.get(key) == payload:
+                continue
+            self._players_last[key] = payload
+            for sess in sessions:
+                sess.send(dict(payload))
+
+    def _room_game(self, s: Session, msg: dict[str, Any], key: str = "game") -> str:
+        game = msg.get(key, "")
+        if not isinstance(game, str) or (game and game not in P.PRODUCTS.get(s.product, ())):
+            raise P.ProtocolError("bad_game", f"Unknown game {game!r}.")
+        return game
+
+    def on_presence(self, s: Session, msg: dict[str, Any]) -> None:
+        """What the launcher shows and what game is open on its PC: `game` the game it shows, `playing` the one open
+        ("" none). Either may be left out (kept as it was)."""
+        if "game" in msg:
+            s.presence_game = self._room_game(s, msg, "game")
+        if "playing" in msg:
+            s.playing_game = self._room_game(s, msg, "playing")
+        if "id" in msg:
+            self._reply(s, msg, {"type": "presence_ok"})
+
+    def on_players_open(self, s: Session, msg: dict[str, Any]) -> None:
+        """A game's PLAYERS ONLINE screen opened: its list and its chat's last lines now, then the list whenever it
+        changes and each new line, until players_close (or another game's players_open)."""
+        game = self._room_game(s, msg)
+        if not game:
+            raise P.ProtocolError("bad_game", "Which game's players?")
+        s.room = game
+        s.presence_game = game
+        now = time.time()
+        reply = self._players_payload(game, s.product, now)
+        reply["chat"] = list(self.room_chat.get(f"{s.product}/{game}", ()))
+        reply["chat_max"] = P.CHAT_MAX
+        self._reply(s, msg, reply)
+        self._players_pushed = 0.0  # the others' lists show the player here at the next tick
+
+    def on_players_close(self, s: Session, msg: dict[str, Any]) -> None:
+        s.room = None
+        if "id" in msg:
+            self._reply(s, msg, {"type": "players_closed"})
+
+    @staticmethod
+    def _chat_text(raw: str) -> str:
+        """A chat line as everyone gets it: whatever the player typed, on one line (no control or direction-changing
+        characters, runs of spaces made one), at most P.CHAT_MAX characters. Nothing else is changed or filtered."""
+        kept = []
+        for ch in raw:
+            cat = unicodedata.category(ch)
+            if cat == "Cc" or cat in ("Zl", "Zp"):
+                kept.append(" ")
+            elif cat == "Cf" and ch not in "\u200c\u200d":  # bidi overrides and the like; joiners stay (emoji)
+                continue
+            elif cat in ("Cs", "Co", "Cn"):
+                continue
+            else:
+                kept.append(ch)
+        return " ".join("".join(kept).split())[: P.CHAT_MAX]
+
+    def on_players_chat(self, s: Session, msg: dict[str, Any]) -> None:
+        game = s.room
+        if game is None:
+            raise P.ProtocolError("not_in_room", "Open a game's PLAYERS ONLINE first.")
+        text = self._chat_text(P.get_str(msg, "text", max_len=2000))
+        if not text:
+            raise P.ProtocolError("bad_request", "Empty message.")
+        now = time.time()
+        recent = s.room_chats
+        while recent and recent[0] < now - self.cfg.players_chat_window:
+            recent.popleft()
+        if now - s.last_chat < self.cfg.chat_interval or len(recent) >= self.cfg.players_chat_burst:
+            raise P.ProtocolError("slow_down", "You are sending messages too fast.")
+        s.last_chat = now
+        recent.append(now)
+        entry = {"from": s.name, "text": text, "ts": round(now, 3)}
+        key = f"{s.product}/{game}"
+        if key not in self.room_chat:
+            self.room_chat[key] = collections.deque(maxlen=self.cfg.players_chat_keep)
+        self.room_chat[key].append(entry)
+        for other in list(self.sessions):
+            if other.room == game and other.product == s.product and other.account_id is not None:
+                out = {"type": "players_chat", "game": game, **entry}
+                if other is s and "id" in msg:
+                    out["id"] = msg["id"]
+                other.send(out)
 
     def on_leaderboard(self, s: Session, msg: dict[str, Any]) -> None:
         assert self.db is not None

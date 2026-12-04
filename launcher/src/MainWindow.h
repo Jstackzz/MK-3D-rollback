@@ -116,6 +116,7 @@ private:
     void onPrompt(int glyph);
     void updatePlayerCard();  // the top bar's account chip
     void updateActivity();
+    void sendPresence();  // PLAYERS ONLINE: the game shown here and the one open on this PC, to the server
     void ensureChoice();
     void openActivity();
     void updateTitles();
@@ -193,6 +194,8 @@ private:
     QTimer noticeTimer_;
     GamepadNav* pad_ = nullptr;  // the launcher with a controller
     QTimer soloFrontTimer_;  // frontSoloWhenUp's tries, 30 s at most
+    QTimer presenceTimer_;
+    QString presenceSent_;  // "<game shown>|<game open>" the server last heard ("" not since the login)
     int soloFrontTries_ = 0;
     QString gameId_;
     QString lastError_;
