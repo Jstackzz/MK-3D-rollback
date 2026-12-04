@@ -45,6 +45,7 @@ constexpr uint32_t kState = 0x194;      // 0 stance, 0x1200 attack, 0x60x hit re
 constexpr uint32_t kComboHits = 0x1A0;  // the hits of the combo it is taking, 0 when it takes none
 constexpr uint32_t kCommand = 0x9F8;    // its move script's current command: a strike holds one for its whole window
 constexpr uint32_t kControls = 0x19C;   // the player number its actions are read for (sub_00075B50)
+constexpr uint32_t kStrikeLevel = 0x23C;  // its strike's level: 1 and 8 low (sub_0011B050 below)
 constexpr int kActionBlock = 1, kActionDown = 0xE;  // sub_00075B50's actions: block, crouch
 
 // what this adapter keeps between frames, in one block for the tracker's online saves (Adapter::local)
@@ -68,10 +69,34 @@ bool Practice() {
 
 uint32_t Time() { return kernel::R32(kGameFrames); }
 
+// Player 1's strike on its way is a low one, read as the game's own computer player reads it to block: sub_000E7480 and
+// sub_000E7110 crouch for an opponent's +0x23C of 1 or 8, sub_000E7B70 stands for 0 or 7. The strike loops
+// (sub_00054900, sub_00054CF0, sub_00055000: move script commands 0x8A to 0x8C) set it as a strike starts (a plain
+// attack's first frame) and clear the strike's contact with it. Nothing clears the level after: a move that strikes
+// from a command of its own (Scorpion's down back 2: 0x16 ... 0x86) keeps the last strike's. So a low level counts
+// once the fighter's current command (the command word +0x9F8 points to, the command in its low 16 bits; it moves on
+// before the strike's window) was seen to be one of those three with it, and while the fighter attacks (state bit
+// 0x1000) and that strike has made no contact. Seen at a frame's top (Read) and as the dummy's block asks (LowComing).
+// The dummy goes down into its crouching block (0x901, 0x900) and back up (0xA00) in its own next frame. Other lows
+// (special moves', projectiles', a strike tested in the frame it starts) are blocked crouching at the hit (LowScope).
+bool g_low_strike = false;
+bool LowStrike(uint32_t p1) {
+    const uint32_t level = kernel::R32(p1 + kStrikeLevel);
+    if (!(kernel::R32(p1 + kState) & 0x1000) || kernel::R32(p1 + kContact) || (level != 1 && level != 8))
+        return g_low_strike = false;
+    if (!g_low_strike) {
+        const uint32_t command = kernel::R32(p1 + kCommand);
+        const uint32_t op = command && mem::IsCommitted(command) ? kernel::R32(command) & 0xFFFF : 0;
+        g_low_strike = op >= 0x8A && op <= 0x8C;
+    }
+    return g_low_strike;
+}
+
 bool Read(int side, mk3d::framedata::Fighter& f) {
     if (!mk3d::framedata::AfterTop()) mkda::rules::BlockRulesAtTop(side);  // online it ran at the frame's top
     const uint32_t obj = FighterObject(side);
     if (!obj || !mem::IsCommitted(obj)) return false;
+    if (side == 0) LowStrike(obj);
     const uint32_t state = kernel::R32(obj + kState), now = Time(), busy = kernel::R32(obj + kBusyUntil);
     const bool alive = kernel::R32(kHealth[side]) != 0;  // a float: 0 is knocked out
     // sub_000EA250's rule for starting a move (its player-state term left out: the practice dummy's is 0); holding
@@ -107,8 +132,14 @@ const char* Name(int side) {
     return p ? static_cast<const char*>(kernel::HostPtr(p)) : nullptr;
 }
 
+// Player 1's attack on its way is a low one (Adapter::low_coming, LowStrike above).
+bool LowComing() {
+    const uint32_t p1 = FighterObject(0);
+    return p1 && mem::IsCommitted(p1) && LowStrike(p1);
+}
+
 const bool g_installed = [] {
-    mk3d::framedata::Install({Practice, Time, Read, Name, true, false, &g_local, sizeof g_local});
+    mk3d::framedata::Install({Practice, Time, Read, Name, true, false, &g_local, sizeof g_local, LowComing});
     return true;
 }();
 
@@ -165,15 +196,22 @@ X86_FUNC(sub_00051420) {
     __imp__sub_00051420(ctx, base);
 }
 
-// The practice dummy blocks low attacks while it blocks standing (block all, after the first hit, at random;
-// framedata.h LowScope). The hit's reaction decides the block. It is entered with the attacker as the fighter whose
-// task runs and changes over to the victim itself (sub_000FF610), so the victim is the other fighter as it begins:
-// sub_0011B050(reaction, float, level): level 0 or 7 is blocked standing (sub_00057E20, not sub_000580C0), 1 or 8
-// crouching (sub_000580C0: it can block and holds down), 4 standing only, 5 either way.
-// For a low one on the dummy, the dummy holds down as well until this is decided.
+// The practice dummy crouches to block low attacks while it blocks standing (block all, after the first hit, at random;
+// framedata.h LowScope, LowComing above). The hit's reaction decides the block. It is entered with the attacker as the
+// fighter whose task runs and changes over to the victim itself (sub_000FF610), so the victim is the other fighter as
+// it begins: sub_0011B050(reaction, float, level): level 0 or 7 is blocked standing (sub_00057E20, not sub_000580C0),
+// 1 or 8 crouching (sub_000580C0: it can block and holds down), 4 and 5 either way, 6 standing and not in a crouching
+// state (0x101, 0x302, 0x900, 0x901). It keeps the victim's state at the hit as the one before (+0x198) and its block's
+// tail (sub_0011BD80, after sub_0011C260 and the others) plays the crouching block (0xF00) when that has bit 0x100.
+// For a low one on the dummy, the dummy holds down as well until this is decided, crouched first if still standing.
 X86_EXTERN_FUNC(__imp__sub_0011B050);
 X86_FUNC(sub_0011B050) {
     const uint32_t victim = kernel::R32(0x320A0C), level = kernel::R32(ctx.esp + 12);  // the other fighter
-    mk3d::framedata::LowScope low(victim && victim == mkda::FighterObject(1), level, level == 1 || level == 8);
+    const uint32_t attacker = kernel::R32(mkda::kSelf);
+    const bool dummy = victim && victim == mkda::FighterObject(1);
+    mk3d::framedata::LowScope low(dummy, level, level == 1 || level == 8,
+                                  dummy ? kernel::R32(victim + mkda::kState) : 0);
+    if (low.Crouch()) kernel::W32(victim + mkda::kState, low.Crouch());
     __imp__sub_0011B050(ctx, base);
+    if (dummy && attacker) low.After(int(kernel::R32(attacker + mkda::kContact)), kernel::R32(victim + mkda::kState));
 }

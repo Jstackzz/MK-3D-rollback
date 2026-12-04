@@ -407,9 +407,13 @@ whether to trust it: compare it with your host's.
   (-20 to attack)**: he can attack before he can block. A blocked projectile
   counts as blocked. The dummy stands still in every game's practice; **F8**
   steps through its block: all (it blocks everything, low attacks too, from
-  2.0.1), low (it crouches and blocks: what must be blocked standing hits
-  it), after first hit (it blocks once a hit has landed, so only a real combo
-  keeps hitting), random, then off again. **F6** makes it tech roll when it lands from a knockdown
+  2.0.1; it crouches to block a low one, as a player would, and stands to
+  block the rest), low (it crouches and blocks: what must be blocked
+  standing hits it), after first hit (it blocks once a hit has landed, so
+  only a real combo keeps hitting), random, then off again. After first hit
+  and random crouch for lows as all does. In Deception and Armageddon the
+  dummy goes down at the last moment (their standing block braces for each
+  attack first), or as the low lands. **F6** makes it tech roll when it lands from a knockdown
   it can roll out of: up, then down, then back (away from you), then one of
   the three at random, then not at all again (the game's own rolls, as a
   player holding that direction as they land). The panel is on whenever
@@ -539,7 +543,8 @@ whether to trust it: compare it with your host's.
   Alliance: stand or crouch), **BLOCK** (off, all, low,
   after first hit: the dummy blocks once a hit has landed, so only a real
   combo keeps hitting; random; all, after first hit and random block low
-  attacks too, from 2.0.1), **TECH ROLL** (off, up, down, back, random),
+  attacks too, from 2.0.1, crouching for them and standing for the rest),
+  **TECH ROLL** (off, up, down, back, random),
   **HEALTH** (normal, or refill: both fighters are full again a moment after
   a combo), **RECORDING SLOT** (1 to 8), **RECORD THE DUMMY**, **PLAY
   RECORDING**, **PLAYBACK** (once, repeat, random slot), **CLEAR SLOT**,

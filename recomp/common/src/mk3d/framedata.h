@@ -58,6 +58,9 @@ struct Adapter {
     // and put back with it when a rollback runs that frame again; null for none
     void* local = nullptr;
     size_t local_size = 0;
+    // player 1's attack on its way is a low one (blocked crouching), as the game's own computer player reads it to
+    // block: a dummy that blocks standing crouches for it (DummyHolds); null: only at the hit (LowScope)
+    bool (*low_coming)() = nullptr;
 };
 
 // the tracker reads later in the frame than its top (Online Practice: at the pad update), after every frame-top hook
@@ -95,27 +98,46 @@ Dummy DummyBlock();
 // The block setting behind it (the practice options menu, practice.h; F8 steps through them): the dummy never blocks,
 // always blocks, crouches and blocks, blocks once a hit has landed until it is free again (so only a real combo goes
 // on hitting), or blocks one attack in two at random. A dummy that blocks standing (all, after the first hit, at
-// random) blocks low attacks too (LowScope, from 2.0.1); the crouching one is hit by what must be blocked standing.
+// random) crouches to block low attacks (2.0.1 to 2.0.4 blocked them standing) and stands to block the rest; the
+// crouching one is hit by what must be blocked standing.
 enum class Block { Off, All, Low, AfterHit, Random };
 void SetBlock(Block b);
 Block BlockSetting();
-// for a game's "is this action held" hook: the dummy holds this action now (the game's numbers for block and down)
+// For a game's "is this action held" hook: the dummy holds this action now (the game's numbers for block and down). A
+// dummy that blocks standing holds down too while player 1's attack on its way is a low one (Adapter::low_coming), as
+// a player crouching to block it, and lets go for the next one that is not; and while a low hit's reaction decides
+// (LowScope). It goes down when its standing block next asks for down: Deadly Alliance's asks every frame, so the
+// dummy crouches from the attack's first frame; Deception's and Armageddon's first play a brace timed to end as the
+// coming strike lands, so there it crouches in the frame before the hit, or as the hit lands (LowScope).
+// Tests: <prefix>_FRAMEDATA_NO_LOW=1 leaves the games' own rule, a standing block that lows hit.
 bool DummyHolds(int action, int block_action, int down_action);
 
-// Around a game's hit reaction (the function that decides whether its victim blocked), for a low attack on the dummy:
-// a dummy that blocks standing holds down too until the reaction is decided, which is the games' own rule for a
-// blocked low (the victim can block and holds down). Only then: the hits that must be blocked standing, in the same
-// string, find it standing. Nothing of the dummy's pose changes.
+// Around a game's hit reaction (the function that decides whether its victim blocked), for a low attack on the dummy
+// that blocks standing: it holds down too until the reaction is decided, which is the games' own rule for a blocked
+// low (the victim can block and holds down). The reaction plays a crouching block when the victim's state at the hit
+// is a crouching one (bit 0x100: 0x900 holding a crouching block, 0x901 going down into it), else a standing one: a
+// dummy player 1's low reaches still standing in its block (0xA00 to 0xA03, the games' numbers alike: its block had
+// not asked for down yet, or the game does not say the attack is a low before it hits, as for special moves and
+// projectiles) is put in its crouching block (0x900) as the reaction begins. The hits that must be blocked standing
+// find it standing as before.
 class LowScope {
 public:
-    // the reaction is the dummy's; the hit's level as the game numbers it (tests log it); it is a low one
-    LowScope(bool on_dummy, uint32_t level, bool low);
+    // the reaction is the dummy's; the hit's level as the game numbers it (tests log it); it is a low one; the dummy's
+    // state as the reaction begins
+    LowScope(bool on_dummy, uint32_t level, bool low, uint32_t state);
     ~LowScope();
     LowScope(const LowScope&) = delete;
     LowScope& operator=(const LowScope&) = delete;
+    // the state the game puts the dummy in before its reaction runs, 0 none
+    uint32_t Crouch() const { return crouch_; }
+    // tests (<prefix>_FRAMEDATA_TRACE=1): the reaction's end, the attacker's contact (1 hit, 2 blocked) and the
+    // dummy's state then
+    void After(int contact, uint32_t state) const;
 
 private:
     bool on_ = false;
+    bool traced_ = false;
+    uint32_t crouch_ = 0;
 };
 
 // The practice dummy's tech roll, F6: on a knockdown it can roll out of, the dummy rolls up, down, back (away from

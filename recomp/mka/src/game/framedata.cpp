@@ -31,6 +31,7 @@ constexpr uint32_t kBusyUntil = 0x320;  // no new move before this game frame
 constexpr uint32_t kPhase = 0x380;      // sub_001D34B0's attack: 1 startup, 2 hit window, 3 recovery
 constexpr uint32_t kState = 0x388;      // 0 stance, 0x1200 attack, 0x60x hit reaction, 0xA0x block ...
 constexpr uint32_t kControls = 0x390;   // the port its actions are read from (sub_000A0FD0)
+constexpr uint32_t kStrikeLevel = 0x438;  // its attack's level: 1 low (sub_002144A0 below)
 constexpr int kActionBlock = 1, kActionDown = 0xE;  // sub_000A0FD0's actions: block, crouch
 // sub_00089B50 blocks both a fighter holding block and a hit's victim, Deception's rule (mkd framedata.cpp) at this
 // game's offsets: its body on the ground (its control object's +0xD4 or +0x34 at the value 0x4D7C38 holds, or state
@@ -88,8 +89,22 @@ const char* Name(int side) {
     return p ? static_cast<const char*>(kernel::HostPtr(p)) : nullptr;
 }
 
+// Player 1's attack on its way is a low one (Adapter::low_coming), read as the game's own computer player reads it to
+// block: sub_001CCF60 crouches for an opponent's +0x438 of 1, sub_001CD680 stands for 0. An attack (sub_001D34B0) sets
+// it as it starts (sub_001CBB00, with its phase 1), so through its startup, and the strike loop (sub_00084730) as a
+// strike starts. So it is the coming strike's while the fighter attacks (state bit 0x1000) in an attack's startup or
+// hit window (phase 1 or 2; 3 its recovery). The standing block asks for down only between braces: as the attacker's
+// +0x3AC changes it plays one (0xA01 to 0xA03, sub_001CCAB0) that ends at the attacker's +0x3B0, the strike's arrival,
+// so the dummy goes down in the frame before the hit at best.
+bool LowComing() {
+    const uint32_t p1 = FighterObject(0);
+    if (!p1 || !mem::IsCommitted(p1) || !(kernel::R32(p1 + kState) & 0x1000)) return false;
+    const uint32_t phase = kernel::R32(p1 + kPhase);
+    return (phase == 1 || phase == 2) && kernel::R32(p1 + kStrikeLevel) == 1;
+}
+
 const bool g_installed = [] {
-    mk3d::framedata::Install({Practice, Time, Read, Name, true, true});
+    mk3d::framedata::Install({Practice, Time, Read, Name, true, true, nullptr, 0, LowComing});
     return true;
 }();
 
@@ -169,15 +184,20 @@ X86_FUNC(sub_00080950) {
     __imp__sub_00080950(ctx, base);
 }
 
-// The practice dummy blocks low attacks while it blocks standing (block all, after the first hit, at random;
-// framedata.h LowScope). The hit's reaction decides the block. It is entered with the attacker as the fighter whose
-// task runs and changes over to the victim itself (sub_001F1CA0), so the victim is the other fighter as it begins:
-// sub_002144A0(reaction, float, level): level 0 is blocked standing (sub_00089B10, not sub_00089D80), 1 crouching
-// (sub_00089D80: it can block and holds down), 2 standing only, 3 either way.
-// For a low one on the dummy, the dummy holds down as well until this is decided.
+// The practice dummy crouches to block low attacks while it blocks standing (block all, after the first hit, at random;
+// framedata.h LowScope, LowComing above). The hit's reaction decides the block. It is entered with the attacker as the
+// fighter whose task runs and changes over to the victim itself (sub_001F1CA0), so the victim is the other fighter as
+// it begins: sub_002144A0(reaction, float, level): level 0 is blocked standing (sub_00089B10, not sub_00089D80), 1
+// crouching (sub_00089D80: it can block and holds down), 2 standing only, 3 either way. It keeps the victim's state at
+// the hit as the one before (+0x38C), which decides a crouching block as in the other two games.
+// For a low one on the dummy, the dummy holds down as well until this is decided, crouched first if still standing.
 X86_EXTERN_FUNC(__imp__sub_002144A0);
 X86_FUNC(sub_002144A0) {
     const uint32_t victim = kernel::R32(0x734FF0), level = kernel::R32(ctx.esp + 12);  // the other fighter
-    mk3d::framedata::LowScope low(victim && victim == mka::FighterObject(1), level, level == 1);
+    const uint32_t attacker = kernel::R32(mka::kSelf);
+    const bool dummy = victim && victim == mka::FighterObject(1);
+    mk3d::framedata::LowScope low(dummy, level, level == 1, dummy ? kernel::R32(victim + mka::kState) : 0);
+    if (low.Crouch()) kernel::W32(victim + mka::kState, low.Crouch());
     __imp__sub_002144A0(ctx, base);
+    if (dummy && attacker) low.After(int(kernel::R32(attacker + mka::kContact)), kernel::R32(victim + mka::kState));
 }

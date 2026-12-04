@@ -16,7 +16,8 @@
 // player 1 holds block. The other number stands beside it. Recovery and total end at whichever opens first.
 //
 // The practice dummy's block (F8) and tech roll (F6) are the only things that change the game: each game's "is this
-// action held" hook asks DummyHolds and TechHolds, which answer only in a practice fight on this PC alone.
+// action held" hook asks DummyHolds and TechHolds, which answer only in a practice fight on this PC alone, and a low
+// hit's reaction may put a dummy that blocks standing in its crouching block first (LowScope), there alone too.
 //
 // Online Practice (1.0.8): OnlineFrame follows this PC's player instead, from the pad update of every frame run (the
 // netplay's frame top, a rollback's restore with it, came first): the tracker's player 1 is this PC's player, player 2
@@ -70,6 +71,7 @@ std::atomic<int> g_tech{int(Tech::Off)};       // F6
 int g_tech_now = -1;          // the tech roll being decided (main thread): a Tech, -1 none
 bool g_low_now = false;       // a low hit on the dummy is being decided (main thread, LowScope)
 uint32_t g_low_logged = 0;
+bool g_low_seen = false;      // the dummy last held down for player 1's low on its way (tests' trace)
 uint32_t g_tech_draw = 0x9E3779B9u;  // Tech::Random's draws (this PC alone: nothing online rests on them)
 uint32_t g_tech_logged = 0;
 std::chrono::steady_clock::time_point g_notice_until;  // under g_shown_lock
@@ -539,24 +541,52 @@ ImFont* OverlayFont() { return g_font; }
 
 float OverlayFontPixels() { return kFontPixels; }
 
-bool DummyHolds(int action, int block_action, int down_action) {
-    const Dummy d = DummyBlock();
-    return (d != Dummy::Stands && action == block_action) ||
-           ((d == Dummy::CrouchBlocks || (d == Dummy::Blocks && g_low_now)) && action == down_action);
+// tests: <prefix>_FRAMEDATA_NO_LOW=1, the games' own rule: lows hit a dummy that blocks standing
+bool NoLow() {
+    static const bool off = Env("FRAMEDATA_NO_LOW") != nullptr;
+    return off;
 }
 
-LowScope::LowScope(bool on_dummy, uint32_t level, bool low) {
-    if (g_trace && g_practice.load(std::memory_order_relaxed))
-        LOGR("framedata: trace a hit on %s, level %u", on_dummy ? "the dummy" : "another fighter", level);
-    const bool low_hit_on_dummy = on_dummy && low;
-    static const bool off = Env("FRAMEDATA_NO_LOW") != nullptr;  // tests: the games' own rule, lows hit a standing block
-    if (!low_hit_on_dummy || g_low_now || off || DummyBlock() != Dummy::Blocks) return;
+bool DummyHolds(int action, int block_action, int down_action) {
+    const Dummy d = DummyBlock();
+    if (d != Dummy::Stands && action == block_action) return true;
+    if (action != down_action) return false;
+    if (d == Dummy::CrouchBlocks) return true;
+    if (d != Dummy::Blocks || NoLow()) return false;
+    if (g_low_now) return true;
+    // player 1's low on its way: crouched to block it before it lands, standing again for an attack that is not low
+    const bool coming = g_game.low_coming && g_game.low_coming();
+    if (g_trace && coming != g_low_seen)
+        LOGR("framedata: trace the dummy %s (frame %u)", coming ? "crouches for a low on its way" : "stands again",
+             g_game.time());
+    g_low_seen = coming;
+    return coming;
+}
+
+LowScope::LowScope(bool on_dummy, uint32_t level, bool low, uint32_t state) {
+    if (g_trace && g_practice.load(std::memory_order_relaxed)) {
+        traced_ = on_dummy;
+        if (on_dummy) LOGR("framedata: trace a hit on the dummy, level %u, its state 0x%X (frame %u)", level, state,
+                           g_game.time());
+        else LOGR("framedata: trace a hit on another fighter, level %u", level);
+    }
+    if (!on_dummy || !low || g_low_now || NoLow() || DummyBlock() != Dummy::Blocks) return;
     g_low_now = on_ = true;
-    if (g_low_logged < 40 && ++g_low_logged) LOGR("framedata: a low attack reaches the blocking dummy: it blocks low");
+    // still standing in its block: crouched first, so the reaction plays the crouching block
+    const bool standing = (state & 0xFFF0) == 0xA00;
+    if (standing) crouch_ = 0x900;
+    if (g_low_logged < 40 && ++g_low_logged)
+        LOGR("framedata: a low attack reaches the blocking dummy %s: it crouches to block it",
+             standing ? "still standing" : "crouched");
 }
 
 LowScope::~LowScope() {
     if (on_) g_low_now = false;
+}
+
+void LowScope::After(int contact, uint32_t state) const {
+    if (traced_) LOGR("framedata: trace the hit on the dummy is %s, its state now 0x%X", contact == 2 ? "blocked" :
+                      contact == 1 ? "a hit" : "neither", state);
 }
 
 Tech DummyTech() {
