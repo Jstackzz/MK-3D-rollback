@@ -2,8 +2,8 @@
 // The home, after MK Arcade Online's: the chosen game's title, year, a line about it and whether it is ready; the
 // three games as a carousel of cards, the chosen one in the middle in a gold frame showing pictures of the player's own
 // game (GameArt.h), its neighbours dimmed at the sides; and under them one row of pills for what to do with it:
-// PLAY ONLINE, OFFLINE VERSUS, CONTROLS, OPTIONS, JUKEBOX, LEADERBOARD, QUIT. LB / RB (Page Up / Page Down) change the
-// game from anywhere. It decides nothing itself: MainWindow opens what a pill names.
+// PLAY ONLINE, OFFLINE VERSUS, CONTROLS, OPTIONS, JUKEBOX, LEADERBOARD, PLAYERS ONLINE, QUIT. LB / RB (Page Up /
+// Page Down) change the game from anywhere. It decides nothing itself: MainWindow opens what a pill names.
 
 #include <QElapsedTimer>
 #include <QImage>

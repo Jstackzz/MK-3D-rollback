@@ -74,7 +74,7 @@ inside the game itself.
 
 The home screen shows your three games (LB and RB, or the arrow keys, go from
 one to the next) and, under them, PLAY ONLINE, OFFLINE VERSUS, CONTROLS,
-OPTIONS, JUKEBOX, LEADERBOARD and QUIT. Your name, rank badge and Elo are at
+OPTIONS, JUKEBOX, LEADERBOARD, PLAYERS ONLINE and QUIT. Your name, rank badge and Elo are at
 the top right.
 
 - **PLAY ONLINE** opens the game with its own menus: arcade, practice and the
@@ -86,6 +86,10 @@ the top right.
 - **LEADERBOARD** (from 2.0.1 on the home again, no longer in the games) is the
   chosen game's ranked ladder: everyone's place, rank, Elo, wins and losses,
   by Elo or by Respect Points, with your own place under it.
+- **PLAYERS ONLINE** shows who is on in the chosen game and what they are
+  doing (in launcher, in game, searching ranked or kasual, in a ranked or
+  kasual match, in lobby), with the game's chat on the right to set up matches
+  or just talk. LB and RB go to another game's. You need to be signed in.
 - Behind the launcher's screens is Deception's main-menu storm, with its
   music, rain and thunder, once you have Deception set up (taken from your own
   copy). It goes quiet while a game is open and comes back when you close it.

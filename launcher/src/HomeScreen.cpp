@@ -318,12 +318,13 @@ HomeScreen::HomeScreen(ServerClient* server, MatchController* controller, QWidge
     carousel_ = new Carousel;
     v->addWidget(carousel_, 1);
     pills_ = new PillRow;
+    pills_->setSpacing(14);
     struct PillSpec { const char* what; QString label; QString tag; };
     QList<PillSpec> pills = {{"play", tr("PLAY\nONLINE"), QString()},
                              {"versus", tr("OFFLINE\nVERSUS"), QStringLiteral("2P")},
                              {"controls", tr("CONTROLS"), QString()}, {"options", tr("OPTIONS"), QString()},
                              {"jukebox", tr("JUKEBOX"), QString()},   {"leaderboard", tr("LEADERBOARD"), QString()},
-                             {"quit", tr("QUIT"), QString()}};
+                             {"players", tr("PLAYERS\nONLINE"), QString()}, {"quit", tr("QUIT"), QString()}};
     // development: the launcher's own online screens (the tests' and the transition's; online play is in the games)
     if (cfg::devOnlinePages()) pills.insert(pills.size() - 1, {"online", tr("ONLINE"), QStringLiteral("DEV")});
     for (const auto& s : pills) {
@@ -332,6 +333,9 @@ HomeScreen::HomeScreen(ServerClient* server, MatchController* controller, QWidge
 #endif
         auto* pill = new Pill(s.label);
         pill->setTag(s.tag);
+        // eight of them since PLAYERS ONLINE: a little narrower than a Pill's own, to fit the home's 1680 wide
+        pill->setMinWidth(170);
+        pill->setPadding(44);
         pill->setProperty("what", QString::fromLatin1(s.what));
         pill->setAccessibleName(QString(s.label).replace(QLatin1Char('\n'), QLatin1Char(' ')));
         const QString what = QString::fromLatin1(s.what);

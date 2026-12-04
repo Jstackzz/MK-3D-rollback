@@ -38,6 +38,7 @@ qt_add_executable(MK3DLauncher WIN32
     src/Widgets.cpp src/Widgets.h
     src/Dialogs.cpp src/Dialogs.h
     src/PlayPages.cpp src/PlayPages.h
+    src/PlayersPage.cpp src/PlayersPage.h
     src/LobbyPage.cpp src/LobbyPage.h
     src/ToolPages.cpp src/ToolPages.h
     src/SupportPage.cpp src/SupportPage.h

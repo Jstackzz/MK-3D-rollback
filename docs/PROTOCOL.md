@@ -87,7 +87,7 @@ Display names and rosters live in `launcher/data/<game>.json`.
 ### 1.3 Session start and version check
 
 ```json
-C: {"type":"hello","proto":1,"client":"mk3d-launcher","version":"0.1.0","os":"windows","features":["koth"]}
+C: {"type":"hello","proto":1,"client":"mk3d-launcher","version":"0.1.0","os":"windows","features":["koth","players"]}
 S: {"type":"welcome","proto":1,"server":"mk3d-server","version":"0.1.0","udp_port":7778,
     "motd":"Welcome!","online":12,"min_client":"0.1.0",
     "games":{"mkda":["kombat"],"mkd":["kombat","chess","puzzle"],"mka":["kombat","motor"]},
@@ -98,14 +98,16 @@ S: {"type":"welcome","proto":1,"server":"mk3d-server","version":"0.1.0","udp_por
                      "mkd":[{"title":"Beginner","from":null}, ...,{"title":"MK God","from":2335}],
                      "mka":[...]},
     "rank_wins":[{"title":"Beginner","wins_to":3},{"title":"Fighter","wins_to":10}],
-    "features":["koth"]}
+    "features":["koth","players"]}
 ```
 
 - `features` (King of the Hill): what each side has beyond the protocol's
   start. A launcher lists what it can do in `hello` (one without it has none);
   the server lists what it has in `welcome`. `koth`: King of the Hill lobbies
   and their Respect Points (1.10.2). The launcher shows its King of the Hill
-  box and the Leaderboard's Respect only when the server lists it.
+  box and the Leaderboard's Respect only when the server lists it. `players`:
+  PLAYERS ONLINE, who is on and what they are doing, and each game's chat
+  room (1.14).
 
 - `proto` must equal the server's `PROTO`, else `error{code:"proto_mismatch"}`.
 - `ranks` (0.1.21): the ranked titles by Elo, lowest first, each held from its
@@ -992,6 +994,55 @@ database), and logs `REPORT <name> <game> (launcher <version>): <n> files,
 <KB> KB, in <folder>`. Limits: 3 reports a connection, 12 MB and 160 files a
 report, names `[A-Za-z0-9_-]{1,40}` with `.jpg`, `.png`, `.txt` or `.log`, 4 GB
 of reports on disk (`too_many`, `too_large`, `unavailable`, `bad_request`).
+
+### 1.14 PLAYERS ONLINE
+
+```json
+C: {"type":"presence","game":"mkda","playing":""}
+C: {"type":"players_open","game":"mkda"}
+S: {"type":"players","game":"mkda","count":3,
+    "players":[{"name":"Kenshi","status":"launcher","title":"Beginner"},
+               {"name":"MKTomBrady","status":"searching_ranked","title":"Expert"},
+               {"name":"Mavado","status":"kasual_match","title":"Fighter"}],
+    "elsewhere":{"mkd":2,"mka":0},
+    "chat":[{"from":"Kenshi","text":"anyone up for sets?","ts":1764822000.5}],"chat_max":200}
+C: {"type":"players_chat","text":"search kasual, I'll find you"}
+S: {"type":"players_chat","game":"mkda","from":"Mavado","text":"search kasual, I'll find you","ts":1764822010.1}
+C: {"type":"players_close"}
+```
+
+Each game has a PLAYERS ONLINE screen in the launcher: its signed-in players
+with what each is doing, and the game's chat room. All but `presence` need a
+login.
+
+- `presence` (no reply unless it carries an `id`: `presence_ok`): the game the
+  launcher shows (`game`, its home's chosen game) and the game open on this PC
+  (`playing`, "" none). Either may be left out. The launcher sends it after
+  each login and whenever either changes.
+- A player's **status**, the first that holds: `lobby` (in a lobby, a
+  spectator too), `ranked_match` / `kasual_match` (from `match_found` on, and
+  between two matches of a series), `searching_ranked` / `searching_kasual`,
+  `game` (their game is open), `launcher`. A game's list has the players whose
+  lobby, match, set or search is in it, else whose open game is it, else whose
+  launcher shows it (a game played in becomes the one shown until the launcher
+  says another); a launcher that never sent `presence` is in every game's
+  list. Sorted by name, 200 at most; `count` is how many, `elsewhere` how many
+  are in each of the app's other games. `title` is the player's Kombat rank in
+  the game. Names, statuses and ranks only: never an address.
+- `players_open` puts the connection in the game's room (one room at a time:
+  another game's `players_open` moves it) and answers with the list and the
+  room's last 50 lines (`chat`). From then on the server pushes `players`
+  (without `chat`) whenever the list changes, at most every 2 s, and every
+  line said in the room, until `players_close`, a logout or the connection's
+  end.
+- `players_chat` says a line to everyone in the sender's room (the sender
+  gets it back, with the request's `id`). The text is as typed, not filtered:
+  only made one line (control and direction-changing characters out, runs of
+  spaces one space) and cut to `CHAT_MAX` (200) characters. At most one line
+  every 0.5 s and 5 in any 10 s, else `slow_down`; nothing left after the
+  clean-up is `bad_request`, no room `not_in_room`, an unknown game
+  `bad_game`. Lines are kept in memory only (the last 50 a room), never in the
+  database or the log.
 
 ---
 
