@@ -64,6 +64,7 @@ private:
     void askLobbyCreate(const QHash<QString, QString>& keys);
     void askLobbyJoin(const QHash<QString, QString>& keys);
     void askLobbyAct(const QString& what, const QString& value);
+    void askLobbyChat(const QString& text);
     void sendJoin(const QJsonObject& msg);  // a search running is cancelled first: the server takes no lobby from it
     void sendReady(bool ready);
     void leftLobby();

@@ -371,7 +371,7 @@ SettingsPage::SettingsPage(ServerClient* server, QWidget* parent) : Page(parent)
     hub->action(tr("Update"), ask("update"), tr("The launcher updates itself when the server names a newer release."))->value = [this] {
         return updateText_.isEmpty() ? tr("VERSION %1").arg(QStringLiteral(MK3D_LAUNCHER_VERSION)) : updateText_;
     };
-    hub->action(tr("Support"), ask("support"), tr("Where to follow ImTheBlindGuy: YouTube and Twitch."));
+    hub->action(tr("Socials"), ask("support"), tr("Where to follow ImTheBlindGuy: YouTube and Twitch."));
     if (!paths::isPackage()) hub->action(tr("Development"), go(6), tr("Python, the repository, the local test's ports."));
     hub->setHelp(tr("Saved to %1").arg(native(paths::configFile())));
 

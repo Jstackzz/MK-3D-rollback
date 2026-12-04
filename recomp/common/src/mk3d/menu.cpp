@@ -30,6 +30,8 @@ uint32_t g_last = 0;
 bool g_armed = true;
 Clock::time_point g_arm_at;
 ImFont* g_font = nullptr;
+ImFont* g_regular = nullptr;        // RegularFont: made at 48 pixels
+ImFont* g_regular_small = nullptr;  // ... at 24
 
 // Xbox pad words (core/input.h): the d-pad's bits, A and B as analog buttons, the left stick with y up
 constexpr uint16_t kPadUp = 0x01, kPadDown = 0x02, kPadLeft = 0x04, kPadRight = 0x08;
@@ -40,10 +42,11 @@ uint32_t Held() {
     uint32_t held = 0;
     for (const auto& port : g_fed) held |= port.load(std::memory_order_relaxed);
     for (const auto& port : g_fed_more) held |= port.load(std::memory_order_relaxed);
-    // a game whose pad hook does not feed yet: A and B from any controller
+    // a game whose pad hook does not feed yet: A, B and X from any controller
     const uint16_t face = input::HeldOnAnyController();
     if (face & 0x1000) held |= kConfirm;
     if (face & 0x2000) held |= kBack;
+    if (face & 0x4000) held |= kSquare;
     auto key = [](ImGuiKey k) { return ImGui::IsKeyDown(k); };
     if (key(ImGuiKey_UpArrow) || key(ImGuiKey_W)) held |= kUp;
     if (key(ImGuiKey_DownArrow) || key(ImGuiKey_S)) held |= kDown;
@@ -87,6 +90,7 @@ uint32_t HeldOn(const input::Pad& pad) {
     if ((pad.buttons & kPadRight) || pad.lx > kStick) held |= kRight;
     if (pad.analog[0] > kPressed) held |= kConfirm;
     if (pad.analog[1] > kPressed) held |= kBack;
+    if (pad.analog[2] > kPressed) held |= kSquare;
     return held;
 }
 }  // namespace
@@ -277,6 +281,22 @@ void LoadFont() {
         if (GetFileAttributesA(path) == INVALID_FILE_ATTRIBUTES) continue;
         if ((g_font = io.Fonts->AddFontFromFileTTF(path, 56.0f))) break;
     }
+    // the regular font: Segoe UI (the old launcher's text, launcher/src/Style.cpp), else Arial, else Tahoma. Made at
+    // 24 pixels (a 1080p window's chat lines are about 22) and at 48 (a 4K window's), each drawn near the size made
+    for (const char* file : {"segoeui.ttf", "arial.ttf", "tahoma.ttf"}) {
+        char path[MAX_PATH];
+        std::snprintf(path, sizeof path, "%s\\Fonts\\%s", dir, file);
+        if (GetFileAttributesA(path) == INVALID_FILE_ATTRIBUTES) continue;
+        if ((g_regular = io.Fonts->AddFontFromFileTTF(path, 48.0f))) {
+            g_regular_small = io.Fonts->AddFontFromFileTTF(path, 24.0f);
+            break;
+        }
+    }
+}
+
+ImFont* RegularFont(float px) {
+    if (px > 0 && px <= 27 && g_regular_small) return g_regular_small;
+    return g_regular ? g_regular : ImGui::GetFont();
 }
 
 }  // namespace mk3d::menu

@@ -160,6 +160,22 @@ std::string g_code;
 size_t g_code_at = 0;
 std::string g_code_for;  // the locked lobby's code (a password is being entered), empty: a lobby's code
 std::vector<Box> g_boxes;  // what the screen being made draws under its text (the grids)
+// The lobby's chat line being typed (2026-12-04, the owner: "make it a button like square to start typing ... it just
+// uses the keyboard on the computer"): SQUARE (a controller's X; on the keyboard its SQUARE key, J unless changed) or T
+// opens it in the lobby, the PC's keyboard types it (the window's typed letters, as ImGui has them), Enter sends it,
+// Escape or a controller's B leaves it
+bool g_typing = false;
+std::string g_typed;
+Clock::time_point g_typing_since;
+Clock::time_point g_typed_at;  // the line last changed: its caret steady a moment
+char g_typing_skip = 0;   // the letter of the key that opened the line, still to come from the window: no text
+bool g_typing_b = false;  // a controller's B was down last frame
+std::atomic<bool> g_typing_now{false};  // the same for the pad hook: BACK (the keyboard's Backspace) opens no menu then
+constexpr size_t kTypedMax = 200;       // what the server keeps of a line (lobby_chat, P.CHAT_MAX)
+// GET OVER HERE! is 1.8 s long (spear.h): a match found takes no controls until it has been said (2026-12-04, the
+// owner: "when you find a match your buttons don't work until get over here is done ... so if you're doing stuff in
+// practice you don't accidentally decline"), with the sound Off as well
+constexpr double kFoundQuiet = 1.9;
 
 struct Row {
     std::string id, label, value;
@@ -428,9 +444,10 @@ std::string Fit(const std::string& s, float width, const FontSize& f) {
     return cut.empty() ? cut : cut + ".";
 }
 
-// a text in lines no wider than `first` (the first) and `rest` (the others), broken between words (a word too long
-// for a line across it)
-std::vector<std::string> Wrap(const std::string& s, float first, float rest, const FontSize& f) {
+// a text in lines no wider than `first` (the first) and `rest` (the others) as `measure` takes a text's width, broken
+// between words (a word too long for a line across it)
+template <class Measure>
+std::vector<std::string> Wrap(const std::string& s, float first, float rest, const Measure& measure) {
     std::vector<std::string> lines;
     std::string line;
     const auto room = [&] { return lines.empty() ? first : rest; };
@@ -441,17 +458,20 @@ std::vector<std::string> Wrap(const std::string& s, float first, float rest, con
         at = end + 1;
         if (word.empty()) continue;
         const std::string tried = line.empty() ? word : line + " " + word;
-        if (Width(tried, f) <= room()) {
+        if (measure(tried) <= room()) {
             line = tried;
             continue;
         }
         if (!line.empty()) lines.push_back(line);
         line.clear();
-        while (Width(word, f) > room()) {
-            size_t n = word.size();
-            while (n > 1 && Width(word.substr(0, n), f) > room()) n--;
-            lines.push_back(word.substr(0, n));
-            word.erase(0, n);
+        while (word.size() > 1 && measure(word) > room()) {
+            size_t fits = 1, over = word.size();  // the longest start of it that fits: between these
+            while (over - fits > 1) {
+                const size_t mid = (fits + over) / 2;
+                (measure(word.substr(0, mid)) <= room() ? fits : over) = mid;
+            }
+            lines.push_back(word.substr(0, fits));
+            word.erase(0, fits);
         }
         line = word;
     }
@@ -461,6 +481,128 @@ std::vector<std::string> Wrap(const std::string& s, float first, float rest, con
 
 // a rectangle under the screen's text
 void Fill(float x0, float y0, float x1, float y1, uint32_t argb) { g_boxes.push_back({x0, y0, x1, y1, argb}); }
+
+// The lobby's chat in the regular font (menu::RegularFont: Segoe UI, the old launcher's), not the game's lettering
+// (2026-12-04, the owner: "a more regular font like the one used in the old launcher not this big huge font that the
+// game uses"): drawn with ImGui over the game's picture once the screen is made (DrawPlain), in the window's pixels
+struct PlainText {
+    std::string s;
+    ImVec2 at;  // its top left
+    uint32_t argb;
+};
+struct PlainDraw {
+    ImFont* font = nullptr;
+    float px = 0;  // the letters' size
+    std::vector<PlainText> texts;
+    ImVec4 caret{};  // the typed line's caret, x0 y0 x1 y1 (none: x1 <= x0)
+};
+PlainDraw g_plain;  // render path: this frame's
+// the chat's letters, in lines of the 480 the frame is tall, a line's step, and the strip at the panel's foot where a
+// line is typed
+constexpr float kChatLetters = 10, kChatStep = 13, kTypeH = 22;
+
+// the menu's 640 x 480 frame in the window's pixels (ImGui's): where the game's 2D frame is on screen, as wide as its
+// own units (a wider one has the 640 in its middle, g_wide; the shared menus' lettering spans the 640 alone)
+struct Pixels {
+    float x0 = 0, y0 = 0, kx = 1, ky = 1;
+    ImVec2 At(float x, float y) const { return ImVec2(std::floor(x0 + x * kx), std::floor(y0 + y * ky)); }
+};
+Pixels ToPixels() {
+    const ImGuiIO& io = ImGui::GetIO();
+    const app::Rect frame = app::FrameRect(io.DisplaySize.x, io.DisplaySize.y);
+    const float fw = g_has_ui ? std::clamp(g_wide.load(), 640.0f, 2000.0f) : 640.0f, kx = frame.w / fw;
+    return {frame.x + (fw - 640.0f) / 2 * kx, frame.y, kx, frame.h / 480.0f};
+}
+
+ImU32 ImColour(uint32_t argb) { return IM_COL32((argb >> 16) & 0xFF, (argb >> 8) & 0xFF, argb & 0xFF, argb >> 24); }
+
+// render path, the screen made: this frame's plain text over everything (a soft shadow under each, readable over a
+// bright picture too), not while the game cannot draw its own menu (GameDraws: its boxes are not there either)
+void DrawPlain() {
+    const PlainDraw& d = g_plain;
+    if (!d.font || (d.texts.empty() && d.caret.z <= d.caret.x) || (g_has_ui && !GameDraws())) return;
+    ImDrawList* draw = ImGui::GetForegroundDrawList();
+    const float off = std::max(1.0f, std::floor(d.px * 0.07f));
+    for (const PlainText& t : d.texts) {
+        const char *b = t.s.data(), *e = b + t.s.size();
+        draw->AddText(d.font, d.px, ImVec2(t.at.x + off, t.at.y + off), IM_COL32(0, 0, 0, (t.argb >> 24) * 3 / 4), b, e);
+        draw->AddText(d.font, d.px, t.at, ImColour(t.argb), b, e);
+    }
+    // the caret blinks, steady for a moment after a letter
+    if (d.caret.z > d.caret.x && std::fmod(Since(g_typed_at), 1.0) < 0.6)
+        draw->AddRectFilled(ImVec2(d.caret.x, d.caret.y), ImVec2(d.caret.z, d.caret.w), ImColour(kGold));
+}
+
+ImWchar Lower(ImWchar c) { return c >= 'A' && c <= 'Z' ? ImWchar(c + 32) : c; }
+
+// The letter of the key that opened the chat's line (T, or the keyboard's SQUARE key: J unless changed) when it is
+// still to come from the window, else 0. The window gives a key's letter with its press: ImGui has the press this
+// frame (its letter with it, gone with the frame, or a frame late), had it before (its letter gone then), or has
+// not had it yet (the pad hook reads the keyboard itself). A controller's SQUARE has no letter.
+char StillToCome() {
+    if (input::HeldOnAnyController() & 0x4000) return 0;
+    for (int i = 0; i < 36; i++) {
+        const int vk = i < 26 ? 'A' + i : '0' + (i - 26);
+        const ImGuiKey key = ImGuiKey(i < 26 ? ImGuiKey_A + i : ImGuiKey_0 + (i - 26));
+        const char letter = char(i < 26 ? 'a' + i : '0' + (i - 26));
+        if (ImGui::IsKeyPressed(key, false)) {
+            for (const ImWchar c : ImGui::GetIO().InputQueueCharacters)
+                if (Lower(c) == ImWchar(letter)) return 0;
+            return letter;
+        }
+        if ((GetAsyncKeyState(vk) & 0x8000) && !ImGui::IsKeyDown(key)) return letter;
+    }
+    return 0;
+}
+
+void StartTyping() {
+    g_typing = true;
+    g_typing_now = true;
+    g_typed.clear();
+    g_typing_since = g_typed_at = Clock::now();
+    g_typing_skip = StillToCome();
+    g_typing_b = (input::HeldOnAnyController() & 0x2000) != 0;
+    Play(kSoundMove);
+    LOGI("online: chat typing");
+}
+
+void StopTyping(bool rearm = true) {
+    if (!g_typing) return;
+    g_typing = false;
+    g_typing_now = false;
+    g_typed.clear();
+    if (rearm) menu::Rearm(0.3);  // Enter, Escape or B, still down, is no press in the lobby
+}
+
+// a frame of the chat's line being typed: the window's typed letters (plain ones: the game's fonts and the chat's
+// have no others), Backspace rubs one out, Enter sends the line, Escape or a controller's B leaves it
+void Typing() {
+    const bool fresh = Since(g_typing_since) < 0.3;
+    if (!fresh) g_typing_skip = 0;
+    const size_t was = g_typed.size();
+    for (const ImWchar c : ImGui::GetIO().InputQueueCharacters) {
+        if (g_typing_skip && Lower(c) == ImWchar(g_typing_skip)) {
+            g_typing_skip = 0;
+            continue;
+        }
+        if (c >= 0x20 && c < 0x7F && g_typed.size() < kTypedMax) g_typed += char(c);
+    }
+    if (ImGui::IsKeyPressed(ImGuiKey_Backspace, true) && !g_typed.empty()) g_typed.pop_back();
+    if (g_typed.size() != was) g_typed_at = Clock::now();
+    const bool b = (input::HeldOnAnyController() & 0x2000) != 0, b_went_down = b && !g_typing_b;
+    g_typing_b = b;
+    if (ImGui::IsKeyPressed(ImGuiKey_Enter, false) || ImGui::IsKeyPressed(ImGuiKey_KeypadEnter, false)) {
+        const size_t from = g_typed.find_first_not_of(' '), to = g_typed.find_last_not_of(' ');
+        const std::string line = from == std::string::npos ? "" : g_typed.substr(from, to - from + 1);
+        if (!line.empty()) uilink::Ask("lobby_chat", {{"text", line}});
+        Play(line.empty() ? kSoundBack : kSoundConfirm);
+        return StopTyping();
+    }
+    if (ImGui::IsKeyPressed(ImGuiKey_Escape, false) || b_went_down) {
+        Play(kSoundBack);
+        StopTyping();
+    }
+}
 
 // a grid's ground and frame
 void Panel(float x0, float y0, float x1, float y1) {
@@ -884,26 +1026,56 @@ void Members(std::vector<Text>& out, const Json& lobby, float x0, float x1) {
 }
 
 // the lobby's chat (the launcher's last lines, oldest first) in its panel from x0 to x1, as tall as the players' grid
-// and the rows under it: as many of the newest said lines as it holds whole, each broken where it is too wide (its
-// lines after the first set in a little); what the lobby itself says ("-- ...") dimmer
+// and the rows under it, in the regular font (PlainDraw): as many of the newest said lines as it holds whole, each
+// broken where it is too wide (its lines after the first set in a little), who said it in gold; what the lobby itself
+// says ("-- ...") dimmer. At its foot the strip where the player's own line is typed (SQUARE or T: Typing).
 void Chat(std::vector<Text>& out, const Json& chat, float x0, float x1) {
-    const FontSize& f = g_ui.cells;
-    const float head = kGridTop + kHeadH;
+    const float head = kGridTop + kHeadH, type_top = kChatBottom - kTypeH;
     Panel(x0, kGridTop, x1, kChatBottom);
     Fill(x0 + 1, kGridTop + 1, x1 - 1, head - 1, kHeadGround);
     Fill(x0 + 1, head - 1, x1 - 1, head + 1, kEdgeLine);
+    Fill(x0 + 1, type_top, x1 - 1, type_top + 1, kEdgeLine);
+    if (g_typing) Fill(x0 + 1, type_top + 1, x1 - 1, kChatBottom - 1, kRowLit);
     out.push_back({"CHAT", x0 + kPad + 2, Middle(kGridTop, kHeadH, g_ui.menu), 0, kGold, 1});
-    const float step = f.line + 1, top = head + 6, width = x1 - x0 - 2 * kPad - 4;
-    const size_t room = size_t(std::max(1.0f, (kChatBottom - 4 - top) / step));
+
+    const Pixels p = ToPixels();
+    const float px = std::max(8.0f, std::round(kChatLetters * p.ky));
+    ImFont* font = menu::RegularFont(px);
+    g_plain.font = font;
+    g_plain.px = px;
+    const auto width = [&](const std::string& s) {
+        return font->CalcTextSizeA(px, FLT_MAX, 0.0f, s.data(), s.data() + s.size()).x;
+    };
+    const float left = x0 + kPad + 2, room_px = (x1 - x0 - 2 * kPad - 4) * p.kx, indent_px = kIndent * p.kx;
+    const float top = head + 6;
+    const size_t room = size_t(std::max(1.0f, (type_top - 3 - top) / kChatStep));
     struct Said {
         std::vector<std::string> lines;
+        size_t name = 0;  // the first line's letters that are who said it ("name:"), 0: none
         uint32_t colour;
     };
+    // a line's breaking is worked out once (a long word is measured many times), again when the panel's width or
+    // the letters' size changes
+    static std::map<std::string, std::vector<std::string>> broken;
+    static float broken_for[3] = {};
+    if (broken_for[0] != room_px || broken_for[1] != indent_px || broken_for[2] != px || broken.size() > 120) {
+        broken.clear();
+        broken_for[0] = room_px, broken_for[1] = indent_px, broken_for[2] = px;
+    }
     std::vector<Said> said;
     for (const Json& s : chat.a) {
-        const std::string text = Letters(Plain(s.Str(), 80), f);
+        const std::string text = Plain(s.Str(), 240);
         if (text.find_first_not_of(' ') == std::string::npos) continue;
-        said.push_back({Wrap(text, width, width - kIndent, f), text.rfind("--", 0) == 0 ? kDimLit : kPlain});
+        Said one;
+        const bool lobby = text.rfind("--", 0) == 0;
+        one.colour = lobby ? kDimLit : kSoft;
+        auto it = broken.find(text);
+        if (it == broken.end()) it = broken.emplace(text, Wrap(text, room_px, room_px - indent_px, width)).first;
+        one.lines = it->second;
+        if (one.lines.empty()) continue;
+        if (const size_t at = text.find(": "); !lobby && at != std::string::npos && at > 0 && at < one.lines[0].size())
+            one.name = at + 1;
+        said.push_back(std::move(one));
     }
     // the newest that fit whole (the newest at least, as much of it as fits)
     size_t first = said.size(), used = 0;
@@ -912,14 +1084,52 @@ void Chat(std::vector<Text>& out, const Json& chat, float x0, float x1) {
         first--;
     }
     float y = top;
-    for (size_t i = first; i < said.size(); i++)
-        for (size_t j = 0; j < said[i].lines.size() && y + step <= kChatBottom - 2; j++, y += step)
-            out.push_back({said[i].lines[j], x0 + kPad + 2 + (j ? kIndent : 0), y, 0, said[i].colour, kCellStyle});
-    if (said.empty()) out.push_back({"Nothing said yet", x0 + kPad + 2, top, 0, kDim, kCellStyle});
+    for (size_t i = first; i < said.size(); i++) {
+        const Said& one = said[i];
+        for (size_t j = 0; j < one.lines.size() && y + kChatStep <= type_top - 1; j++, y += kChatStep) {
+            const ImVec2 at = p.At(left + (j ? kIndent : 0), y);
+            if (j == 0 && one.name) {
+                const std::string who = one.lines[0].substr(0, one.name);
+                g_plain.texts.push_back({who, at, kGold});
+                g_plain.texts.push_back({one.lines[0].substr(one.name), ImVec2(at.x + width(who), at.y), one.colour});
+            } else {
+                g_plain.texts.push_back({one.lines[j], at, one.colour});
+            }
+        }
+    }
+    if (said.empty()) g_plain.texts.push_back({"Nothing said yet", p.At(left, top), kDim});
+    // the strip: the line being typed (its end, where it is longer than the strip) and its caret, else how to begin
+    const ImVec2 at = p.At(left, type_top + (kTypeH - kChatLetters) / 2 - 1);
+    if (g_typing) {
+        const float caret = std::max(1.0f, std::round(p.kx * 0.8f));
+        std::string shown = g_typed;
+        if (width(shown) > room_px - caret - 2) {
+            size_t few = 0, enough = shown.size();  // letters left out at the front: too few, enough
+            while (enough - few > 1) {
+                const size_t mid = (few + enough) / 2;
+                (width(shown.substr(mid)) <= room_px - caret - 2 ? enough : few) = mid;
+            }
+            shown.erase(0, enough);
+        }
+        if (!shown.empty()) g_plain.texts.push_back({shown, at, kLit});
+        const float cx = at.x + width(shown) + 1;
+        g_plain.caret = ImVec4(cx, at.y + px * 0.12f, cx + caret, at.y + px * 1.08f);
+    } else {
+        g_plain.texts.push_back({"Press SQUARE or T to chat", at, kDimLit});
+    }
 }
 
 void Room(uint32_t pressed, std::vector<Text>& out, const Json& ui) {
     const Json& lobby = ui["lobby"];
+    // the chat's line: SQUARE or T opens it, and while it is open the keyboard types there and nothing in the lobby is
+    // pressed (the keyboard's letters are its controller's buttons as well)
+    if (g_typing) {
+        Typing();
+        pressed = 0;
+    } else if ((pressed & menu::kSquare) || (ImGui::IsKeyPressed(ImGuiKey_T, false) && Since(g_screen_since) > 0.3)) {
+        StartTyping();
+        pressed = 0;
+    }
     // what the player can do here is the launcher's list: [{key, name, value?, values?, enabled?}]
     std::vector<Row> rows = Options(lobby["actions"]);
     if (rows.empty()) rows.push_back({"leave", "LEAVE LOBBY"});
@@ -970,7 +1180,7 @@ void Room(uint32_t pressed, std::vector<Text>& out, const Json& ui) {
     Members(out, lobby, x0, split);
     Rows(out, rows, cursor, kActionsY, 0, 99, false, x0 + kPad + 2, kActionStep);
     Chat(out, lobby["chat"], split + kGap, x1);
-    Hint(out, "A  SELECT      B  LEAVE");
+    Hint(out, g_typing ? "ENTER  SEND      ESC  CANCEL" : "A  SELECT      SQUARE  CHAT      B  LEAVE");
 }
 
 void Settings(uint32_t pressed, std::vector<Text>& out, const Json& ui) {
@@ -1060,13 +1270,15 @@ void Follow(const Json& ui, bool usable) {
 
 // An opponent found (the launcher's queue state turning to found), wherever the menu is (its Search, over practice):
 // Scorpion's GET OVER HERE! when the launcher's Match found sound is On (its row match_sound; no row: On), which the
-// launcher no longer plays over the game (2026-12-04); otherwise, over practice, the menus' confirm sound as before
+// launcher no longer plays over the game (2026-12-04); otherwise, over practice, the menus' confirm sound as before.
+// Either way no control counts for ACCEPT or DECLINE until GET OVER HERE! is over and all were let go (kFoundQuiet).
 void Announce(const Json& ui) {
     static std::string was;
     const std::string state = ui["queue"]["state"].Str();
     if (state == was) return;
     was = state;
     if (state != "found") return;
+    menu::Rearm(kFoundQuiet);  // no answer until GET OVER HERE! has been said
     if (Setting(ui, "match_sound") != "OFF") Play(kSoundFound);
     else if (g_practice.load()) Play(kSoundConfirm);
 }
@@ -1084,7 +1296,7 @@ void OverPractice(std::vector<Text>& out, Badge& badge, const Json& ui) {
     if (state != was) {
         if (state == "found") {
             cursor = 0;
-            menu::Rearm(0.7);  // the buttons held in the fight are no answer
+            menu::Rearm(kFoundQuiet);  // the buttons pressed in the fight are no answer (Announce)
         }
         if (state == "idle" || state.empty()) idle_since = Clock::now();
         was = state;
@@ -1468,11 +1680,16 @@ void Pad(int port, input::Pad& pad) {
         const bool was = (g_back_held.load() & bit) != 0;
         if (back) g_back_held |= bit;
         else g_back_held &= ~bit;
-        // what BACK did there before stays first: while paused in practice it opens PRACTICE OPTIONS, and in the
-        // practice fight it stops a recording or a playback (practice.h takes it out of the pad then)
-        const bool here = (back || g_opts.load()) && OptionsHere();
-        if (back && !was && !g_capture.load() && (here || g_opts.load())) g_opts_wanted = true;  // (again: closes it)
-        if (back && (here || g_opts.load())) pad.buttons &= ~0x20u;
+        if (g_typing_now.load()) {
+            // a line of the lobby's chat being typed: Backspace (the keyboard's BACK) rubs out a letter there
+            pad.buttons &= ~0x20u;
+        } else {
+            // what BACK did there before stays first: while paused in practice it opens PRACTICE OPTIONS, and in the
+            // practice fight it stops a recording or a playback (practice.h takes it out of the pad then)
+            const bool here = (back || g_opts.load()) && OptionsHere();
+            if (back && !was && !g_capture.load() && (here || g_opts.load())) g_opts_wanted = true;  // (again: closes)
+            if (back && (here || g_opts.load())) pad.buttons &= ~0x20u;
+        }
         if (g_opts.load() || g_opts_wanted.load()) {
             menu::FeedMore(port, pad);
             const bool connected = pad.connected;
@@ -1521,6 +1738,7 @@ void Pad(int port, input::Pad& pad) {
 
 void Ui() {
     if (!Enabled()) return;
+    g_plain = {};
     uilink::Poll(Visible() || g_practice.load() || g_opts.load());
     if (g_left_practice.exchange(false)) g_stay_panel = true;
     if (Options()) return;
@@ -1550,6 +1768,7 @@ void Ui() {
         return;
     }
     if (!Visible()) {
+        StopTyping(false);
         std::lock_guard<std::mutex> lock(g_lock);
         g_box_view.clear();
         return;
@@ -1582,6 +1801,7 @@ void Ui() {
         case Screen::Settings: Settings(pressed, out, ui); break;
         case Screen::Code: Code(pressed, out); break;
     }
+    if (g_screen != Screen::Room) StopTyping(false);  // the lobby left (or gone): its line with it
     if (!g_open.load()) return;
     // the launcher's word on the last thing asked (refused, or done), over a screen's own note for a while
     if (!g_message.empty() && Clock::now() < g_message_until) {
@@ -1595,8 +1815,10 @@ void Ui() {
         for (const Box& b : g_boxes) menu::Rect(b.x0, b.y0, b.x1, b.y1, b.argb);
         for (const Text& t : out)
             menu::Text(t.s, t.x, t.y, t.align, t.style == 2 ? 26.0f : t.style == 0 ? 19.0f : 14.0f, t.argb);
+        DrawPlain();
         return;
     }
+    DrawPlain();
     std::lock_guard<std::mutex> lock(g_lock);
     g_badge = std::move(badge);
     if (g_boxes != g_box_view) g_box_view = g_boxes;

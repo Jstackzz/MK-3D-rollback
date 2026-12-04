@@ -60,10 +60,16 @@ def test_mk_god_prime_is_deadly_alliances_only():
 
 
 def test_titles_by_wins_first():
-    # up to 3 wins: Beginner, whatever the Elo; 4 to 10: Fighter, whatever the Elo; from 11: the Elo's
+    # up to 3 wins: Beginner, whatever the Elo; 4 to 10: the Elo's, up to Fighter (Fighter whatever the Elo until
+    # 2026-12-04); from 11: the Elo's
     assert [elo.title(2405, w) for w in (0, 3, 4, 10, 11)] == [
         "Beginner", "Beginner", "Fighter", "Fighter", "MK God"]
-    assert [elo.title(420, w) for w in (3, 4, 10, 11)] == ["Beginner", "Fighter", "Fighter", "Beginner"]
+    assert [elo.title(420, w) for w in (3, 4, 10, 11)] == ["Beginner", "Beginner", "Beginner", "Beginner"]
+    # the owner, 2026-12-04, of a record with 4 wins at 580 Elo that showed Fighter: "make this guy a learner rank
+    # since his elo reflects that"
+    assert [elo.title(580, w) for w in (3, 4, 10, 11)] == ["Beginner", "Learner", "Learner", "Learner"]
+    assert [elo.title(e, 7, game="mkda") for e in (574, 575, 674, 675, 775, 2475)] == [
+        "Beginner", "Learner", "Learner", "Fighter", "Fighter", "Fighter"]
     assert elo.title(600, 11) == "Learner" and elo.title(1915, 50) == "Titan"
     assert elo.title(2405) == "MK God"  # the rating's alone, without the wins
     assert elo.title(2475, 11, game="mkda") == "MK God Prime" and elo.title(2475, 10, game="mkda") == "Fighter"
@@ -77,11 +83,16 @@ def test_the_next_rank_up():
     assert elo.next_rank(2335, 40, game="mkda") == {"title": "MK God Prime", "elo": 2435} == elo.next_rank(2405,
                                                                                                          game="mkda")
     assert elo.next_rank(2435, 40, game="mkda") is None and elo.next_rank(2475, game="mkda") is None
-    # while the wins decide: Fighter at 4 wins, then the Elo's title at 11 (or, when it is no higher than Fighter,
-    # the first one above it, at its Elo)
+    # held down by the wins: what the next step gives at its first win count (4 wins: the Elo's up to Fighter; 11: the
+    # Elo's), or, when that is no higher, the first title above the step's, at its Elo and that win count
     assert elo.next_rank(2405, 2) == {"title": "Fighter", "wins": 4}
+    assert elo.next_rank(600, 2) == {"title": "Learner", "wins": 4}
+    assert elo.next_rank(475, 0) == {"title": "Learner", "elo": 575, "wins": 4}
     assert elo.next_rank(2405, 7) == {"title": "MK God", "wins": 11}
-    assert elo.next_rank(600, 7) == {"title": "Expert", "elo": 775, "wins": 11}
+    assert elo.next_rank(675, 7) == {"title": "Expert", "elo": 775, "wins": 11}
+    # under the step's title: the Elo's next one, at its Elo
+    assert elo.next_rank(600, 7) == {"title": "Fighter", "elo": 675}
+    assert elo.next_rank(530, 10) == {"title": "Learner", "elo": 575}
     assert elo.record(1840, 20, 2) == {"elo": 1840, "title": "Elder God", "wins": 20, "losses": 2,
                                        "next": {"title": "Titan", "elo": 1915}}
 
@@ -247,7 +258,7 @@ async def test_lobby_members_come_with_their_titles_in_its_game_and_mode(server,
 async def test_a_new_player_starts_a_beginner_and_a_record_from_the_old_start_stays(server, connect):
     c = await connect("Goro")
     assert elo.INITIAL == 475
-    start = {"elo": 475, "title": "Beginner", "wins": 0, "losses": 0, "next": {"title": "Fighter", "wins": 4}}
+    start = {"elo": 475, "title": "Beginner", "wins": 0, "losses": 0, "next": {"title": "Learner", "elo": 575, "wins": 4}}
     prof = await c.request({"type": "profile"})
     # every game's Kombat (of this launcher's product: an MK3D profile has the three MK3D games, not the arcade
     # ones); Online Practice keeps no record, and the side modes left ranked (1.0.15)

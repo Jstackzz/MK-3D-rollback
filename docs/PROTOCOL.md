@@ -133,10 +133,13 @@ S: {"type":"welcome","proto":1,"server":"mk3d-server","version":"0.1.0","udp_por
   health bar (2.1 `p1_rank`). A launcher or game without a title's picture
   shows no badge for it (1.0.22 and older with the Mortal Kombat ranks: the
   launcher shows the title by name).
-- `rank_wins` (2026-12-02): the titles a ranked record shows by its set wins
-  first, lowest first: up to `wins_to` wins it shows that title whatever its
-  Elo (Beginner up to 3, Fighter up to 10); above the last one, its Elo's
-  title from `ranks` (server/elo.py `WINS_TITLES`, `title`). Every `title`
+- `rank_wins` (2026-12-02): the titles a ranked record's set wins hold it
+  down to while they are few, lowest first: up to `wins_to` wins it shows at
+  most that title, its Elo's title from `ranks` when that is lower (Beginner
+  up to 3, so Beginner whatever the Elo; Fighter up to 10, so Learner or
+  Beginner under 675 Elo: until 2026-12-04 Fighter whatever the Elo); above
+  the last one, its Elo's title alone (server/elo.py `WINS_TITLES`,
+  `title`). Every `title`
   the server sends follows it: profiles and leaderboards, `queued`, the
   opponent's in `match_found`, `match_go`'s `p1_title`/`p2_title`, lobbies and
   a set's `title_before`/`title_after` (the winner's after counts the set just
@@ -225,10 +228,12 @@ sets (1.9.1; since 1.0.1, matches before), and casual wins/losses, which count
 matches. A mode never played ranked comes with its start (Elo 475, a Beginner,
 0-0). `next` (2026-12-02): the next title up and what reaches it,
 `{"title","elo"}` (that Elo), `{"title","wins"}` (that many set wins) or both;
-`null` at the top. While the wins decide the title it is the next step's at its
-first win count; at the last step's end the Elo's title takes over, or, when
-that is no higher, the first title above Fighter the Elo has yet to reach (with
-the Elo and the wins). A mode where King of the Hill spectators rated the
+`null` at the top. Under its wins' step title it is the Elo's next title (with
+that Elo); held down by the step, the title the next step gives at its first
+win count (past the last step, the Elo's own), or, when that is no higher, the
+first title above the step's the Elo has yet to reach (with the Elo and the
+wins): a new player's is Learner at 575 Elo and 4 wins (Fighter at 4 wins
+until 2026-12-04). A mode where King of the Hill spectators rated the
 player's wins has `"respect":{"points":26,"ratings":4}` too (1.10.2).
 
 ### 1.6 Online count and notices
@@ -1574,7 +1579,8 @@ characters, a sentence about 60.
   line 2", "Watching"; `host`; `ping` to the server in ms (-1: not known); `rp`
   their Respect Points in King of the Hill only. `text` is all of it in one
   line ("Host", then the status, then ", 12 RP"), for a game from before the
-  grids. `lobby.chat`: the last 12 lines (8 until 2.0.6).
+  grids. `lobby.chat`: the last 30 lines of at most 240 characters (12 of 80
+  in 2.0.6, 8 before), which the game shows in a plain font from 2.0.7.
 - `lobbies.list[]`, the lobbies' grid (2.0.6): `mode_name` the mode as the
   grid writes it ("Practice" for Online Practice), `in_line` King of the
   Hill's line, `playing` a match on. `lobby.text`, `queue.text`, `series.text`
@@ -1602,6 +1608,7 @@ first), then does it. There is no reply: an ask refused sets `message` (kind
 | `lobby_create <key>=<value> ...` | `lobby_create` (1.10) with the `lobby_options` values; a search running is cancelled first |
 | `lobby_join code=<code> [password=<text>] [watch=1]` | `lobby_join`; a listed lobby whose two places are taken is joined as a spectator, as the Lobby page's double click does |
 | `lobby_act what=<key> [value=<v>]` | one of `lobby.actions`: `ready`/`unready` `lobby_ready`, `watch`/`leave_line` `lobby_role spectator`, `play`/`line` `lobby_role player`, `respect` `lobby_rate`, `death_traps` `lobby_settings`, `leave` `lobby_leave` (1.10, 1.10.1, 1.10.2) |
+| `lobby_chat text=<text>` | `lobby_chat` with the line (spaces collapsed, at most 200 characters), typed in the game's lobby after SQUARE or T (2.0.7); the server sends it back to everyone in the lobby, the sender too, and it shows in `lobby.chat`. Neither the game's log nor the launcher's holds the text |
 
 **Flow.** Search: `queue` -> `queue.state` searching (the game practising
 meanwhile, `ready at=practice`, when the setting is On) -> found

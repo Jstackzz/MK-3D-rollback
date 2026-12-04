@@ -37,10 +37,12 @@ RANKS: tuple[tuple[int | None, str], ...] = (
     (2435, "MK God Prime"),
 )
 
-# Titles by ranked wins first (2026-12-02, the user: "3 wins or less beginner, 4-10 wins fighter"): a ranked record
-# with up to 3 wins shows Beginner and one with 4 to 10 shows Fighter, whatever its Elo; from 11 wins on its Elo's
-# title. Only the title shown changes: Elo and matchmaking work on the rating as before. Each step: the most wins it
-# holds, its title (one of RANKS).
+# Titles held back by ranked wins (2026-12-02, the user: "3 wins or less beginner, 4-10 wins fighter"): a ranked record
+# with up to 3 wins shows Beginner, whatever its Elo, and one with 4 to 10 its Elo's title up to Fighter (2026-12-04,
+# the owner, of a record with 4 wins at 580 Elo that showed Fighter: "make this guy a learner rank since his elo
+# reflects that"; until then 4 to 10 wins showed Fighter whatever the Elo); from 11 wins on its Elo's title. Only the
+# title shown changes: Elo and matchmaking work on the rating as before. Each step: the most wins it holds, the highest
+# title it shows (one of RANKS).
 WINS_TITLES: tuple[tuple[int, str], ...] = (
     (3, "Beginner"),
     (10, "Fighter"),
@@ -68,34 +70,48 @@ def ladder_title(rating: int, *, game: str | None = None) -> str:
     raise AssertionError("RANKS starts with a title for every rating")
 
 
-def title(rating: int, wins: int | None = None, *, game: str | None = None) -> str:
-    """The ranked title a record in a game shows: by its wins while they are few (WINS_TITLES), then by its rating on
-    the game's ladder (ranks_of; without a game, the ladder every game has). Without the wins (None), the rating's
-    alone."""
+def _wins_cap(wins: int | None) -> str | None:
+    """The highest title a record with these ranked wins shows (WINS_TITLES); None: no cap (many wins, or no wins
+    given)."""
     if wins is not None:
         for most, name in WINS_TITLES:
             if wins <= most:
                 return name
-    return ladder_title(rating, game=game)
+    return None
+
+
+def title(rating: int, wins: int | None = None, *, game: str | None = None) -> str:
+    """The ranked title a record in a game shows: its rating's on the game's ladder (ranks_of; without a game, the
+    ladder every game has), held down to its wins' step while they are few (WINS_TITLES). Without the wins (None), the
+    rating's alone."""
+    rated = ladder_title(rating, game=game)
+    cap = _wins_cap(wins)
+    if cap is None:
+        return rated
+    place = {name: i for i, (_, name) in enumerate(ranks_of(game))}
+    return cap if place[cap] < place[rated] else rated
 
 
 def next_rank(rating: int, wins: int | None = None, *, game: str | None = None) -> dict[str, Any] | None:
     """The next title up from a record in a game (on its ladder, ranks_of) and what reaches it: {"title", "elo"} (that
-    rating), {"title", "wins"} (that many wins) or both; None at the top. While the wins decide the title
-    (WINS_TITLES), the next one is the next step's at its first win count; at the last step's end the rating's title
-    takes over, or, when that is no higher, the first title above the step's that the rating has yet to reach."""
+    rating), {"title", "wins"} (that many wins) or both; None at the top. Under its wins' step (WINS_TITLES), the
+    rating's next title at its Elo; held down by the step, the title the next step (after the last one, the rating
+    alone) gives at its first win count, or, when that is no higher, the first title above the step's at its Elo and
+    that win count."""
     ranks = ranks_of(game)
     place = {name: i for i, (_, name) in enumerate(ranks)}
+    rated = ladder_title(rating, game=game)
     if wins is not None:
-        for i, (most, name) in enumerate(WINS_TITLES):
+        for i, (most, cap) in enumerate(WINS_TITLES):
             if wins > most:
                 continue
-            if i + 1 < len(WINS_TITLES):
-                return {"title": WINS_TITLES[i + 1][1], "wins": most + 1}
-            then = ladder_title(rating, game=game)
-            if place[then] > place[name]:
+            if place[rated] < place[cap]:
+                floor, above = ranks[place[rated] + 1]
+                return {"title": above, "elo": floor}
+            then = title(rating, most + 1, game=game)
+            if place[then] > place[cap]:
                 return {"title": then, "wins": most + 1}
-            floor, above = ranks[place[name] + 1]
+            floor, above = ranks[place[cap] + 1]
             return {"title": above, "elo": floor, "wins": most + 1}
     for floor, name in ranks:
         if floor is not None and floor > rating:
@@ -117,7 +133,8 @@ def ladder(game: str | None = None) -> list[dict[str, Any]]:
 
 
 def wins_rule() -> list[dict[str, Any]]:
-    """The titles shown by wins first (WINS_TITLES): each with the most wins it holds, lowest first."""
+    """The titles held back by wins (WINS_TITLES): each with the most wins it holds (the highest title shown with
+    them), lowest first."""
     return [{"title": name, "wins_to": most} for most, name in WINS_TITLES]
 
 

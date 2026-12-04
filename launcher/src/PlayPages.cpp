@@ -105,8 +105,9 @@ QString nextRank(const QJsonValue& next) {
     return elo.isDouble() ? QueuePage::tr("%1 at %2").arg(title).arg(elo.toInt()) : title;
 }
 
-// a game's whole ladder for a tooltip: the titles by wins first (welcome's rank_wins, from servers of 2026-12-02 on),
-// then by Elo; "" without the server's ladder
+// a game's whole ladder for a tooltip: the titles by Elo, then the highest each count of few wins shows (welcome's
+// rank_wins, from servers of 2026-12-02 on; a cap since 2026-12-04, the owner of a record with 4 wins at 580 Elo shown
+// Fighter: "make this guy a learner rank since his elo reflects that"); "" without the server's ladder
 QString rankTip(const QJsonObject& welcome, const QString& game) {
     const QJsonArray ranks = gameLadder(welcome, game);
     if (ranks.isEmpty()) return {};
@@ -118,11 +119,11 @@ QString rankTip(const QJsonObject& welcome, const QString& game) {
         const int to = v.toObject().value(QStringLiteral("wins_to")).toInt();
         const QString title = v.toObject().value(QStringLiteral("title")).toString();
         lines << (from == 0 ? QueuePage::tr("%1: up to %2 ranked wins").arg(title).arg(to)
-                            : QueuePage::tr("%1: %2 to %3 ranked wins").arg(title).arg(from).arg(to));
+                            : QueuePage::tr("%1 at most: %2 to %3 ranked wins").arg(title).arg(from).arg(to));
         from = to + 1;
     }
-    return QueuePage::tr("Ranks by wins first:\n%1\nFrom %2 wins on, by Elo:\n%3")
-        .arg(lines.join(QLatin1Char('\n'))).arg(from).arg(rankLadder(ranks));
+    return QueuePage::tr("Ranks by Elo:\n%1\nHeld back while ranked wins are few:\n%2")
+        .arg(rankLadder(ranks)).arg(lines.join(QLatin1Char('\n')));
 }
 }  // namespace
 

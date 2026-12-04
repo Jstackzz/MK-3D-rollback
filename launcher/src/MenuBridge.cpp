@@ -791,7 +791,8 @@ void MenuBridge::refuse(const QString& verb, const QString& why) {
 void MenuBridge::ask(const QString& line) {
     QHash<QString, QString> keys;
     const QString verb = parseAsk(line, &keys);
-    applog::write(QStringLiteral("bridge: %1").arg(line.left(200)));
+    // a chat line is the player's own words: not in the log
+    applog::write(QStringLiteral("bridge: %1").arg(verb == QLatin1String("lobby_chat") ? verb : line.left(200)));
     if (verb == QLatin1String("queue")) askQueue(keys);
     else if (verb == QLatin1String("cancel")) askCancel();
     else if (verb == QLatin1String("accept")) askAccept(true);
@@ -803,6 +804,7 @@ void MenuBridge::ask(const QString& line) {
     else if (verb == QLatin1String("lobby_create")) askLobbyCreate(keys);
     else if (verb == QLatin1String("lobby_join")) askLobbyJoin(keys);
     else if (verb == QLatin1String("lobby_act")) askLobbyAct(keys.value(QStringLiteral("what")), keys.value(QStringLiteral("value")));
+    else if (verb == QLatin1String("lobby_chat")) askLobbyChat(keys.value(QStringLiteral("text")));
     else if (verb == QLatin1String("quit")) {
         // the game's LAUNCHER OPTIONS: CHANGE GAME (then=picker) or CLOSE GAME; the game closes itself once this is
         // taken, and its end leaves the search, the series and the lobby as any closing does (onGameEnded).
@@ -1050,9 +1052,20 @@ void MenuBridge::askLobbyAct(const QString& what, const QString& value) {
     }
 }
 
+// A line the player typed in the game's lobby (SQUARE or T, then the PC's keyboard: 2.0.7): to the lobby's chat, which
+// the server sends to everyone in it, the player too (then it shows, addChat)
+void MenuBridge::askLobbyChat(const QString& text) {
+    if (lobby_.isEmpty()) return refuse(QStringLiteral("lobby_chat"), tr("You are not in a lobby."));
+    if (!server_->isLoggedIn()) return refuse(QStringLiteral("lobby_chat"), tr("Not connected to the server."));
+    const QString line = text.simplified().left(200);  // the server keeps 200 letters of a line
+    if (line.isEmpty()) return;
+    server_->send({{QStringLiteral("type"), QStringLiteral("lobby_chat")}, {QStringLiteral("text"), line}});
+}
+
 void MenuBridge::addChat(const QString& line) {
-    chat_ << plain(line).left(80);
-    while (chat_.size() > 12) chat_.removeFirst();  // the game's chat panel shows as many of the newest as it holds
+    // a whole line (a name and the server's 200 letters); the game's chat panel shows as many of the newest as it holds
+    chat_ << plain(line).left(240);
+    while (chat_.size() > 30) chat_.removeFirst();
 }
 
 void MenuBridge::leftLobby() {

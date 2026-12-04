@@ -107,7 +107,14 @@ it under ONLINE SETTINGS.
   while searching" on (ONLINE SETTINGS) you practise in the game meanwhile,
   with SEARCHING on screen. When a match is found, ACCEPT and DECLINE come up
   over whatever you are doing, and on ACCEPT the same game goes to character
-  select and the match: no second window opens.
+  select and the match: no second window opens. ACCEPT and DECLINE take no
+  buttons until Scorpion's GET OVER HERE! is over (about two seconds) and you
+  have let go of everything, so what you were pressing in practice cannot
+  answer by accident.
+- In a lobby the chat is on the right, in a plain font. Press SQUARE (X on an
+  Xbox controller, J on the keyboard) or T to type a line with the PC's
+  keyboard: Enter sends it, Escape (or B on the controller) cancels. While you
+  type, the keys only type.
 - After a match the game shows REMATCH, CHARACTER SELECT and MAIN MENU with the
   score between you. A rematch shows the character select screen while the
   same fighters are picked again (from 2.0.1; a black screen before). In a ranked set the loser of the last match chooses; in
@@ -166,10 +173,10 @@ whether to trust it: compare it with your host's.
   where the game's select screen offers it). Leaving a set after one of its
   matches has counted (LEAVE SET, searching again, quitting, or not being
   back within 90 seconds) loses it: one match won and gone gains nothing.
-- Your rank comes from your ranked set wins while you have few of them: 3 or
-  fewer show Beginner, 4 to 10 show Fighter, whatever your Elo. From your 11th
-  set won your Elo gives your rank, so a player whose Elo is still under 675
-  then shows Learner or Beginner. Each rank has its badge. The Ranked page shows
+- Your rank comes from your Elo, held back while you have few ranked set wins:
+  3 or fewer show Beginner, whatever your Elo, and 4 to 10 show your Elo's rank
+  up to Fighter (Learner from 575 Elo, Beginner under it). From your 11th set
+  won your Elo alone gives your rank. Each rank has its badge. The Ranked page shows
   yours (with the next one and the wins or Elo it starts at), the Leaderboard
   everyone's, a lobby each member's by their name, and every online fight each
   player's beside the timer, above their health bar (player 1's on the left,
