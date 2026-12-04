@@ -31,12 +31,22 @@ struct Text {
     float x = 0, y = 0;
     int align = 0;  // 0 left, 1 centre, 2 right
     uint32_t argb = 0xFFFFFFFF;
-    int style = 0;  // 0 a menu item, 1 small print, 2 a title
+    int style = 0;  // 0 a menu item, 1 small print, 2 a title, 3 a grid's cell or the chat (GameUi::cells)
     bool operator==(const Text&) const = default;
 };
 
 // kSoundFound: an opponent found, Scorpion's GET OVER HERE! from the game's own sounds (spear.h), not the game's
 enum Sound { kSoundMove, kSoundConfirm, kSoundBack, kSoundRefuse, kSoundFound };
+
+// a font's size in the 640 x 480 frame: to fit text into the grids' cells and to stand it in their middle
+struct FontSize {
+    float line = 22;    // a line's height
+    float middle = 11;  // its capitals' middle under the text's top
+    // its letters' widths: estimates by their kind, or the font's own table from ' ' to '~' (0: no such letter, it is
+    // written as a space)
+    float capital = 13, small = 11.4f, digit = 11.6f, narrow = 5.6f;
+    const uint8_t* widths = nullptr;
+};
 
 // a game's own drawing and sounds, called on its main thread at the top of a frame
 struct GameUi {
@@ -49,9 +59,13 @@ struct GameUi {
     // the game can write text now (any thread); false while it cannot (Deadly Alliance between two screens): what
     // must be seen all the same (a match found) is drawn in the shared menus' lettering meanwhile. Optional.
     bool (*ready)();
-    // the frame's width in the units the menu's 640 x 480 lines are centred in (Deception's and Armageddon's 16:9
-    // frame is wider than 640), main thread: where the opponent's rank badge goes. Optional: 640.
+    // the game's 2D frame's width in its own units, the menu's 640 x 480 lines in its middle (Deception and
+    // Armageddon lay out a wider one in 16:9), main thread: where the opponent's rank badge and the grids' lines go.
+    // Optional: 640.
     float (*frame_width)() = nullptr;
+    // the menu's lettering (styles 0 and 1), the grids' cells' and the chat's (style 3: Deadly Alliance writes them in
+    // a font with small letters, its menu font has none) and the titles' (style 2: Deadly Alliance's are bigger)
+    FontSize menu, cells, title;
 };
 void Install(const GameUi& ui);
 
@@ -79,8 +93,9 @@ bool OptionsOpen();
 bool InLobby();
 // A game's hook on its text drawing: one of the menu's own texts is about to be drawn (main thread). A match found
 // over a fight has the picture behind it dimmed: a dark picture goes into the frame before the menu's first text
-// of the frame (OnDraw), so what was drawn until then is under it and the menu's text over it. The opponent's rank
-// badge (OPPONENT FOUND, OPPONENT: ranks.h Badge) goes in there too, over the dark picture.
+// of the frame (OnDraw), so what was drawn until then is under it and the menu's text over it. The lobby's and the
+// lobbies' grids (their grounds and lines, pictures of one colour each) go in there the same way, and the opponent's
+// rank badge (OPPONENT FOUND, OPPONENT: ranks.h Badge) over them.
 void TextDrawBegins();
 // the renderer's draw filter (ranks.cpp's, the one a game can install), before each of the game's draws
 void OnDraw(const gpu::State& s, uint32_t prim, uint32_t count, const uint8_t* vertices, uint32_t stride);

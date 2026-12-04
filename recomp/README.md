@@ -351,6 +351,10 @@ for p in recomp/patches/xboxxberecomp-*.patch; do git -C external/XboxXBERecomp 
   frame buffers and the textures laid on them), and the fight camera's framing follows it, so a 4:3 player's game
   and a wide one's took forward and back differently and parted. A game for online play (`MK3D_NET=1`,
   `mk3d::link::ApplyLauncherDisplay`) sets it.
+- `0052-pictures-from-memory`: `gpu::SetPictureData`: a picture for `d3d::DrawPicture` from a PNG's bytes in memory
+  (WIC decodes it from a stream at its first draw, as `SetPicture`'s file), so a game can draw pictures built into
+  its executable: the rank badges (`recomp/common/data/ranks.cmake`, a ranks folder no player can swap pictures in
+  any more), the online menu's veil and its grids' colours. The log says `d3d12: picture N: WxH from memory`.
 
 `tools/py/lib_audit.py <game dir> <xbsdb symbols>` lists the XDK library
 functions the game calls that still run console code against host objects,

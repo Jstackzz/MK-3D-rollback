@@ -27,6 +27,24 @@ QString stageDir() { return QDir(workDir()).filePath(QStringLiteral("stage")); }
 QString oldList() { return QDir(workDir()).filePath(QStringLiteral("old-files.txt")); }
 const QString kOldSuffix = QStringLiteral(".mk3d-old");
 
+// The ranks folder that packages up to 2.0.5 had beside the games: their rank badges, which the games now have built
+// in (recomp/common/data/ranks.cmake) so nobody can swap one picture for another. An update only adds and replaces
+// files, so its pictures go here: the PNGs, then the folder if nothing else is in it.
+void retireRanksFolder() {
+    if (!paths::isPackage()) return;
+    const QDir ranks(QDir(installDir()).filePath(QStringLiteral("ranks")));
+    if (!ranks.exists()) return;
+    const QStringList pictures = {QStringLiteral("*.png"), QStringLiteral("*.png") + kOldSuffix + QLatin1Char('*')};
+    int removed = 0;
+    for (const QString& f : ranks.entryList(pictures, QDir::Files | QDir::Hidden))
+        removed += QFile::remove(ranks.filePath(f)) ? 1 : 0;
+    const bool gone = QDir().rmdir(ranks.absolutePath());
+    if (removed || gone)
+        applog::write(QStringLiteral("update: %1 picture(s) of the old ranks folder deleted%2 (the games have them built in)")
+                          .arg(removed)
+                          .arg(gone ? QString() : QStringLiteral(", the folder kept: something else is in it")));
+}
+
 // a newer than b, part by part (0.1.10 after 0.1.9)
 bool newer(const QString& a, const QString& b) {
     const QStringList x = a.split(QLatin1Char('.')), y = b.split(QLatin1Char('.'));
@@ -133,6 +151,7 @@ QString Updater::blocker() {
 }
 
 void Updater::cleanUp() {
+    retireRanksFolder();
     QFile list(oldList());
     if (!list.open(QIODevice::ReadOnly | QIODevice::Text)) {
         // no update went in: what one closed halfway left (a download, an unpacked release) goes

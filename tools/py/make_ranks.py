@@ -1,8 +1,8 @@
 """Makes the rank badges from the rank art (art/ranks/NN-<rank>.webp, pictures with a transparent background, the lowest
 rank first): launcher/data/ranks/<rank>.png for the launcher (lobbies, the Ranked page, the leaderboard) and
-recomp/common/data/ranks/<rank>.png for the games' fights (beside the timer, standing on each player's health bar; the
-package ships them once, in its ranks folder). <rank> is the ranked title as the server names it, in lower case with
-dashes ("Chosen One": chosen-one).
+recomp/common/data/ranks/<rank>.png for the games' fights (beside the timer, standing on each player's health bar;
+built into the games' executables, recomp/common/data/ranks.cmake). <rank> is the ranked title as the server names it,
+in lower case with dashes ("Chosen One": chosen-one).
 
 Each badge is cut to what shows of it and fitted into a box of one shape for every rank, then made smaller until it
 shows as much as the airiest badge does: a solid plaque (Learner) as large as it fits looks far bigger than one
