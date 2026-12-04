@@ -292,7 +292,9 @@ void WriteAsk() {
     if (!moved) return;
     g_count++;
     g_queue.pop_front();
-    LOGR("uilink: %s", line.c_str());
+    // a chat line is the player's own words: its verb alone in the log
+    const size_t chat = line.find(" lobby_chat ");
+    LOGR("uilink: %s", chat == std::string::npos ? line.c_str() : line.substr(0, chat + 11).c_str());
 }
 
 const bool g_init = [] {
@@ -349,7 +351,8 @@ void Ask(const std::string& verb, const std::vector<std::pair<std::string, std::
     // a queue that does not grow without end while the launcher does not take them: the oldest go
     if (g_queue.size() >= 32) g_queue.pop_front();
     g_queue.push_back(line);
-    LOGI("uilink: ask queued: %s", line.c_str());
+    // a chat line is the player's own words: not in the log
+    LOGI("uilink: ask queued: %s", verb == "lobby_chat" ? "lobby_chat" : line.c_str());
     WriteAsk();
 }
 

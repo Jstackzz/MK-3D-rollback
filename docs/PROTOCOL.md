@@ -1574,7 +1574,8 @@ characters, a sentence about 60.
   line 2", "Watching"; `host`; `ping` to the server in ms (-1: not known); `rp`
   their Respect Points in King of the Hill only. `text` is all of it in one
   line ("Host", then the status, then ", 12 RP"), for a game from before the
-  grids. `lobby.chat`: the last 12 lines (8 until 2.0.6).
+  grids. `lobby.chat`: the last 30 lines of at most 240 characters (12 of 80
+  in 2.0.6, 8 before), which the game shows in a plain font from 2.0.7.
 - `lobbies.list[]`, the lobbies' grid (2.0.6): `mode_name` the mode as the
   grid writes it ("Practice" for Online Practice), `in_line` King of the
   Hill's line, `playing` a match on. `lobby.text`, `queue.text`, `series.text`
@@ -1602,6 +1603,7 @@ first), then does it. There is no reply: an ask refused sets `message` (kind
 | `lobby_create <key>=<value> ...` | `lobby_create` (1.10) with the `lobby_options` values; a search running is cancelled first |
 | `lobby_join code=<code> [password=<text>] [watch=1]` | `lobby_join`; a listed lobby whose two places are taken is joined as a spectator, as the Lobby page's double click does |
 | `lobby_act what=<key> [value=<v>]` | one of `lobby.actions`: `ready`/`unready` `lobby_ready`, `watch`/`leave_line` `lobby_role spectator`, `play`/`line` `lobby_role player`, `respect` `lobby_rate`, `death_traps` `lobby_settings`, `leave` `lobby_leave` (1.10, 1.10.1, 1.10.2) |
+| `lobby_chat text=<text>` | `lobby_chat` with the line (spaces collapsed, at most 200 characters), typed in the game's lobby after SQUARE or T (2.0.7); the server sends it back to everyone in the lobby, the sender too, and it shows in `lobby.chat`. Neither the game's log nor the launcher's holds the text |
 
 **Flow.** Search: `queue` -> `queue.state` searching (the game practising
 meanwhile, `ready at=practice`, when the setting is On) -> found

@@ -22,6 +22,8 @@ namespace input {
 struct Pad;
 }
 
+struct ImFont;
+
 namespace mk3d::menu {
 
 struct Item {
@@ -44,8 +46,9 @@ struct Menu {
     int score_left = -1, score_right = -1;
 };
 
-// what was pressed: one bit a control, set on the frame it went down
-enum : uint32_t { kUp = 1, kDown = 2, kLeft = 4, kRight = 8, kConfirm = 16, kBack = 32 };
+// what was pressed: one bit a control, set on the frame it went down. kSquare: the controller's X (its left face
+// button, SQUARE on a PlayStation pad; J on the keyboard's default controls, which play as the controller on port 0)
+enum : uint32_t { kUp = 1, kDown = 2, kLeft = 4, kRight = 8, kConfirm = 16, kBack = 32, kSquare = 64 };
 
 // each game's pad hook, first thing, with the controller as it came (before the game's own filters, the launcher's
 // suppression and the autopilot): the d-pad or the left stick moves, A confirms, B goes back. Any thread.
@@ -70,7 +73,12 @@ void Text(const std::string& text, float x, float y, int align, float size, uint
 void Rect(float x0, float y0, float x1, float y1, uint32_t argb);
 // render path: the game's picture darkened, 0 (as it is) to 1 (black)
 void Veil(float amount);
-// the window is up (names.cpp Window, before the renderer builds the font atlas): the menu's serif font
+// the window is up (names.cpp Window, before the renderer builds the font atlas): the menu's serif font, and the
+// regular one
 void LoadFont();
+// the menus' plain text (the lobby's chat, online.cpp): Segoe UI, the old launcher's text (2026-12-04, the owner: "a
+// more regular font like the one used in the old launcher"), else Arial or Tahoma; ImGui's own before LoadFont. The
+// one made nearest `px` pixels, the size it will be drawn at.
+ImFont* RegularFont(float px = 0);
 
 }  // namespace mk3d::menu

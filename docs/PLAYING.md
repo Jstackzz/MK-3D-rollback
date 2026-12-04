@@ -107,7 +107,14 @@ it under ONLINE SETTINGS.
   while searching" on (ONLINE SETTINGS) you practise in the game meanwhile,
   with SEARCHING on screen. When a match is found, ACCEPT and DECLINE come up
   over whatever you are doing, and on ACCEPT the same game goes to character
-  select and the match: no second window opens.
+  select and the match: no second window opens. ACCEPT and DECLINE take no
+  buttons until Scorpion's GET OVER HERE! is over (about two seconds) and you
+  have let go of everything, so what you were pressing in practice cannot
+  answer by accident.
+- In a lobby the chat is on the right, in a plain font. Press SQUARE (X on an
+  Xbox controller, J on the keyboard) or T to type a line with the PC's
+  keyboard: Enter sends it, Escape (or B on the controller) cancels. While you
+  type, the keys only type.
 - After a match the game shows REMATCH, CHARACTER SELECT and MAIN MENU with the
   score between you. A rematch shows the character select screen while the
   same fighters are picked again (from 2.0.1; a black screen before). In a ranked set the loser of the last match chooses; in
