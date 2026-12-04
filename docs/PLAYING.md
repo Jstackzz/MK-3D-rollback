@@ -472,8 +472,8 @@ whether to trust it: compare it with your host's.
     edged in gold, white calf wraps; a brighter yellow before). His looks
     from 1.0.21 are on his first costume with LT (L2) held as you press
     Square or Triangle: Square, black and gold; Triangle, white and gold.
-  - Frost: Square, All Black; Triangle, Deep Blue (neither has the medallion
-    on her strap any more).
+  - Frost: Square, All Black; Triangle, Sky Blue (Sub-Zero's sky blue, Deep
+    Blue before); neither has the medallion on her strap any more.
   - Sonya: Square, Forest (a deep green jacket, a black top, grey cuffs, her
     brass belt); Triangle, Black (a black jacket, a light grey top and cuffs,
     silver belt pieces); both on her first costume (from 1.0.21).

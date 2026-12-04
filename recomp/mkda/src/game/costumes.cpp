@@ -154,9 +154,8 @@ struct Ramp {
 constexpr Ramp kRampBlack{{4, 4, 5}, {58, 54, 50}}, kRampOrange{{0, 24, 70}, {10, 140, 255}},
                kRampGloveRed{{4, 4, 52}, {24, 26, 160}}, kRampWhite{{150, 153, 156}, {246, 248, 250}},
                kRampDeepBlack{{3, 3, 3}, {34, 32, 30}}, kRampGold{{5, 45, 70}, {80, 200, 250}};
-// Frost: her gi's deep sapphire (narrow: one even colour), the darker blue of Deep Blue's lines, jet black
-constexpr Ramp kRampSapphire{{88, 26, 14}, {122, 40, 21}}, kRampFrostLines{{50, 12, 6}, {160, 48, 22}},
-               kRampJet{{4, 4, 4}, {44, 42, 40}};
+// Frost: her gi's deep sapphire (narrow: one even colour; All Black's gi), jet black
+constexpr Ramp kRampSapphire{{88, 26, 14}, {122, 40, 21}}, kRampJet{{4, 4, 4}, {44, 42, 40}};
 // Jax: a yellow jacket, gloves in the gold of Scorpion's gi (his first costume's gold trims: hue 44, saturation 0.56 in
 // the game on the gloves, 42 and 0.51 on Scorpion's Square look's trims)
 constexpr Ramp kRampJacketYellow{{2, 70, 100}, {50, 215, 255}}, kRampJaxGloveGold{{19, 58, 79}, {70, 172, 215}};
@@ -782,11 +781,12 @@ const std::vector<Rebuild> kShangYellowPants = {
     {"APAltSTlegborder", "APYelSTlegborder", &kShang2Legborder,
      {&kRampShangBeltGold, &kRampShangGoldLine, &kRampWhite}, 3}};
 
-// Frost's All Black (Jet Black, SQUARE) and Deep Blue (TRIANGLE), the concept's, both made on her first costume: her
-// gi (the straps, the front panel, the mask) one deep sapphire blue, its marks and the Lin Kuei medallion on her strap
-// gone (made of the nearest cloth, smoothed); her top, sleeves, gloves, pants and boots jet black; Jet Black's gloves
-// and boots all black (their lines and the forearms' light panels gone) and the belt around her leg and its tie black,
-// Deep Blue's gloves and boots with their lines in a darker blue and the belt and its tie the gi's blue
+// Frost's All Black (Jet Black, SQUARE, the concept's) and Sky Blue (TRIANGLE), both made on her first costume: All
+// Black's gi (the straps, the front panel, the mask) one deep sapphire blue, its marks and the Lin Kuei medallion on
+// her strap gone (made of the nearest cloth, smoothed); her top, sleeves, gloves, pants and boots jet black; its gloves
+// and boots all black (their lines and the forearms' light panels gone) and the belt around her leg and its tie black.
+// Sky Blue (the concept's Deep Blue until 2.0.6, made Sub-Zero's sky blue at the user's word) the same with the gi, the
+// belt and its tie and the lines of her gloves and boots in Sub-Zero's Sky Blue
 const std::vector<Rebuild> kFrostJetBlack = {
     {.texture = "FR_belt", .rename = "FJ_belt", .map = &kFrostBelt,
      .ramps = {&kRampSapphire, &kRampJet, &kRampSapphire, &kRampJet}, .ramp_count = 4, .fill = 1u << 2 | 1u << 4,
@@ -798,15 +798,15 @@ const std::vector<Rebuild> kFrostJetBlack = {
     {.texture = "FR_boot", .rename = "FJ_boot", .map = &kFrostBoot, .ramps = {&kRampJet}, .ramp_count = 1,
      .fill = 1u << 1, .fill_from = 0},
     {.texture = "FR_pants", .rename = "FJ_pants", .map = &kFrostPants, .ramps = {&kRampJet}, .ramp_count = 1}};
-const std::vector<Rebuild> kFrostDeepBlue = {
+const std::vector<Rebuild> kFrostSkyBlue = {
     {.texture = "FR_belt", .rename = "FD_belt", .map = &kFrostBelt,
-     .ramps = {&kRampSapphire, &kRampSapphire, &kRampSapphire, &kRampSapphire}, .ramp_count = 4,
+     .ramps = {&kRampSubZeroSkyBlue, &kRampSubZeroSkyBlue, &kRampSubZeroSkyBlue, &kRampSubZeroSkyBlue}, .ramp_count = 4,
      .fill = 1u << 2 | 1u << 4, .fill_from = 0, .blur_class = 0, .blur = 4},
-    {.texture = "FR_chest", .rename = "FD_chest", .map = &kFrostChest, .ramps = {&kRampJet, &kRampSapphire},
+    {.texture = "FR_chest", .rename = "FD_chest", .map = &kFrostChest, .ramps = {&kRampJet, &kRampSubZeroSkyBlue},
      .ramp_count = 2, .fill = 1u << 2, .fill_from = 1, .blur_class = 1, .blur = 4},
-    {.texture = "FR_arms", .rename = "FD_arms", .map = &kFrostArms, .ramps = {&kRampJet, &kRampFrostLines},
+    {.texture = "FR_arms", .rename = "FD_arms", .map = &kFrostArms, .ramps = {&kRampJet, &kRampSubZeroSkyBlue},
      .ramp_count = 2, .fill = 1u << 2, .fill_from = 0},
-    {.texture = "FR_boot", .rename = "FD_boot", .map = &kFrostBoot, .ramps = {&kRampJet, &kRampFrostLines},
+    {.texture = "FR_boot", .rename = "FD_boot", .map = &kFrostBoot, .ramps = {&kRampJet, &kRampSubZeroSkyBlue},
      .ramp_count = 2},
     {.texture = "FR_pants", .rename = "FD_pants", .map = &kFrostPants, .ramps = {&kRampJet}, .ramp_count = 1}};
 
@@ -1202,12 +1202,12 @@ std::vector<Fighter> g_fighters = {
       {false, true, Shown::Square, "SONYA_FOREST_IN_COLOURS.SEC", kSonyaForestRebuild, kSonyaForest},
       {false, false, Shown::Triangle, "SONYA_BLACK.SEC", kSonyaBlackRebuild, kSonyaBlack},
       {false, true, Shown::Triangle, "SONYA_BLACK_IN_COLOURS.SEC", kSonyaBlackRebuild, kSonyaBlack}}},
-    // on her first costume: SQUARE All Black (Jet Black), TRIANGLE Deep Blue
+    // on her first costume: SQUARE All Black (Jet Black), TRIANGLE Sky Blue (Sub-Zero's, Deep Blue until 2.0.6)
     {kFrost, "FROST", false, "subzerette.ssf", {}, "x_subzerette.ssf",
      {{false, false, Shown::Square, "FROST_JET_BLACK.SEC", kFrostJetBlack, {}},
       {false, true, Shown::Square, "FROST_JET_BLACK_IN_COLOURS.SEC", kFrostJetBlack, {}},
-      {false, false, Shown::Triangle, "FROST_DEEP_BLUE.SEC", kFrostDeepBlue, {}},
-      {false, true, Shown::Triangle, "FROST_DEEP_BLUE_IN_COLOURS.SEC", kFrostDeepBlue, {}}}},
+      {false, false, Shown::Triangle, "FROST_SKY_BLUE.SEC", kFrostSkyBlue, {}},
+      {false, true, Shown::Triangle, "FROST_SKY_BLUE_IN_COLOURS.SEC", kFrostSkyBlue, {}}}},
     // dark green and black: SQUARE on his first costume (its gold), TRIANGLE on its other colours (grey metal)
     {kReptile, "REPTILE", false, "reptile.ssf", {}, "x_reptile.ssf",
      {{false, false, Shown::Square, "REPTILE_DARK_GREEN_GOLD.SEC", kReptileGoldRebuild, kReptileGold},
