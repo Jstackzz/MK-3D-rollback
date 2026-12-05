@@ -31,6 +31,7 @@ from . import auth, elo
 from . import protocol as P
 from . import upnp
 from .db import Database, NameTaken
+from .tournaments import TournamentMixin
 from .matchmaking import UNREACHABLE, MatchmakingConfig, PingCache, QueueEntry, find_pairs, max_ping_now, pair_key
 
 log = logging.getLogger("mk3d.server")
@@ -43,6 +44,8 @@ NEEDS_LOGIN = {
     "lobby_ready", "lobby_start", "admin_notice", "series_ready", "lobby_role", "feed", "lobby_settings",
     "crash_report", "udp_tunnel", "tunnel", "desync_report", "report_file", "report_done", "lobby_rate",
     "players_open", "players_close", "players_chat",
+    "tournament_create", "tournament_list", "tournament_join", "tournament_quick", "tournament_leave",
+    "tournament_start", "tournament_shuffle", "tournament_ready", "tournament_chat", "tournament_watch",
 }
 CRASH_REPORTS_PER_SESSION = 20  # a game crashing over and over says so this many times, then no more
 DESYNC_REPORTS_PER_SESSION = 10  # matches out of step a session reports, then no more
@@ -147,6 +150,15 @@ class ServerConfig:
     # and with someone waiting in line, how long the two players have to ready once they are the two to play; one
     # who has not goes to the back of the line (a king loses the crown), so nobody away holds the line up
     koth_ready_timeout: float = 90.0
+    # tournaments (docs/PROTOCOL.md 1.15): a bracket match's two players ready within this, or the one who is not
+    # forfeits it (their game may still play the last match's end: up to 30 s); the countdown once both are; how long
+    # a dropped connection keeps a place; matches of one pairing that may come to nothing before it is decided without
+    # one; how long a finished tournament's room stays (the results)
+    tournament_ready_timeout: float = 90.0
+    tournament_countdown: float = 3.0
+    tournament_rejoin_grace: float = 60.0
+    tournament_retries: int = 2
+    tournament_linger: float = 600.0
     feed_max_bytes: int = 8 << 20  # a lobby match's spectator feed, at most (a long chess game writes ~2 MB)
     feed_linger: float = 180.0    # seconds a feed outlives its match: its end still plays, spectators run behind
     upnp: bool = False            # open the TCP and UDP ports on the router of a home PC (UPnP)
@@ -198,6 +210,7 @@ class Session:
         self.queue: QueueEntry | None = None
         self.lobby: Lobby | None = None
         self.match: Match | None = None
+        self.tournament: Any = None  # the tournaments.Tournament it is in
         self.last_chat = 0.0
         # PLAYERS ONLINE (docs/PROTOCOL.md 1.14): the game its launcher shows (`presence`), the game open on that PC
         # ("" none), the game whose PLAYERS ONLINE screen is open (its list and chat come to it), its recent lines
@@ -277,6 +290,8 @@ class Match:
     direct_tried: bool = False
     series: Series | None = None
     death_traps: bool = True
+    tournament: Any = None  # the tournaments.Tournament whose bracket match it is, and which (`node`)
+    node: str = ""
 
     def player_for(self, account_id: int | None) -> MatchPlayer | None:
         for p in self.players:
@@ -478,7 +493,7 @@ class Feed:
     """What a lobby match's two games write for its spectators (docs/PROTOCOL.md 1.10.1), kept from the match's start
     until a while after it is done: the end still plays after the result, and spectators run behind the players."""
     match: str
-    lobby: Lobby
+    lobby: Lobby | None    # None: a tournament's match (`tournament`)
     info: dict[str, Any]   # the spectate message
     sides: dict[int, int]  # account id -> the side byte its game's packets carry (0 P1, 1 P2)
     chunks: list[str] = field(default_factory=list)  # base64, each whole packets
@@ -487,6 +502,7 @@ class Feed:
     end: dict[str, Any] | None = None  # the spectate_end message, once the match is done
     expires: float | None = None
     full: bool = False
+    tournament: Any = None
 
 
 @dataclass(eq=False)
@@ -555,7 +571,7 @@ class Rendezvous(asyncio.DatagramProtocol):
         log.debug("udp: %s", exc)
 
 
-class Server:
+class Server(TournamentMixin):
     def __init__(self, cfg: ServerConfig | None = None) -> None:
         self.cfg = cfg or ServerConfig()
         self.db: Database | None = None
@@ -639,6 +655,7 @@ class Server:
             "players_close": self.on_players_close,
             "players_chat": self.on_players_chat,
         }
+        self._tour_setup()
 
     # --- lifecycle --------------------------------------------------------------------------------
 
@@ -769,7 +786,7 @@ class Server:
             del self.tunnel_routes[account]
         for feed in [f for f in self.feeds.values() if f.expires is not None and f.expires < now]:
             del self.feeds[feed.match]
-            if feed.lobby.feed is feed:
+            if feed.lobby is not None and feed.lobby.feed is feed:
                 feed.lobby.feed = None
         for lobby in [lb for lb in self.lobbies.values() if lb.starts_at is not None and lb.starts_at <= now]:
             self._lobby_countdown_due(lobby)  # a countdown its timer missed
@@ -778,6 +795,7 @@ class Server:
                 self._broadcast_lobby(lobby)  # the rating's time is up: it closes (_koth_update)
             if lobby.ready_by is not None and lobby.ready_by <= now and self.lobbies.get(lobby.id) is lobby:
                 self._koth_ready_due(lobby)
+        self._tick_tournaments(now)
         self._run_matchmaking(now)
         self._push_online(now)
         self._push_players(now)
@@ -1113,6 +1131,7 @@ class Server:
         self._mark_online()
         log.info("login %s from %s (launcher %s)", s.name, s.ip, s.client_version)
         self._rejoin_lobby(s, now)
+        self._tour_rejoin(s)
 
     def _rejoin_lobby(self, s: Session, now: float) -> None:
         """Back within lobby_rejoin_grace of a dropped connection: the lobby takes the player in again (a player's
@@ -1159,6 +1178,8 @@ class Server:
                     s.lobby, member.character, member.spectator, time.time() + self.cfg.lobby_rejoin_grace,
                     in_line=s.lobby.koth and (member in s.lobby.line or not member.spectator))
             self._leave_lobby(s)
+        if s.tournament is not None:
+            self._tour_dropped(s, keep_seat)
         m = s.match
         if m is not None:
             s.match = None
@@ -1273,6 +1294,8 @@ class Server:
                 add(series.game, "matches", (p.account_id for p in series.players))
         for lobby in self.lobbies.values():
             add(lobby.game, "lobbies", (mem.session.account_id for mem in lobby.members))
+        for t in self.tournaments.values():
+            add(t.game, "lobbies", (mem.account_id for mem in t.present()))
         return {g: {"playing": len(set().union(*kinds.values())), **{k: len(v) for k, v in kinds.items()}}
                 for g, kinds in who.items()}
 
@@ -1351,7 +1374,7 @@ class Server:
         server_rtt = msg.get("server_rtt")
         if isinstance(server_rtt, bool) or not isinstance(server_rtt, int) or not 0 <= server_rtt <= 5000:
             server_rtt = None
-        if s.lobby is not None or s.match is not None:
+        if s.lobby is not None or s.match is not None or s.tournament is not None:
             raise P.ProtocolError("busy", "Leave the lobby or finish the match first.")
         self._quit_series(s)
         now = time.time()
@@ -1766,9 +1789,11 @@ class Server:
                 "side": p.side, "remote": p.ping["remote"], "rtt_ms": rtt, "delay": delay, "seed": m.seed,
                 "rounds": m.rounds, "p1": p1.character or "-", "p2": p2.character or "-",
                 "p1_name": p1.name, "p2_name": p2.name, "p1_title": titles[0], "p2_title": titles[1],
-                "lobby": m.lobby.id if m.lobby else None, "death_traps": m.death_traps, "feed": m.lobby is not None,
+                # a tournament's match runs as a lobby's does in the launchers: its room's id here
+                "lobby": m.lobby.id if m.lobby else m.tournament.id if m.tournament is not None else None,
+                "death_traps": m.death_traps, "feed": m.lobby is not None or m.tournament is not None,
             })
-        if m.lobby is not None:
+        if m.lobby is not None or m.tournament is not None:
             self._start_feed(m)
         self.db.update_match(m.id, status="playing", started=now, seed=m.seed, rtt_ms=rtt)
         tunnelled = " and ".join(p.name for p in m.players if p.tunnel)
@@ -1809,6 +1834,8 @@ class Server:
         log.info("match %s cancelled: %s", m.id, reason)
         if m.lobby is not None:
             self._lobby_match_over(m.lobby, m)
+        elif m.tournament is not None:
+            self._tour_match_cancelled(m, reason, blame)
         elif m.series is not None:
             self._series_match_cancelled(m, blame, now)
         self._mark_online()
@@ -1974,6 +2001,8 @@ class Server:
                 self._lobby_match_over(m.lobby, m, m.other(fault), fault)
             else:
                 self._lobby_match_over(m.lobby, m)
+        elif m.tournament is not None:
+            self._tour_match_over(m, status, winner, fault)
         elif m.from_queue or m.series is not None:
             fighters = None
             if status == "agreed" and r1.get("fighters") == r2.get("fighters"):
@@ -2585,16 +2614,19 @@ class Server:
         """A lobby match goes: its spectators get what it is (their game sets the same match up) and, from now on,
         what both players' games write for them."""
         lobby = m.lobby
-        assert lobby is not None
+        room = lobby.id if lobby is not None else m.tournament.id
         p1, p2 = m.players
         info = {
-            "type": "spectate", "match": m.id, "lobby": lobby.id, "game": m.game, "mode": m.mode, "seed": m.seed,
+            "type": "spectate", "match": m.id, "lobby": room, "game": m.game, "mode": m.mode, "seed": m.seed,
             "rounds": m.rounds, "death_traps": m.death_traps, "p1": p1.character or "-", "p2": p2.character or "-",
             "p1_name": p1.name, "p2_name": p2.name, "p1_title": self._title_of(p1.account_id, m.game, m.mode),
             "p2_title": self._title_of(p2.account_id, m.game, m.mode),
         }
-        feed = Feed(match=m.id, lobby=lobby, info=info, sides={p1.account_id: 0, p2.account_id: 1})
+        feed = Feed(match=m.id, lobby=lobby, info=info, sides={p1.account_id: 0, p2.account_id: 1},
+                    tournament=m.tournament)
         self.feeds[m.id] = feed
+        if lobby is None:  # a tournament's: whoever asks to watch it (tournament_watch)
+            return
         lobby.feed = feed
         for member in lobby.spectators():
             self._watch(member.session, feed)
@@ -2699,7 +2731,7 @@ class Server:
         return s.lobby
 
     def on_lobby_create(self, s: Session, msg: dict[str, Any]) -> None:
-        if s.queue is not None or s.lobby is not None or s.match is not None:
+        if s.queue is not None or s.lobby is not None or s.match is not None or s.tournament is not None:
             raise P.ProtocolError("busy", "Leave the queue, lobby or match first.")
         game, mode = self._game_mode(s, msg)
         self._quit_series(s)
@@ -2746,7 +2778,7 @@ class Server:
         self._reply(s, msg, {"type": "lobbies", "lobbies": items})
 
     def on_lobby_join(self, s: Session, msg: dict[str, Any]) -> None:
-        if s.queue is not None or s.lobby is not None or s.match is not None:
+        if s.queue is not None or s.lobby is not None or s.match is not None or s.tournament is not None:
             raise P.ProtocolError("busy", "Leave the queue, lobby or match first.")
         code = P.get_str(msg, "lobby", max_len=16).strip().upper()
         lobby = self.lobbies.get(code)
@@ -3141,6 +3173,8 @@ class Server:
     def _activity(self, s: Session) -> tuple[str, str]:
         if s.lobby is not None:
             return s.lobby.game, "lobby"
+        if s.tournament is not None:
+            return s.tournament.game, "lobby"  # as lists show it: in a room of that game
         m = s.match
         if m is not None and m.state not in ("cancelled", "done"):
             return m.game, "ranked_match" if m.ranked else "kasual_match"

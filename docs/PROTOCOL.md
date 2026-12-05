@@ -107,7 +107,9 @@ S: {"type":"welcome","proto":1,"server":"mk3d-server","version":"0.1.0","udp_por
   and their Respect Points (1.10.2). The launcher shows its King of the Hill
   box and the Leaderboard's Respect only when the server lists it. `players`:
   PLAYERS ONLINE, who is on and what they are doing, and each game's chat
-  room (1.14).
+  room (1.14). `tournament`: tournaments of 8 or 16 players (1.15); a
+  launcher without it can neither create nor join one, and shows its
+  TOURNAMENT entry only with a server that lists it.
 
 - `proto` must equal the server's `PROTO`, else `error{code:"proto_mismatch"}`.
 - `ranks` (0.1.21): the ranked titles by Elo, lowest first, each held from its
@@ -1053,6 +1055,105 @@ login.
   `bad_game`. Lines are kept in memory only (the last 50 a room), never in the
   database or the log.
 
+### 1.15 Tournaments
+
+A tournament is the server's own: its bracket lives in the server
+(`server/tournament.py`, `server/tournaments.py`), so it goes on whoever
+leaves, its creator too. Both sides need the `tournament` feature (1.3).
+Tournaments are Kombat only, one game each, kept in memory like lobbies (a
+server restart ends them: install a server only when none runs). Their matches
+change no Elo and no ranked record; like every lobby match they count in the
+Kasual record. There are no rewards.
+
+```
+C: {"type":"tournament_create","game":"mkd","size":8,"double":false,"rounds":3,"password":"","name":"..."}
+C: {"type":"tournament_list","game":"mkd"}
+S: {"type":"tournaments","tournaments":[{"id":"K7WQ2","name":"Fujin's tournament","host":"Fujin","game":"mkd",
+     "size":8,"players":5,"double":false,"rounds":3,"locked":false,"state":"open"}]}
+C: {"type":"tournament_join","tournament":"K7WQ2","password":""}
+C: {"type":"tournament_quick","game":"mkd"}
+C: {"type":"tournament_start"}            C: {"type":"tournament_shuffle"}
+C: {"type":"tournament_ready","ready":true,"delay":2,"relay":false,"hide_always":false,"link":"ethernet","server_rtt":31}
+C: {"type":"tournament_chat","text":"gl"}
+C: {"type":"tournament_watch","match":"W1.2"}      ("" stops)
+C: {"type":"tournament_leave"}
+S: {"type":"tournament","tournament":{...}}        (to every member, at every change)
+S: {"type":"tournament_chat","tournament":"K7WQ2","from":"Fujin","text":"gl","ts":1761300042.1}
+S: {"type":"tournament_watching","tournament":"K7WQ2","match":"W1.2"}
+S: {"type":"tournament_left","tournament":"K7WQ2","reason":"left"}     (or "closed")
+```
+
+- **Creating.** `size` 8 or 16; `double` false (single elimination) or true
+  (double); `rounds` 1, 3 or 5 (default 3); a `password` makes it private
+  (listed as `locked`). Its `id` is a 5-letter code from the lobbies'
+  alphabet. `tournament_quick` joins the open public tournament of the game
+  that is nearest to full (`no_tournament` when there is none). One who is in
+  a queue, a lobby, a match or a tournament gets `busy`; a launcher without
+  the feature `update_needed`. Other errors: `no_such_tournament`,
+  `tournament_full`, `tournament_started`, `bad_password`, `not_host`,
+  `not_enough`, `not_in_tournament`, `no_match`.
+- **The draw.** A player who joins lands on a place in the draw by chance;
+  the creator may `tournament_shuffle` it while the tournament is `open`. It
+  starts by itself when it is full, or when the creator sends
+  `tournament_start` with at least 4 players (`min_players`). The bracket is
+  the smallest of 4, 8 and 16 that holds the players; the empty places are
+  byes, which go to the first places of the draw. When the creator leaves an
+  open tournament, the next member may start and shuffle it.
+- **The bracket.** `matches` lists every bracket match in order: `id`
+  (`W<round>.<n>` winners bracket, `L<round>.<n>` losers bracket, `GF` the
+  grand final, `GF2` its reset), `bracket`, `round`, `round_name`
+  ("Quarterfinals", "Losers Round 2", "Grand Final"), `a` and `b` (a name,
+  `""` a bye, `null` not known yet), `state` (`waiting`, `ready`, `playing`,
+  `done`, `skipped`), `winner`, `score` (rounds won by `a` and `b`), `how`
+  (`played`, `bye`, `forfeit`), `match` (the server's match id while it is
+  played), `ready` (the two players' ready), `ready_in` and `starts_in`
+  (seconds). Double elimination: a winners bracket loser drops into the losers
+  bracket; the losers bracket's winner meets the winners bracket's in `GF`,
+  and when they win it both have lost once and `GF2` decides (`skipped`
+  otherwise).
+- **A bracket match.** Once it has its two players (`ready`), each sends
+  `tournament_ready` within `ready_in` seconds (90: a game may still be
+  playing the last match's end). With both ready it counts down (`starts_in`,
+  3 s) and starts as a lobby match does (1.8): `match_found` with
+  `accept_required` false, `"lobby"` and `"tournament"` the tournament's id
+  and `"round"` its round's name, then `match_peer`, `match_go` (with `feed`
+  true, death traps off) and both games' `result` (1.9). Its `match_result`
+  never holds the select screen (`hold` false): the games go back to their
+  menu, where the room is. Matches whose players are free run at the same
+  time.
+- **How a match ends.** Agreed: the winner goes on. One player's game closed
+  during it (`abandoned`): the other goes on by forfeit. Not ready in time:
+  the one who was not forfeits; neither ready: both are out and whoever would
+  have met the winner walks over. A match that did not count (the games
+  parted, they do not agree, it never connected) is played again, at most
+  twice more (`tournament_retries`); after that the player it failed on
+  forfeits, or both are out when that is nobody or both.
+- **Leaving and dropped connections.** `tournament_leave` takes a player out
+  for good: out of an open tournament's draw; in a running one their match
+  goes to the other player and they are a bye wherever they come up later
+  (they stay in its lists, `out` true). A player whose connection drops keeps
+  their place for 60 s (`here` false) and gets the tournament again at their
+  next login; after that they are out as if they had left. Nobody leaving ends
+  a tournament for the others; one whose every member has gone closes.
+- **Watching.** A member with no match of their own to play may
+  `tournament_watch` a match being played, by its bracket id: they get
+  `spectate` (with `"lobby"` the tournament's id), `spectate_feed` and
+  `spectate_end` as a lobby's spectator does (1.10.1). `""` stops.
+- **The chat.** `tournament_chat` as `lobby_chat` (200 characters, one line
+  every 0.5 s). Lines with an empty `from` are the tournament's own:
+  "Kenshi joined (3 of 8).", "Quarterfinals: Raiden VS Kitana.", "Raiden beat
+  Kitana 2-1 (Quarterfinals).", "Raiden advanced: Kitana forfeited
+  (Semifinals).", "Raiden wins the tournament!". The state carries the last 50.
+- **The end.** With the bracket decided the tournament is `done`: `results`
+  lists `{place, name}`, the best first; players who went out in the same
+  round share a place (two 3rds and four 5ths in a single elimination; 3rd,
+  4th, two 5ths and two 7ths in a double). Each member carries its `place`
+  from then on (while it runs, `eliminated` says who is out). The room stays 10 minutes (`closes_in`), then everyone gets
+  `tournament_left` with `closed`.
+- `members`: `name`, `host` (the creator, or who has their rights now),
+  `here`, `out`, `ready`, `ping`, `link`, `title`, `place`, `eliminated`, `match` (the
+  bracket match they are to play or play).
+
 ---
 
 ## 2. NAT traversal: UDP rendezvous
@@ -1558,6 +1659,21 @@ characters, a sentence about 60.
 | `auto_delay` | Auto delay for ping | On, Off | `online/auto_delay` |
 | `match_sound` | Match found sound | On, Off | `online/match_sound` (the launcher's chime on a match found; with the game open, the game plays Scorpion's GET OVER HERE! instead, 2026-12-04) |
 
+- `tournaments`, `tournament_options` and `tournament` (1.15), only with a
+  server that has tournaments (the game's ONLINE menu shows TOURNAMENT when
+  `tournaments` is there). `tournaments`: `{at, list: [{code, name, host,
+  players, size, format, locked, open, status}]}`. `tournament_options`: the
+  rows of CREATE TOURNAMENT (`size`, `format`, `rounds`, `private`), as
+  `lobby_options`. `tournament`: `null`, or the room the player is in:
+  `{code, name, kind, state, text, password, pages, page, chat, actions}`.
+  The launcher makes its `pages`, one at a time in the room's left panel
+  (`{title, cols: [{head, align}], rows: [{cells, colors, lit}]}`, at most 7
+  rows each: the results once it is over, each round of the bracket, the
+  players), with each cell's colour by name (`gold`, `lit`, `plain`, `soft`,
+  `dim`, `red`) and `lit` for the player's own row; `page` is the one to
+  show (the player's own match, else the round being played) until the
+  player turns to another. `text` is the room's note, `actions` its rows as
+  `lobby.actions`, `chat` its last 30 lines.
 - `lobby_options`, the rows of CREATE LOBBY (the game keeps the player's
   choices and sends them all with `lobby_create`): `mode` (the searchable
   modes' ids; since 2.0.9 not `practice`: the game's own ONLINE PRACTICE
@@ -1615,6 +1731,11 @@ first), then does it. There is no reply: an ask refused sets `message` (kind
 | `lobby_join code=<code> [password=<text>] [watch=1]` | `lobby_join`; a listed lobby whose two places are taken is joined as a spectator, as the Lobby page's double click does |
 | `lobby_act what=<key> [value=<v>]` | one of `lobby.actions`: `ready`/`unready` `lobby_ready`, `watch`/`leave_line` `lobby_role spectator`, `play`/`line` `lobby_role player`, `respect` `lobby_rate`, `death_traps` `lobby_settings`, `leave` `lobby_leave` (1.10, 1.10.1, 1.10.2) |
 | `lobby_chat text=<text>` | `lobby_chat` with the line (spaces collapsed, at most 200 characters), typed in the game's lobby after SQUARE or T (2.0.7); the server sends it back to everyone in the lobby, the sender too, and it shows in `lobby.chat`. Neither the game's log nor the launcher's holds the text |
+| `tournaments` | `tournament_list` for the game; the list is kept current for a minute after (1.15) |
+| `tour_create [size=8\|16] [format=<Single\|Double ...>] [rounds=<n>] [private=On]` | `tournament_create`; a private one gets a 4-digit password the launcher makes up (`tournament.password`, for its creator) |
+| `tour_join code=<code> [password=<p>]`, `tour_quick` | `tournament_join`, `tournament_quick` |
+| `tour_act what=<key> [value=<v>]` | one of `tournament.actions`: `ready`/`unready` `tournament_ready`, `start`, `shuffle`, `watch` (value: the match as the row lists it, "A vs B") and `stop_watch` `tournament_watch`, `leave` `tournament_leave` |
+| `tour_chat text=<text>` | `tournament_chat`, as `lobby_chat` |
 
 **Flow.** Search: `queue` -> `queue.state` searching (the game practising
 meanwhile, `ready at=practice`, when the setting is On) -> found

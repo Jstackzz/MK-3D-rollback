@@ -96,7 +96,7 @@ the top right.
   OPTIONS, Sound, **Launcher music** sets how loud it is (0 turns it off).
 
 ONLINE in the game opens the online menu: RANKED MATCH, KASUAL MATCH, LOBBIES,
-ONLINE PRACTICE, MODE (Kombat, and Chess, Puzzle or Motor Kombat
+TOURNAMENT, ONLINE PRACTICE, MODE (Kombat, and Chess, Puzzle or Motor Kombat
 where the game has them), ONLINE SETTINGS and BACK. At its top right are your
 name, your rank and Elo, and your two records apart: RANKED wins and losses
 (sets) and KASUAL wins and losses (matches). What the sections below call
@@ -115,6 +115,41 @@ it under ONLINE SETTINGS.
   Xbox controller, J on the keyboard) or T to type a line with the PC's
   keyboard: Enter sends it, Escape (or B on the controller) cancels. While you
   type, the keys only type.
+- TOURNAMENT (all three games, Kombat): a bracket of 8 or 16 players, played
+  to a winner in one sitting. QUICK TOURNAMENT puts you in the open one nearest
+  to full (it says so when there is none: create one), the list under it shows the tournaments of
+  this game (name, format, players, status: press A on an open one to join),
+  CREATE TOURNAMENT makes yours (8 or 16 players, single or double
+  elimination, best of 1, 3 or 5 rounds, public or private) and JOIN BY CODE
+  takes a friend's code. A private tournament shows its code and password in
+  its room: give both to the people you want in it.
+  - The room has the bracket on the left, one round a page (LEFT and RIGHT
+    turn the pages; the last pages list the players), and the chat on the
+    right, where the tournament also says who plays whom and who went
+    through. SQUARE or T types a line, as in a lobby.
+  - It starts by itself when it is full. Its creator can START TOURNAMENT
+    earlier with four players or more: the empty places become byes (a
+    player drawn against one goes through without playing). Before the
+    start the creator can SHUFFLE DRAW; the draw is random either way.
+  - When your match is up, the room says who you play: choose READY. With
+    both ready the match starts in the same game, picked on the character
+    select screen like a lobby match, and afterwards you are back in the
+    room. You have 90 seconds to ready: one who does not forfeits that
+    match. Matches of the same round run at the same time.
+  - Single elimination: lose once and you are out. Double elimination: the
+    first loss moves you to the losers bracket, the second puts you out; the
+    winners of both brackets meet in the Grand Final, and if the one from
+    the losers bracket wins it, a second match (Grand Final Reset) decides.
+  - While you wait, or once you are out, WATCH shows a match being played,
+    in your own game. You can stay to the end or leave: LEAVE TOURNAMENT (A
+    twice while it runs) forfeits the matches you still had, and the
+    tournament goes on for the others. If your connection drops, you have a
+    minute to come back to your place. The tournament never depends on its
+    creator: they can leave too.
+  - At the end the room shows the results, every player's place, and stays
+    open for ten minutes. There are no rewards. Tournament matches count as
+    Kasual: your Kasual record moves, your Elo does not. Death traps are
+    off.
 - After a match the game shows REMATCH, CHARACTER SELECT and MAIN MENU with the
   score between you. A rematch shows the character select screen while the
   same fighters are picked again (from 2.0.1; a black screen before). In a ranked set the loser of the last match chooses; in

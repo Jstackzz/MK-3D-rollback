@@ -141,7 +141,7 @@ constexpr uint32_t kFirstBoxPicture = 0x3E0, kLastBoxPicture = 0x3EE;
 
 // ---- render path only: the menu's state ----
 
-enum class Screen { Top, Search, Lobbies, Create, Room, Settings, Code, Practice };
+enum class Screen { Top, Search, Lobbies, Create, Room, Settings, Code, Practice, Tour, TourCreate, TourRoom };
 Screen g_screen = Screen::Top;
 Clock::time_point g_screen_since;  // when this screen came up
 Clock::time_point g_left_at;       // when the player last left a search or a lobby: the launcher's state lags a moment
@@ -161,6 +161,8 @@ size_t g_code_at = 0;
 std::string g_code_for;  // the locked lobby's code (a password is being entered), empty: a lobby's code
 Screen g_code_back = Screen::Lobbies;  // where the code's screen goes back to (LOBBIES, or ONLINE PRACTICE)
 bool g_room_practice = false;  // the lobby the player is in (or was in last) is Online Practice: out of it to its screen
+bool g_code_tour = false;    // ... a tournament's (tournament.inc), not a lobby's
+int g_tour_page_said = -1;   // the tournament room's page the launcher last asked for (tournament.inc)
 std::vector<Box> g_boxes;  // what the screen being made draws under its text (the grids)
 // The lobby's chat line being typed (2026-12-04, the owner: "make it a button like square to start typing ... it just
 // uses the keyboard on the computer"): SQUARE (a controller's X; on the keyboard its SQUARE key, J unless changed) or T
@@ -198,6 +200,9 @@ void Go(Screen s) {
     if (s == Screen::Lobbies || s == Screen::Search || s == Screen::Create || s == Screen::Code ||
         s == Screen::Practice)
         g_cursor[s] = 0;
+    if (s == Screen::Tour || s == Screen::TourCreate || s == Screen::TourRoom) g_cursor[s] = 0;
+    if (s != Screen::Code) g_code_tour = false;
+    g_tour_page_said = -1;
 }
 
 double Since(Clock::time_point t) { return std::chrono::duration<double>(Clock::now() - t).count(); }
@@ -598,7 +603,7 @@ void Typing() {
     if (ImGui::IsKeyPressed(ImGuiKey_Enter, false) || ImGui::IsKeyPressed(ImGuiKey_KeypadEnter, false)) {
         const size_t from = g_typed.find_first_not_of(' '), to = g_typed.find_last_not_of(' ');
         const std::string line = from == std::string::npos ? "" : g_typed.substr(from, to - from + 1);
-        if (!line.empty()) uilink::Ask("lobby_chat", {{"text", line}});
+        if (!line.empty()) uilink::Ask(g_screen == Screen::TourRoom ? "tour_chat" : "lobby_chat", {{"text", line}});
         Play(line.empty() ? kSoundBack : kSoundConfirm);
         return StopTyping();
     }
@@ -687,7 +692,8 @@ struct NoteAt {
 float RoomNoteY() { return kRoomTitleY + std::max(kRoomNoteY - kRoomTitleY, g_ui.title.line + 5); }
 
 NoteAt NotePlace() {
-    if (g_screen == Screen::Room) return {EdgeLeft(), RoomNoteY(), 0, EdgeRight() - EdgeLeft()};
+    if (g_screen == Screen::Room || g_screen == Screen::TourRoom)
+        return {EdgeLeft(), RoomNoteY(), 0, EdgeRight() - EdgeLeft()};
     return {320, kNoteY, 1, 0};
 }
 
@@ -717,6 +723,8 @@ void Top(uint32_t pressed, std::vector<Text>& out, const Json& ui, bool usable, 
                              {"casual", "KASUAL MATCH", "", usable},
                              {"lobbies", "LOBBIES", "", usable},
                              {"practice", "ONLINE PRACTICE", "", usable}};
+    // tournaments, with a launcher and a server that have them (tournament.inc)
+    if (ui["tournaments"].kind == Json::kObject) rows.insert(rows.begin() + 3, {"tournament", "TOURNAMENT", "", usable});
     if (ui["modes"].a.size() > 1) {
         Row mode{"mode", "MODE", ModeName(ui, g_mode), usable};
         for (const Json& m : ui["modes"].a) mode.values.push_back(m["id"].Str());
@@ -750,6 +758,8 @@ void Top(uint32_t pressed, std::vector<Text>& out, const Json& ui, bool usable, 
             Go(Screen::Practice);
         } else if (at.id == "settings") {
             Go(Screen::Settings);
+        } else if (at.id == "tournament") {
+            Go(Screen::Tour);  // which asks for the list
         }
     }
     out.push_back({"ONLINE", kLeft, kTitleY, 0, kGold, 2});
@@ -1271,9 +1281,12 @@ void Settings(uint32_t pressed, std::vector<Text>& out, const Json& ui) {
 void Code(uint32_t pressed, std::vector<Text>& out) {
     static const std::string kLetters = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789";
     const bool password = !g_code_for.empty();
+    const bool tour = g_code_tour;  // a tournament's code or password (tournament.inc)
+    const Screen from = tour ? Screen::Tour : g_code_back;  // or LOBBIES / ONLINE PRACTICE, where it was asked
+    const char* join = tour ? "tour_join" : "lobby_join";
     if (pressed & menu::kBack) {
         Play(kSoundBack);
-        return Go(g_code_back);
+        return Go(from);
     }
     for (ImWchar c : ImGui::GetIO().InputQueueCharacters) {
         if (c >= 'a' && c <= 'z') c = ImWchar(c - 32);
@@ -1295,18 +1308,20 @@ void Code(uint32_t pressed, std::vector<Text>& out) {
             Play(kSoundMove);
         } else {
             Play(kSoundConfirm);
-            if (password) uilink::Ask("lobby_join", {{"code", g_code_for}, {"password", g_code}});
-            else uilink::Ask("lobby_join", {{"code", g_code}});
+            if (password) uilink::Ask(join, {{"code", g_code_for}, {"password", g_code}});
+            else uilink::Ask(join, {{"code", g_code}});
             g_left_at = {};
-            return Go(g_code_back);
+            return Go(from);
         }
     }
-    out.push_back({password ? "PASSWORD" : "LOBBY CODE", kLeft, kTitleY, 0, kGold, 2});
+    out.push_back({password ? "PASSWORD" : tour ? "TOURNAMENT CODE" : "LOBBY CODE", kLeft, kTitleY, 0, kGold, 2});
     for (size_t i = 0; i < g_code.size(); i++)
         out.push_back({std::string(1, g_code[i]), kLeft + 20 + 30 * float(i), kRowsY + kStep, 1, i == g_code_at ? kCursor : kPlain, 0});
     out.push_back({"-", kLeft + 20 + 30 * float(g_code_at), kRowsY + kStep * 2 - 8, 1, kGold, 0});
     Hint(out, "UP DOWN  LETTER      LEFT RIGHT  MOVE      A  ENTER      B  BACK");
 }
+
+#include "mk3d/tournament.inc"
 
 // The launcher's state moves the menu where the player's choices did not: a lobby joined or gone, a search begun by
 // the launcher (after a series) or over. For a moment after the player left something the launcher still says they
@@ -1320,7 +1335,11 @@ void Follow(const Json& ui, bool usable) {
     const std::string q = ui["queue"]["state"].Str();
     const bool searching = !q.empty() && q != "idle";
     const bool left_now = Since(g_left_at) < 2.5, new_screen = Since(g_screen_since) < 2.5;
-    if (in_lobby && g_screen != Screen::Room && !left_now) Go(Screen::Room);
+    const bool in_tour = ui["tournament"].kind == Json::kObject;
+    if (in_tour && g_screen != Screen::TourRoom && !left_now) Go(Screen::TourRoom);
+    else if (!in_tour && g_screen == Screen::TourRoom && !new_screen) Go(Screen::Tour);
+    else if (in_tour) {}
+    else if (in_lobby && g_screen != Screen::Room && !left_now) Go(Screen::Room);
     else if (!in_lobby && g_screen == Screen::Room && !new_screen) Go(g_room_practice ? Screen::Practice : Screen::Lobbies);
     else if (searching && !in_lobby && g_screen != Screen::Search && !left_now) {
         Go(Screen::Search);
@@ -1805,7 +1824,9 @@ void Ui() {
     uilink::Poll(Visible() || g_practice.load() || g_opts.load());
     if (g_left_practice.exchange(false)) g_stay_panel = true;
     if (Options()) return;
-    g_in_lobby = (*uilink::Now().ui)["lobby"].kind == Json::kObject;
+    // a tournament's room is a lobby's to the game: its matches end at the main menu, where the room is
+    g_in_lobby = (*uilink::Now().ui)["lobby"].kind == Json::kObject ||
+                 (*uilink::Now().ui)["tournament"].kind == Json::kObject;
     Announce(*uilink::Now().ui);
     if (g_practice.load()) {
         // over the game's own practice: the search's line, a match found
@@ -1864,8 +1885,11 @@ void Ui() {
         case Screen::Settings: Settings(pressed, out, ui); break;
         case Screen::Code: Code(pressed, out); break;
         case Screen::Practice: Practice(pressed, out, ui, usable, why); break;
+        case Screen::Tour: Tour(pressed, out, ui); break;
+        case Screen::TourCreate: TourCreate(pressed, out, ui); break;
+        case Screen::TourRoom: TourRoom(pressed, out, ui); break;
     }
-    if (g_screen != Screen::Room) StopTyping(false);  // the lobby left (or gone): its line with it
+    if (g_screen != Screen::Room && g_screen != Screen::TourRoom) StopTyping(false);  // the lobby left (or gone): its line with it
     if (!g_open.load()) return;
     // the launcher's word on the last thing asked (refused, or done), over a screen's own note for a while
     if (!g_message.empty() && Clock::now() < g_message_until) {

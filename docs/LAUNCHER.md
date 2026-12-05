@@ -86,6 +86,17 @@ set MK3D_PASSWORD=...                                        # never on the comm
 python -m server.client play --fingerprint <fp> --name tester2 --register --game mkd --mode kombat --udp-port 7002
 ```
 
+`python -m server.tourbots --fingerprint <fp> --players 8` plays a whole
+tournament (PROTOCOL.md 1.15) with that many scripted players: the first
+creates it, the others join, each readies for its bracket matches and reports
+the result derived from the match's seed; it prints the tournament's
+announcements and the results, and exits 0 when every player who stayed saw
+the same ones. `--size 16 --double` for the other formats, `--drop N` and
+`--leave N` for players whose connection drops at their first match or who
+leave at the start, `--join CODE --leave-at-start` to fill a real player's
+tournament with players who forfeit at once (the real players' matches are
+then the only ones played).
+
 `play` behaves like a launcher with a simulated game: it queues, accepts,
 punches, answers the stand-in game's heartbeats and reports a result derived
 from the match seed, so it agrees with a launcher running
@@ -791,6 +802,22 @@ lobby, join it from the list (`-MenusJoin code`: by the code; `-Mode
 sparring`: Online Practice) and play its match (`-Queue lobby`); the run ends
 once both games are back at their online menu. Every ask and ui.json change
 shows as `menu:` lines in each game's `game.log`.
+
+Tournaments (PROTOCOL.md 1.15, the server feature `tournament`) are in the
+game's menu only: `launcher/src/MenuBridgeTournament.cpp` holds all of it. It
+keeps the server's `tournament` state and writes three more objects into
+`ui.json` while the server has the feature: `tournaments` (the list, asked
+again every few seconds while the game shows it), `tournament_options` (the
+CREATE TOURNAMENT rows) and `tournament` (the room: the texts, the actions
+the player has now, the chat, and `pages`, the bracket laid out as tables of
+at most seven rows, one round a page, then the players, with RESULTS first
+once it is over, so the games only draw them). The asks are `tournaments`,
+`tour_create`, `tour_join`, `tour_quick`, `tour_act what=start|shuffle|ready|
+unready|watch|stop_watch|leave` and `tour_chat`. A bracket match reaches the
+launcher as a lobby's match does (`match_found` without accept, `lobby` set to
+the tournament's code), so `MatchController` plays it unchanged: the game is
+parked at its online menu between matches, where the room is. READY and WATCH
+call `prepareGame` first, as a lobby's do.
 
 ## Hosting a public server
 
