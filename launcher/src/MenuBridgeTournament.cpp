@@ -223,12 +223,12 @@ QJsonArray MenuBridge::tournamentActions() const {
             if (self.value(QStringLiteral("ready")).toBool()) out.append(action(QStringLiteral("unready"), tr("Not ready")));
             else out.append(action(QStringLiteral("ready"), tr("Ready"), !controller_->inMatch() || !tourWatching_.isEmpty()));
         } else if (m.isEmpty()) {
-            // the matches being played, to watch one: "A vs B"
+            // the matches being played, to watch one: "A vs B", ten letters of each name (a row's value has 24)
             QStringList playing;
             for (const auto& v : tour_.value(QStringLiteral("matches")).toArray()) {
                 const QJsonObject n = v.toObject();
                 if (s(n, "state") == QLatin1String("playing") && !s(n, "match").isEmpty())
-                    playing << plain(QStringLiteral("%1 vs %2").arg(s(n, "a"), s(n, "b")));
+                    playing << plain(QStringLiteral("%1 vs %2").arg(s(n, "a").left(10), s(n, "b").left(10)));
             }
             if (!tourWatching_.isEmpty()) {
                 out.append(action(QStringLiteral("stop_watch"), tr("Stop watching")));
@@ -460,7 +460,7 @@ bool MenuBridge::askTournament(const QString& verb, const QHash<QString, QString
             for (const auto& v : tour_.value(QStringLiteral("matches")).toArray()) {
                 const QJsonObject n = v.toObject();
                 if (s(n, "state") != QLatin1String("playing")) continue;
-                const QString label = plain(QStringLiteral("%1 vs %2").arg(s(n, "a"), s(n, "b")));
+                const QString label = plain(QStringLiteral("%1 vs %2").arg(s(n, "a").left(10), s(n, "b").left(10)));
                 if (node.isEmpty() || label.compare(value, Qt::CaseInsensitive) == 0) node = s(n, "id");
                 if (label.compare(value, Qt::CaseInsensitive) == 0) break;
             }

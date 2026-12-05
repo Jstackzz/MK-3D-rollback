@@ -757,8 +757,7 @@ void Top(uint32_t pressed, std::vector<Text>& out, const Json& ui, bool usable, 
         } else if (at.id == "settings") {
             Go(Screen::Settings);
         } else if (at.id == "tournament") {
-            uilink::Ask("tournaments");
-            Go(Screen::Tour);
+            Go(Screen::Tour);  // which asks for the list
         }
     }
     out.push_back({"ONLINE", kLeft, kTitleY, 0, kGold, 2});

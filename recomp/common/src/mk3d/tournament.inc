@@ -253,11 +253,21 @@ void TourRoom(uint32_t pressed, std::vector<Text>& out, const Json& ui) {
     if (leaving) Note(out, "A AGAIN TO LEAVE: YOUR MATCHES ARE FORFEITED", kRed);
     else Note(out, Upper(t["text"].Str()));
     if (count > 0) TourPage(out, pages[size_t(g_tour_page)], g_tour_page, count, x0, split);
-    Rows(out, rows, cursor, kActionsY, 0, 99, false, x0 + kPad + 2, kActionStep);
+    // a row's value (WATCH's match) beside its name, within the left panel's width
+    std::vector<Row> shown = rows;
+    for (size_t i = 0; i < shown.size(); i++) {
+        Row& r = shown[i];
+        if (r.value.empty()) continue;
+        const bool turns = int(i) == cursor && r.values.size() > 1;
+        r.label = Fit(r.label + "   " + (turns ? "< " + r.value + " >" : r.value), split - x0 - 2 * kPad, g_ui.menu);
+        r.value.clear();
+    }
+    Rows(out, shown, cursor, kActionsY, 0, 99, false, x0 + kPad + 2, kActionStep);
     // the tournament's size and format, at the foot of the left panel's column
     out.push_back({Fit(Upper(Plain(t["kind"].Str(), 60)), split - x0, g_ui.menu), x0, kChatBottom - g_ui.menu.line + 4, 0, kDim, 1});
     Chat(out, t["chat"], split + kGap, x1);
     Hint(out, g_typing ? "ENTER  SEND      ESC  CANCEL"
+                       : rows[size_t(cursor)].values.size() > 1 ? "LEFT RIGHT  MATCH      A  SELECT      SQUARE  CHAT"
                        : count > 1 ? "LEFT RIGHT  PAGE      A  SELECT      SQUARE  CHAT"
                                    : "A  SELECT      SQUARE  CHAT");
 }
