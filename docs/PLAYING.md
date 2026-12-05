@@ -230,7 +230,10 @@ whether to trust it: compare it with your host's.
 - When a ranked set or a Kasual series is over, the launcher searches again by
   itself, the same search as before (with practice while you wait, if that is
   on), unless you left it yourself. Untick "Search again when a set or series
-  ends" on the Ranked or Kasual page to stop after each one instead.
+  ends" on the Ranked or Kasual page to stop after each one instead. With
+  practice while you wait, nobody can find you until your practice fight is
+  up again (or a minute has passed, or you went back to the searching panel),
+  so a match never comes the moment the last set ended.
 - Closing your game during a match (Alt+F4, or it crashes) ends the match for
   both of you at once. In Kasual that match does not count and the rematch
   window comes up again (your game starts again for it; LEAVE if you are done);

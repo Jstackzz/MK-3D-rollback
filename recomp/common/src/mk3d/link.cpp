@@ -212,15 +212,26 @@ std::chrono::steady_clock::time_point g_error_until;
 uint64_t g_setups_seen = 0;  // fights set up as practice's select screen was last seen
 std::chrono::steady_clock::time_point g_fight_up_at;  // when the fight after it was first seen set up ({}: not yet)
 
-bool PracticeLeavable() {
-    // (nor while the game is paused: its pause menu, PRACTICE OPTIONS; online.cpp takes it out of the pause meanwhile)
-    if (record::GamePaused()) return false;
-    if (g_select.up && g_select.up()) return true;
+// practice's fight is up: set up since its select screen was last seen, a moment ago (its load done)
+bool PracticeFightUp() {
+    if (g_select.up && g_select.up()) return false;
     if (game::MatchesStarted() <= g_setups_seen) return false;
     const auto now = std::chrono::steady_clock::now();
     if (g_fight_up_at == std::chrono::steady_clock::time_point{}) g_fight_up_at = now;
     return now - g_fight_up_at > std::chrono::milliseconds(1500);
 }
+
+bool PracticeLeavable() {
+    // (nor while the game is paused: its pause menu, PRACTICE OPTIONS; online.cpp takes it out of the pause meanwhile)
+    if (record::GamePaused()) return false;
+    if (g_select.up && g_select.up()) return true;
+    return PracticeFightUp();
+}
+
+// "ready at=practice", with "fight=1" once practice's fight is up: after a set the launcher searches again only then
+// (MatchController::releaseHeldJoin; the owner, 2026-12-05: "don't allow people to find you until your fully in
+// tarining since you cuold get a match the second the match just ended")
+std::string PracticeLine() { return PracticeFightUp() ? "ready at=practice fight=1" : "ready at=practice"; }
 bool g_have_pending = false;     // a match's start taken there: begun once the game is at its main menu
 Command g_pending;
 bool g_curtain_in = false;       // the way from practice to the match's select screen is behind a curtain
@@ -516,6 +527,8 @@ void Ask(const Command& c) {
 // "ready", where (the main menu's hold point, or at=select) and the player's choice once made
 std::string ReadyLine(bool at_select) {
     std::string line = at_select ? "ready at=select" : "ready";
+    // the searching panel by the player's choice (they left practice): a search held for practice goes ahead
+    if (!at_select && online::StaysOnPanel()) line += " panel=1";
     const std::string choice = rematch::Choice();
     if (!choice.empty()) line += " choice=" + choice;
     return line;
@@ -645,7 +658,7 @@ void Update() {
             }
             return;
         }
-        WriteStatus("ready at=practice");
+        WriteStatus(PracticeLine());
         // the player left practice by hand (its pause menu's way out, B on its select screen): the online menu again
         // (the main menu again: the autopilot's walk starts on it, and is done a moment before the menu is gone)
         if (!game::AtMainMenu()) g_practice_off_menu = true;

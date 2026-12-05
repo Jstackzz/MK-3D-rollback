@@ -150,7 +150,7 @@ int g_scroll = 0;                  // a list's first row shown
 std::string g_mode;                // the mode to search and to list ("" until the launcher said)
 std::map<std::string, std::pair<std::string, Clock::time_point>> g_chosen;  // a setting just changed here, until it echoes
 std::map<std::string, std::string> g_create;                                // the lobby being made: its options
-bool g_stay_panel = false;         // the player left that practice: the searching panel until the search is over
+std::atomic<bool> g_stay_panel{false};  // the player left that practice: the searching panel until the search is over
 int64_t g_message_id = 0;
 std::string g_message;
 bool g_message_error = false;
@@ -1652,6 +1652,8 @@ void SetPractice(bool on) {
 }
 
 void LeftPractice() { g_left_practice = true; }
+
+bool StaysOnPanel() { return g_stay_panel.load(); }
 
 bool InLobby() { return g_in_lobby.load(); }
 // not while a match has the screen, nor under the after-match menu (rematch.h), which has the controllers then

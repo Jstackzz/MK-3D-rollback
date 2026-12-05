@@ -583,7 +583,11 @@ S: {"type":"series","series":"8d01c3e2a9f4", ...,"state":"over","outcome":"won",
   "there") once its game is back at its hold point. Kasual: both.
 - After a series is over (any outcome, MAIN MENU included) the launcher
   starts the same search again (its setting "Search again", on by default)
-  until the player cancels it.
+  until the player cancels it. With the player's own game and practice while
+  searching On (2.0.9), its `queue_join` waits until that game's status says
+  its practice fight is up (`ready at=practice fight=1`) or that the player
+  stays on the searching panel (`ready panel=1`), 60 s at most: nobody is
+  matched with a player still on their way back to practice.
 - `match_result` carries `hold` (true or false, per player): this player's
   game waits on its character select screen for its next match (3.3 `hold`)
   rather than at its main menu. True for both players of an agreed `kombat`
@@ -1477,7 +1481,8 @@ against the same opponent need no new start.
 |---|---|
 | `away` | the game runs, the player is somewhere else in it (its main menu, arcade, practice ...); never started into, never parked. The first status after `booting` |
 | `ready` | ONLY while the online menu is up (the game at its main menu behind it); a `start` is taken only then. A `start` sent while `away` is answered with `away` again (not taken). After `park` the game goes to its main menu, the online menu comes back by itself and the status is `ready` |
-| `ready at=practice` | the player picked Ranked or Kasual and the game went into its own practice mode while the search runs (when ONLINE SETTINGS' `practice_wait` is On). Exactly like `ready`: a `start` may be sent, the game answers `starting match=<id>` at once, leaves practice behind a curtain and begins the match. Not the select hold (`ready at=select`), not `away`, never parked for being there; leaving practice by hand brings `ready` again |
+| `ready at=practice` | the player picked Ranked or Kasual and the game went into its own practice mode while the search runs (when ONLINE SETTINGS' `practice_wait` is On). Exactly like `ready`: a `start` may be sent, the game answers `starting match=<id>` at once, leaves practice behind a curtain and begins the match. Not the select hold (`ready at=select`), not `away`, never parked for being there; leaving practice by hand brings `ready` again. `fight=1` (2.0.9): practice's fight is up, its load done (not on its select screen) |
+| `ready panel=1` | (2.0.9) the player left that practice by hand and the searching panel stays up until the search ends |
 
 Everything else is as in 3.4 (`starting`, `in_match`, `result`, `ready
 at=select [choice=..]`, `desync` ...). When the game goes from `ready` to

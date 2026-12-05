@@ -72,7 +72,8 @@ public:
     // command link): findMatch starts it, cancelSearch is the only thing that ends it (a declined or timed-out match
     // and every series end go back into it by themselves), accept / decline answer a match found. searchState() and
     // searchStateChanged say where it stands.
-    bool findMatch(const QueueRequest& req, QString* error);
+    // holdForPractice: not in the server's queue yet, until the player's game is in its practice fight (heldJoin_)
+    bool findMatch(const QueueRequest& req, QString* error, bool holdForPractice = false);
     void cancelSearch();
     void accept();
     void decline();
@@ -248,6 +249,14 @@ private:
     bool practiceForSearch_ = false;   // practice the search opened (maybeStartPractice): a cancelled search closes it
     QString practiceAfterSeries_;      // the game of a series just over, to practise in once idle (empty: none)
     bool searchAfterSeries_ = false;
+    // The search again after a series, held back from the server (the owner, 2026-12-05: "don't allow peole to find you
+    // until your fully in tarining since you cuold get a match the second the match just ended"): its queue_join goes
+    // out once the player's game says its practice fight is up ("ready at=practice fight=1"), or the player stays on
+    // the searching panel instead ("panel=1"), or after holdTimer_ at the latest. {}: none held
+    QJsonObject heldJoin_;
+    QTimer holdTimer_;
+    void checkHeldJoin(const QString& status);   // the player's game's status: the held search goes out now?
+    void releaseHeldJoin(const QString& why);
     QString searchState_ = QStringLiteral("idle");
     void setSearchState(const QString& state, const QString& detail = QString());   // a series just over: request_ again once idle
     GameProcess* localA_ = nullptr;
