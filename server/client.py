@@ -373,11 +373,13 @@ class TunnelBridge(asyncio.DatagramProtocol):
 
 async def play_one_match(conn: Connection, udp: UdpPeer, *, server_host: str, lan_ip: str = "127.0.0.1",
                          accept: bool = True, game_seconds: float = 1.0, say: Callable[[str], None] = print,
-                         result_override: tuple[int, int, int] | None = None) -> dict[str, Any]:
-    """Drive one match from match_found to match_result like a launcher with a simulated game."""
+                         result_override: tuple[int, int, int] | None = None,
+                         found: dict[str, Any] | None = None) -> dict[str, Any]:
+    """Drive one match from match_found (`found` when the caller already took it) to match_result like a launcher
+    with a simulated game."""
     server_udp = (server_host, int(conn.welcome["udp_port"]))
     token = conn.account["udp_token"]
-    found = await conn.expect("match_found", timeout=600)
+    found = found or await conn.expect("match_found", timeout=600)
     opp = found.get("opponent") or {}
     say(f"match_found {found['match']} {found['game']}/{found['mode']} {'ranked' if found['ranked'] else 'casual'} "
         f"side={found['side']} opponent={opp.get('name', 'hidden')}")
