@@ -177,19 +177,24 @@ constexpr Ramp kRampJaxCamoBlack{{3, 3, 4}, {38, 40, 44}}, kRampJaxBurgundy{{7, 
 // - deep jade: hue 99 to 105, saturation 0.33 to 0.36, value 0.12 to 0.20. The concept's green is a little olive
 //   (93 to 100 on the figure, 0.3 to 0.4, 0.14 to 0.17). The game's cool light moves a green about 12 towards blue,
 //   so the ramp itself is olive.
-// - warm ivory trousers: hue 35, saturation 0.37, value 0.26. The game's light is cool and dim, so the file's ivory is
-//   a light tan; a paler ivory read grey (saturation 0.08). One shade darker after 2.0.9 (the owner, 2026-12-05: "make
-//   bo rai chos ivory pants just one shade darker"): both ends of the ramp 10% lower in value and 5% lower in
-//   saturation, so it stays ivory, not tan (2.0.9's: {{66, 108, 150}, {170, 220, 252}})
+// - desert tan trousers (Navy / Ivory's, ivory until 2.0.10; the owner, 2026-12-05: "make bo rai chos ivory pants the
+//   same desert color that you did for jax"): the base tan of Jax's Desert / Bronze camouflage as the game shows it,
+//   the most common colour of his trousers in P1's light, hue 30, saturation 0.47, value 0.38. A ramp only sets the
+//   ends a class's own brightness spreads over, so the tan is matched in the game: 2.0.10's ivory, {{63, 99, 135},
+//   {157, 199, 227}} (hue 36, 0.46, 0.43 on Bo's trousers in the same light), scaled per channel (R 0.90, G 0.84,
+//   B 0.88): his trousers then read hue 31, 0.47, 0.40 there. 2.0.9's ivory was one shade lighter, {{66, 108, 150},
+//   {170, 220, 252}}
 // - charcoal trousers: a warm dark grey, value 0.09 to 0.13
 // - dark brown leather for Navy / Ivory's boots and bracer: hue 28 to 30, saturation 0.47 to 0.50, value 0.10 to 0.14
-//   (the concept's: 26, 0.5, 0.16)
+//   (the concept's: 26, 0.5, 0.16). Its boots one shade darker after 2.0.10 (the owner, 2026-12-05: "could you make
+//   his boots one shade darker"): kRampBoBootBrown, the same ramp at 0.9 of its value (its hue and saturation
+//   kept); the bracer keeps kRampBoDarkBrown
 // - strap brown: the brown of the straps across his chest, for the straps the looks recolour. The band round his
 //   waist reads hue 15, saturation 0.66, value 0.21 in it.
 constexpr Ramp kRampBoCrimson{{9, 10, 32}, {76, 90, 214}}, kRampBoNavy{{13, 7, 6}, {158, 128, 127}},
-               kRampBoJade{{7, 12, 8}, {98, 160, 135}}, kRampBoIvory{{63, 99, 135}, {157, 199, 227}},
+               kRampBoJade{{7, 12, 8}, {98, 160, 135}}, kRampBoDesert{{56, 83, 121}, {138, 168, 204}},
                kRampBoCharcoal{{10, 11, 12}, {138, 155, 165}}, kRampBoDarkBrown{{6, 12, 22}, {60, 95, 140}},
-               kRampBoStrap{{4, 6, 36}, {44, 70, 120}};
+               kRampBoStrap{{4, 6, 36}, {44, 70, 120}}, kRampBoBootBrown{{5, 11, 20}, {54, 86, 126}};
 // Johnny Cage: a suit's red
 constexpr Ramp kRampSuitRed{{8, 8, 72}, {44, 44, 225}};
 // Reptile: his gi's deep forest green, his black scales; Nitara: crimson, dark purple (Kazuya's)
@@ -715,19 +720,21 @@ const std::vector<Rebuild> kBoRaiChoCrimsonBlack = {
     {"APAltBRC_leather", "APCrmBRC_leather", &kBo2Gourd, {&kRampBoCrimson, &kRampJet, &kRampBoStrap}, 3},
     {"APAltBRC_boot", "APCrmBRC_boot", &kBo2Boot, {&kRampBlack}, 1},
     {"APAltBRC_belly", "APCrmBRC_belly", &kBo2Bracer, {&kRampBlack}, 1}};
-// Bo' Rai Cho's Navy / Ivory, the owner's concept, on his second costume, made from its other colours:
+// Bo' Rai Cho's Navy / Ivory, the owner's concept, on his second costume, made from its other colours (its trousers
+// desert tan after 2.0.10, so it shows as Navy / Desert; its names here stay Navy / Ivory):
 // - deep navy: his vest, the band's woven field round his hips (under its gold lines) and the gourd
-// - warm ivory: the top of his trousers (the cloth above the band: navy in the concept, ivory at the owner's word,
-//   2026-12-05: "the top of his pants is ivory not the part with the blue and gold") and the trousers below the band
+// - desert tan (ivory until 2.0.10): the top of his trousers (the cloth above the band: navy in the concept, ivory at
+//   the owner's word, 2026-12-05: "the top of his pants is ivory not the part with the blue and gold") and the
+//   trousers below the band
 // - strap brown: the vest's front strap, the band round his waist and the straps across his back and chest
-// - dark brown leather: his boots, the studded bracer and the wrist straps
+// - dark brown leather: the studded bracer and the wrist straps, and one shade darker (after 2.0.10) his boots
 // - the gold, the fur and the rest as Crimson / Black has them
 const std::vector<Rebuild> kBoRaiChoNavyIvory = {
     {.texture = "APAltBRC_vest", .rename = "APNvyBRC_vest", .map = &kBo2Vest, .ramps = {&kRampBoNavy, &kRampBoStrap},
      .ramp_count = 2, .fill = 1u << 2, .fill_from = 0},
-    {"APAltBRC_pants", "APNvyBRC_pants", &kBo2Pants, {&kRampBoIvory, &kRampBoNavy, &kRampBoIvory}, 3},
+    {"APAltBRC_pants", "APNvyBRC_pants", &kBo2Pants, {&kRampBoDesert, &kRampBoNavy, &kRampBoDesert}, 3},
     {"APAltBRC_leather", "APNvyBRC_leather", &kBo2Gourd, {&kRampBoNavy, &kRampBoStrap, &kRampBoStrap}, 3},
-    {"APAltBRC_boot", "APNvyBRC_boot", &kBo2Boot, {&kRampBoDarkBrown}, 1},
+    {"APAltBRC_boot", "APNvyBRC_boot", &kBo2Boot, {&kRampBoBootBrown}, 1},
     {"APAltBRC_belly", "APNvyBRC_belly", &kBo2Bracer, {&kRampBoDarkBrown}, 1}};
 // Bo' Rai Cho's Jade / Charcoal, the owner's concept, on his second costume, made from its other colours:
 // - deep jade: his vest, the hip panels and the gourd
@@ -1246,9 +1253,10 @@ std::vector<Fighter> g_fighters = {
       {false, false, Shown::Triangle, "SCORPION_BLACK_ORANGE.SEC", kScorpionBlackOrange, kScorpionGearToOrange},
       {false, true, Shown::Triangle, "SCORPION_BLACK_ORANGE_IN_COLOURS.SEC", kScorpionBlackOrange,
        kScorpionGearToOrange}}},
-    // on his second costume, made from its other colours: SQUARE Crimson / Black, TRIANGLE Navy / Ivory (the owner's
+    // on his second costume, made from its other colours: SQUARE Crimson / Black, TRIANGLE Navy / Desert (the owner's
     // picks of the concept's three, with their changes; Jade / Charcoal, kBoRaiChoJadeCharcoal, made but not shown).
-    // Black pants and Scorpion's yellow pants until 2.0.8
+    // Black pants and Scorpion's yellow pants until 2.0.8; Navy / Desert's trousers ivory until 2.0.10 (named Navy /
+    // Ivory here)
     {kBoRaiCho, "BO' RAI CHO", true, "alt_drunkenfighter.ssf", {}, "x_drunkenfighter2.ssf",
      {{true, false, Shown::Square, "BO_RAI_CHO_CRIMSON_BLACK.SEC", kBoRaiChoCrimsonBlack, {}},
       {true, true, Shown::Square, "BO_RAI_CHO_CRIMSON_BLACK_IN_COLOURS.SEC", kBoRaiChoCrimsonBlack, {}},
