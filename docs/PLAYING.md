@@ -505,12 +505,13 @@ whether to trust it: compare it with your host's.
     orange.
   - Bo' Rai Cho, on his second costume: Square, Crimson / Black (a crimson
     vest, gourd and band round his hips, a black band round his waist,
-    black trousers, bracer and boots); Triangle, Navy / Ivory (a navy vest,
-    gourd and band round his hips, a brown band round his waist, warm ivory
-    trousers, a dark brown bracer and boots); both keep the gold trim, the
-    gourd's gold bands, the grey fur and the brown straps across his back
-    and chest (until 2.0.8 Square was black pants and Triangle Scorpion's
-    yellow pants).
+    black trousers, bracer and boots); Triangle, Navy / Desert (a navy vest,
+    gourd and band round his hips, a brown band round his waist, trousers
+    in the desert tan of Jax's Desert / Bronze, a dark brown bracer and
+    boots); both keep the gold trim, the gourd's gold bands, the grey fur
+    and the brown straps across his back and chest (until 2.0.8 Square was
+    black pants and Triangle Scorpion's yellow pants; until 2.0.10
+    Triangle was Navy / Ivory, with ivory trousers).
   - Jax, on his first costume's camouflage: Square, Crimson / Charcoal
     (black, burgundy and charcoal camouflage, a deep red beret, dark gunmetal
     arms with their silver joints, a dark charcoal belt, black knee pads and
