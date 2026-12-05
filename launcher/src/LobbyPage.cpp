@@ -79,8 +79,8 @@ LobbyPage::LobbyPage(ServerClient* server, MatchController* controller, QWidget*
     code_->setMaxLength(5);
     auto* joinCode = new QPushButton(tr("Join by that code"));
     auto* refreshBtn = new QPushButton(tr("Refresh the list"));
-    listRows_->button(create, tr("A room of your own: Kombat and the other modes, King of the Hill, or Online Practice "
-                                 "with a friend. With a password if you like."))->primary = true;
+    listRows_->button(create, tr("A room of your own: Kombat and the other modes, or King of the Hill. With a "
+                                 "password if you like. Online Practice has its own button on the Online page."))->primary = true;
     listRows_->button(joinSel);
     listRows_->button(watchSel);
     listRows_->text(tr("Lobby code"), code_, tr("A friend's lobby by its 5-letter code: Online Practice and lobbies you "

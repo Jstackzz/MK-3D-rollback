@@ -141,7 +141,7 @@ constexpr uint32_t kFirstBoxPicture = 0x3E0, kLastBoxPicture = 0x3EE;
 
 // ---- render path only: the menu's state ----
 
-enum class Screen { Top, Search, Lobbies, Create, Room, Settings, Code };
+enum class Screen { Top, Search, Lobbies, Create, Room, Settings, Code, Practice };
 Screen g_screen = Screen::Top;
 Clock::time_point g_screen_since;  // when this screen came up
 Clock::time_point g_left_at;       // when the player last left a search or a lobby: the launcher's state lags a moment
@@ -159,6 +159,8 @@ Clock::time_point g_message_until;
 std::string g_code;
 size_t g_code_at = 0;
 std::string g_code_for;  // the locked lobby's code (a password is being entered), empty: a lobby's code
+Screen g_code_back = Screen::Lobbies;  // where the code's screen goes back to (LOBBIES, or ONLINE PRACTICE)
+bool g_room_practice = false;  // the lobby the player is in (or was in last) is Online Practice: out of it to its screen
 std::vector<Box> g_boxes;  // what the screen being made draws under its text (the grids)
 // The lobby's chat line being typed (2026-12-04, the owner: "make it a button like square to start typing ... it just
 // uses the keyboard on the computer"): SQUARE (a controller's X; on the keyboard its SQUARE key, J unless changed) or T
@@ -193,7 +195,9 @@ void Go(Screen s) {
     g_screen = s;
     g_screen_since = Clock::now();
     g_scroll = 0;
-    if (s == Screen::Lobbies || s == Screen::Search || s == Screen::Create || s == Screen::Code) g_cursor[s] = 0;
+    if (s == Screen::Lobbies || s == Screen::Search || s == Screen::Create || s == Screen::Code ||
+        s == Screen::Practice)
+        g_cursor[s] = 0;
 }
 
 double Since(Clock::time_point t) { return std::chrono::duration<double>(Clock::now() - t).count(); }
@@ -743,9 +747,7 @@ void Top(uint32_t pressed, std::vector<Text>& out, const Json& ui, bool usable, 
             uilink::Ask("lobbies");
             Go(Screen::Lobbies);
         } else if (at.id == "practice") {
-            g_create.clear();
-            g_create["mode"] = "practice";
-            Go(Screen::Create);
+            Go(Screen::Practice);
         } else if (at.id == "settings") {
             Go(Screen::Settings);
         }
@@ -870,6 +872,7 @@ void Lobbies(uint32_t pressed, std::vector<Text>& out, const Json& ui) {
             g_code = "AAAAA";
             g_code_at = 0;
             g_code_for.clear();
+            g_code_back = Screen::Lobbies;
             return Go(Screen::Code);
         }
         if (at.id == "refresh") {
@@ -880,6 +883,7 @@ void Lobbies(uint32_t pressed, std::vector<Text>& out, const Json& ui) {
                 g_code = "0000";
                 g_code_at = 0;
                 g_code_for = l["code"].Str();
+                g_code_back = Screen::Lobbies;
                 return Go(Screen::Code);
             }
             uilink::Ask("lobby_join", {{"code", l["code"].Str()}});
@@ -944,6 +948,16 @@ void Lobbies(uint32_t pressed, std::vector<Text>& out, const Json& ui) {
 
 void Create(uint32_t pressed, std::vector<Text>& out, const Json& ui) {
     std::vector<Row> rows = Options(ui["lobby_options"], &g_create);
+    // Online Practice has a screen of its own (ONLINE PRACTICE, 2.0.9): never a lobby's MODE here, should a launcher
+    // still offer it
+    for (Row& r : rows) {
+        if (r.id != "mode") continue;
+        r.values.erase(std::remove(r.values.begin(), r.values.end(), std::string("practice")), r.values.end());
+        if ((r.value == "PRACTICE" || g_create["mode"] == "practice") && !r.values.empty()) {
+            g_create["mode"] = r.values[0];
+            r.value = Upper(Plain(r.values[0], 24));
+        }
+    }
     rows.push_back({"create", "CREATE"});
     rows.push_back({"back", "BACK"});
     int& cursor = g_cursor[Screen::Create];
@@ -951,7 +965,7 @@ void Create(uint32_t pressed, std::vector<Text>& out, const Json& ui) {
     const Row& at = rows[size_t(cursor)];
     if ((pressed & menu::kBack) || ((pressed & menu::kConfirm) && at.id == "back")) {
         Play(kSoundBack);
-        return Go(Screen::Top);
+        return Go(Screen::Lobbies);
     }
     if (at.id == "create") {
         if (pressed & menu::kConfirm) {
@@ -967,6 +981,47 @@ void Create(uint32_t pressed, std::vector<Text>& out, const Json& ui) {
     out.push_back({"CREATE LOBBY", kLeft, kTitleY, 0, kGold, 2});
     Rows(out, rows, cursor, kRowsY, 0, 99, true);
     Hint(out, "LEFT RIGHT  CHANGE      A  SELECT      B  BACK");
+}
+
+// ONLINE PRACTICE (2.0.9, the owner: "it's own button ... create online practice and then it'll create it give you
+// your code that you could give to someone else"): no MODE, King of the Hill, rounds or password to set. CREATE ONLINE
+// PRACTICE makes the room at once (two players, nobody watching, found by its code alone) and the room shows its code
+// large; the friend comes in by JOIN BY CODE here or in LOBBIES.
+void Practice(uint32_t pressed, std::vector<Text>& out, const Json& ui, bool usable, const std::string& why) {
+    std::vector<Row> rows = {{"create", "CREATE ONLINE PRACTICE", "", usable},
+                             {"code", "JOIN BY CODE", "", usable},
+                             {"back", "BACK"}};
+    int& cursor = g_cursor[Screen::Practice];
+    Move(cursor, rows, pressed);
+    const Row& at = rows[size_t(cursor)];
+    if ((pressed & menu::kBack) || ((pressed & menu::kConfirm) && at.id == "back")) {
+        Play(kSoundBack);
+        return Go(Screen::Top);
+    }
+    if (pressed & menu::kConfirm) {
+        Play(kSoundConfirm);
+        if (at.id == "create") {
+            uilink::Ask("lobby_create", {{"mode", "practice"}});
+            g_left_at = {};
+        } else if (at.id == "code") {
+            g_code = "AAAAA";
+            g_code_at = 0;
+            g_code_for.clear();
+            g_code_back = Screen::Practice;
+            return Go(Screen::Code);
+        }
+    }
+    out.push_back({"ONLINE PRACTICE", kLeft, kTitleY, 0, kGold, 2});
+    Rows(out, rows, cursor);
+    float y = kRowsY + kStep * (float(rows.size()) + 1);
+    // short lines: the game's own picture stands on the right (Deception's and Armageddon's fighter)
+    for (const char* line : {"A ROOM FOR YOU AND A FRIEND", "GIVE THEM ITS CODE TO JOIN", "NO TIMER  HEALTH REFILLS"}) {
+        out.push_back({line, kLeft, y, 0, kSoft, 1});
+        y += 22;
+    }
+    Card(out, ui, usable, false);
+    if (!why.empty()) Note(out, why, kRed);
+    Hint(out, "A  SELECT      B  BACK");
 }
 
 // the lobby's players in a grid from x0 to x1, as the launcher's table had them: their name (the player's own row lit,
@@ -1121,6 +1176,9 @@ void Chat(std::vector<Text>& out, const Json& chat, float x0, float x1) {
 
 void Room(uint32_t pressed, std::vector<Text>& out, const Json& ui) {
     const Json& lobby = ui["lobby"];
+    const bool practice = lobby["mode"].Str() == "practice";
+    g_room_practice = practice;
+    const Screen out_to = practice ? Screen::Practice : Screen::Lobbies;  // where leaving it goes
     // the chat's line: SQUARE or T opens it, and while it is open the keyboard types there and nothing in the lobby is
     // pressed (the keyboard's letters are its controller's buttons as well)
     if (g_typing) {
@@ -1141,7 +1199,7 @@ void Room(uint32_t pressed, std::vector<Text>& out, const Json& ui) {
         Play(kSoundBack);
         g_left_at = Clock::now();
         uilink::Ask("lobbies");
-        return Go(Screen::Lobbies);
+        return Go(out_to);
     }
     if (at.values.size() > 1 && (pressed & (menu::kLeft | menu::kRight))) {
         g_chosen[at.id] = {Turn(at, pressed), Clock::now() + std::chrono::seconds(30)};
@@ -1158,7 +1216,7 @@ void Room(uint32_t pressed, std::vector<Text>& out, const Json& ui) {
         if (at.id == "leave") {
             g_left_at = Clock::now();
             uilink::Ask("lobbies");
-            return Go(Screen::Lobbies);
+            return Go(out_to);
         }
     }
     // the lobby's name and code along the top, what goes on under them (Note: NotePlace), its players' grid on the
@@ -1168,13 +1226,16 @@ void Room(uint32_t pressed, std::vector<Text>& out, const Json& ui) {
     std::string code = "CODE " + Upper(Plain(lobby["code"].Str(), 8));
     if (!lobby["password"].Str().empty()) code += "   PASSWORD " + Plain(lobby["password"].Str(), 16);
     // the name in the titles' lettering, or in the menu's where that is too wide for it beside the code (Deadly
-    // Alliance's titles are bigger), the code's capitals level with the name's
-    std::string title = Upper(Plain(lobby["name"].Str(), 24));
+    // Alliance's titles are bigger), the code's capitals level with the name's. Online Practice's room is found by its
+    // code alone: ONLINE PRACTICE, and its code in the titles' lettering, lit, to read out to the friend
+    std::string title = practice ? "ONLINE PRACTICE" : Upper(Plain(lobby["name"].Str(), 24));
     if (title.empty()) title = "LOBBY";
-    const float room = x1 - x0 - Width(code, g_ui.menu) - 24;
+    const FontSize& code_font = practice ? g_ui.title : g_ui.menu;
+    const float room = x1 - x0 - Width(code, code_font) - 24;
     const bool big = Width(title, g_ui.title) <= room;
     const FontSize& lettering = big ? g_ui.title : g_ui.menu;
-    out.push_back({code, x1, kRoomTitleY + lettering.middle - g_ui.menu.middle, 2, kSoft, 1});
+    out.push_back({code, x1, kRoomTitleY + lettering.middle - code_font.middle, 2, practice ? kLit : kSoft,
+                   practice ? 2 : 1});
     out.push_back({Fit(title, room, lettering), x0, kRoomTitleY, 0, kGold, big ? 2 : 1});
     Note(out, Upper(lobby["text"].Str()));
     Members(out, lobby, x0, split);
@@ -1212,7 +1273,7 @@ void Code(uint32_t pressed, std::vector<Text>& out) {
     const bool password = !g_code_for.empty();
     if (pressed & menu::kBack) {
         Play(kSoundBack);
-        return Go(Screen::Lobbies);
+        return Go(g_code_back);
     }
     for (ImWchar c : ImGui::GetIO().InputQueueCharacters) {
         if (c >= 'a' && c <= 'z') c = ImWchar(c - 32);
@@ -1237,7 +1298,7 @@ void Code(uint32_t pressed, std::vector<Text>& out) {
             if (password) uilink::Ask("lobby_join", {{"code", g_code_for}, {"password", g_code}});
             else uilink::Ask("lobby_join", {{"code", g_code}});
             g_left_at = {};
-            return Go(Screen::Lobbies);
+            return Go(g_code_back);
         }
     }
     out.push_back({password ? "PASSWORD" : "LOBBY CODE", kLeft, kTitleY, 0, kGold, 2});
@@ -1260,7 +1321,7 @@ void Follow(const Json& ui, bool usable) {
     const bool searching = !q.empty() && q != "idle";
     const bool left_now = Since(g_left_at) < 2.5, new_screen = Since(g_screen_since) < 2.5;
     if (in_lobby && g_screen != Screen::Room && !left_now) Go(Screen::Room);
-    else if (!in_lobby && g_screen == Screen::Room && !new_screen) Go(Screen::Lobbies);
+    else if (!in_lobby && g_screen == Screen::Room && !new_screen) Go(g_room_practice ? Screen::Practice : Screen::Lobbies);
     else if (searching && !in_lobby && g_screen != Screen::Search && !left_now) {
         Go(Screen::Search);
     }
@@ -1800,6 +1861,7 @@ void Ui() {
         case Screen::Room: Room(pressed, out, ui); break;
         case Screen::Settings: Settings(pressed, out, ui); break;
         case Screen::Code: Code(pressed, out); break;
+        case Screen::Practice: Practice(pressed, out, ui, usable, why); break;
     }
     if (g_screen != Screen::Room) StopTyping(false);  // the lobby left (or gone): its line with it
     if (!g_open.load()) return;

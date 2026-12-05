@@ -282,7 +282,8 @@ QJsonArray MenuBridge::settingsJson() const {
     return out;
 }
 
-// CREATE LOBBY: what the launcher's Create lobby window offers (its name is the player's: the game has no keyboard)
+// CREATE LOBBY: what the launcher's Create lobby window offers (its name is the player's: the game has no keyboard).
+// Online Practice is not among its modes (2.0.9): the game's ONLINE PRACTICE makes that room (lobby_create mode=practice)
 QJsonArray MenuBridge::lobbyOptionsJson() const {
     QJsonArray out;
     const Game* g = GameData::instance().game(gameId());
@@ -294,11 +295,6 @@ QJsonArray MenuBridge::lobbyOptionsJson() const {
         modes << m.id;
         traps = traps || m.deathTraps;
     }
-    for (const GameMode& m : g->onlineModes())
-        if (m.lobbyOnly) {
-            modes << kPractice;
-            break;
-        }
     out.append(row(QStringLiteral("mode"), QStringLiteral("Mode"), modes.contains(mode()) ? mode() : modes.value(0), modes));
     if (server_->serverHas(QStringLiteral("koth")))
         out.append(row(QStringLiteral("koth"), QStringLiteral("King of the Hill"),
@@ -529,7 +525,9 @@ QString MenuBridge::lobbyText() const {
         if (line > 1) return tr("You are number %1 in line.").arg(line);
         return hill ? tr("Watching. Get in line to play the king.") : tr("Watching: matches play in your game.");
     }
-    if (opp.isEmpty()) return tr("Waiting for an opponent: code %1.").arg(s(lobby_, "id"));
+    if (opp.isEmpty())
+        return lobbyOnly() ? tr("Your friend joins with the code %1.").arg(s(lobby_, "id"))
+                           : tr("Waiting for an opponent: code %1.").arg(s(lobby_, "id"));
     if (controller_->inMatch()) return tr("Your game still shows the last match.");
     const bool ready = self.value(QStringLiteral("ready")).toBool();
     if (hill) {

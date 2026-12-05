@@ -263,9 +263,13 @@ whether to trust it: compare it with your host's.
   lobby started at once, even in the middle of a match (which then counts as
   left; a lobby match keeps no record of it), so there is nothing left to close
   by hand; a dropped connection keeps it.
-- Online Practice, to train with a friend (all three games): create a lobby
-  with the mode Online Practice and give your friend its code (it is never
-  in the list, and nobody else can join or watch it: two players only). Both
+- Online Practice, to train with a friend (all three games): ONLINE PRACTICE
+  in the game's ONLINE menu, then CREATE ONLINE PRACTICE. The room is made at
+  once (there is nothing to set: no King of the Hill, rounds or password) and
+  its 5-letter CODE stands large at its top right: give it to your friend,
+  who chooses ONLINE PRACTICE, JOIN BY CODE (or LOBBIES, JOIN BY CODE) and
+  enters it. It is never in the list, and nobody else can join or watch it:
+  two players only. LOBBIES, CREATE LOBBY no longer offers it as a mode. Both
   of you pick on the game's own select screen. There is no timer, health fills
   up again a moment after a combo (and before anyone could be knocked out),
   and nothing is recorded; the lobby shows each of you with your Kombat rank.
