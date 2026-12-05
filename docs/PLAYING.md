@@ -466,13 +466,23 @@ whether to trust it: compare it with your host's.
   - Raiden: Square, a deeper blue; Triangle, red.
   - Scorpion: Square, black with his own costume's gold; Triangle, black and
     orange.
-  - Bo' Rai Cho: Square, his second costume with black pants; Triangle,
-    the same with Scorpion's yellow pants and a black belt (from 1.0.21).
+  - Bo' Rai Cho, on his second costume: Square, Crimson / Black (a crimson
+    vest, hip panels and gourd, black trousers, bracer and boots); Triangle,
+    Navy / Ivory (a navy vest, hip panels and gourd, warm ivory trousers, a
+    dark brown bracer and boots); both keep the gold trim, the gourd's gold
+    bands, the grey fur and the brown straps (until 2.0.8 Square was black
+    pants and Triangle Scorpion's yellow pants).
   - Jax: Square, a yellow jacket with gold gloves (the gold of Scorpion's gi,
     white at their base) and a white belt; Triangle, his red jacket with a
     white belt and dark red gloves; neither with shades (before, Square was a
     white jacket with red gloves; both had painted shades for a while, and
-    Square's gloves were yellow before they were gold).
+    Square's gloves were yellow before they were gold). On his first
+    costume's camouflage with LT (L2) held as you press Square or Triangle:
+    Square, Crimson / Charcoal (black, burgundy and charcoal camouflage, a
+    deep red beret, dark gunmetal arms with their silver joints, a dark
+    charcoal belt, black knee pads and boots); Triangle, Navy / Steel (navy,
+    slate blue and charcoal camouflage, a navy beret, brushed silver arms,
+    the dark charcoal belt, black knee pads and boots).
   - Johnny Cage: Square, White (a white suit with black lapels and collar, a
     black shirt, a white bow tie); Triangle, Red/Black (a red suit, black
     inside the jacket's front edges, black trim, a black shirt, a red bow
