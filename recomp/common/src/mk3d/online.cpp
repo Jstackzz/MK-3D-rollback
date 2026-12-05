@@ -1014,8 +1014,8 @@ void Practice(uint32_t pressed, std::vector<Text>& out, const Json& ui, bool usa
     out.push_back({"ONLINE PRACTICE", kLeft, kTitleY, 0, kGold, 2});
     Rows(out, rows, cursor);
     float y = kRowsY + kStep * (float(rows.size()) + 1);
-    for (const char* line : {"A PRIVATE ROOM FOR YOU AND ONE FRIEND", "CREATE IT AND GIVE YOUR FRIEND ITS CODE",
-                             "NO TIMER    HEALTH REFILLS    START PAUSES"}) {
+    // short lines: the game's own picture stands on the right (Deception's and Armageddon's fighter)
+    for (const char* line : {"A ROOM FOR YOU AND A FRIEND", "GIVE THEM ITS CODE TO JOIN", "NO TIMER  HEALTH REFILLS"}) {
         out.push_back({line, kLeft, y, 0, kSoft, 1});
         y += 22;
     }

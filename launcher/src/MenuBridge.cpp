@@ -526,7 +526,7 @@ QString MenuBridge::lobbyText() const {
         return hill ? tr("Watching. Get in line to play the king.") : tr("Watching: matches play in your game.");
     }
     if (opp.isEmpty())
-        return lobbyOnly() ? tr("Give your friend the code %1: they join by it.").arg(s(lobby_, "id"))
+        return lobbyOnly() ? tr("Your friend joins with the code %1.").arg(s(lobby_, "id"))
                            : tr("Waiting for an opponent: code %1.").arg(s(lobby_, "id"));
     if (controller_->inMatch()) return tr("Your game still shows the last match.");
     const bool ready = self.value(QStringLiteral("ready")).toBool();
