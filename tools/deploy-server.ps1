@@ -69,7 +69,9 @@ if ($Release) {
     $version = $Matches[1]
     $size = (Get-Item $Release).Length
     $sha = (Get-FileHash -Algorithm SHA256 -Path $Release).Hash.ToLower()
-    $url = "https://github.com/$Repo/releases/download/v$version/MK3D-Online-$version-windows.zip"
+    # the GitHub release's zip is named 3DO-<version>-windows.zip since 2.0.10 (the owner: "take out mk from the name");
+    # the package inside is still the MK3D-Online folder the updater unpacks
+    $url = "https://github.com/$Repo/releases/download/v$version/3DO-$version-windows.zip"
     "Checking that $url serves this zip ($size bytes) ..."
     $served = Join-Path $env:TEMP "mk3d-release-check-$version.zip"
     try {
