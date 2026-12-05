@@ -42,13 +42,21 @@ Emperor and God; the owner: "make these MK [ranks], then your Mortal Kombat [ran
 now), and their regular pictures, the ones Deception and Armageddon and the launcher's other pages show, keep the art's
 shape with as much area as Eldest God's regular picture has (ranks.cpp draws them so).
 
-The ranks below Eldest God are longer by bracket since 2026-12-04 (LONGER; the owner: "the first four base scale
-rank size then the next four 20 percent bigger than base scale and then the next four is another 40 percent base scale
-then the next three until god is 45 percent base scale ... make sure just to make it longer but not bigger height so
-the image doesn't go over to the health bars"): Beginner to Expert as they were, Warrior to Commander 1.2 times as
-wide, Grandmaster to Demi God 1.4 times, God, Elder God and Titan 1.45 times, each as tall as before, its art stretched
-sideways after the evening out. The launcher's box widens to hold them; the games' pictures are that much wider, which
-ranks.cpp (kLonger) and online.cpp let through at the same height.
+The ranks below Eldest God were longer by bracket in every game from 2.0.8 (the owner: "the first four base scale
+rank size then the next four 20 percent bigger ... the next four ... 40 percent ... the next three until god is 45
+percent ... make sure just to make it longer but not bigger height"); since 2026-12-05 that is Deadly Alliance's only
+(the owner: "make it so that the rank badges are only big for mk da"): the pictures here are the regular width, and
+Deadly Alliance's fights and online menus (recomp/common/src/mk3d/ranks.cpp kLongerBy) and the launcher's Deadly
+Alliance pages (launcher/src/Style.cpp rankLonger) draw them 1.2 / 1.4 / 1.45 times as wide, as tall.
+
+The 16 ranks from Beginner to Eldest God are squared off like the MK ranks' badges (SQUARE, 2026-12-05; the owner:
+"takes the ranks from eldest god downward and tries to make into the shape of mk king, emperor and god and mk god
+prime not the size but the shape try to make it more squared off"): squared() cuts each art to a plate ASPECT times as
+wide as tall around the part of it that shows most (the lettering; RAISE keeps an emblem on top), fills what the art
+leaves open with its own colours blurred and darkened, and frames it with a metal rim with cut corners (bronze,
+steel or gold: METAL, TIER). The colours, emblem and lettering are the art's own; what stuck out above and below
+(spikes, swords, wings, clouds, ribbons) is cut at the rim. Their size stays their own: the evening out above uses
+the art as it was, so each squared badge shows as much as before.
 
     python tools/py/make_ranks.py [art dir]
 """
@@ -57,7 +65,7 @@ import re
 import sys
 from pathlib import Path
 
-from PIL import Image
+from PIL import Image, ImageChops, ImageDraw, ImageFilter
 
 ROOT = Path(__file__).resolve().parents[2]
 BOX = 2.4  # width : height of the box every badge fits in (the badges run 1.6 : 1 to 2.9 : 1)
@@ -72,11 +80,14 @@ WIDE = {"eldest-god": 1.2}  # and this many times wider than the art, to show th
 THAN = "eldest-god"  # the WIDER ranks' pictures are as tall as this one's,
 WIDER = {rank: 1.5 for rank in MK}  # and this many times as wide,
 SMALLER = {rank: 0.85 for rank in MK}  # then this much of that size (the owner: "fifteen percent smaller")
-# the ranks below Eldest God by bracket: this many times as wide as their evened-out size, as tall (2026-12-04)
-LONGER = {**{r: 1.2 for r in ("warrior", "gladiator", "master", "commander")},
-          **{r: 1.4 for r in ("grandmaster", "warlord", "chosen-one", "demi-god")},
-          **{r: 1.45 for r in ("god", "elder-god", "titan")}}
-
+# squared off like the MK ranks (2026-12-05): the plate's width over its height (the MK ranks' art runs 2.65 to 3),
+# the share of the slack above the plate's window for a rank whose emblem sits on top, and the rim's metal
+ASPECT = 2.75  # every rank but the MK ones (SQUARE: squared())
+RAISE = {"warrior": 0.25, "gladiator": 0.12, "master": 0.05}
+METAL = {"bronze": ((236, 186, 128), (160, 96, 50), (70, 38, 18)),  # light (top), middle, dark (foot)
+         "steel": ((225, 230, 236), (140, 150, 162), (50, 56, 66)),
+         "gold": ((255, 236, 160), (212, 160, 60), (96, 60, 14))}
+TIER = {"beginner": "bronze", "learner": "bronze", "fighter": "steel", "expert": "steel"}  # the rest: gold
 
 def badge(path: Path) -> Image.Image:
     art = Image.open(path).convert("RGBA")
@@ -86,6 +97,70 @@ def badge(path: Path) -> Image.Image:
         alpha = alpha.point(lambda v: min(255, round(v * 255 / top)))
         art.putalpha(alpha)
     return art.crop(alpha.point(lambda v: 255 if v > 8 else 0).getbbox())
+
+
+def chamfered(w: int, h: int, cut: int, inset: int = 0) -> Image.Image:
+    """a mask: the w x h plate with its corners cut `cut` pixels, `inset` pixels in from its edge"""
+    m = Image.new("L", (w, h), 0)
+    i, c = inset, max(0, cut - inset * 0.4)
+    ImageDraw.Draw(m).polygon([(i + c, i), (w - 1 - i - c, i), (w - 1 - i, i + c), (w - 1 - i, h - 1 - i - c),
+                               (w - 1 - i - c, h - 1 - i), (i + c, h - 1 - i), (i, h - 1 - i - c), (i, i + c)], fill=255)
+    return m
+
+
+def squared(name: str, art: Image.Image) -> Image.Image:
+    """the badge squared off like the MK ranks': a plate ASPECT to 1 (or the art's own, if wider) cut from the art, its
+    open parts filled with the art's own colours, framed with a metal rim"""
+    aspect = max(ASPECT, art.width / art.height)
+    w = round(art.width * 0.97)
+    h = round(w / aspect)
+    # the window h tall that shows the most of the badge (its lettering), or RAISE's
+    rows = [v * art.width for v in art.getchannel("A").resize((1, art.height), Image.BOX).tobytes()]
+    if h >= art.height:
+        top = -((h - art.height) // 2)
+    elif name in RAISE:
+        top = round((art.height - h) * RAISE[name])
+    else:
+        sums = [sum(rows[:h])]
+        for y in range(1, art.height - h + 1):
+            sums.append(sums[-1] + rows[y + h - 1] - rows[y - 1])
+        top = max(range(len(sums)), key=sums.__getitem__)
+    layer = Image.new("RGBA", (w, h), (0, 0, 0, 0))
+    layer.paste(art, (-((art.width - w) // 2), -top), art)
+    # behind it: its own colours blurred and darkened, over its mean colour much darker
+    solid = [p for p in art.resize((64, 32)).getdata() if p[3] > 200]
+    mean = tuple(sum(p[i] for p in solid) // len(solid) for i in range(3))
+    plate = Image.new("RGBA", (w, h), tuple(int(c * 0.28) for c in mean) + (255,))
+    soft = layer.filter(ImageFilter.GaussianBlur(h * 0.12))
+    glow = Image.eval(soft.convert("RGB"), lambda v: int(v * 0.45)).convert("RGBA")
+    glow.putalpha(soft.getchannel("A"))
+    plate = Image.alpha_composite(Image.alpha_composite(plate, glow), layer)
+    # the rim: a metal gradient from light at the top to dark at the foot, dark lines either side, a highlight in its top
+    cut, t = round(h * 0.14), max(3, round(h * 0.055))
+    line = max(1, t // 5)
+    outer, inner = chamfered(w, h, cut), chamfered(w, h, cut, t)
+    light, mid, dark = METAL[TIER.get(name, "gold")]
+    grad = Image.new("RGBA", (1, h))
+    for y in range(h):
+        f = y / (h - 1)
+        a, b, k = (light, mid, f * 2) if f < 0.5 else (mid, dark, f * 2 - 1)
+        grad.putpixel((0, y), tuple(round(a[i] + (b[i] - a[i]) * k) for i in range(3)) + (255,))
+    grad = grad.resize((w, h))
+    out = Image.new("RGBA", (w, h), (0, 0, 0, 0))
+    plate.putalpha(inner)
+    out = Image.alpha_composite(out, plate)
+    grad.putalpha(ImageChops.subtract(outer, inner))
+    out = Image.alpha_composite(out, grad)
+    for edge in (ImageChops.subtract(outer, chamfered(w, h, cut, line)),
+                 ImageChops.subtract(chamfered(w, h, cut, t - line), inner)):
+        dim = Image.new("RGBA", (w, h), (20, 12, 4, 255))
+        dim.putalpha(edge.point(lambda v: int(v * 0.85)))
+        out = Image.alpha_composite(out, dim)
+    upper = Image.linear_gradient("L").resize((w, h)).point(lambda v: 255 if v < 128 else 0)
+    shine = ImageChops.multiply(ImageChops.subtract(chamfered(w, h, cut, line), chamfered(w, h, cut, 2 * line)), upper)
+    glint = Image.new("RGBA", (w, h), (255, 250, 220, 255))
+    glint.putalpha(shine.point(lambda v: int(v * 0.7)))
+    return Image.alpha_composite(out, glint)
 
 
 def resized(art: Image.Image, scale: float) -> Image.Image:
@@ -115,27 +190,32 @@ def main() -> int:
     if not files:
         print(__doc__)
         return 2
-    arts = {re.sub(r"^\d+-", "", f.stem): badge(f) for f in files}
+    orig = {re.sub(r"^\d+-", "", f.stem): badge(f) for f in files}
+    arts = {name: art if name in MK else squared(name, art) for name, art in orig.items()}  # SQUARE
     # each badge as large as fits in the box, then shrunk to show what the airiest one shows (area goes with the
-    # square of the size); the WIDER ranks take their size from THAN's instead
-    shown = {name: coverage(resized(art, fit(art, GAMES[1]))) for name, art in arts.items() if name not in WIDER}
-    least = min(shown.values())
-    even = {name: math.sqrt(least / shown[name]) for name in shown}
+    # square of the size); the WIDER ranks take their size from THAN's instead. The airiest and THAN's are the art as
+    # it was before SQUARE, so the squared badges and the MK ranks keep their sizes
+    def even_of(art: Image.Image) -> float:
+        return coverage(resized(art, fit(art, GAMES[1])))
+
+    least = min(even_of(art) for name, art in orig.items() if name not in WIDER)
+    even = {name: math.sqrt(least / even_of(arts[name])) for name in arts if name not in WIDER}
+    than_even = math.sqrt(least / even_of(orig[THAN]))
 
     def sized(name: str, height: int, wide: float, big: bool = False) -> Image.Image:
         """the badge as a picture `height` pixels tall shows it, `wide` times wider than its art (big: the -big one)"""
-        if name in WIDER and not big:  # the regular picture: THAN's size and shape
-            like = sized(THAN, height, wide)
-            if name in OWN:  # or its own shape with as much area
-                return resized(arts[name], math.sqrt(like.width * like.height / (arts[name].width * arts[name].height)))
-            return stretched(arts[name], like.width, like.height)
-        if name in WIDER:
-            like = sized(THAN, height, wide)
+        if name in WIDER:  # sized after THAN's badge as it was before SQUARE
+            like = resized(orig[THAN], fit(orig[THAN], height) * than_even)
+            if wide != 1:
+                like = stretched(like, round(like.width * wide), like.height)
+            if not big:  # the regular picture: THAN's size and shape, or its own shape with as much area
+                if name in OWN:
+                    return resized(arts[name], math.sqrt(like.width * like.height / (arts[name].width * arts[name].height)))
+                return stretched(arts[name], like.width, like.height)
             k = SMALLER.get(name, 1)
             return stretched(arts[name], round(like.width * WIDER[name] * k), round(like.height * k))
         small = resized(arts[name], fit(arts[name], height) * even[name])
-        wide *= LONGER.get(name, 1)
-        if wide != 1:  # wider than its art (the evening out above used the art as it is; LONGER's bracket)
+        if wide != 1:  # wider than its art (the evening out above used the art as it is)
             small = stretched(small, round(small.width * wide), small.height)
         return small
 
@@ -159,8 +239,7 @@ def main() -> int:
                 canvas.paste(small, ((w - small.width) // 2, y))
                 canvas.save(out / f"{file}.png", optimize=True)
         how = (f"{THAN}'s {'area' if name in OWN else 'size'}; -big {WIDER[name]} times {THAN}'s width, "
-               f"{SMALLER[name]} of that" if name in WIDER else
-               f"{even[name]:.2f} of its fit" + (f", {LONGER[name]} times as wide" if name in LONGER else ""))
+               f"{SMALLER[name]} of that" if name in WIDER else f"squared off, {even[name]:.2f} of its fit")
         print(f"{name}: {art.width}x{art.height}, shown at {how}")
     return 0
 

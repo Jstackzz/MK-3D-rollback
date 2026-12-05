@@ -558,7 +558,7 @@ void QueuePage::updateStats() {
                                                   : tr("RANK: %1\nnext: %2").arg(title.toUpper(), next));
         rank_->setToolTip(rankTip(server_->welcome(), gameId_));
         const qreal scale = style::rankScale(title, gameId_);
-        const QPixmap badge = online ? style::rankBadge(title, qRound(kRankBadge * scale), scale > 1) : QPixmap();
+        const QPixmap badge = online ? style::rankBadge(title, qRound(kRankBadge * scale), scale > 1, style::rankLonger(title, gameId_)) : QPixmap();
         QLabel* shown = scale > 1 ? bigBadge_ : rankBadge_;  // a larger one beside the figures, as wide as it shows
         QLabel* other = shown == bigBadge_ ? rankBadge_ : bigBadge_;
         shown->setPixmap(scale > 1 ? style::trimmed(badge) : badge);
@@ -1168,7 +1168,8 @@ void LeaderboardPage::onMessage(const QJsonObject& msg) {
             // the rank: its badge, then its name
             if (c == 2) {
                 const qreal scale = style::rankScale(cells[c], gameId_);
-                if (const QPixmap badge = style::rankBadge(cells[c], qRound(kBoardBadge * scale), scale > 1);
+                if (const QPixmap badge = style::rankBadge(cells[c], qRound(kBoardBadge * scale), scale > 1,
+                                                                    style::rankLonger(cells[c], gameId_));
                     !badge.isNull())
                     item->setData(Qt::DecorationRole, badge);
             }
@@ -1198,7 +1199,7 @@ void LeaderboardPage::onMessage(const QJsonObject& msg) {
                                    .arg(me.value(QStringLiteral("title")).toString()));
     const QString myTitle = me.value(QStringLiteral("title")).toString();
     const qreal myScale = style::rankScale(myTitle, gameId_);
-    const QPixmap myBadge = me.isEmpty() ? QPixmap() : style::rankBadge(myTitle, qRound(36 * myScale), myScale > 1);
+    const QPixmap myBadge = me.isEmpty() ? QPixmap() : style::rankBadge(myTitle, qRound(36 * myScale), myScale > 1, style::rankLonger(myTitle, gameId_));
     meBadge_->setPixmap(myBadge);
     meBadge_->setVisible(!myBadge.isNull());
     const int total = msg.value(QStringLiteral("total")).toInt();

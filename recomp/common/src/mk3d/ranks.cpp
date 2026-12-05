@@ -33,9 +33,21 @@ namespace {
 
 constexpr uint32_t kQuadList = 8;          // D3DPT_QUADLIST: the HUDs' sprites, four vertices each
 constexpr float kBox = 2.4f;               // a badge fits in a box this many times as wide as tall, as seen
-// the ranks below Eldest God are longer by bracket (2026-12-04, make_ranks.py LONGER: up to 1.45 times as wide, as
-// tall): their box is that much wider, so the longest still fill the box's height and none goes nearer the bars
+// the ranks below Eldest God are longer by bracket in Deadly Alliance (Adapter::longer; 2026-12-04, in every game
+// until 2026-12-05): their pictures, the regular width (make_ranks.py), are drawn this many times as wide, as tall.
+// Their box is that much wider, so the longest still fill the box's height and none goes nearer the bars
+struct Longer {
+    const char* rank;
+    float by;
+};
+constexpr Longer kLongerBy[] = {{"warrior", 1.2f},     {"gladiator", 1.2f},  {"master", 1.2f},   {"commander", 1.2f},
+                                {"grandmaster", 1.4f}, {"warlord", 1.4f},    {"chosen-one", 1.4f}, {"demi-god", 1.4f},
+                                {"god", 1.45f},        {"elder-god", 1.45f}, {"titan", 1.45f}};
 constexpr float kLonger = kBox * 1.45f;
+// Eldest God's pictures' width over height as they were until 2.0.8 (399 x 240, -big 622 x 312): the MK ranks are
+// sized after Eldest God's badge as it was then (kSpecial::than), so squaring Eldest God off (make_ranks.py SQUARE,
+// 2026-12-05) leaves them as they were
+constexpr float kThanAspect[2] = {399.0f / 240.0f, 622.0f / 312.0f};
 constexpr float kGap = 6.0f;               // frame pixels (of 640) between a badge and its player's name
 constexpr uint32_t kFirstPicture = 0x100;  // the renderer's picture ids for the badges (0 is the select screen's)
 constexpr size_t kLongestRank = 32;
@@ -163,13 +175,22 @@ void Ready() {
     LOGR("ranks: badges built in%s", BuiltIn("beginner").empty() ? ": NONE (built without them)" : "");
 }
 
-// with g_lock: a rank's picture, named to the renderer the first time; id 0 for no rank or no picture of it
+// how many times as wide as its picture this game draws a rank's badge (kLongerBy, Deadly Alliance's), 1 for the rest
+float LongerOf(const std::string& rank) {
+    if (!g_game.longer) return 1.0f;
+    for (const Longer& l : kLongerBy)
+        if (rank == l.rank) return l.by;
+    return 1.0f;
+}
+
+// with g_lock: a rank's picture, named to the renderer the first time; id 0 for no rank or no picture of it. Its aspect
+// is as this game draws it (LongerOf: the picture stretched sideways)
 Picture PictureOf(const std::string& rank) {
     if (rank.empty()) return {};
     if (auto it = g_pictures.find(rank); it != g_pictures.end()) return it->second;
     Picture pic;
     const std::span<const uint8_t> png = BuiltIn(rank);
-    if ((pic.aspect = PngAspect(png)) > 0) {
+    if ((pic.aspect = PngAspect(png) * LongerOf(rank)) > 0) {
         pic.id = kFirstPicture + uint32_t(g_pictures.size());
         gpu::SetPictureData(pic.id, std::vector<uint8_t>(png.begin(), png.end()));
     } else {
@@ -205,8 +226,9 @@ struct Size {
     float h = 0, w = 0, under = 0;
 };
 
-// with g_lock: `box` the badges' box height in lines
-Size SizeOf(const std::string& rank, const Place& place, float box, int depth = 0) {
+// with g_lock: `box` the badges' box height in lines; `as`: the regular and -big pictures' aspect taken as these
+// (kThanAspect)
+Size SizeOf(const std::string& rank, const Place& place, float box, int depth = 0, const float* as = nullptr) {
     Size s;
     // a larger one (kSpecial) where the game gives it the room, from its own picture (the regular one without it)
     const float scale = place.room > 0 ? Scale(rank) : 1.0f;
@@ -214,12 +236,14 @@ Size SizeOf(const std::string& rank, const Place& place, float box, int depth = 
     const bool big = s.pic.id != 0;
     if (!big) s.pic = PictureOf(rank);
     if (!s.pic.id) return s;
+    if (as) s.pic.aspect = as[big ? 1 : 0];
     // as large as fits in the box (a wider one's for kSpecial's), its own shape kept, standing on the bar. A larger
     // one is taller than the room above the bars, which the box fills: it reaches up to the room's top and its foot
-    // goes behind the bars (drawn over it), never lower than they cover
+    // goes behind the bars (drawn over it), never lower than they cover. Eldest God's is squared off since 2026-12-05,
+    // its rim at the foot of its picture: it stands on the bars (`as`: as it was, for the MK ranks' sizes)
     const Special* sp = SpecialOf(rank);
     s.h = std::min(box, box * (big ? BoxOf(rank) : sp ? kBox : kLonger) / s.pic.aspect);
-    if (big) s.h = std::min(s.h * scale, place.room + place.behind);
+    if (big) s.h = std::min(s.h * scale, place.room + (as ? place.behind : 0.0f));
     // the larger picture's width and size (Deadly Alliance); the regular one is as large as `than`'s
     const float wider = sp && big ? sp->wider : 1.0f, size = sp && big ? sp->size : 1.0f;
     if (sp && depth == 0) s.h *= size;
@@ -229,7 +253,7 @@ Size SizeOf(const std::string& rank, const Place& place, float box, int depth = 
     // shows above the bars and `wider` times as wide, then `size` of that; the regular one in its own shape with as
     // much area as that one shows
     if (sp && sp->than && depth == 0) {
-        const Size like = SizeOf(sp->than, place, box, depth + 1);
+        const Size like = SizeOf(sp->than, place, box, depth + 1, kThanAspect);
         if (like.pic.id) {
             if (big) {
                 s.h = (like.h - like.under) * size;

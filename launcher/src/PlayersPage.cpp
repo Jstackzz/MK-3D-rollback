@@ -231,7 +231,7 @@ void PlayersPage::showList(const QJsonObject& msg) {
         const QString title = s(p, "title");
         const qreal scale = style::rankScale(title, gameId_);
         const int badgeHeight = qRound(kBadgeHeight * scale);
-        if (const QPixmap badge = style::rankBadge(title, badgeHeight, scale > 1); !badge.isNull()) {
+        if (const QPixmap badge = style::rankBadge(title, badgeHeight, scale > 1, style::rankLonger(title, gameId_)); !badge.isNull()) {
             nameItem->setData(Qt::DecorationRole, badge);
             nameItem->setToolTip(tr("Rank: %1").arg(title));
         }
