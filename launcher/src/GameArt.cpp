@@ -27,8 +27,7 @@ QImage cached(QHash<QString, QImage>& cache, int& cachedAt, const QString& gameI
 }
 
 QImage makePicture(const QString& gameId) {
-    if (gameId == QLatin1String("mkda")) return QImage(QStringLiteral(":/art/mkda.jpg")).convertToFormat(QImage::Format_RGB32);
-    return titleimage::cardPicture(gameId).convertToFormat(QImage::Format_RGB32);
+    return QImage(QStringLiteral(":/art/%1.jpg").arg(gameId)).convertToFormat(QImage::Format_RGB32);
 }
 }  // namespace
 

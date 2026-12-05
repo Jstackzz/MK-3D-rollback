@@ -105,12 +105,11 @@ qt_add_resources(MK3DLauncher "ranks"
           data/ranks/mk-god-big.png data/ranks/mk-god-prime-big.png
 )
 
-# the home's card picture for Deadly Alliance (the owner's art; Deception's and Armageddon's come from the player's own
-# game, TitleImage.h cardPicture)
+# the home's card pictures, one a game (the owner's art, GameArt.h)
 qt_add_resources(MK3DLauncher "art"
     PREFIX "/art"
     BASE data/art
-    FILES data/art/mkda.jpg
+    FILES data/art/mkda.jpg data/art/mkd.jpg data/art/mka.jpg
 )
 
 qt_add_resources(MK3DLauncher "sounds"

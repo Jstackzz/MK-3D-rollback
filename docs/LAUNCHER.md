@@ -257,15 +257,10 @@ keyboard; the mouse chooses what it points at.
 **Game pictures** (`GameArt.h`). Each game's card shows one picture of the
 game with its logo, and the backdrop is the chosen one across the whole
 window, blurred and darkened, over a drawn dark scene with embers (Deception's
-storm once it is set up). Deadly Alliance's is the owner's picture, shipped in
-the launcher (`launcher/data/art/mkda.jpg`). Deception's and Armageddon's come
-from the player's own extracted game, so no art of theirs is in the repository
-or the package (`TitleImage.h` `cardPicture`): Deception's title screen (the
-picture behind PRESS START in `art/attract.ssf`) and Armageddon's cast picture
-from its Krypt (`art/krypt_art.ssf`) with its title screen's MORTAL KOMBAT
-ARMAGEDDON logo in the corner. Before a game is extracted its card shows the
-logo from its `default.xbe`, if any, else its short name. Up to 2.0.9 the
-launcher took pictures of the games' windows while they ran (`art\<game>\still-*.jpg`
+storm once it is set up). The pictures are the owner's, one a game, shipped in
+the launcher (`launcher/data/art/<game>.jpg`). A game without one would show the
+logo from its `default.xbe` (`TitleImage`), else its short name.
+Up to 2.0.9 the launcher took pictures of the games' windows while they ran (`art\<game>\still-*.jpg`
 beside its settings); it no longer does, and deletes those it kept.
 
 **Type.** Bahnschrift, the typeface Windows 10 and 11 ship, asked for by name

@@ -192,11 +192,11 @@ void Carousel::paintCard(QPainter& p, const Card& card, const QRectF& r, qreal s
     p.restore();
     p.save();
     p.setClipPath(clip);
-    // dark at the foot for the year; over a picture only its last few lines, to keep the game's logo in it clear
-    const qreal from = card.picture.isNull() ? 0.6 : 0.8;
+    // dark at the foot for the year; over a picture only its last lines, under the game's logo in it
+    const qreal from = card.picture.isNull() ? 0.6 : 0.88;
     QLinearGradient shade(0, r.top() + r.height() * from, 0, r.bottom());
     shade.setColorAt(0, QColor(0, 0, 0, 0));
-    shade.setColorAt(1, QColor(0, 0, 0, card.picture.isNull() ? 0xc0 : 0x90));
+    shade.setColorAt(1, QColor(0, 0, 0, card.picture.isNull() ? 0xc0 : 0x80));
     p.fillRect(QRectF(r.left(), r.top() + r.height() * from, r.width(), r.height() * (1 - from)), shade);
     p.setFont(theme::font(18 * scale, QFont::DemiBold, 1));
     p.setPen(theme::dim);
