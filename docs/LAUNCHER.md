@@ -254,18 +254,19 @@ readies up in a lobby, Y opens OPTIONS from the home (`GamepadNav`). The
 arrow keys, Enter, Esc, Page Up / Page Down, F5 and F2 do the same on a
 keyboard; the mouse chooses what it points at.
 
-**Game pictures** (`GameArt.h`). No game art is in the repository or the
-package. The cards and the backdrop show the player's own game: while a game
-the launcher started runs, the launcher takes a picture of its window now and
-then (after its first half minute; one every 20 s until a game has 8, then one
-every 5 minutes in place of the oldest) and keeps them in `art\<game>` beside
-its settings. The chosen game's card shows them one after the other, each
-drifting slowly closer, and the backdrop is the same picture across the whole
-window, blurred and darkened, over a drawn dark scene with embers. Until a
-game has been played, its card shows the logo from the player's own disc
-(`TitleImage`), and before the disc is extracted, the game's short name.
-`MK3D_NO_ART_GRAB=1` turns the pictures off; `MK3D_ART_DIR=<folder>` reads them
-from another folder (tests; the pictures in `docs/img` use drawn stand-ins).
+**Game pictures** (`GameArt.h`). Each game's card shows one picture of the
+game with its logo, and the backdrop is the chosen one across the whole
+window, blurred and darkened, over a drawn dark scene with embers (Deception's
+storm once it is set up). Deadly Alliance's is the owner's picture, shipped in
+the launcher (`launcher/data/art/mkda.jpg`). Deception's and Armageddon's come
+from the player's own extracted game, so no art of theirs is in the repository
+or the package (`TitleImage.h` `cardPicture`): Deception's title screen (the
+picture behind PRESS START in `art/attract.ssf`) and Armageddon's cast picture
+from its Krypt (`art/krypt_art.ssf`) with its title screen's MORTAL KOMBAT
+ARMAGEDDON logo in the corner. Before a game is extracted its card shows the
+logo from its `default.xbe`, if any, else its short name. Up to 2.0.9 the
+launcher took pictures of the games' windows while they ran (`art\<game>\still-*.jpg`
+beside its settings); it no longer does, and deletes those it kept.
 
 **Type.** Bahnschrift, the typeface Windows 10 and 11 ship, asked for by name
 (`theme::family`; Segoe UI where it is missing). No font file is in the

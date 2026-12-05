@@ -1,11 +1,10 @@
 #pragma once
 // The home, after MK Arcade Online's: the chosen game's title, year, a line about it and whether it is ready; the
-// three games as a carousel of cards, the chosen one in the middle in a gold frame showing pictures of the player's own
-// game (GameArt.h), its neighbours dimmed at the sides; and under them one row of pills for what to do with it:
+// three games as a carousel of cards, the chosen one in the middle in a gold frame showing the game's picture
+// (GameArt.h), its neighbours dimmed at the sides; and under them one row of pills for what to do with it:
 // PLAY ONLINE, OFFLINE VERSUS, CONTROLS, OPTIONS, JUKEBOX, LEADERBOARD, PLAYERS ONLINE, QUIT. LB / RB (Page Up /
 // Page Down) change the game from anywhere. It decides nothing itself: MainWindow opens what a pill names.
 
-#include <QElapsedTimer>
 #include <QImage>
 #include <QJsonObject>
 #include <QList>
@@ -49,7 +48,7 @@ private:
         QString id, title, shortName, year;
         bool ready = false;
         QImage logo;
-        QList<QImage> stills;
+        QImage picture;
     };
     QRectF cardRect(qreal offset, qreal* scale = nullptr, qreal* opacity = nullptr) const;
     qreal offsetOf(int i) const;
@@ -60,8 +59,6 @@ private:
     qreal pos_ = 0;
     QVariantAnimation anim_;
     QTimer timer_;
-    QElapsedTimer slideClock_;
-    int slide_ = 0;
     int artRevision_ = -1;
 };
 
