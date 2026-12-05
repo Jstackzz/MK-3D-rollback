@@ -367,7 +367,9 @@ CreateLobbyDialog::CreateLobbyDialog(const Game& game, const QString& defaultNam
     name_ = new QLineEdit(defaultName);
     name_->setMaxLength(32);
     mode_ = new QComboBox;
-    for (const auto& m : game.onlineModes()) mode_->addItem(m.name, m.id);
+    // Online Practice is not a lobby's mode to pick (2.0.9): its own window (preset "practice") makes it
+    for (const auto& m : game.onlineModes())
+        if (!m.lobbyOnly) mode_->addItem(m.name, m.id);
     password_ = new QLineEdit;
     password_->setPlaceholderText(tr("none"));
     password_->setMaxLength(64);
@@ -412,7 +414,7 @@ CreateLobbyDialog::CreateLobbyDialog(const Game& game, const QString& defaultNam
     };
     showTraps();
     connect(mode_, &QComboBox::currentIndexChanged, this, showTraps);
-    auto* ok = new QPushButton(tr("Create"));
+    auto* ok = ok_ = new QPushButton(tr("Create"));
     auto* cancel = new QPushButton(tr("Cancel"));
     Row* okRow = rows->button(ok);
     okRow->primary = true;
@@ -428,17 +430,27 @@ CreateLobbyDialog::CreateLobbyDialog(const Game& game, const QString& defaultNam
 
 void CreateLobbyDialog::preset(const Game& game, const QString& kind) {
     const bool practice = kind == QLatin1String("practice");
-    for (const auto& m : game.onlineModes())
-        if (m.lobbyOnly == practice) {  // Online Practice, or the first mode that is not
-            if (const int at = mode_->findData(m.id); at >= 0) mode_->setCurrentIndex(at);
-            break;
-        }
+    if (practice) {
+        // Online Practice alone (2.0.9, as the games' ONLINE PRACTICE): nothing to set, a room for two found by its
+        // code; its name, mode and password rows are left out
+        for (const auto& m : game.onlineModes())
+            if (m.lobbyOnly) {
+                mode_->clear();
+                mode_->addItem(m.name, m.id);
+                break;
+            }
+        name_->hide();
+        mode_->hide();
+        password_->clear();
+        password_->hide();
+        if (ok_) ok_->setText(tr("Create Online Practice"));
+    }
     setProperty("preset", true);
     if (kind == QLatin1String("koth")) {
         koth_->setChecked(koth_->isEnabled());
         setWindowTitle(tr("King of the Hill lobby"));
     } else if (practice) {
-        setWindowTitle(tr("Online Practice lobby"));
+        setWindowTitle(tr("Online Practice"));
     }
 }
 

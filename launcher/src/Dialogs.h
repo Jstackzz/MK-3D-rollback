@@ -118,7 +118,7 @@ public:
     bool deathTraps() const;
     bool kingOfTheHill() const;
     // opened for one kind of lobby (the home's tiles): "koth" King of the Hill ticked, "practice" Online Practice
-    // picked; the King of the Hill box is then not saved as the next lobby's default
+    // alone (nothing to set but the button); the King of the Hill box is then not saved as the next lobby's default
     void preset(const Game& game, const QString& kind);
 
 private:
@@ -128,4 +128,5 @@ private:
     QComboBox* rounds_;
     QCheckBox* deathTraps_;
     QCheckBox* koth_;
+    QPushButton* ok_ = nullptr;
 };

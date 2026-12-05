@@ -1172,8 +1172,8 @@ void MainWindow::snap(const QString& name) {
                       .arg(width()).arg(height()).arg(minimumWidth()).arg(nav ? nav->minimumSizeHint().width() : 0));
 }
 
-// development: what the Create lobby window offers against this server (as it opens, then with Online Practice
-// picked), then the leaderboard's pictures in both orders
+// development: what the Create lobby window offers against this server (as it opens, then as the Online Practice
+// window), then the leaderboard's pictures in both orders
 void MainWindow::snapCreateLobby() {
     const Game* g = GameData::instance().game(gameId_);
     if (!g) return;
@@ -1187,10 +1187,9 @@ void MainWindow::snapCreateLobby() {
         applog::write(QStringLiteral("snap: %1 %2").arg(path, dlg->grab().save(path) ? QStringLiteral("saved")
                                                                                      : QStringLiteral("failed")));
     };
-    QTimer::singleShot(400, dlg, [this, dlg, save] {
+    QTimer::singleShot(400, dlg, [this, dlg, save, g] {
         save(QStringLiteral("create-lobby"));
-        for (QComboBox* box : dlg->findChildren<QComboBox*>())
-            if (const int at = box->findData(QStringLiteral("sparring")); at >= 0) box->setCurrentIndex(at);
+        dlg->preset(*g, QStringLiteral("practice"));
         QTimer::singleShot(400, dlg, [this, dlg, save] {
             save(QStringLiteral("create-lobby-practice"));
             dlg->close();

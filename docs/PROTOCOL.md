@@ -1555,8 +1555,9 @@ characters, a sentence about 60.
 
 - `lobby_options`, the rows of CREATE LOBBY (the game keeps the player's
   choices and sends them all with `lobby_create`): `mode` (the searchable
-  modes' ids, then `practice` for Online Practice; ONLINE PRACTICE on the top
-  menu opens this screen with `practice`), `koth` King of the Hill (Off, On;
+  modes' ids; since 2.0.9 not `practice`: the game's own ONLINE PRACTICE
+  screen sends `lobby_create mode=practice` with nothing else, and a game
+  drops `practice` from this row should a launcher still offer it), `koth` King of the Hill (Off, On;
   when the server has it), `death_traps` (On, Off; games with death traps),
   `rounds` (Best of 1, Best of 3, Best of 5), `private` (Off, On: the launcher
   makes up a 4-digit password, shown to the host as `lobby.password`). The
