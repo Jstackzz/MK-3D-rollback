@@ -26,18 +26,19 @@ QIcon appIcon();
 // 0.85 of its height, their regular ones Eldest God's area in their own wider shape (MK God Prime's, Deadly Alliance's
 // only rank, for the top bar's name)); a null pixmap for a title without one
 // big: the title's larger picture (<key>-big.png) where it has one, as rankScale above 1 draws it
-// wider: drawn this many times as wide as its picture, as tall (rankLonger), in a box at least as wide as the picture's
-QPixmap rankBadge(const QString& title, int height, bool big = false, qreal wider = 1.0);
+// longer: the title's longer picture (<key>-long.png, 2.0.8's) where it has one, as rankLonger asks for
+QPixmap rankBadge(const QString& title, int height, bool big = false, bool longer = false);
 // the title as the badges' files and the games name it: lower case, dashes for spaces ("chosen-one"); "" for none
 QString rankKey(const QString& title);
 // how many times the others' size a title's badge is drawn in a game's pages: 1.3 for Eldest God and the four ranks
 // above it in Deadly Alliance (as in its fights), 1 for the rest; where a badge goes asks rankBadge for
 // this many times its height (big) and makes room for it
 qreal rankScale(const QString& title, const QString& gameId);
-// how many times as wide a title's badge is drawn in a game's pages, as tall (rankBadge's wider): Warrior to Commander
-// 1.2, Grandmaster to Demi God 1.4, God, Elder God and Titan 1.45 in Deadly Alliance (as in its fights), 1 for the rest
-// (the owner, 2026-12-05: "make it so that the rank badges are only big for mk da")
-qreal rankLonger(const QString& title, const QString& gameId);
+// whether a title's badge is drawn longer in a game's pages (rankBadge's longer), as tall: Warrior to Commander 1.2
+// times as wide, Grandmaster to Demi God 1.4, God, Elder God and Titan 1.45 in Deadly Alliance (as in its fights), as
+// 2.0.8 drew them in every game; the regular width in the rest (the owner, 2026-12-05: "make it so that the rank badges
+// are only big for mk da")
+bool rankLonger(const QString& title, const QString& gameId);
 // a picture without its see-through margins (a badge without the room its box leaves at its sides)
 QPixmap trimmed(const QPixmap& pm);
 }  // namespace style

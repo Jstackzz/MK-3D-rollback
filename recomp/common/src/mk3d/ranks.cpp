@@ -44,9 +44,9 @@ constexpr Longer kLongerBy[] = {{"warrior", 1.2f},     {"gladiator", 1.2f},  {"m
                                 {"grandmaster", 1.4f}, {"warlord", 1.4f},    {"chosen-one", 1.4f}, {"demi-god", 1.4f},
                                 {"god", 1.45f},        {"elder-god", 1.45f}, {"titan", 1.45f}};
 constexpr float kLonger = kBox * 1.45f;
-// Eldest God's pictures' width over height as they were until 2.0.8 (399 x 240, -big 622 x 312): the MK ranks are
-// sized after Eldest God's badge as it was then (kSpecial::than), so squaring Eldest God off (make_ranks.py SQUARE,
-// 2026-12-05) leaves them as they were
+// Eldest God's pictures' width over height (399 x 240, -big 622 x 312, as in 2.0.8 and again since 2.0.9's squared
+// badges were taken back): the MK ranks are sized after Eldest God's badge as it was in 2.0.8, its foot behind the bars
+// (kSpecial::than), whatever shape its pictures take
 constexpr float kThanAspect[2] = {399.0f / 240.0f, 622.0f / 312.0f};
 constexpr float kGap = 6.0f;               // frame pixels (of 640) between a badge and its player's name
 constexpr uint32_t kFirstPicture = 0x100;  // the renderer's picture ids for the badges (0 is the select screen's)
@@ -247,8 +247,8 @@ Size SizeOf(const std::string& rank, const Place& place, float box, int depth = 
     if (as) s.pic.aspect = as[big ? 1 : 0];
     // as large as fits in the box (a wider one's for kSpecial's), its own shape kept, standing on the bar. A larger
     // one is taller than the room above the bars, which the box fills: it reaches up to the room's top and its foot
-    // goes behind the bars (drawn over it), never lower than they cover. Eldest God's is squared off since 2026-12-05,
-    // its rim at the foot of its picture: it stands on the bars (`as`: as it was, for the MK ranks' sizes)
+    // goes behind the bars (drawn over it), never lower than they cover. Eldest God's stands on the bars since 2.0.9
+    // (`as`: its foot behind them as in 2.0.8, for the MK ranks' sizes)
     const Special* sp = SpecialOf(rank);
     s.h = std::min(box, box * (big ? BoxOf(rank) : sp ? kBox : kLonger) / s.pic.aspect);
     if (big) s.h = std::min(s.h * scale, place.room + (as ? place.behind : 0.0f));

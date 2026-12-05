@@ -4,6 +4,7 @@
 
 #include "Theme.h"
 
+#include <QFile>
 #include <QFontDatabase>
 #include <QGuiApplication>
 #include <QHash>
@@ -332,14 +333,10 @@ qreal rankScale(const QString& title, const QString& gameId) {
     return gameId == QLatin1String("mkda") && larger.contains(rankKey(title)) ? 1.3 : 1.0;
 }
 
-qreal rankLonger(const QString& title, const QString& gameId) {
-    if (gameId != QLatin1String("mkda")) return 1.0;
-    static const QHash<QString, qreal> longer = {
-        {QStringLiteral("warrior"), 1.2},     {QStringLiteral("gladiator"), 1.2}, {QStringLiteral("master"), 1.2},
-        {QStringLiteral("commander"), 1.2},   {QStringLiteral("grandmaster"), 1.4}, {QStringLiteral("warlord"), 1.4},
-        {QStringLiteral("chosen-one"), 1.4},  {QStringLiteral("demi-god"), 1.4},  {QStringLiteral("god"), 1.45},
-        {QStringLiteral("elder-god"), 1.45},  {QStringLiteral("titan"), 1.45}};
-    return longer.value(rankKey(title), 1.0);
+bool rankLonger(const QString& title, const QString& gameId) {
+    // Warrior to Titan, whose -long pictures are 2.0.8's (tools/py/make_ranks.py LONGER: 1.2 / 1.4 / 1.45 times as
+    // wide, as tall): longer in Deadly Alliance only, as in its fights
+    return gameId == QLatin1String("mkda") && QFile::exists(QStringLiteral(":/ranks/%1-long.png").arg(rankKey(title)));
 }
 
 QPixmap trimmed(const QPixmap& pm) {
@@ -362,39 +359,22 @@ QPixmap trimmed(const QPixmap& pm) {
     return out;
 }
 
-QPixmap rankBadge(const QString& title, int height, bool big, qreal wider) {
+QPixmap rankBadge(const QString& title, int height, bool big, bool longer) {
     const QString key = rankKey(title);
     if (key.isEmpty() || height <= 0) return {};
     // drawn at the screen's scale, scaled once per title and size (lists ask for every row)
     const qreal dpr = qGuiApp ? qGuiApp->devicePixelRatio() : 1.0;
     static QHash<QString, QPixmap> made;
-    const QString id = QStringLiteral("%1/%2/%3/%4/%5").arg(key).arg(height).arg(dpr).arg(big ? 1 : 0).arg(wider);
+    const QString id = QStringLiteral("%1/%2/%3/%4/%5").arg(key).arg(height).arg(dpr).arg(big ? 1 : 0).arg(longer ? 1 : 0);
     if (auto it = made.constFind(id); it != made.constEnd()) return *it;
-    // a larger one's own picture (Eldest God's and the MK ranks' in Deadly Alliance), else the regular one
+    // a larger one's own picture (Eldest God's and the MK ranks' in Deadly Alliance), a longer one's (Warrior to Titan
+    // in Deadly Alliance), else the regular one
     QImage img = big ? QImage(QStringLiteral(":/ranks/%1-big.png").arg(key)) : QImage();
+    if (img.isNull() && longer) img = QImage(QStringLiteral(":/ranks/%1-long.png").arg(key));
     if (img.isNull()) img = QImage(QStringLiteral(":/ranks/%1.png").arg(key));
     QPixmap pm;
     if (!img.isNull()) {
-        img = img.scaledToHeight(qRound(height * dpr), Qt::SmoothTransformation);
-        if (wider > 1) {  // the badge (without its box's see-through sides) stretched sideways, in its box or wider
-            const QImage argb = img.convertToFormat(QImage::Format_ARGB32);
-            int left = argb.width(), right = -1;
-            for (int y = 0; y < argb.height(); ++y) {
-                const QRgb* row = reinterpret_cast<const QRgb*>(argb.constScanLine(y));
-                for (int x = 0; x < argb.width(); ++x)
-                    if (qAlpha(row[x]) > 8) left = qMin(left, x), right = qMax(right, x);
-            }
-            if (right >= left) {
-                const QImage badge = argb.copy(left, 0, right - left + 1, argb.height())
-                                         .scaled(qRound((right - left + 1) * wider), argb.height(), Qt::IgnoreAspectRatio,
-                                                 Qt::SmoothTransformation);
-                QImage box(qMax(argb.width(), badge.width()), argb.height(), QImage::Format_ARGB32_Premultiplied);
-                box.fill(Qt::transparent);
-                QPainter(&box).drawImage((box.width() - badge.width()) / 2, 0, badge);
-                img = box;
-            }
-        }
-        pm = QPixmap::fromImage(img);
+        pm = QPixmap::fromImage(img.scaledToHeight(qRound(height * dpr), Qt::SmoothTransformation));
         pm.setDevicePixelRatio(dpr);
     }
     made.insert(id, pm);
