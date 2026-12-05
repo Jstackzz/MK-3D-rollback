@@ -291,7 +291,20 @@ void PadHook(int port, input::Pad& pad) {
     {
         std::lock_guard<std::mutex> lock(g_inject_lock);
         const Injected& in = g_injected[port & 3];
-        if (Frame() < in.until) {
+        // A press put in from outside (the debug monitor's pad command) comes in after the routing above, so on an
+        // online match's select screen it could press on the OTHER player's side, which no controller of this PC
+        // reaches: it picked for them in this game alone, before their own pick came, and the two games fought with
+        // different fighters (DESYNC at frame 90: a tournament test's presses, 2026-12-05). Their side is the
+        // autopilot's there, as it is with a real controller.
+        const bool theirs = Frame() < in.until && autopilot::OtherPlayersPort(port);
+        if (theirs) {
+            static uint64_t told = 0;
+            if (!told || Frame() > told + 600)
+                LOGR("pads: an injected press on port %d, the other player's side on the select screen, left out (their "
+                     "pick comes from their game)", port);
+            told = Frame();
+        }
+        if (Frame() < in.until && !theirs) {
             pad.connected = true;
             pad.buttons |= in.buttons;
             for (int i = 0; i < 8; i++)
