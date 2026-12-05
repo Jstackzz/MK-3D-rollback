@@ -32,6 +32,7 @@ qt_add_executable(MK3DLauncher WIN32
     src/GameProcess.cpp src/GameProcess.h
     src/MatchController.cpp src/MatchController.h
     src/MenuBridge.cpp src/MenuBridge.h
+    src/MenuBridgeTournament.cpp
     src/FeedLink.cpp src/FeedLink.h
     src/ReportSender.cpp src/ReportSender.h
     src/GamepadNav.cpp src/GamepadNav.h

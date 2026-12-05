@@ -88,6 +88,21 @@ private:
     bool lobbyOnly() const;  // the lobby is Online Practice
     void addChat(const QString& line);
 
+    // tournaments (MenuBridgeTournament.cpp): the game's TOURNAMENT screens
+    void setupTournaments();
+    bool askTournament(const QString& verb, const QHash<QString, QString>& keys);  // false: not a tournament ask
+    bool onTournamentMessage(const QJsonObject& msg);                              // false: not a tournament message
+    void leftTournament();
+    void addTourChat(const QJsonObject& line);
+    QJsonObject tourMe() const;     // this player's entry in the tournament's members
+    QJsonObject tourMatch() const;  // the bracket match this player is to play or plays
+    int tourLeft(const QJsonValue& seconds) const;
+    QJsonArray tournamentOptionsJson() const;
+    QJsonObject tournamentsJson() const;
+    QString tournamentText() const;
+    QJsonArray tournamentActions() const;
+    QJsonValue tournamentJson() const;
+
     ServerClient* server_;
     MatchController* controller_;
     QString gameId_;
@@ -116,6 +131,15 @@ private:
     QString ratedMatch_;        // the match this player rated last
     QString lobbyPassword_;     // a private lobby this launcher created: its password
     QString pendingPassword_;   // the one the lobby_create on its way asked for
+    QJsonObject tour_;          // the server's tournament this player is in ({} none), and when it came
+    qint64 tourAtMs_ = 0;
+    QStringList tourChat_;
+    QJsonArray tours_;          // the open tournaments, as last listed
+    qint64 toursAt_ = 0;
+    QElapsedTimer tourListWanted_;
+    QTimer tourListTimer_;
+    QString tourPassword_, tourPendingPassword_;  // a private tournament this launcher created: its password
+    QString tourWatching_;      // the bracket match being watched ("" none)
     QTimer rejoinGrace_;        // a spectator's dropped connection: back in the lobby within this, or watching stops
     bool watchingHere_ = false;
     QJsonObject message_{{QStringLiteral("id"), 0}, {QStringLiteral("kind"), QStringLiteral("info")},

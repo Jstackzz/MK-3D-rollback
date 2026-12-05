@@ -116,6 +116,7 @@ MenuBridge::MenuBridge(ServerClient* server, MatchController* controller, QObjec
         if (lobby_.isEmpty()) controller_->stopWatching();
     });
 
+    setupTournaments();
     connect(server_, &ServerClient::message, this, &MenuBridge::onServerMessage);
     connect(server_, &ServerClient::stateChanged, this, [this](ServerClient::State st) {
         if (st == ServerClient::State::LoggedIn) {
@@ -696,7 +697,7 @@ QJsonObject MenuBridge::state() const {
                                 {QStringLiteral("playing"), s(lb, "state") == QLatin1String("in_match")}});
     }
     const QJsonObject lobby = lobbyJson();
-    return {{QStringLiteral("v"), 1},
+    QJsonObject out{{QStringLiteral("v"), 1},
             {QStringLiteral("t"), now()},
             {QStringLiteral("game"), gameId()},
             {QStringLiteral("account"), accountJson()},
@@ -711,6 +712,13 @@ QJsonObject MenuBridge::state() const {
             {QStringLiteral("lobby"), lobby.isEmpty() ? QJsonValue(QJsonValue::Null) : QJsonValue(lobby)},
             {QStringLiteral("message"), message_},
             {QStringLiteral("update"), update_}};
+    // tournaments, with a server that has them: the game's TOURNAMENT entry shows only then
+    if (server_->serverHas(QStringLiteral("tournament"))) {
+        out.insert(QStringLiteral("tournaments"), tournamentsJson());
+        out.insert(QStringLiteral("tournament_options"), tournamentOptionsJson());
+        out.insert(QStringLiteral("tournament"), tournamentJson());
+    }
+    return out;
 }
 
 void MenuBridge::writeUi() {
@@ -792,8 +800,10 @@ void MenuBridge::ask(const QString& line) {
     QHash<QString, QString> keys;
     const QString verb = parseAsk(line, &keys);
     // a chat line is the player's own words: not in the log
-    applog::write(QStringLiteral("bridge: %1").arg(verb == QLatin1String("lobby_chat") ? verb : line.left(200)));
-    if (verb == QLatin1String("queue")) askQueue(keys);
+    const bool chat = verb == QLatin1String("lobby_chat") || verb == QLatin1String("tour_chat");
+    applog::write(QStringLiteral("bridge: %1").arg(chat ? verb : line.left(200)));
+    if (askTournament(verb, keys)) {}
+    else if (verb == QLatin1String("queue")) askQueue(keys);
     else if (verb == QLatin1String("cancel")) askCancel();
     else if (verb == QLatin1String("accept")) askAccept(true);
     else if (verb == QLatin1String("decline")) askAccept(false);
@@ -938,6 +948,7 @@ void MenuBridge::askLobbyCreate(const QHash<QString, QString>& keys) {
     if (!server_->isLoggedIn()) return refuse(QStringLiteral("lobby_create"), tr("Sign in first, in the launcher."));
     if (controller_->inMatch()) return refuse(QStringLiteral("lobby_create"), tr("Your match is still on."));
     if (!lobby_.isEmpty()) return refuse(QStringLiteral("lobby_create"), tr("You are in a lobby: leave it first."));
+    if (!tour_.isEmpty()) return refuse(QStringLiteral("lobby_create"), tr("You are in a tournament: leave it first."));
     const Game* g = GameData::instance().game(gameId());
     if (!g) return refuse(QStringLiteral("lobby_create"), tr("No game is open."));
     QString modeId = keys.value(QStringLiteral("mode"), mode());
@@ -1090,6 +1101,11 @@ void MenuBridge::onGameEnded() {
         controller_->stopWatching();
         server_->send({{QStringLiteral("type"), QStringLiteral("lobby_leave")}});
     }
+    if (!tour_.isEmpty()) {
+        applog::write(QStringLiteral("bridge: the game closed: leaving the tournament"));
+        controller_->stopWatching();
+        server_->send({{QStringLiteral("type"), QStringLiteral("tournament_leave")}});
+    }
     using P = MatchController::Phase;
     if (controller_->phase() == P::Searching || controller_->phase() == P::Found || controller_->phase() == P::Connecting)
         controller_->cancelSearch();
@@ -1106,6 +1122,7 @@ void MenuBridge::onGameEnded() {
 
 void MenuBridge::onServerMessage(const QJsonObject& msg) {
     const QString type = s(msg, "type");
+    if (onTournamentMessage(msg)) return;
     // a release the server offers (the launcher's own window offers it too): the game's menu says so
     const QJsonValue offered = type == QLatin1String("update") ? QJsonValue(msg)
                                : type == QLatin1String("welcome") || (type == QLatin1String("error") &&
