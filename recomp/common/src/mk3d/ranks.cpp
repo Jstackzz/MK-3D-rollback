@@ -179,6 +179,14 @@ Picture PictureOf(const std::string& rank) {
     return pic;
 }
 
+// with g_lock: a rank's regular picture, or its larger one when the game has only that (MK God Prime, Deadly Alliance's
+// only rank: make_ranks.py DA_ONLY builds only mk-god-prime-big.png, so OPPONENT FOUND showed its name and no badge
+// until 2.0.9)
+Picture RegularOf(const std::string& rank) {
+    const Picture pic = PictureOf(rank);
+    return pic.id || rank.empty() ? pic : PictureOf(rank + "-big");
+}
+
 // a rank's entry in kSpecial; nullptr for the rest
 const Special* SpecialOf(const std::string& rank) {
     for (const Special& s : kSpecial)
@@ -212,7 +220,7 @@ Size SizeOf(const std::string& rank, const Place& place, float box, int depth = 
     const float scale = place.room > 0 ? Scale(rank) : 1.0f;
     s.pic = scale > 1 ? PictureOf(rank + "-big") : Picture{};
     const bool big = s.pic.id != 0;
-    if (!big) s.pic = PictureOf(rank);
+    if (!big) s.pic = RegularOf(rank);
     if (!s.pic.id) return s;
     // as large as fits in the box (a wider one's for kSpecial's), its own shape kept, standing on the bar. A larger
     // one is taller than the room above the bars, which the box fills: it reaches up to the room's top and its foot
@@ -328,7 +336,7 @@ void SetPlayers(const std::string& p1, const std::string& p2) {
 bool Badge(const std::string& rank, uint32_t& picture, float& aspect) {
     std::lock_guard<std::mutex> lock(g_lock);
     Ready();
-    const Picture pic = PictureOf(Clean(rank));
+    const Picture pic = RegularOf(Clean(rank));
     picture = pic.id;
     aspect = pic.aspect;
     return pic.id != 0;
