@@ -20,6 +20,8 @@
 #include <QPointer>
 #include <QTimer>
 
+#include <functional>
+
 class QButtonGroup;
 class QLabel;
 class QPushButton;
@@ -70,7 +72,7 @@ struct LaunchOptions {
     bool leaveLobby = false; // once they are played, leave the lobby (its game closes once idle)
     int leaveLobbyInMatch = 0;  // seconds into its first match: leave the lobby then (its game closes at once)
     bool koth = false;       // --lobby host: a King of the Hill lobby (join: one that is full puts you in line)
-    int rate = 0;            // King of the Hill: rate each match watched, 1 to 10, once the game showed it (0: never)
+    int rate = -1;           // King of the Hill: rate each match watched, 0 to 10, once the game showed it (-1: never)
     QString snapDir;         // development: pictures of the window as the lobby changes, and of the leaderboard
     int rematches = 0;       // --queue casual: rematches to choose after the first match
     QStringList rematchChoices;  // what each of them chooses, "rematch" or "select" (the last one repeats)
@@ -138,6 +140,12 @@ private:
     void onKasualSeries(const QJsonObject& series, const QString& title, const QString& score, const QString& info,
                         bool canChoose);
     void popUp(QWidget* dialog);  // in front of the game, the launcher's window restored first when minimized
+    // The player's own game is open (PLAY ONLINE): everything online is in its menu, the lobbies, their chat, Ready and
+    // the respect too, and the launcher never comes up over it (2.0.10): popUp does nothing, the taskbar does not
+    // flash, and what has to ask the player waits for the game to close (afterGame).
+    bool behindGame() const;
+    void afterGame(const QString& what, std::function<void()> fn);  // now, or once the player's game has closed
+    void alertTaskbar();  // QApplication::alert, but never while behindGame
     void focusGame();             // the game's window in front again: the player is back in it
     void frontSoloWhenUp();       // single player's (practice's) new game window in front once it has one
     void showNotice(const QString& text, bool warn);
@@ -208,6 +216,9 @@ private:
     QJsonObject update_;                   // the release offered
     QString updateDismissed_;              // the version LATER was chosen for this run
     bool installPending_ = false;          // downloaded, waiting for the match or the game to be over
+    QList<std::function<void()>> afterGame_;  // afterGame's, in order
+    QTimer stepAsideTimer_;                   // the player's game just started: the launcher minimized once it has a window
+    int stepAsideTries_ = 0;
     bool offerPending_ = false;            // offered during a match or a game: its window comes once that is over
     bool offerRequired_ = false;
     QString rematchShownFor_;  // the series and matches played the prompt last came up for (once each)

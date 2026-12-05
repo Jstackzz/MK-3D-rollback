@@ -808,7 +808,8 @@ the king and plays the next match as side 1, the loser goes to the back of the
 line and the first in line plays the king; when the king loses, the player who
 beat them is the new king. Everyone else in the lobby watches, as a spectator
 (1.10.1). After each match its spectators rate how the winner played, a whole
-number from 1 to 10 each, and every rating adds that many Respect Points to the
+number from 0 to 10 each (0 since 2.0.10; a 0 is a rating that adds nothing),
+and every rating adds that many Respect Points to the
 winner's, in the lobby's game and mode. The matches are casual as every lobby
 match (the Kasual record moves, Elo does not).
 
@@ -849,8 +850,9 @@ S: {"type":"lobby_chat","lobby":"K7WQ2","from":"","text":"Fujin gets 15 Respect 
 - `rating`: open from the result of a match with a winner that had spectators,
   for 40 s (`seconds` left) or until every spectator of it still in the lobby
   has rated; `raters` are the lobby's spectators when the match ended, `rated`
-  those who have. `lobby_rate` (`score` a whole number 1-10, else
-  `bad_request`) counts once: `not_rater` (the two players, or someone who did
+  those who have. `lobby_rate` (`score` a whole number 0-10, else
+  `bad_request`; 1-10 before 2.0.10, and a 2.0.9 launcher still sends 1-10)
+  counts once: `not_rater` (the two players, or someone who did
   not watch it), `already_rated`, `rating_closed` (another match, or its time
   is up). Each rating is kept (table `ratings`) and added to the winner's
   Respect Points (table `respect`, points and how many ratings) as it comes;

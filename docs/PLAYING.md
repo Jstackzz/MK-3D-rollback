@@ -293,9 +293,12 @@ whether to trust it: compare it with your host's.
   other the 5-letter code; the other presses Join code and types it. Both choose
   a fighter (or "Pick in the game") and press Ready. Once both are ready the
   match starts by itself after a 3-2-1 countdown (un-ready to stop it). After
-  every lobby match the launcher comes back in front on the Lobby page with
-  Ready highlighted: press A on a controller (or START anywhere on the Lobby
-  page) to ready up for the next one.
+  every lobby match your game goes back to the lobby room in its ONLINE menu,
+  where you press READY for the next one.
+  Once your game is open the launcher stays out of the way (minimized) and
+  never comes up over it: lobbies, their chat, READY, WATCH, the line and the
+  respect are all in the game's ONLINE menu. The launcher comes back when you
+  close the game.
   If your connection drops, sign back in within a minute (the launcher does it
   by itself) and you are put back in your lobby. Leave closes the game the
   lobby started at once, even in the middle of a match (which then counts as
@@ -337,15 +340,16 @@ whether to trust it: compare it with your host's.
   selected, or a double click) to wait in line; the lobby shows who is king,
   who is next and your place. Leave line to only watch, Get in line to play
   again. While you wait you can pick the fighter for your turn. When it is your
-  turn the launcher comes back in front once your game has shown the last match,
-  Ready highlighted. With someone waiting in line, the two players have 90
+  turn, READY is in the lobby room once your game has shown the last match.
+  With someone waiting in line, the two players have 90
   seconds to press Ready; one who has not goes to the back of the line (a king
   loses the crown), so nobody who stepped away holds the line up. With only two
   in the lobby, the loser plays the king again.
 - Respect Points: after each King of the Hill match, everyone who watched it
-  gets the launcher back in front with a row of buttons, 1 to 10, to rate the
-  winner's fight (whole numbers only; on a controller, left and right to choose,
-  A to give it). The ratings add up to the winner's Respect Points in that game
+  finds GIVE RESPECT at the top of the lobby room's list in their game, to rate
+  the winner's fight from 0 to 10 (whole numbers; it starts at 5, LEFT and
+  RIGHT choose, A gives it; 0 gives no points but still counts as your
+  rating). The ratings add up to the winner's Respect Points in that game
   and mode, and the lobby says how many they got. The next match starts once the
   spectators have rated, or 40 seconds after the match ended at most. Each
   player's Respect Points show in the lobby and on the Leaderboard (its Respect

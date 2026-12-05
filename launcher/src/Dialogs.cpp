@@ -385,7 +385,7 @@ CreateLobbyDialog::CreateLobbyDialog(const Game& game, const QString& defaultNam
     koth_->setEnabled(kingOfTheHill);
     koth_->setToolTip(tr("The winner stays on as the king, player 1 in the next match; the loser goes to the back of "
                          "the line and the next in line plays the king. Everyone else watches, and after each match "
-                         "they rate the winner from 1 to 10: Respect Points, shown on the leaderboard.") +
+                         "they rate the winner from 0 to 10: Respect Points, shown on the leaderboard.") +
                       (kingOfTheHill ? QString() : tr(" This server has no King of the Hill lobbies yet.")));
     rows->text(tr("Name"), name_, tr("What the lobby is called on the list."));
     rows->choice(tr("Mode"), mode_, game.title);

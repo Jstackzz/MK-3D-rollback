@@ -181,6 +181,8 @@ bool bringProcessToFront(qint64 pid) {
     return !windows.empty() && forceForeground(windows.front());
 }
 
+bool processHasWindow(qint64 pid) { return pid > 0 && !topWindows(processTree(pid)).empty(); }
+
 QImage grabProcessWindow(qint64 pid) {
     if (pid <= 0) return {};
     const std::vector<HWND> windows = topWindows(processTree(pid));

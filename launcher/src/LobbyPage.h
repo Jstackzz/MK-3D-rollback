@@ -2,7 +2,7 @@
 // Lobby browser and the current lobby: members, character, ready (both players ready starts the match after a 3-2-1
 // countdown), chat, and spectators: members who watch the lobby's matches in their own game instead of playing them
 // (docs/PROTOCOL.md 1.10.1). King of the Hill lobbies (1.10.2): the winner stays on as the king, the loser goes to the
-// back of the line and the next in line plays the king; everyone else watches and rates each win from 1 to 10, the
+// back of the line and the next in line plays the king; everyone else watches and rates each win from 0 to 10, the
 // winner's Respect Points.
 
 #include <QJsonObject>
@@ -78,7 +78,7 @@ private:
     QPushButton* ready_;
     QLabel* countdown_;  // STARTING IN 3, 2, 1 / MATCH IN PROGRESS
     QLabel* nextInfo_;   // how the next match starts, when nothing counts down
-    QWidget* ratePanel_;  // King of the Hill: rate the last match's winner, 1 to 10
+    QWidget* ratePanel_;  // King of the Hill: rate the last match's winner, 0 to 10
     QLabel* rateLabel_;
     QList<QPushButton*> rateButtons_;
     QString ratedMatch_;  // the match this player sent a rating for

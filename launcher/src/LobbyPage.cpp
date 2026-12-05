@@ -155,10 +155,10 @@ LobbyPage::LobbyPage(ServerClient* server, MatchController* controller, QWidget*
         members_->horizontalHeader()->setSectionResizeMode(c, QHeaderView::ResizeToContents);
     if (QTableWidgetItem* head = members_->horizontalHeaderItem(kRespect))
         head->setToolTip(tr("Respect Points in this game and mode: what spectators gave each King of the Hill win, "
-                            "1 to 10 each"));
+                            "0 to 10 each"));
     members_->setMaximumHeight(210);
     sv->addWidget(members_);
-    // King of the Hill: a spectator of the last match rates its winner, a whole number from 1 to 10 (their Respect
+    // King of the Hill: a spectator of the last match rates its winner, a whole number from 0 to 10 (their Respect
     // Points); on a controller, left and right pick, A gives it
     ratePanel_ = new QWidget;
     auto* rv = new QVBoxLayout(ratePanel_);
@@ -170,7 +170,7 @@ LobbyPage::LobbyPage(ServerClient* server, MatchController* controller, QWidget*
     auto* ratePills = new PillRow;
     ratePills->setSpacing(6);
     rv->addWidget(ratePills);
-    for (int i = 1; i <= 10; ++i) {
+    for (int i = 0; i <= 10; ++i) {
         auto* b = new QPushButton(QString::number(i), roomRows_->attic());
         b->setToolTip(i == 1 ? tr("Give the winner 1 Respect Point") : tr("Give the winner %1 Respect Points").arg(i));
         connect(b, &QPushButton::clicked, this, [this, i] { rate(i); });
@@ -714,7 +714,7 @@ void LobbyPage::updateRating(qint64 now) {
                      r.value(QStringLiteral("raters")).toArray().contains(mine) &&
                      !r.value(QStringLiteral("rated")).toArray().contains(mine);
     if (may)
-        rateLabel_->setText(tr("Rate %1's win, 1 to 10 (%2 s)").arg(s(r, "winner")).arg(secondsLeft(rateEndsMs_, now)));
+        rateLabel_->setText(tr("Rate %1's win, 0 to 10 (%2 s)").arg(s(r, "winner")).arg(secondsLeft(rateEndsMs_, now)));
     if (ratePanel_->isHidden() == may) {
         const bool hadFocus = ratePanel_->isAncestorOf(focusWidget());
         ratePanel_->setVisible(may);
