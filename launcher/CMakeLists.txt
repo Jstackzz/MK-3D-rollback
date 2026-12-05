@@ -103,6 +103,10 @@ qt_add_resources(MK3DLauncher "ranks"
           data/ranks/mk-god-prime.png
           data/ranks/eldest-god-big.png data/ranks/mk-king-big.png data/ranks/mk-emperor-big.png
           data/ranks/mk-god-big.png data/ranks/mk-god-prime-big.png
+          data/ranks/warrior-long.png data/ranks/gladiator-long.png data/ranks/master-long.png
+          data/ranks/commander-long.png data/ranks/grandmaster-long.png data/ranks/warlord-long.png
+          data/ranks/chosen-one-long.png data/ranks/demi-god-long.png data/ranks/god-long.png
+          data/ranks/elder-god-long.png data/ranks/titan-long.png
 )
 
 qt_add_resources(MK3DLauncher "sounds"

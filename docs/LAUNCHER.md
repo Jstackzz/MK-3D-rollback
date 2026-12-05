@@ -394,11 +394,10 @@ line of the panel instead of a button or a box.
    Deadly Alliance's rank only (the server's `ranks_by_game`; the Ranked page's
    and leaderboard's ladder tooltips show the game's own). The badges
    (`style::rankBadge`, built in from `launcher/data/ranks`, by the title in
-   lower case with dashes for spaces; Beginner to Eldest God squared off like
-   the MK ranks' since 2.0.9; on Deadly Alliance's pages Warrior to Titan drawn
-   longer, `style::rankLonger`) show in a lobby by each member's name
-   too, and the start line names both players' (`p1_rank`, `p2_rank`) for the
-   games' own, beside the timer
+   lower case with dashes for spaces; on Deadly Alliance's pages Warrior to
+   Titan longer, their `-long` pictures, `style::rankLonger`) show in a lobby
+   by each member's name too, and the start line names both players'
+   (`p1_rank`, `p2_rank`) for the games' own, beside the timer
    above each player's health bar (`ranks/` beside the launcher). `[dev] background`
    (`cfg::devBackground`, tests on a PC someone uses, `tools/online-e2e.ps1
    -Background`): games start minimized and no window is brought to the front.
