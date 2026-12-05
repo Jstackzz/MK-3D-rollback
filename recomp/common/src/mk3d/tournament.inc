@@ -263,7 +263,8 @@ void TourRoom(uint32_t pressed, std::vector<Text>& out, const Json& ui) {
             if (Upper(Plain(v, 24)) == r.value) value = Plain(v, 24);
         const bool on = int(i) == cursor;
         if (on && r.values.size() > 1) value = "< " + value + " >";
-        const float left = x0 + kPad + 2 + Width(r.label, g_ui.menu) + 14;
+        // (Deadly Alliance writes the rows bigger than its small print: its titles' size is the nearer measure)
+        const float left = x0 + kPad + 2 + std::max(Width(r.label, g_ui.menu), Width(r.label, g_ui.title)) + 14;
         out.push_back({Fit(Letters(value, g_ui.cells), split - kPad - left, g_ui.cells), left,
                        kActionsY + kActionStep * float(i) + g_ui.menu.middle - g_ui.cells.middle, 0,
                        on ? kGold : kSoft, 3});

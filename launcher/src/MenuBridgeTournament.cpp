@@ -261,9 +261,9 @@ QJsonValue MenuBridge::tournamentJson() const {
             const int n = r.value(QStringLiteral("place")).toInt();
             const bool me = s(r, "name") == mine;
             const QString colour = n == 1 ? QStringLiteral("gold") : me ? QStringLiteral("lit") : QStringLiteral("soft");
-            rows.append(line({place(n), s(r, "name")}, {colour, colour}, me));
+            rows.append(line({s(r, "name"), place(n)}, {colour, colour}, me));  // the name first: it gets the room
         }
-        addPages(&pages, tr("RESULTS"), {col(tr("PLACE")), col(tr("PLAYER"))}, rows);
+        addPages(&pages, tr("RESULTS"), {col(tr("PLAYER")), col(tr("PLACE"), 1)}, rows);
         wanted = 0;
     }
     // the bracket: a page a round (two for a round of sixteen), the walkovers past a bye left out
