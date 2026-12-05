@@ -253,13 +253,20 @@ void TourRoom(uint32_t pressed, std::vector<Text>& out, const Json& ui) {
     if (leaving) Note(out, "A AGAIN TO LEAVE: YOUR MATCHES ARE FORFEITED", kRed);
     else Note(out, Upper(t["text"].Str()));
     if (count > 0) TourPage(out, pages[size_t(g_tour_page)], g_tour_page, count, x0, split);
-    // a row's value (WATCH's match) beside its name, within the left panel's width
+    // a row's value (WATCH's match) beside its name in the cells' letters, within the left panel's width
     std::vector<Row> shown = rows;
     for (size_t i = 0; i < shown.size(); i++) {
         Row& r = shown[i];
         if (r.value.empty()) continue;
-        const bool turns = int(i) == cursor && r.values.size() > 1;
-        r.label = Fit(r.label + "   " + (turns ? "< " + r.value + " >" : r.value), split - x0 - 2 * kPad, g_ui.menu);
+        std::string value = r.value;
+        for (const std::string& v : r.values)
+            if (Upper(Plain(v, 24)) == r.value) value = Plain(v, 24);
+        const bool on = int(i) == cursor;
+        if (on && r.values.size() > 1) value = "< " + value + " >";
+        const float left = x0 + kPad + 2 + Width(r.label, g_ui.menu) + 14;
+        out.push_back({Fit(Letters(value, g_ui.cells), split - kPad - left, g_ui.cells), left,
+                       kActionsY + kActionStep * float(i) + g_ui.menu.middle - g_ui.cells.middle, 0,
+                       on ? kGold : kSoft, 3});
         r.value.clear();
     }
     Rows(out, shown, cursor, kActionsY, 0, 99, false, x0 + kPad + 2, kActionStep);

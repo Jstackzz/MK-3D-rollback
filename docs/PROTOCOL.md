@@ -1144,10 +1144,10 @@ S: {"type":"tournament_left","tournament":"K7WQ2","reason":"left"}     (or "clos
   lists `{place, name}`, the best first; players who went out in the same
   round share a place (two 3rds and four 5ths in a single elimination; 3rd,
   4th, two 5ths and two 7ths in a double). Each member carries its `place`
-  once out. The room stays 10 minutes (`closes_in`), then everyone gets
+  from then on (while it runs, `eliminated` says who is out). The room stays 10 minutes (`closes_in`), then everyone gets
   `tournament_left` with `closed`.
 - `members`: `name`, `host` (the creator, or who has their rights now),
-  `here`, `out`, `ready`, `ping`, `link`, `title`, `place`, `match` (the
+  `here`, `out`, `ready`, `ping`, `link`, `title`, `place`, `eliminated`, `match` (the
   bracket match they are to play or play).
 
 ---

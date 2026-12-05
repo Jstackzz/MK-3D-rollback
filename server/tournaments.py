@@ -123,7 +123,10 @@ class TournamentMixin:
                 "name": m.name, "host": m.account_id == t.host, "here": m.session is not None, "out": m.out,
                 "ready": m.ready, "ping": m.server_rtt, "link": m.link or None,
                 "title": self._title_of(m.account_id, t.game, t.mode),  # type: ignore[attr-defined]
-                "place": places.get(m.account_id),
+                # the place once the tournament is over (before that it could still change: others go out in the
+                # same round); `eliminated`: out of the bracket, lost or left
+                "place": places.get(m.account_id) if t.state == "done" else None,
+                "eliminated": b is not None and b.is_out(m.account_id),
                 "match": node.id if node is not None and node.state in ("ready", "playing") else None,
             })
         state: dict[str, Any] = {

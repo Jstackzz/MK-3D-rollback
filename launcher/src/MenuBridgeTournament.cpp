@@ -80,7 +80,7 @@ QJsonObject line(const QStringList& cells, const QStringList& colours, bool lit 
 void addPages(QList<Page>* out, const QString& title, const QJsonArray& cols, const QJsonArray& rows) {
     const int n = int((rows.size() + kPageRows - 1) / kPageRows);
     for (int i = 0; i < n; i++) {
-        Page p{n > 1 ? QStringLiteral("%1 (%2 of %3)").arg(title).arg(i + 1).arg(n) : title, cols, {}};
+        Page p{i > 0 ? QStringLiteral("%1 (%2)").arg(title).arg(i + 1) : title, cols, {}};
         for (qsizetype r = qsizetype(i) * kPageRows; r < rows.size() && r < qsizetype(i + 1) * kPageRows; r++)
             p.rows.append(rows.at(r));
         out->append(p);
@@ -176,7 +176,7 @@ QString MenuBridge::tournamentText() const {
     if (state == QLatin1String("open")) {
         const int need = tour_.value(QStringLiteral("min_players")).toInt(4);
         if (s(tour_, "host") == mine && players >= need)
-            return tr("%1 of %2 players. It starts when full, or start it now.").arg(players).arg(size);
+            return tr("%1 of %2 players. Starts when full or by you.").arg(players).arg(size);
         return tr("%1 of %2 players. It starts when full.").arg(players).arg(size);
     }
     const int placed = self.value(QStringLiteral("place")).toInt();
@@ -185,25 +185,24 @@ QString MenuBridge::tournamentText() const {
         for (const auto& v : tour_.value(QStringLiteral("results")).toArray())
             if (v.toObject().value(QStringLiteral("place")).toInt() == 1) winner = s(v.toObject(), "name");
         if (winner == mine) return tr("You won the tournament!");
-        const QString first = winner.isEmpty() ? tr("The tournament is over.") : tr("%1 won the tournament.").arg(winner);
+        const QString first = winner.isEmpty() ? tr("The tournament is over.") : tr("%1 won.").arg(winner);
         return placed > 0 ? tr("%1 You placed %2.").arg(first, place(placed)) : first;
     }
     const QJsonObject m = tourMatch();
     if (m.isEmpty()) {
         if (!tourWatching_.isEmpty()) return tr("Watching: the match plays in your game.");
-        if (placed > 0 || self.value(QStringLiteral("out")).toBool())
-            return placed > 0 ? tr("You are out: %1 place. Watch a match, or leave.").arg(place(placed))
-                              : tr("You are out. Watch a match, or leave.");
+        if (self.value(QStringLiteral("eliminated")).toBool() || self.value(QStringLiteral("out")).toBool())
+            return tr("You are out. Watch or leave.");
         return tr("Waiting for your next opponent.");
     }
     const QString opp = s(m, "a") == mine ? s(m, "b") : s(m, "a");
-    if (s(m, "state") == QLatin1String("playing")) return tr("%1: your match against %2 is on.").arg(s(m, "round_name"), opp);
+    if (s(m, "state") == QLatin1String("playing")) return tr("Your match against %1 is on.").arg(opp);
     const int starts = tourLeft(m.value(QStringLiteral("starts_in")));
     if (starts >= 0) return tr("Both ready: starting in %1 s.").arg(starts);
     if (controller_->inMatch()) return tr("Your game still shows the last match.");
     const int left = tourLeft(m.value(QStringLiteral("ready_in")));
-    if (self.value(QStringLiteral("ready")).toBool()) return tr("You are ready. Waiting for %1 (%2 s).").arg(opp).arg(std::max(0, left));
-    return tr("%1: you play %2. Ready within %3 s.").arg(s(m, "round_name"), opp).arg(std::max(0, left));
+    if (self.value(QStringLiteral("ready")).toBool()) return tr("Ready. Waiting for %1 (%2 s).").arg(opp).arg(std::max(0, left));
+    return tr("You play %1: ready within %2 s.").arg(opp).arg(std::max(0, left));
 }
 
 // what the player may do in the tournament now, in order
@@ -336,6 +335,7 @@ QJsonValue MenuBridge::tournamentJson() const {
         QString status;
         if (n > 0) status = tr("%1 place").arg(place(n));
         else if (m.value(QStringLiteral("out")).toBool()) status = tr("Left");
+        else if (m.value(QStringLiteral("eliminated")).toBool()) status = tr("Out");
         else if (!here) status = tr("Away");
         else if (state == QLatin1String("open")) status = m.value(QStringLiteral("host")).toBool() ? tr("Creator") : tr("Joined");
         else if (!s(m, "match").isEmpty()) {
@@ -357,9 +357,8 @@ QJsonValue MenuBridge::tournamentJson() const {
 
     QJsonArray pageList;
     for (int i = 0; i < pages.size(); i++) pageList.append(pages.at(i).json(i + 1, int(pages.size())));
-    const int size = tour_.value(QStringLiteral("size")).toInt();
-    const QString kind = tr("%1 PLAYERS  %2  BEST OF %3")
-                             .arg(size)
+    // (within the left panel in Deadly Alliance's wide letters: 30)
+    const QString kind = tr("%1  BEST OF %2")
                              .arg(isDouble ? tr("DOUBLE ELIMINATION") : tr("SINGLE ELIMINATION"))
                              .arg(tour_.value(QStringLiteral("rounds")).toInt(3));
     return QJsonObject{{QStringLiteral("code"), s(tour_, "id")},

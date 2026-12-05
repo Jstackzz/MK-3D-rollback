@@ -82,18 +82,27 @@ class Side:
         except (OSError, ValueError, TypeError):
             return {}
 
+    def side(self):
+        """The port this player's presses go to in a match: the side they play (the game's log says it)."""
+        try:
+            log = (self.session() / "game.log").read_text(errors="replace")
+            return int(log.rsplit("netplay: UDP", 1)[1].split("side", 1)[1].split(",")[0])
+        except (OSError, TypeError, IndexError, ValueError):
+            return 0
+
     def tour(self):
         t = self.ui().get("tournament")
         return t if isinstance(t, dict) else {}
 
-    def pad(self, what, frames=8, wait=0.6):
+    def pad(self, what, frames=8, wait=0.6, ports=(0,)):
         try:
             if self.sock is None:
                 self.sock = socket.create_connection(("127.0.0.1", self.monitor_port), timeout=5)
-            self.sock.sendall(f"pad 0 {what} {frames}\n".encode())
-            while b"\n" not in self.buf:
-                self.buf += self.sock.recv(1 << 16)
-            self.buf = self.buf.split(b"\n", 1)[1]
+            for port in ports:
+                self.sock.sendall(f"pad {port} {what} {frames}\n".encode())
+                while b"\n" not in self.buf:
+                    self.buf += self.sock.recv(1 << 16)
+                self.buf = self.buf.split(b"\n", 1)[1]
         except OSError as e:
             self.sock = None
             say(f"{self.name}: monitor: {e}")
@@ -173,7 +182,9 @@ try:
                     say(f"{s.name}: READY")
                     s.pad("A", wait=1.5)
             elif st.startswith(("in_match", "starting")):
-                s.pad(presses[n % len(presses)], frames=6, wait=0.05)
+                # in a match the monitor's pads are the game's two ports: this player's is the side they play (a
+                # press on the other one is not the other player's and puts the two games out of step)
+                s.pad(presses[n % len(presses)], frames=6, wait=0.05, ports=(s.side(),))
         n += 1
         if states == ["done", "done"]:
             ok = True
