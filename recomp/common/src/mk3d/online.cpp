@@ -80,6 +80,8 @@ std::atomic<bool> g_left_practice{false};
 std::atomic<bool> g_opts{false};
 std::atomic<bool> g_opts_wanted{false};  // BACK went down (the pad hook): open it on the render path
 std::atomic<int> g_back_held{0};         // the ports whose BACK is down (a press is one going down)
+std::atomic<unsigned> g_menu_had_pad{0};     // the ports our menu took the pad of when last read (Pad)
+std::atomic<unsigned> g_pad_until_let_go{0}; // the ports kept from the game until their buttons are let go (Pad)
 Clock::time_point g_quit_at;             // CHANGE GAME / CLOSE GAME: the game ends once its ask is taken, or then  // the player left that practice by hand (the link's word, any thread)
 std::vector<Text> g_view;          // what the menu shows now (render path writes, main thread shows)
 bool g_view_new = false;
@@ -1836,7 +1838,10 @@ void Pad(int port, input::Pad& pad) {
     // DECLINE (Deadly Alliance); taken from the game, the walk stopped where it was, and a match's start taken
     // meanwhile waited for practice's select screen that never came (link.cpp PracticeLeavable): the game stood on its
     // main menu behind NEW CHALLENGER until its player closed it (2026-12-02).
+    const unsigned port_bit = port >= 0 && port < 4 ? 1u << port : 0u;
     if (link::InSearchPractice() && link::game::AutopilotActive()) {
+        g_menu_had_pad &= ~port_bit;
+        g_pad_until_let_go &= ~port_bit;
         menu::FeedMore(port, input::Pad{});
         return;
     }
@@ -1845,8 +1850,27 @@ void Pad(int port, input::Pad& pad) {
     // (and while a match's start waits to take the game out of practice: the curtain is up, the controls are ours)
     if (!Visible() && !g_capture.load() && !link::HandoverWaiting() && !(Enabled() && rematch::Up())) {
         menu::FeedMore(port, input::Pad{});
+        // A press that began on our menu stays ours until it is let go. The game behind the menu saw none of it, so
+        // the rest of the B that closed the menu was a new B to the game: Deadly Alliance's main menu went on to its
+        // title screen (2026-12-05). The sticks are left out: a stick at rest is never quite in the middle.
+        if (g_menu_had_pad.load() & port_bit) {
+            g_menu_had_pad &= ~port_bit;
+            g_pad_until_let_go |= port_bit;
+        }
+        if (g_pad_until_let_go.load() & port_bit) {
+            bool held = (pad.buttons & 0xFFu) != 0;
+            for (const uint8_t a : pad.analog) held = held || a > 0x30;
+            if (!held) {
+                g_pad_until_let_go &= ~port_bit;
+            } else {
+                const bool connected = pad.connected;
+                pad = input::Pad{};
+                pad.connected = connected;
+            }
+        }
         return;
     }
+    g_menu_had_pad |= port_bit;
     menu::FeedMore(port, pad);
     const bool connected = pad.connected;
     pad = input::Pad{};
