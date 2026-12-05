@@ -178,14 +178,16 @@ constexpr Ramp kRampJaxCamoBlack{{3, 3, 4}, {38, 40, 44}}, kRampJaxBurgundy{{7, 
 //   (93 to 100 on the figure, 0.3 to 0.4, 0.14 to 0.17). The game's cool light moves a green about 12 towards blue,
 //   so the ramp itself is olive.
 // - warm ivory trousers: hue 35, saturation 0.37, value 0.26. The game's light is cool and dim, so the file's ivory is
-//   a light tan; a paler ivory read grey (saturation 0.08).
+//   a light tan; a paler ivory read grey (saturation 0.08). One shade darker after 2.0.9 (the owner, 2026-12-05: "make
+//   bo rai chos ivory pants just one shade darker"): both ends of the ramp 10% lower in value and 5% lower in
+//   saturation, so it stays ivory, not tan (2.0.9's: {{66, 108, 150}, {170, 220, 252}})
 // - charcoal trousers: a warm dark grey, value 0.09 to 0.13
 // - dark brown leather for Navy / Ivory's boots and bracer: hue 28 to 30, saturation 0.47 to 0.50, value 0.10 to 0.14
 //   (the concept's: 26, 0.5, 0.16)
 // - strap brown: the brown of the straps across his chest, for the straps the looks recolour. The band round his
 //   waist reads hue 15, saturation 0.66, value 0.21 in it.
 constexpr Ramp kRampBoCrimson{{9, 10, 32}, {76, 90, 214}}, kRampBoNavy{{13, 7, 6}, {158, 128, 127}},
-               kRampBoJade{{7, 12, 8}, {98, 160, 135}}, kRampBoIvory{{66, 108, 150}, {170, 220, 252}},
+               kRampBoJade{{7, 12, 8}, {98, 160, 135}}, kRampBoIvory{{63, 99, 135}, {157, 199, 227}},
                kRampBoCharcoal{{10, 11, 12}, {138, 155, 165}}, kRampBoDarkBrown{{6, 12, 22}, {60, 95, 140}},
                kRampBoStrap{{4, 6, 36}, {44, 70, 120}};
 // Johnny Cage: a suit's red
