@@ -186,13 +186,15 @@ constexpr Ramp kRampJaxCamoBlack{{3, 3, 4}, {38, 40, 44}}, kRampJaxBurgundy{{7, 
 //   {170, 220, 252}}
 // - charcoal trousers: a warm dark grey, value 0.09 to 0.13
 // - dark brown leather for Navy / Ivory's boots and bracer: hue 28 to 30, saturation 0.47 to 0.50, value 0.10 to 0.14
-//   (the concept's: 26, 0.5, 0.16)
+//   (the concept's: 26, 0.5, 0.16). Its boots one shade darker after 2.0.10 (the owner, 2026-12-05: "could you make
+//   his boots one shade darker"): kRampBoBootBrown, the same ramp at 0.9 of its value (its hue and saturation
+//   kept); the bracer keeps kRampBoDarkBrown
 // - strap brown: the brown of the straps across his chest, for the straps the looks recolour. The band round his
 //   waist reads hue 15, saturation 0.66, value 0.21 in it.
 constexpr Ramp kRampBoCrimson{{9, 10, 32}, {76, 90, 214}}, kRampBoNavy{{13, 7, 6}, {158, 128, 127}},
                kRampBoJade{{7, 12, 8}, {98, 160, 135}}, kRampBoDesert{{56, 83, 121}, {138, 168, 204}},
                kRampBoCharcoal{{10, 11, 12}, {138, 155, 165}}, kRampBoDarkBrown{{6, 12, 22}, {60, 95, 140}},
-               kRampBoStrap{{4, 6, 36}, {44, 70, 120}};
+               kRampBoStrap{{4, 6, 36}, {44, 70, 120}}, kRampBoBootBrown{{5, 11, 20}, {54, 86, 126}};
 // Johnny Cage: a suit's red
 constexpr Ramp kRampSuitRed{{8, 8, 72}, {44, 44, 225}};
 // Reptile: his gi's deep forest green, his black scales; Nitara: crimson, dark purple (Kazuya's)
@@ -725,14 +727,14 @@ const std::vector<Rebuild> kBoRaiChoCrimsonBlack = {
 //   the owner's word, 2026-12-05: "the top of his pants is ivory not the part with the blue and gold") and the
 //   trousers below the band
 // - strap brown: the vest's front strap, the band round his waist and the straps across his back and chest
-// - dark brown leather: his boots, the studded bracer and the wrist straps
+// - dark brown leather: the studded bracer and the wrist straps, and one shade darker (after 2.0.10) his boots
 // - the gold, the fur and the rest as Crimson / Black has them
 const std::vector<Rebuild> kBoRaiChoNavyIvory = {
     {.texture = "APAltBRC_vest", .rename = "APNvyBRC_vest", .map = &kBo2Vest, .ramps = {&kRampBoNavy, &kRampBoStrap},
      .ramp_count = 2, .fill = 1u << 2, .fill_from = 0},
     {"APAltBRC_pants", "APNvyBRC_pants", &kBo2Pants, {&kRampBoDesert, &kRampBoNavy, &kRampBoDesert}, 3},
     {"APAltBRC_leather", "APNvyBRC_leather", &kBo2Gourd, {&kRampBoNavy, &kRampBoStrap, &kRampBoStrap}, 3},
-    {"APAltBRC_boot", "APNvyBRC_boot", &kBo2Boot, {&kRampBoDarkBrown}, 1},
+    {"APAltBRC_boot", "APNvyBRC_boot", &kBo2Boot, {&kRampBoBootBrown}, 1},
     {"APAltBRC_belly", "APNvyBRC_belly", &kBo2Bracer, {&kRampBoDarkBrown}, 1}};
 // Bo' Rai Cho's Jade / Charcoal, the owner's concept, on his second costume, made from its other colours:
 // - deep jade: his vest, the hip panels and the gourd
