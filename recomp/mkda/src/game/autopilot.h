@@ -22,6 +22,8 @@ struct Request {
 
 // the port this PC's player steers their own side's cursor with now (they pick on the select screen), -1 otherwise
 int LocalPickPort();
+// an online match's select screen is up and port is the other player's side (0 or 1): only the autopilot presses there
+bool OtherPlayersPort(int port);
 // online, a side its player picked on the select screen: the pick both games fight with (this PC's player's as it went
 // to the other game, the other player's as it came; a spectator's game: both as they came), its costume and the arena
 // that player chose on the select screen (-1 none); a side the launcher picked with its costume: that one, no arena;

@@ -589,6 +589,13 @@ int LocalPickPort() {
     return me;
 }
 
+bool OtherPlayersPort(int port) {
+    std::lock_guard<std::mutex> lock(g_lock);
+    const int me = g_req.local_side;
+    return g_phase == Phase::Select && me >= 0 && !g_req.watch && (port == 0 || port == 1) && port != me &&
+           kernel::R32(kMainTask) == kSelectTask;
+}
+
 bool AgreedPick(int side, int& character, uint32_t& costume, int& arena) {
     std::lock_guard<std::mutex> lock(g_lock);
     if (!g_have_request || side < 0 || side > 1 || g_agreed[side] < 0) return false;
