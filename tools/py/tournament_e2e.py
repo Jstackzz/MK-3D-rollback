@@ -61,6 +61,7 @@ class Side:
                                    "--register", "--play", game, "--game", game, "--mode", "kombat",
                                    "--character", "-"], env=env, creationflags=0x4000)
         self.sock, self.buf, self.last = None, b"", ""
+        self.picking, self.since, self.picks = "", 0.0, 0
 
     def session(self):
         dirs = sorted((self.dir / "sessions").glob("*"), key=lambda d: d.stat().st_mtime) if (self.dir / "sessions").exists() else []
@@ -181,7 +182,16 @@ try:
                 if t.get("state") == "running" and first_action(s) == "ready":
                     say(f"{s.name}: READY")
                     s.pad("A", wait=1.5)
-            elif st.startswith(("in_match", "starting")):
+            elif st.startswith("starting"):
+                # the select screen: one A picks, a few seconds in (again much later if that one was too early);
+                # nothing more is pressed while the game waits for the other player's pick
+                if st != s.picking:
+                    s.picking, s.since, s.picks = st, time.time(), 0
+                wait = time.time() - s.since
+                if (s.picks == 0 and wait > 4) or (s.picks == 1 and wait > 40):
+                    s.picks += 1
+                    s.pad("A", wait=0.05, ports=(s.side(),))
+            elif st.startswith("in_match"):
                 # in a match the monitor's pads are the game's two ports: this player's is the side they play (a
                 # press on the other one is not the other player's and puts the two games out of step)
                 s.pad(presses[n % len(presses)], frames=6, wait=0.05, ports=(s.side(),))

@@ -175,6 +175,15 @@ def test_void_match_and_everyone_gone():
     assert sorted(who for _, who in b.placements()) == sorted(names(8))
 
 
+def test_final_never_played_has_no_winner():
+    b = Bracket(names(4))
+    b.report("W1.1", "p1")
+    b.report("W1.2", "p2")
+    b.void("W2.1")  # the final came to nothing three times: both out
+    assert b.done and b.champion is None
+    assert b.placements() == [(2, "p1"), (2, "p2"), (4, "p3"), (4, "p4")]
+
+
 def test_double_elimination_with_leavers():
     b = Bracket(names(6), double=True)
     assert b.size == 8

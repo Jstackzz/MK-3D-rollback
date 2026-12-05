@@ -293,8 +293,10 @@ class Bracket:
             ranks[champion] = float("inf")
         seed = {who: i for i, who in enumerate(self.players)}
         out = []
+        # a bracket that ended with no winner (its last match never played: both players out) has no 1st place
+        nobody = 1 if self.done and champion is None else 0
         for who, rank in ranks.items():
-            place = 1 + sum(1 for other in ranks.values() if other > rank)
+            place = 1 + nobody + sum(1 for other in ranks.values() if other > rank)
             out.append((place, who))
         out.sort(key=lambda entry: (entry[0], seed[entry[1]]))
         return out

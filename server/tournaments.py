@@ -450,7 +450,7 @@ class TournamentMixin:
             t.closes_at = now + self.cfg.tournament_linger  # type: ignore[attr-defined]
             places = b.placements()
             champion = names.get(b.champion) if b.champion is not None else None
-            self._tour_note(t, f"{champion} wins the tournament!" if champion else "The tournament is over.")
+            self._tour_note(t, f"{champion} wins the tournament!" if champion else "The tournament is over: no winner.")
             log.info("TOURNAMENT %s over: %s", t.id,
                      ", ".join(f"{place}. {names.get(who, '?')}" for place, who in places))
 
