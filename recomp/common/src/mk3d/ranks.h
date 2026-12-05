@@ -15,7 +15,9 @@
 // and MK God Prime in Deadly Alliance only) are, in Deadly Alliance, 0.85 as tall as Eldest God's badge shows above the
 // bars and 1.5 x 0.85 times as wide, standing on the bars against the timer with nothing behind them (their names are
 // at their foot); in Deception and Armageddon they show as much area as Eldest God's, in their own wider shape (the
-// owner: "bigger only in DA").
+// owner: "bigger only in DA"). Deadly Alliance also draws the badges from Warrior to Titan longer (Adapter::longer).
+// Beginner to Eldest God are squared-off plates since 2026-12-05 (make_ranks.py SQUARE): Eldest God's larger one
+// stands on the bars like the MK ranks'.
 // <prefix>_TEST_RANKS=god|beginner shows badges in any fight (screenshots of an offline one);
 // <prefix>_TEST_RANK_SIZE=<lines> tries another height; <prefix>_TEST_RANK_BIG=0 draws Eldest God at the others' size.
 #include <cstdint>
@@ -45,6 +47,10 @@ struct Place {
 struct Adapter {
     // where the badges go this frame; false while the fight's HUD is not up. Main thread, at the top of a frame.
     bool (*place)(Place& out);
+    // the ranks from Warrior to Titan drawn longer by bracket (1.2 / 1.4 / 1.45 times as wide, as tall), in the fights
+    // and through Badge in the online menu: Deadly Alliance's only (the owner, 2026-12-05: "make it so that the rank
+    // badges are only big for mk da")
+    bool longer = false;
 };
 
 // the game's adapter, once at start

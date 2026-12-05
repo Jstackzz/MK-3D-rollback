@@ -74,7 +74,7 @@ OnlinePage::OnlinePage(ServerClient* server, QWidget* parent) : Page(parent), se
         const QString now = t + QLatin1Char('/') + QString::number(height);
         if (now != key) {  // drawn once a rank and size, not at every look
             key = now;
-            badge = style::trimmed(style::rankBadge(t, height, scale > 1));
+            badge = style::trimmed(style::rankBadge(t, height, scale > 1, style::rankLonger(t, gameId_)));
         }
         return badge;
     });

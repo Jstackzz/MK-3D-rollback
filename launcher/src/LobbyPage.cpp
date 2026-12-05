@@ -575,7 +575,7 @@ void LobbyPage::showLobby(const QJsonObject& lobby) {
         const QString title = s(mem, "title");
         const qreal scale = style::rankScale(title, s(lobby, "game"));
         const int badgeHeight = qRound(kBadgeHeight * scale);
-        if (const QPixmap badge = style::rankBadge(title, badgeHeight, scale > 1); !badge.isNull()) {
+        if (const QPixmap badge = style::rankBadge(title, badgeHeight, scale > 1, style::rankLonger(title, s(lobby, "game"))); !badge.isNull()) {
             members_->item(i, kPlayer)->setData(Qt::DecorationRole, badge);
             members_->item(i, kPlayer)->setToolTip(tr("Rank: %1").arg(title));
         }

@@ -183,7 +183,13 @@ whether to trust it: compare it with your host's.
   player 2's on the right). Practice from the launcher shows yours there too,
   alone or while a search waits (from 1.0.20; signed in). The Leaderboard is in
   Elo order, so a player with few wins and a high Elo can sit above an MK God
-  while showing Beginner. In Deadly Alliance Eldest God has a larger badge than
+  while showing Beginner. The badges from Beginner to Eldest God are squared-off
+  plates with a metal rim, shaped like the MK ranks' (from 2.0.9), each as
+  large as it was. In Deadly Alliance only, in its fights, its online menus and
+  on its pages of the launcher, the badges from Warrior to Titan are longer
+  (Warrior to Commander 1.2 times as wide, Grandmaster to Demi God 1.4 times,
+  God, Elder God and Titan 1.45 times, never taller; in every game in 2.0.8).
+  In Deadly Alliance Eldest God has a larger badge than
   the ranks below it, in its fights and on its pages of the launcher. The three
   MK ranks above it (MK King, MK Emperor and MK God) have large wide badges in
   Deadly Alliance, in its fights and on its pages of the launcher: standing on

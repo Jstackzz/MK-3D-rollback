@@ -66,7 +66,7 @@ bool Place(mk3d::ranks::Place& out) {
 }
 
 const bool g_installed = [] {
-    mk3d::ranks::Install({Place});
+    mk3d::ranks::Install({Place, true});  // the badges longer by bracket: Deadly Alliance's only
     return true;
 }();
 
