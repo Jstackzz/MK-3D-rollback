@@ -117,7 +117,7 @@ QString pageTitle(int index) {
 
 MainWindow::MainWindow(const LaunchOptions& opts, QWidget* parent)
     : QMainWindow(parent), opts_(opts), server_(new ServerClient(this)), controller_(new MatchController(server_, this)) {
-    setWindowTitle(tr("MK3D Online"));
+    setWindowTitle(tr("3DO"));
     setWindowIcon(style::appIcon());
     setMinimumSize(1120, 720);
     resize(1320, 820);
@@ -299,8 +299,8 @@ MainWindow::MainWindow(const LaunchOptions& opts, QWidget* parent)
     connect(updater_, &Updater::readyToInstall, this, &MainWindow::installUpdateWhenFree);
     connect(updater_, &Updater::installed, this, [this](const QString& version, bool started) {
         if (!started)
-            QMessageBox::information(this, tr("MK3D Online %1").arg(version),
-                                     tr("MK3D Online is now %1: start it again.").arg(version));
+            QMessageBox::information(this, tr("3DO %1").arg(version),
+                                     tr("3DO is now %1: start it again.").arg(version));
         close();
     });
     auto whenFree = [this] {
@@ -483,7 +483,7 @@ MainWindow::MainWindow(const LaunchOptions& opts, QWidget* parent)
     if (setupMode_ && opts_.page.isEmpty() && opts_.queue.isEmpty() && opts_.lobby.isEmpty() && !opts_.localTest)
         QTimer::singleShot(600, this, [this] {
             if (setupMode_)
-                showNotice(tr("Welcome to MK3D Online. Set up a game first: BUILD GAME takes your own disc image "
+                showNotice(tr("Welcome to 3DO. Set up a game first: BUILD GAME takes your own disc image "
                               "(SETTINGS has the game folders). Once a game is ready, the launcher's home opens."),
                            false);
         });
@@ -531,7 +531,7 @@ MainWindow::MainWindow(const LaunchOptions& opts, QWidget* parent)
     if (winutil::smartAppControl() == 1) QTimer::singleShot(400, this, &MainWindow::warnSmartAppControl);
     if (!opts_.updatedFrom.isEmpty()) {
         applog::write(QStringLiteral("update: now %1, from %2").arg(QStringLiteral(MK3D_LAUNCHER_VERSION), opts_.updatedFrom));
-        showNotice(tr("MK3D Online is now %1 (it was %2). The games you have played prepare their code for it next, "
+        showNotice(tr("3DO is now %1 (it was %2). The games you have played prepare their code for it next, "
                       "one at a time: a minute or two each.")
                        .arg(QStringLiteral(MK3D_LAUNCHER_VERSION), opts_.updatedFrom),
                    false);
@@ -567,12 +567,9 @@ QWidget* MainWindow::buildHeader() {
     titles->setSpacing(0);
     auto* titleRow = new QHBoxLayout;
     titleRow->setSpacing(12);
-    auto* main = ui::label(QStringLiteral("MK3D"), "TitleMain");
-    auto* sub = ui::label(QStringLiteral("ONLINE"), "TitleSub");
+    auto* main = ui::label(QStringLiteral("3DO"), "TitleMain");
     ui::letterSpacing(main, 3);
-    ui::letterSpacing(sub, 8);
     titleRow->addWidget(main);
-    titleRow->addWidget(sub);
     titleRow->addStretch();
     titles->addLayout(titleRow);
     auto* tag = ui::label(tr("NATIVE PC KOMBAT  ·  ROLLBACK NETPLAY  ·  BUILT FROM YOUR OWN DISC"), "Tagline");
@@ -720,7 +717,7 @@ void MainWindow::selectGame(const QString& id) {
     updatePlayerCard();
     updateTitles();
     const Game* g = GameData::instance().game(id);
-    setWindowTitle(g ? tr("MK3D Online - %1").arg(g->title) : tr("MK3D Online"));
+    setWindowTitle(g ? tr("3DO - %1").arg(g->title) : tr("3DO"));
 }
 
 void MainWindow::selectPage(int index) {
@@ -897,9 +894,9 @@ void MainWindow::updateTitles() {
     QString over = game;
     if (cur == kRanked || cur == kCasual || cur == kLeaderboard || cur == kPlayers) over = game + tr("  ·  ONLINE");
     else if (cur == kLobby) over = game + (inside ? tr("  ·  ONLINE  ·  LOBBY") : tr("  ·  ONLINE"));
-    else if (cur == kSupport) over = tr("MK3D ONLINE  ·  OPTIONS");
+    else if (cur == kSupport) over = tr("3DO  ·  OPTIONS");
     else if (cur == kBuild) over = game + tr("  ·  OPTIONS");
-    else if (cur == kSettings) over = inside ? tr("MK3D ONLINE  ·  OPTIONS") : tr("MK3D ONLINE  ·  v%1").arg(QStringLiteral(MK3D_LAUNCHER_VERSION));
+    else if (cur == kSettings) over = inside ? tr("3DO  ·  OPTIONS") : tr("3DO  ·  v%1").arg(QStringLiteral(MK3D_LAUNCHER_VERSION));
     top_->setTitles(over, inside ? title : pageTitle(cur));
     updatePrompts();
 }
@@ -1146,7 +1143,7 @@ void MainWindow::openFromSettings(const QString& what) {
     else if (what == QLatin1String("account")) onAccountButton();
     else if (what == QLatin1String("update")) {
         if (!update_.isEmpty()) showUpdateDialog(false);
-        else showNotice(server_->isOnline() ? tr("MK3D Online %1 is the newest release the server knows.").arg(QStringLiteral(MK3D_LAUNCHER_VERSION))
+        else showNotice(server_->isOnline() ? tr("3DO %1 is the newest release the server knows.").arg(QStringLiteral(MK3D_LAUNCHER_VERSION))
                                             : tr("Not connected: the server names a newer release once the launcher is."), false);
     }
 }
@@ -1458,7 +1455,7 @@ void MainWindow::offerUpdate(const QJsonValue& value, bool required) {
     update_ = release;
     prompts_->setUpdate(tr("UPDATE TO %1").arg(version));
     settings_->setUpdateText(tr("UPDATE TO %1").arg(version));
-    home_->setNews(tr("MK3D Online %1 is out: UPDATE, at the bottom left, or OPTIONS.").arg(version));
+    home_->setNews(tr("3DO %1 is out: UPDATE, at the bottom left, or OPTIONS.").arg(version));
     updateButton_->setText(tr("UPDATE TO %1").arg(version));
     updateButton_->show();
     if (updater_->busy()) return;

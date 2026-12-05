@@ -43,7 +43,7 @@ QVBoxLayout* bare(QDialog* dialog) {
 
 LoginDialog::LoginDialog(ServerClient* server, const QString& lastName, QWidget* parent)
     : QDialog(parent), server_(server) {
-    setWindowTitle(tr("MK3D Online account"));
+    setWindowTitle(tr("3DO account"));
     setModal(true);
     setMinimumWidth(theme::px(1100));
     auto* v = bare(this);
@@ -264,7 +264,7 @@ UpdateDialog::UpdateDialog(const QJsonObject& release, bool required, const QStr
     : QDialog(parent) {
     const QString version = release.value(QStringLiteral("version")).toString();
     const QString page = release.value(QStringLiteral("page")).toString();
-    setWindowTitle(tr("MK3D Online %1").arg(version));
+    setWindowTitle(tr("3DO %1").arg(version));
     setModal(false);
     setMinimumWidth(theme::px(1000));
     auto* v = bare(this);
@@ -283,7 +283,7 @@ UpdateDialog::UpdateDialog(const QJsonObject& release, bool required, const QStr
     auto* panel = new StatusPanel;
     panel->setFramed(false);
     panel->over = [required] { return required ? UpdateDialog::tr("UPDATE NEEDED") : UpdateDialog::tr("UPDATE AVAILABLE"); };
-    panel->headline = [version] { return UpdateDialog::tr("MK3D ONLINE %1").arg(version); };
+    panel->headline = [version] { return UpdateDialog::tr("3DO %1").arg(version); };
     panel->line = [info] { return info; };
     panel->sub = [this] { return status_->text(); };
     panel->progress = [this] { return !barShown_ || bar_->maximum() <= 0 ? -1 : bar_->value() * 1000 / bar_->maximum(); };

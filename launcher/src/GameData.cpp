@@ -53,7 +53,7 @@ QString Game::otherRelease(const QByteArray& xbe, bool* modified) const {
                                        : tr("another build of %1 (version %2, built %3)"))
                    .arg(title).arg(version).arg(built);
     }
-    return tr("This disc is %1, not %2 (%3): MK3D Online's %4 is made from that release only. Another release's code is "
+    return tr("This disc is %1, not %2 (%3): 3DO's %4 is made from that release only. Another release's code is "
               "laid out differently, so the game would crash with it (and could not play the release everyone else "
               "has online). Use a disc image of %2 (%3): Build game extracts it over this one.")
         .arg(what, title, edition, shortName.isEmpty() ? title : shortName);

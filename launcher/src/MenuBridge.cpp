@@ -825,7 +825,7 @@ void MenuBridge::ask(const QString& line) {
                     break;
                 }
     }
-    else refuse(verb, tr("The launcher does not know \"%1\": update MK3D Online.").arg(verb.left(20)));
+    else refuse(verb, tr("The launcher does not know \"%1\": update 3DO.").arg(verb.left(20)));
     markDirty();
 }
 
@@ -1131,7 +1131,7 @@ void MenuBridge::onServerMessage(const QJsonObject& msg) {
     if (!offered.isUndefined() && !offered.isNull()) {
         const QJsonObject release = Updater::usable(offered);
         if (!release.isEmpty())
-            setUpdate(s(release, "version"), tr("MK3D Online %1 is out: close the game to update.").arg(s(release, "version")));
+            setUpdate(s(release, "version"), tr("3DO %1 is out: close the game to update.").arg(s(release, "version")));
     }
     if (type == QLatin1String("online")) {
         online_ = msg;
