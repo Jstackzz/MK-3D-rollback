@@ -314,6 +314,35 @@ MainWindow::MainWindow(const LaunchOptions& opts, QWidget* parent)
         });
     };
     connect(controller_, &MatchController::phaseChanged, this, whenFree);
+    // The player's game started: once its window is up the launcher steps aside, minimized, so nothing of it shows
+    // while the game runs, not even for the moment the game takes to start again for a match (its window gone). It
+    // comes back when the game closes (MenuBridge::onGameEnded). The player's game closed: what waited for it
+    // (afterGame), and an update offered while it was open.
+    stepAsideTimer_.setInterval(400);
+    connect(&stepAsideTimer_, &QTimer::timeout, this, [this] {
+        GameProcess* g = controller_->game();
+        if (!behindGame() || !g || ++stepAsideTries_ > 150) {
+            stepAsideTimer_.stop();
+            return;
+        }
+        if (!winutil::processHasWindow(g->pid())) return;  // no window yet: the launcher stays where the player saw it
+        stepAsideTimer_.stop();
+        if (!isMinimized()) showMinimized();
+        applog::write(QStringLiteral("popup: the game is up, the launcher minimized behind it"));
+    });
+    connect(controller_, &MatchController::playerGameChanged, this, [this, whenFree](bool running) {
+        if (running) {
+            stepAsideTries_ = 0;
+            stepAsideTimer_.start();
+            return;
+        }
+        QTimer::singleShot(0, this, [this] {
+            if (behindGame()) return;
+            const QList<std::function<void()>> waiting = std::exchange(afterGame_, {});
+            for (const auto& fn : waiting) fn();
+        });
+        whenFree();
+    });
     connect(controller_, &MatchController::gameStatusChanged, this, whenFree);
     connect(build_, &BuildPage::busyChanged, this, whenFree);
     connect(build_, &BuildPage::busyChanged, this, [this](bool busy) {
@@ -339,15 +368,17 @@ MainWindow::MainWindow(const LaunchOptions& opts, QWidget* parent)
         if (text.contains(QLatin1String("fingerprint"))) showNotice(text, true);
     });
     connect(server_, &ServerClient::untrustedCertificate, this, [this](const QString& fp) {
-        const auto answer = QMessageBox::question(
-            this, tr("Trust this server?"),
-            tr("The server at %1 presented a certificate with SHA-256 fingerprint\n\n%2\n\n"
-               "Trust it only if this is the fingerprint the server's operator published.")
-                .arg(cfg::serverAddress(), ServerClient::prettyFingerprint(fp)));
-        if (answer == QMessageBox::Yes) {
-            cfg::set(QStringLiteral("server/fingerprint"), fp);
-            connectServer();
-        }
+        afterGame(QStringLiteral("Trust this server?"), [this, fp] {
+            const auto answer = QMessageBox::question(
+                this, tr("Trust this server?"),
+                tr("The server at %1 presented a certificate with SHA-256 fingerprint\n\n%2\n\n"
+                   "Trust it only if this is the fingerprint the server's operator published.")
+                    .arg(cfg::serverAddress(), ServerClient::prettyFingerprint(fp)));
+            if (answer == QMessageBox::Yes) {
+                cfg::set(QStringLiteral("server/fingerprint"), fp);
+                connectServer();
+            }
+        });
     });
     connect(server_, &ServerClient::loggedIn, this, [this](const QJsonObject& acc) {
         stats_ = acc.value(QStringLiteral("profile")).toObject().value(QStringLiteral("stats")).toObject();
@@ -375,13 +406,15 @@ MainWindow::MainWindow(const LaunchOptions& opts, QWidget* parent)
         updateActivity();
         updatePrompts();
         if (p != MatchController::Phase::Found && matchDialog_) matchDialog_->done(2);
-        if (p == MatchController::Phase::Starting) QApplication::alert(this);
+        if (p == MatchController::Phase::Starting) alertTaskbar();
         // --lobby: the next match's ready waited for the game to finish the last one
         if (p == MatchController::Phase::Idle && !opts_.lobby.isEmpty() && !cliLastLobby_.isEmpty())
             cliLobbyMessage(cliLastLobby_);
         // a lobby match is over and its game played the ending: the lobby comes back in front, Ready focused, so a
-        // player on a controller readies up for the next one (A, or START anywhere on the page)
-        if (p == MatchController::Phase::Idle && wasInMatch_) {
+        // player on a controller readies up for the next one (A, or START anywhere on the page). Only with the
+        // developer switch's pages (a match game of the launcher's own): the player's game has its lobby in its
+        // ONLINE menu, and the launcher's lobby came up over it after every King of the Hill match (2.0.9)
+        if (p == MatchController::Phase::Idle && wasInMatch_ && !controller_->playerSession() && !behindGame()) {
             auto* lobby = qobject_cast<LobbyPage*>(pages_[kLobby]);
             // Online Practice: the players stay ready and the next match brings both to the select screen by
             // itself, so the game stays in front
@@ -1331,7 +1364,7 @@ void MainWindow::onMatchFound(const QJsonObject& found) {
                           ? QStringLiteral("sound: match found chime")
                           : QStringLiteral("sound: the match found chime could not play"));
     popUp(dlg);  // over the game the player waits in
-    QApplication::alert(this);
+    alertTaskbar();
 }
 
 void MainWindow::onKasualSeries(const QJsonObject& series, const QString& title, const QString& score,
@@ -1370,13 +1403,32 @@ void MainWindow::onKasualSeries(const QJsonObject& series, const QString& title,
         });
         dlg->update(title, score, info, canChoose);
         popUp(dlg);
-        QApplication::alert(this);
+        alertTaskbar();
         return;
     }
     if (rematchDialog_) rematchDialog_->update(title, score, info, canChoose);
 }
 
+bool MainWindow::behindGame() const { return controller_->playerGameRunning(); }
+
+void MainWindow::afterGame(const QString& what, std::function<void()> fn) {
+    if (!behindGame()) {
+        fn();
+        return;
+    }
+    applog::write(QStringLiteral("popup: %1 waits for the game to close").arg(what));
+    afterGame_ << std::move(fn);
+}
+
+void MainWindow::alertTaskbar() {
+    if (!behindGame()) QApplication::alert(this);
+}
+
 void MainWindow::popUp(QWidget* dialog) {
+    if (behindGame()) {  // never over the player's game: its own menu says what this would have
+        applog::write(QStringLiteral("popup: %1 kept behind the game").arg(dialog->windowTitle()));
+        return;
+    }
     if (isMinimized()) showNormal();  // a dialog of a minimized window stays hidden
     const bool front = winutil::bringToFront(dialog);
     applog::write(QStringLiteral("popup: %1 %2").arg(dialog->windowTitle(), front ? QStringLiteral("in front")
@@ -1424,6 +1476,7 @@ void MainWindow::offerUpdate(const QJsonValue& value, bool required) {
 }
 
 QString MainWindow::gamesBusy() const {
+    if (behindGame()) return tr("you close the game");
     if (controller_->soloRunning()) return tr("you close your single-player game (Single player, Close the game)");
     if (controller_->phase() != MatchController::Phase::Idle) return tr("this is over: %1").arg(controller_->phaseText());
     if (build_->busy()) return tr("Build game is done");
@@ -1450,7 +1503,7 @@ void MainWindow::showUpdateDialog(bool required) {
         updater_->cancel();  // closed while it downloaded: nothing installed
     });
     popUp(dlg);
-    QApplication::alert(this);
+    alertTaskbar();
 }
 
 void MainWindow::startUpdate() {
@@ -1606,7 +1659,7 @@ void MainWindow::cliLobbyMessage(const QJsonObject& msg) {
     // --rate: a spectator of a King of the Hill match rates its winner, as a player would once their game has shown
     // the match's end (the launcher in front again)
     const QJsonObject rating = lobby.value(QStringLiteral("rating")).toObject();
-    if (opts_.rate > 0 && !rating.isEmpty() && rating.value(QStringLiteral("match")).toString() != cliRatedMatch_ &&
+    if (opts_.rate >= 0 && !rating.isEmpty() && rating.value(QStringLiteral("match")).toString() != cliRatedMatch_ &&
         rating.value(QStringLiteral("raters")).toArray().contains(server_->accountName()) &&
         !rating.value(QStringLiteral("rated")).toArray().contains(server_->accountName()) && !controller_->inMatch()) {
         cliRatedMatch_ = rating.value(QStringLiteral("match")).toString();

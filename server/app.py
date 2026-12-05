@@ -384,7 +384,7 @@ class LobbySeat:
 @dataclass(eq=False)
 class Rating:
     """A King of the Hill match's rating (docs/PROTOCOL.md 1.10.2): its spectators rate how its winner played, each a
-    whole number from 1 to 10, until `closes` or until every one of them still in the lobby has; each rating adds its
+    whole number from 0 to 10, until `closes` or until every one of them still in the lobby has; each rating adds its
     number to the winner's Respect Points in the lobby's game and mode."""
     match: str
     winner: int  # account
@@ -2521,7 +2521,7 @@ class Server(TournamentMixin):
         if moved:
             text += f" Next up: {', '.join(mem.session.name or '?' for mem in moved)}."
         if lobby.rating is not None:
-            text += f" Spectators, rate {winner.name}'s win (1 to 10)."
+            text += f" Spectators, rate {winner.name}'s win (0 to 10)."
         self._lobby_note(lobby, text)
         log.info("lobby %s: %s is king (%d in a row)%s%s", lobby.id, winner.name, lobby.streak,
                  f", next up {', '.join(mem.session.name or '?' for mem in moved)}" if moved else "",
@@ -2588,7 +2588,7 @@ class Server(TournamentMixin):
         self._broadcast_lobby(lobby)
 
     def on_lobby_rate(self, s: Session, msg: dict[str, Any]) -> None:
-        """A spectator of a King of the Hill match rates how its winner played, a whole number from 1 to 10: their
+        """A spectator of a King of the Hill match rates how its winner played, a whole number from 0 to 10 (0 gives none): their
         Respect Points go up by it at once."""
         lobby = self._need_lobby(s)
         match = P.get_str(msg, "match", max_len=64)

@@ -1,6 +1,6 @@
 """King of the Hill lobbies (docs/PROTOCOL.md 1.10.2): the winner stays on as the king (player 1 in the next match),
 the loser goes to the back of the line and the first in line plays the king next; everyone else watches. After each
-match its spectators rate the winner, a whole number from 1 to 10, which become the winner's Respect Points, shown on
+match its spectators rate the winner, a whole number from 0 to 10, which become the winner's Respect Points, shown on
 the leaderboards."""
 
 from __future__ import annotations
@@ -80,7 +80,7 @@ async def test_the_winner_stays_on_and_the_line_rotates(server, connect, udp_pee
     rating = server.lobbies[code].rating
     assert rating is not None and set(rating.raters.values()) == {"Sheeva", "Motaro"}  # the spectators, not Goro
     said = await c["Sheeva"].expect("lobby_chat", pred=lambda m: m["from"] == "")
-    assert said["text"] == "Kintaro is the king. Next up: Sheeva. Spectators, rate Kintaro's win (1 to 10)."
+    assert said["text"] == "Kintaro is the king. Next up: Sheeva. Spectators, rate Kintaro's win (0 to 10)."
 
     # the next match waits for the rating: both ready, no countdown yet
     for n in ("Kintaro", "Sheeva"):
@@ -142,8 +142,8 @@ async def test_rating_rules(server, connect, udp_peers):
             await c[name].request({"type": "lobby_rate", "match": match, **msg})
         assert exc.value.code == code_
 
-    # whole numbers from 1 to 10 only
-    for bad in (0, 11, 7.5, "7", True, None):
+    # whole numbers from 0 to 10 only
+    for bad in (-1, 11, 7.5, "7", True, None):
         await refused("Jade", "bad_request", score=bad)
     await refused("Liu", "not_rater", score=10)  # the winner
     await refused("Kung", "not_rater", score=1)  # the loser
@@ -161,6 +161,31 @@ async def test_rating_rules(server, connect, udp_peers):
     assert server.db.respect(liu, "mkd", "kombat") == {"points": 9, "ratings": 1}
     assert [(r["score"], r["winner"]) for r in server.db.ratings(match)] == [(9, liu)]
     await refused("Jade", "rating_closed", score=9)
+
+
+async def test_a_rating_of_zero_counts(server, connect, udp_peers):
+    """0 is a rating (2.0.10): the spectator has rated (the rating closes once all have), the winner's Respect Points
+    stay where they were, and they are on the Respect Points board from it."""
+    code, c = await koth_lobby(server, connect, ["Jax", "Sonya", "Kano"])
+    await fight(server, udp_peers, c, ["Jax", "Sonya"], "Jax")
+    match = server.lobbies[code].rating.match
+    c["Kano"].take_all("lobby_chat")
+    rated = await c["Kano"].request({"type": "lobby_rate", "match": match, "score": 0})
+    assert (rated["type"], rated["score"], rated["winner"]) == ("lobby_rated", 0, "Jax")
+    await asyncio.sleep(0.1)
+    assert server.lobbies[code].rating is None  # the only spectator rated: closed
+    jax = server.db.account_by_name("Jax")["id"]
+    assert server.db.respect(jax, "mkd", "kombat") == {"points": 0, "ratings": 1}
+    assert [r["score"] for r in server.db.ratings(match)] == [0]
+    assert "Jax gets 0 Respect Points from 1 rating (0 in all)." in notes(c["Kano"])
+    with pytest.raises(ServerError) as exc:
+        await c["Kano"].request({"type": "lobby_rate", "match": match, "score": 5})
+    assert exc.value.code == "rating_closed"
+    board = await c["Kano"].request({"type": "leaderboard", "game": "mkd", "mode": "kombat", "by": "respect"})
+    assert [(r["name"], r["respect"], r["ratings"]) for r in board["rows"]] == [("Jax", 0, 1)]
+    assert board["total"] == 1
+    mine = await c["Jax"].request({"type": "leaderboard", "game": "mkd", "mode": "kombat", "by": "respect"})
+    assert (mine["me"]["rank"], mine["me"]["respect"]) == (1, 0)
 
 
 async def test_rating_time_runs_out(server, connect, udp_peers):
@@ -363,3 +388,36 @@ async def test_respect_points_on_the_leaderboards(server, connect):
     profile = await smoke.request({"type": "profile"})
     assert profile["stats"]["mkd"]["kombat"]["respect"] == {"points": 17, "ratings": 2}
     assert "respect" not in profile["stats"]["mka"]["kombat"]
+
+
+def test_a_database_from_before_takes_a_zero(tmp_path):
+    """A database made by a server before 2.0.10 has the ratings table with CHECK 1 to 10: opening it makes the table
+    again with 0 to 10, keeping every rating, and a 0 then counts."""
+    import sqlite3
+
+    from server.db import Database
+
+    path = str(tmp_path / "old.sqlite")
+    db = Database(path)
+    scorpion, subzero = db.create_account("Scorpion", "x"), db.create_account("SubZero", "x")
+    assert db.add_rating("m1", subzero, scorpion, "mkd", "kombat", 7)
+    db.close()
+    # the table as 2.0.9 made it
+    raw = sqlite3.connect(path, isolation_level=None)
+    raw.execute("ALTER TABLE ratings RENAME TO r")
+    raw.execute("CREATE TABLE ratings (match_id TEXT NOT NULL, rater INTEGER NOT NULL, winner INTEGER NOT NULL, "
+                "game TEXT NOT NULL, mode TEXT NOT NULL, score INTEGER NOT NULL CHECK (score BETWEEN 1 AND 10), "
+                "rated REAL NOT NULL, PRIMARY KEY (match_id, rater))")
+    raw.execute("INSERT INTO ratings SELECT * FROM r")
+    raw.execute("DROP TABLE r")
+    with pytest.raises(sqlite3.IntegrityError):
+        raw.execute("INSERT INTO ratings VALUES ('m2', ?, ?, 'mkd', 'kombat', 0, 1)", (subzero, scorpion))
+    raw.close()
+
+    db = Database(path)
+    assert [(r["match_id"], r["score"]) for r in db.ratings("m1")] == [("m1", 7)]
+    assert db.add_rating("m2", subzero, scorpion, "mkd", "kombat", 0)
+    assert [r["score"] for r in db.ratings("m2")] == [0]
+    assert db.respect(scorpion, "mkd", "kombat") == {"points": 7, "ratings": 2}
+    db.close()
+    Database(path).close()  # once made again, opening it changes nothing

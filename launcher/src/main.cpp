@@ -159,7 +159,7 @@ int main(int argc, char* argv[]) {
                        "in line and watch)."));
     const QCommandLineOption rateOpt(
         QStringLiteral("rate"),
-        QStringLiteral("Development: in a King of the Hill lobby, rate the winner of each match watched (1 to 10), "
+        QStringLiteral("Development: in a King of the Hill lobby, rate the winner of each match watched (0 to 10), "
                        "once this game has shown its end."),
         QStringLiteral("n"));
     const QCommandLineOption snapDirOpt(
@@ -282,7 +282,7 @@ int main(int argc, char* argv[]) {
     opts.leaveLobbyInMatch = cli.isSet(leaveLobbyInMatchOpt) ? std::max(1, cli.value(leaveLobbyInMatchOpt).toInt()) : 0;
     opts.koth = cli.isSet(kothOpt);
     opts.snapDir = cli.value(snapDirOpt);
-    opts.rate = cli.isSet(rateOpt) ? std::clamp(cli.value(rateOpt).toInt(), 1, 10) : 0;
+    opts.rate = cli.isSet(rateOpt) ? std::clamp(cli.value(rateOpt).toInt(), 0, 10) : -1;
     opts.rematches = cli.isSet(rematchesOpt) ? std::max(0, cli.value(rematchesOpt).toInt()) : 0;
     opts.rematchChoices = cli.value(rematchChoiceOpt).split(QLatin1Char(','), Qt::SkipEmptyParts);
     opts.leaveSeries = cli.isSet(leaveSeriesOpt);

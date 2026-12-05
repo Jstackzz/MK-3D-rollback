@@ -1189,7 +1189,7 @@ void LeaderboardPage::onMessage(const QJsonObject& msg) {
         head->setToolTip(rankTip(server_->welcome(), gameId_));
     if (QTableWidgetItem* head = table_->horizontalHeaderItem(7))
         head->setToolTip(tr("Respect Points in this game and mode: what King of the Hill spectators gave each win, "
-                            "1 to 10 each"));
+                            "0 to 10 each"));
     const QJsonObject me = msg.value(QStringLiteral("me")).toObject();
     me_->setText(me.isEmpty()  ? QString()
                  : byRespect ? tr("You: #%1  |  %2 Respect").arg(me.value(QStringLiteral("rank")).toInt())

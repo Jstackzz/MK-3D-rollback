@@ -105,13 +105,18 @@ CREATE TABLE IF NOT EXISTS respect (
     PRIMARY KEY (account_id, game, mode)
 );
 CREATE INDEX IF NOT EXISTS respect_board ON respect (game, mode, points DESC);
-CREATE TABLE IF NOT EXISTS ratings (
+"""
+
+# A King of the Hill rating, 0 to 10 (0 since 2.0.10; a database made before has the table with 1 to 10: Database
+# rebuilds it, and an older server runs on the rebuilt one as before)
+RATINGS_TABLE = """
+CREATE TABLE IF NOT EXISTS {name} (
     match_id TEXT NOT NULL,
     rater    INTEGER NOT NULL,
     winner   INTEGER NOT NULL,
     game     TEXT NOT NULL,
     mode     TEXT NOT NULL,
-    score    INTEGER NOT NULL CHECK (score BETWEEN 1 AND 10),
+    score    INTEGER NOT NULL CHECK (score BETWEEN 0 AND 10),
     rated    REAL NOT NULL,
     PRIMARY KEY (match_id, rater)
 );
@@ -137,9 +142,24 @@ class Database:
             self.conn.execute("PRAGMA journal_mode = WAL")
             self.conn.execute("PRAGMA synchronous = NORMAL")
         self.conn.executescript(SCHEMA)
+        self.conn.executescript(RATINGS_TABLE.format(name="ratings"))
+        self._ratings_from_zero()
         self.conn.execute(
             "INSERT OR IGNORE INTO meta (key, value) VALUES ('schema_version', ?)", (str(SCHEMA_VERSION),)
         )
+
+    def _ratings_from_zero(self) -> None:
+        """A database from before 2.0.10 refuses a rating of 0 (its CHECK, which SQLite cannot change in place; INSERT
+        OR IGNORE then dropped the rating without a word): the table is made again with 0 to 10, every rating kept."""
+        row = self.conn.execute("SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'ratings'").fetchone()
+        if row is None or "BETWEEN 1 AND 10" not in row["sql"]:
+            return
+        with self.transaction() as conn:
+            conn.execute("DROP TABLE IF EXISTS ratings_new")
+            conn.execute(RATINGS_TABLE.format(name="ratings_new"))
+            conn.execute("INSERT INTO ratings_new SELECT match_id, rater, winner, game, mode, score, rated FROM ratings")
+            conn.execute("DROP TABLE ratings")
+            conn.execute("ALTER TABLE ratings_new RENAME TO ratings")
 
     def close(self) -> None:
         self.conn.close()
@@ -370,7 +390,7 @@ class Database:
 
     def add_rating(self, match_id: str, rater: int, winner: int, game: str, mode: str, score: int,
                    now: float | None = None) -> bool:
-        """A spectator's rating of a King of the Hill match's winner (1 to 10): kept, and added to the winner's Respect
+        """A spectator's rating of a King of the Hill match's winner (0 to 10): kept, and added to the winner's Respect
         Points in that game and mode. False when that spectator had rated that match already (nothing changes)."""
         now = now or time.time()
         with self.transaction() as conn:
@@ -403,7 +423,7 @@ class Database:
         "SELECT a.name, r.points, r.ratings, s.elo, s.wins, s.losses FROM respect r "
         "JOIN accounts a ON a.id = r.account_id "
         "LEFT JOIN stats s ON s.account_id = r.account_id AND s.game = r.game AND s.mode = r.mode AND s.kind = 'ranked' "
-        "WHERE r.game = ? AND r.mode = ? AND r.points > 0 ")
+        "WHERE r.game = ? AND r.mode = ? AND r.ratings > 0 ")
 
     def _respect_row(self, row: sqlite3.Row, game: str) -> dict[str, Any]:
         # their ranked record there, or the start of one (as the lobbies show a player new to ranked)
@@ -415,7 +435,7 @@ class Database:
     def respect_board(self, game: str, mode: str, limit: int, offset: int) -> tuple[list[dict[str, Any]], int]:
         """Everyone with Respect Points in a game and mode, the most first (then the fewer ratings that gave them,
         then by name), each with their ranked rating there."""
-        total = self.conn.execute("SELECT COUNT(*) FROM respect WHERE game = ? AND mode = ? AND points > 0",
+        total = self.conn.execute("SELECT COUNT(*) FROM respect WHERE game = ? AND mode = ? AND ratings > 0",
                                   (game, mode)).fetchone()[0]
         rows = [{"rank": offset + i + 1, **self._respect_row(row, game)} for i, row in enumerate(self.conn.execute(
             self._RESPECT_ROWS + "ORDER BY r.points DESC, r.ratings ASC, a.name COLLATE NOCASE ASC LIMIT ? OFFSET ?",
@@ -428,7 +448,7 @@ class Database:
             return None
         better = self.conn.execute(
             "SELECT COUNT(*) FROM respect r JOIN accounts a ON a.id = r.account_id "
-            "WHERE r.game = ? AND r.mode = ? AND r.points > 0 AND "
+            "WHERE r.game = ? AND r.mode = ? AND r.ratings > 0 AND "
             "(r.points > ? OR (r.points = ? AND r.ratings < ?) OR "
             " (r.points = ? AND r.ratings = ? AND a.name < ? COLLATE NOCASE))",
             (game, mode, row["points"], row["points"], row["ratings"], row["points"], row["ratings"], row["name"]),

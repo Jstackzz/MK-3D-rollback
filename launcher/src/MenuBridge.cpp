@@ -514,7 +514,7 @@ QString MenuBridge::lobbyText() const {
     const int line = self.value(QStringLiteral("line")).toInt();
     const QString mine = server_->accountName(), king = s(lobby_, "king"), opp = lobbyOpponent();
     const QJsonObject r = lobby_.value(QStringLiteral("rating")).toObject();
-    if (mayRate()) return tr("Rate %1's win, 1 to 10 (%2 s).").arg(s(r, "winner")).arg(secondsLeft(rateEndsMs_));
+    if (mayRate()) return tr("Rate %1's win, 0 to 10 (%2 s).").arg(s(r, "winner")).arg(secondsLeft(rateEndsMs_));
     if (inMatch) {
         if (hill && line == 1) return tr("You are next: you play the winner.");
         return watching ? tr("A match is on: it plays in your game.") : tr("Match in progress.");
@@ -558,7 +558,7 @@ QJsonArray MenuBridge::lobbyActions() const {
     if (mayRate()) {
         QJsonObject rate = action(QStringLiteral("respect"), tr("Give respect"));
         QStringList values;
-        for (int i = 1; i <= 10; i++) values << QString::number(i);
+        for (int i = 0; i <= 10; i++) values << QString::number(i);  // 0 too (2.0.10)
         rate.insert(QStringLiteral("value"), QStringLiteral("5"));
         rate.insert(QStringLiteral("values"), QJsonArray::fromStringList(values));
         out.append(rate);
@@ -1048,8 +1048,9 @@ void MenuBridge::askLobbyAct(const QString& what, const QString& value) {
         if (!hill) controller_->stopWatching();
         server_->send({{QStringLiteral("type"), QStringLiteral("lobby_role")}, {QStringLiteral("role"), QStringLiteral("player")}});
     } else if (what == QLatin1String("respect")) {
-        const int score = value.toInt();
-        if (score < 1 || score > 10) return refuse(verb, tr("Respect is 1 to 10."));
+        bool number = false;
+        const int score = value.toInt(&number);
+        if (!number || score < 0 || score > 10) return refuse(verb, tr("Respect is 0 to 10."));
         ratedMatch_ = s(lobby_.value(QStringLiteral("rating")).toObject(), "match");
         server_->send({{QStringLiteral("type"), QStringLiteral("lobby_rate")}, {QStringLiteral("match"), ratedMatch_},
                        {QStringLiteral("score"), score}});

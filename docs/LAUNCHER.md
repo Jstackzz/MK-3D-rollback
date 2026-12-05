@@ -206,6 +206,16 @@ two looks around the same pages:
     (`--queue`, `--lobby` ...), and a developer switch shows an ONLINE pill on
     the home that opens them (`dev/online_pages=true` in the settings, or
     `MK3D_ONLINE_PAGES=1`).
+  - **Behind the player's game** (2.0.10): once the game PLAY ONLINE started
+    has a window, the launcher minimizes itself and nothing of it comes up
+    until that game closes (`MainWindow::behindGame`). Lobbies, their chat,
+    READY / WATCH / LEAVE, the line, the respect rating and the tournament
+    bracket are the game's ONLINE menu's alone (`MenuBridge`); `popUp` does
+    nothing then, the taskbar never flashes, an update's window and the
+    certificate question wait for the game to close (`afterGame`), and the
+    Lobby page no longer comes back in front after a lobby match (it did after
+    every King of the Hill match in 2.0.9, over the game). The Lobby page itself
+    stays only for the developer switch and the command line's tests.
   - Text is typed on an **on-screen keyboard** (`launcher-signin-keyboard.png`):
     the d-pad moves over the keys, A types, Y deletes, START is done, B
     cancels; a real keyboard types into it directly (Ctrl+V pastes). A value
@@ -450,7 +460,7 @@ line of the panel instead of a button or a box.
    while their game may still show the match just played: the page never stops
    that watch, and *Ready* stays off while `MatchController::inMatch()` (the
    game watches, or plays a match's end) and comes on with the phase change. A
-   rater of the last match gets a row of buttons, 1 to 10, with the rating's
+   rater of the last match gets a row of buttons, 0 to 10, with the rating's
    seconds (`lobby_rate`); after a match the window comes back in front with
    the focus on its middle button, then on *Ready*. The status line says where
    the member stands, the rating's time and the players' ready deadline
@@ -558,9 +568,10 @@ that way (a list or table moves its own current item first, to its edge), A
 clicks (a combo box opens its list, which then takes up / down / A / B), B is
 Esc in a dialog except MATCH FOUND and the rematch prompt
 (`GamepadNav::keepFromBack`), LB / RB step the pages, START presses FIND MATCH
-on a queue page and Ready on the Lobby page (`LobbyPage::pressReady`); after
-every lobby match the main window comes back in front on the Lobby page with
-Ready focused (`MainWindow`, on the phase going back to Idle from a match).
+on a queue page and Ready on the Lobby page (`LobbyPage::pressReady`); with the
+developer switch's pages and no game of the player's own, after every lobby
+match the main window comes back in front on the Lobby page with Ready focused
+(`MainWindow`, on the phase going back to Idle from a match).
 Buttons held when a launcher window comes to the front (a
 prompt over the game) count only once let go, after 250 ms of quiet. While a
 match is connecting, played, reported or watched (`MatchController::inMatch`),
@@ -744,7 +755,7 @@ Command-line options for development and automation:
 | `--practice on\|off` | practice while a search waits, saved like the queue pages' box (`tools/online-e2e.ps1 -PracticeA` writes it into launcher A's ini) |
 | `--lobby host\|join\|watch --lobby-name NAME --game mkd --mode kombat --character Scorpion` | host a lobby of that name and mark ready (its match starts by itself once both are), join it by name and mark ready, or watch it as a spectator (`tools/online-e2e.ps1 -Watch`) |
 | `--koth` | with `--lobby host`: a King of the Hill lobby; `--lobby join` then also joins one whose places are taken (into the line) and readies only while it is one of the two players |
-| `--rate N` | in a King of the Hill lobby: rate each match watched, N from 1 to 10, once the game has shown its end |
+| `--rate N` | in a King of the Hill lobby: rate each match watched, N from 0 to 10, once the game has shown its end |
 | `--snap-dir <folder>` | save pictures of the window there as the lobby changes (`lobby-NN.png`) and, on the Leaderboard page, of both orders (`leaderboard-elo.png`, `leaderboard-respect.png`); started on the Lobby page without `--lobby`, first the Create lobby window (`create-lobby.png`, and `create-lobby-practice.png` as the Online Practice window), then the leaderboard's; with `--page <name>`, a picture of that page once the window is up (`page-<name>.png`) |
 | `--death-traps on\|off` | the arenas' death traps this player searches for or hosts, saved like the Kasual page's box (`tools/online-e2e.ps1 -DeathTraps`) |
 | `--page home\|ranked\|casual\|lobby\|single\|leaderboard\|build\|controls\|settings` | start page (`practice`, its old name, opens `single`); without it the home, or *Build game* while no game is set up |
