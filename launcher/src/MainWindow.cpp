@@ -216,8 +216,8 @@ MainWindow::MainWindow(const LaunchOptions& opts, QWidget* parent)
     prompts_->setNote(QStringLiteral("v" MK3D_LAUNCHER_VERSION));
     toast_ = new Toast(root);
     setCentralWidget(root);
-    // pictures of the player's own game for the home, taken from its window while it runs (GameArt.h)
-    new GameArtGrabber([this] { return controller_->runningGames(); }, this);
+    // the pictures of the games' windows earlier versions took for the home: none any more (GameArt.h)
+    gameart::dropStills();
     connect(qApp, &QApplication::focusChanged, this, [this] { updatePrompts(); });
     connect(SyncTick::get(), &SyncTick::tick, this, &MainWindow::ensureChoice);
     resheet_.setSingleShot(true);

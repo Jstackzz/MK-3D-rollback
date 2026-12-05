@@ -109,6 +109,13 @@ qt_add_resources(MK3DLauncher "ranks"
           data/ranks/elder-god-long.png data/ranks/titan-long.png
 )
 
+# the home's card pictures, one a game (the owner's art, GameArt.h)
+qt_add_resources(MK3DLauncher "art"
+    PREFIX "/art"
+    BASE data/art
+    FILES data/art/mkda.jpg data/art/mkd.jpg data/art/mka.jpg
+)
+
 qt_add_resources(MK3DLauncher "sounds"
     PREFIX "/sounds"
     BASE data/sounds

@@ -24,8 +24,6 @@ using theme::px;
 using theme::pxf;
 
 namespace {
-constexpr int kSlideMs = 6500, kCrossMs = 900;
-
 QString yearOf(const QString& id) {
     return id == QLatin1String("mkda") ? QStringLiteral("2002") : id == QLatin1String("mkd") ? QStringLiteral("2004")
            : id == QLatin1String("mka") ? QStringLiteral("2006") : QString();
@@ -39,10 +37,10 @@ QString blurbOf(const QString& id) {
     return {};
 }
 
-// a picture filling a rectangle (cut where it does not fit), `zoom` times closer
-void drawCover(QPainter& p, const QRectF& r, const QImage& img, qreal zoom) {
+// a picture filling a rectangle, its shape kept (cut where it does not fit)
+void drawCover(QPainter& p, const QRectF& r, const QImage& img) {
     if (img.isNull()) return;
-    const QSizeF s = QSizeF(img.size()).scaled(r.size(), Qt::KeepAspectRatioByExpanding) * zoom;
+    const QSizeF s = QSizeF(img.size()).scaled(r.size(), Qt::KeepAspectRatioByExpanding);
     p.drawImage(QRectF(r.center().x() - s.width() / 2, r.center().y() - s.height() / 2, s.width(), s.height()), img);
 }
 }  // namespace
@@ -60,10 +58,9 @@ Carousel::Carousel(QWidget* parent) : QWidget(parent) {
         pos_ = v.toReal();
         update();
     });
-    timer_.setInterval(40);
+    timer_.setInterval(1000);
     connect(&timer_, &QTimer::timeout, this, &Carousel::tick);
     timer_.start();
-    slideClock_.start();
     reload();
 }
 
@@ -81,12 +78,7 @@ void Carousel::reload() {
         c.year = yearOf(g.id);
         c.ready = cfg::gameReady(g.id);
         c.logo = gameart::logo(g.id);
-        for (const QString& file : gameart::stills(g.id)) {
-            QImage img(file);
-            if (img.isNull()) continue;
-            if (img.width() > 720) img = img.scaledToWidth(720, Qt::SmoothTransformation);
-            c.stills << img.convertToFormat(QImage::Format_RGB32);
-        }
+        c.picture = gameart::picture(g.id);
         cards_ << c;
     }
     artRevision_ = gameart::revision();
@@ -107,8 +99,6 @@ void Carousel::setCurrent(const QString& gameId, bool animate) {
             while (i - from > n / 2.0) from += n;
             while (from - i > n / 2.0) from -= n;
             index_ = i;
-            slide_ = 0;
-            slideClock_.restart();
             anim_.stop();
             if (animate && isVisible()) {
                 anim_.setStartValue(from);
@@ -134,8 +124,7 @@ void Carousel::step(int d) {
 QImage Carousel::art() const {
     if (index_ < 0 || index_ >= cards_.size()) return {};
     const Card& c = cards_[index_];
-    if (!c.stills.isEmpty()) return c.stills[slide_ % c.stills.size()];
-    return c.logo;
+    return c.picture.isNull() ? c.logo : c.picture;
 }
 
 // how far a card stands from the middle, in cards: the games go round, so each is at most half of them away
@@ -162,18 +151,7 @@ QRectF Carousel::cardRect(qreal offset, qreal* scaleOut, qreal* opacityOut) cons
 }
 
 void Carousel::tick() {
-    if (artRevision_ != gameart::revision()) reload();  // a new still of a game being played
-    if (!isVisible() || index_ < 0 || index_ >= cards_.size()) return;
-    QWidget* win = window();
-    if (win->isMinimized() || (Backdrop::quiet && Backdrop::quiet())) return;
-    const Card& c = cards_[index_];
-    if (c.stills.isEmpty()) return;
-    if (c.stills.size() > 1 && slideClock_.elapsed() > kSlideMs) {
-        slide_ = (slide_ + 1) % int(c.stills.size());
-        slideClock_.restart();
-        emit artChanged();
-    }
-    update();
+    if (artRevision_ != gameart::revision()) reload();  // a game just extracted brings its pictures
 }
 
 void Carousel::paintCard(QPainter& p, const Card& card, const QRectF& r, qreal scale, bool current) {
@@ -193,19 +171,11 @@ void Carousel::paintCard(QPainter& p, const Card& card, const QRectF& r, qreal s
     p.save();
     p.setClipPath(clip);
     p.fillRect(r, QColor(0x0b, 0x09, 0x08));
-    if (!card.stills.isEmpty()) {
-        // the game's own pictures, one after the other, each drifting closer
-        const int n = int(card.stills.size());
-        const int at = current ? slide_ % n : 0;
-        const qreal t = current ? qMin(1.0, slideClock_.elapsed() / qreal(kSlideMs)) : 0.0;
-        drawCover(p, r, card.stills[at], 1.0 + 0.07 * t);
-        const qint64 left = kSlideMs - slideClock_.elapsed();
-        if (current && n > 1 && left < kCrossMs) {
-            p.setOpacity(p.opacity() * qBound(0.0, 1.0 - left / qreal(kCrossMs), 1.0));
-            drawCover(p, r, card.stills[(at + 1) % n], 1.0);
-        }
+    if (!card.picture.isNull()) {
+        // the game's picture (GameArt.h), its logo in it
+        drawCover(p, r, card.picture);
     } else if (!card.logo.isNull()) {
-        // no picture of it yet: its logo from the player's disc, in a dim light
+        // no picture of it here: its logo from the player's disc, in a dim light
         QRadialGradient g(r.center(), r.width() * 0.6);
         g.setColorAt(0, QColor(0x2a, 0x17, 0x10));
         g.setColorAt(1, QColor(0x0b, 0x09, 0x08));
@@ -222,10 +192,12 @@ void Carousel::paintCard(QPainter& p, const Card& card, const QRectF& r, qreal s
     p.restore();
     p.save();
     p.setClipPath(clip);
-    QLinearGradient shade(0, r.top() + r.height() * 0.6, 0, r.bottom());
+    // dark at the foot for the year; over a picture only its last lines, under the game's logo in it
+    const qreal from = card.picture.isNull() ? 0.6 : 0.88;
+    QLinearGradient shade(0, r.top() + r.height() * from, 0, r.bottom());
     shade.setColorAt(0, QColor(0, 0, 0, 0));
-    shade.setColorAt(1, QColor(0, 0, 0, 0xc0));
-    p.fillRect(QRectF(r.left(), r.top() + r.height() * 0.6, r.width(), r.height() * 0.4), shade);
+    shade.setColorAt(1, QColor(0, 0, 0, card.picture.isNull() ? 0xc0 : 0x80));
+    p.fillRect(QRectF(r.left(), r.top() + r.height() * from, r.width(), r.height() * (1 - from)), shade);
     p.setFont(theme::font(18 * scale, QFont::DemiBold, 1));
     p.setPen(theme::dim);
     p.drawText(r.adjusted(pxf(14), 0, 0, -pxf(12)), Qt::AlignLeft | Qt::AlignBottom, card.year);

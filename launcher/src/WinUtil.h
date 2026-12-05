@@ -48,10 +48,6 @@ bool inFront(QWidget* window);
 bool bringProcessToFront(qint64 pid);
 // the game has a visible window of its own (it or a process it started), minimized or not
 bool processHasWindow(qint64 pid);
-// A picture of the game's window as it shows right now (its largest visible window, what is drawn inside its frame);
-// null when it has none, or it is minimized, or Windows gave no picture of it. For the launcher's game pictures
-// (GameArt.h): the player's own game on the player's own PC.
-QImage grabProcessWindow(qint64 pid);
 // development (cfg::devBackground, tests on a PC someone uses): the two above never take the foreground
 void stayBehind(bool on);
 
