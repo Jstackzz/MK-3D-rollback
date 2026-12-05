@@ -6,16 +6,26 @@
 // callback(name, x, y, selected), confirm callback), ended by a null name. All eight items draw through sub_000CD880
 // and sub_000E2BF0: a label is a pair of pictures (256 x 64 and 64 x 64, P8: the bar with the dragon and the item's
 // name on it), shown for the selected row only; the names burning above the bowl are one ready-made animation of all
-// eight. A ninth row has neither, and the animation leaves no room between two of its names: the table is copied
-// with ONLINE after KONTENT (a row further down, in front of the bowl), its row is drawn here, and the game's own
-// drawing never sees row 8 (its picture cache has eight places).
+// eight (two sprites of the main menu's group, 256 x 256 and 256 x 64 below it, 20 frames of P8 pictures whose glow
+// moves). A ninth row has neither. The table is copied with ONLINE after KONTENT (item 8: the items keep their
+// numbers, which the confirmation, the autopilots and the tests go by), and ONLINE is shown first, at the top
+// (2026-12-05, the owner's: "move the online button from the bottom to the top and make it look like it was always
+// a part of the menu"): the rows' y (the record's) and the two name sprites go one row (37 lines) lower, and ONLINE's
+// row is drawn here where row 0 was (LayOut). The game's drawing never sees row 8 (its picture cache has eight
+// places). Up and down step through the items in a ring, so the ring as shown, ONLINE, ARCADE ... KONTENT, is the
+// same: up from ARCADE is ONLINE, down from ONLINE ARCADE, down from KONTENT ONLINE again. The cursor starts where
+// the game starts it, on ARCADE.
 //
-// ONLINE's label is made of the game's own label art as the game runs: the bar of KONTENT's label with its name taken
-// off, and on it the letters O, N and E of KONTENT, L of PLAYER PROFILE and I of OPTIONS (MakeLabel). Those three
-// labels are drawn once out of sight for it (the renderer's draw filter gives their textures and palettes), the result
-// goes to the renderer as two pictures (selected: the bar; not selected: the letters alone, in the fire's colour) and
-// is put into the frame before the menu's texts are drawn. Until it is made, and if the art is not as expected, the
-// entry's name is written in the game's text font.
+// ONLINE's name above the bowl is made of the names' own art, frame by frame as the animation shows them (FireName):
+// O, N and E of KONQUEST and L and I of PLAYER PROFILE, each with its dark edge, set side by side where ARCADE's line
+// was, and the haze around the names made again for those letters (two box blurs of their lettering, radius 7, the
+// gain fitted on KONQUEST's line of the same frame: that is how the names' own haze measures). Each frame's picture
+// goes to the renderer once and into the frame with the names' draw. ONLINE's label, shown when it is selected, is
+// made of the game's own label art as the game runs: the bar of KONTENT's label with its name taken off, and on it
+// the letters O, N and E of KONTENT, L of PLAYER PROFILE and I of OPTIONS (MakeLabel). Those three labels are drawn
+// once out of sight for it (the renderer's draw filter gives their textures and palettes), the result goes to the
+// renderer as a picture and is put into the frame before the menu's texts are drawn. Until they are made, and if the
+// art is not as expected, the entry's name is written in the game's text font.
 //
 // Confirming ONLINE (sub_000E3CC0, the main menu's confirmation, with the selection on our row; events.cpp) opens
 // the online menu. While that is up the main menu draws nothing (its pictures and texts are taken away once, its
@@ -67,6 +77,16 @@ constexpr uint32_t kLabelSprites = 0x2E8370;  // per row: the label's two pictur
 constexpr uint32_t kMenuSprites = 0x205A, kMenuTexts = 0x205B;  // the main menu's own picture group and text type
 constexpr uint32_t kOurTexts = 0x20A1, kOurLabel = 0x20A2;      // text types of ours
 constexpr uint32_t kRows = 8, kOurRow = 8;
+// the record's y of row 0 (it counts up; a row is drawn kStep lower than the one before) and the rows' step, as the
+// game has them; ONLINE's row is drawn at kGameRowY, the others from one step lower
+constexpr uint32_t kRowY = 0x268D80, kRowStep = 0x268D8C;
+constexpr uint32_t kGameRowY = 0x177, kStep = 0x25;
+// the names' animation: its sprite (and id) at kNamesSprite while the main menu is up; a sprite of the group has the
+// group at +8, its picture at +0x10, x and y (the bottom edge, counting up) at +0x14 and +0x18, and is a heap block
+// whose header (next block, previous block, size, flags) is the 16 bytes before it. The lower part (256 x 64) is
+// a block beside it.
+constexpr uint32_t kNamesSprite = 0x2E82E4;
+constexpr uint32_t kNamesX = 0x41, kNamesY = 0xB8, kNamesLowY = 0x78;
 constexpr int kLine = 18;  // font 0's height in the 480 lines
 constexpr uint32_t kFonts = 0x266018, kFontCount = 13;  // the fonts' table, 8 bytes a font: its record (the texture
                                                          // first, its height at +8), then its file's id
@@ -99,8 +119,54 @@ uint32_t Word(int slot, const char* text) {
     return at;
 }
 
+// a sprite of the main menu's group at x, its y one of the two given (as the game puts it, or already lower)
+bool NamesSprite(uint32_t s, uint32_t y, uint32_t lower) {
+    if (!s || !mem::IsCommitted(s) || !mem::IsCommitted(s + 0x1C)) return false;
+    const uint32_t at = kernel::R32(s + 0x18);
+    return kernel::R32(s + 8) == kMenuSprites && kernel::R32(s + 0x14) == kNamesX && (at == y || at == lower);
+}
+
+// ONLINE first: the rows (the record's y), their labels and the names above the bowl one row lower, every row drawn
+// (the main menu makes its sprites again whenever it comes up, the rows' labels among them, at the y the record had)
+void LayOut() {
+    if (kernel::R32(kRowY) == kGameRowY && kernel::R32(kRowStep) == kStep) kernel::W32(kRowY, kGameRowY - kStep);
+    for (uint32_t row = 0; row < kRows; row++)
+        for (uint32_t half = 0; half < 2; half++) {
+            const uint32_t s = kernel::R32(kLabelSprites + row * 0x10 + half * 8), was = kGameRowY - row * kStep;
+            if (s && mem::IsCommitted(s) && mem::IsCommitted(s + 0x1C) && kernel::R32(s + 8) == kMenuSprites &&
+                kernel::R32(s + 0x18) == was)
+                kernel::W32(s + 0x18, was - kStep);
+        }
+    const uint32_t top = kernel::R32(kNamesSprite);
+    if (!NamesSprite(top, kNamesY, kNamesY - kStep)) return;
+    if (kernel::R32(top + 0x18) == kNamesY) kernel::W32(top + 0x18, kNamesY - kStep);
+    // the lower part: looked for once for each names sprite the menu makes (a sprite of an earlier menu, let go,
+    // still reads as one), among the heap blocks after it, then before it, where the game put it
+    static uint32_t low = 0, low_of = 0, low_id = 0;
+    const uint32_t id = kernel::R32(kNamesSprite + 4);
+    if (top != low_of || id != low_id || !low) {
+        low = 0, low_of = top, low_id = id;
+        for (int way = 0; way < 2 && !low; way++) {
+            uint32_t s = top;
+            for (int i = 0; i < 8 && !low; i++) {
+                if (!mem::IsCommitted(s - 0x10)) break;
+                const uint32_t next = kernel::R32(s - 0x10 + uint32_t(way) * 4);
+                if (!next || !mem::IsCommitted(next)) break;
+                s = next + 0x10;
+                if (NamesSprite(s, kNamesLowY, kNamesLowY)) low = s;
+            }
+        }
+        static bool told = false;
+        if (!low && !told) {
+            told = true;
+            LOGR("online: the names' lower part was not found beside their sprite %08X", top);
+        }
+    }
+    if (low && kernel::R32(low + 0x18) == kNamesLowY) kernel::W32(low + 0x18, kNamesLowY - kStep);
+}
+
 // the main menu's table with a ninth item, ONLINE, after KONTENT (its callbacks ARCADE's: one draw callback and one
-// plain confirmation serve the lot)
+// plain confirmation serve the lot); it is shown first (LayOut)
 void NineItems() {
     if (g_table || kernel::R32(kMenuRecord) != kMenuTable || !Guest(g_data, 0x800)) return;
     std::memcpy(kernel::HostPtr(g_data), kernel::HostPtr(kMenuTable), kRows * 12);
@@ -270,7 +336,8 @@ void Backdrop(X86Context& ctx, bool ours) {
 
 constexpr int kLabelW = 320, kLabelH = 64;       // a label: its 256 x 64 picture and its 64 x 64 one, side by side
 constexpr int kFromRow = 5;                      // the labels the letters come from: rows 5, 6 and 7
-constexpr uint32_t kPictureSelected = 0x3F1, kPictureIdle = 0x3F2;  // the renderer's picture ids
+constexpr uint32_t kPictureSelected = 0x3F1;     // the renderer's picture ids: the label's, the names' frames'
+constexpr uint32_t kPictureFire = 0x400, kFireFrames = 24;
 constexpr float kAway = 7000.0f;                 // where those labels are drawn out of sight, 1000 apart
 
 struct Bgra {
@@ -343,6 +410,13 @@ bool WritePng(const std::filesystem::path& file, int w, int h, const std::vector
     return bool(out);
 }
 
+// where the pictures made for the renderer go: the session's folder, else the temporary one
+std::filesystem::path PictureDir() {
+    std::error_code ec;
+    if (const wchar_t* d = _wgetenv(L"MK3D_SESSION_DIR"); d && *d) return d;
+    return std::filesystem::temp_directory_path(ec);
+}
+
 // a label's lettering is grey (silver, darker through its middle); its bar is dark red and the letters' edge black:
 // grey enough and light enough is lettering
 bool Letter(const Bgra& c, int over = 85, int spread = 60) {
@@ -409,7 +483,6 @@ bool MakeLabel() {
         const int from = clear0 + (at < span ? at : 2 * span - 1 - at);
         for (int y = 0; y < kLabelH; y++) bar[size_t(y * kLabelW + x)] = kontent[size_t(y * kLabelW + from)];
     }
-    std::vector<Bgra> idle(size_t(kLabelW * kLabelH), Bgra{0, 0, 0, 0});
     int x = centre - width / 2;
     for (const Piece& p : word) {
         const int w = p.run.second - p.run.first + 1;
@@ -431,35 +504,196 @@ bool MakeLabel() {
                 }
                 if (!take && !edge) continue;
                 bar[size_t(y * kLabelW + tx)] = Bgra{c.b, c.g, c.r, 255};
-                // not selected: the letters alone, in the colour of the names in the fire
-                idle[size_t(y * kLabelW + tx)] =
-                    take ? Bgra{uint8_t(c.b / 5), uint8_t(c.g * 3 / 5), uint8_t(std::min(255, c.r + 70)), 220}
-                         : Bgra{c.b, c.g, c.r, 140};
             }
         }
         x += w + gap;
     }
-    std::error_code ec;
-    std::filesystem::path dir;
-    if (const wchar_t* d = _wgetenv(L"MK3D_SESSION_DIR"); d && *d) dir = d;
-    else dir = std::filesystem::temp_directory_path(ec);
-    const std::filesystem::path selected = dir / "online-label.png", plain = dir / "online-label-idle.png";
-    if (!WritePng(selected, kLabelW, kLabelH, bar) || !WritePng(plain, kLabelW, kLabelH, idle)) return false;
+    const std::filesystem::path selected = PictureDir() / "online-label.png";
+    if (!WritePng(selected, kLabelW, kLabelH, bar)) return false;
     gpu::SetPicture(kPictureSelected, selected);
-    gpu::SetPicture(kPictureIdle, plain);
     LOGR("online: ONLINE's label made of the game's label art (%d wide, letters %d apart)", width, gap);
     return true;
 }
 
+// ---- ONLINE's name above the bowl, made of the names' own art ----
+
+constexpr int kTex = 256;                 // the names' upper picture, 256 x 256
+constexpr int kFirePad = 16, kEdge = 2, kHaze = 7;
+struct NameLine {
+    int top, bottom;  // its lettering's rows in the picture
+};
+constexpr NameLine kArcadeLine{22, 45}, kKonquestLine{130, 157}, kProfileLine{202, 225};
+struct Cut {
+    int left, right;  // its columns, right not included (measured on the pictures: the middle of the gaps)
+    const NameLine* line;
+};
+const Cut kFireWord[6] = {{70, 92, &kKonquestLine}, {92, 117, &kKonquestLine}, {33, 51, &kProfileLine},
+                          {202, 212, &kProfileLine}, {92, 117, &kKonquestLine}, {158, 172, &kKonquestLine}};  // ONLINE
+
+uint32_t g_fire_data[kFireFrames] = {};  // the frames' pictures (their texture data) made so far, in picture order
+int g_fire_made = 0;
+bool g_fire_bad = false;  // the art is not as expected: ONLINE in the text font
+int g_fire_wait = 0;      // main menu frames with no frame of the names seen yet
+int g_fire_x = 0;         // ARCADE's middle in the picture, where ONLINE's goes
+
+// the names' lettering: their body and orange rim (the haze around them is dark)
+bool Lit(const Bgra& c) { return c.r >= 28 && c.a > 120; }
+
+// a box mean of radius r, in place (rows, then columns; outside is 0)
+void BoxMean(std::vector<float>& m, int w, int h, int r) {
+    std::vector<float> line(size_t(std::max(w, h)) + 1);
+    const float n = float(2 * r + 1);
+    for (int pass = 0; pass < 2; pass++) {
+        const int len = pass ? h : w, count = pass ? w : h;
+        for (int k = 0; k < count; k++) {
+            auto at = [&](int i) -> float& { return pass ? m[size_t(i * w + k)] : m[size_t(k * w + i)]; };
+            line[0] = 0;
+            for (int i = 0; i < len; i++) line[size_t(i) + 1] = line[size_t(i)] + at(i);
+            for (int i = 0; i < len; i++) {
+                const int lo = std::max(0, i - r), hi = std::min(len, i + r + 1);
+                at(i) = (line[size_t(hi)] - line[size_t(lo)]) / n;
+            }
+        }
+    }
+}
+
+// ONLINE's picture from one frame of the names' upper picture (256 x 256): false when the art is not as expected
+bool FireName(const std::vector<Bgra>& art, const std::filesystem::path& file, int& width) {
+    auto px = [&](int x, int y) -> const Bgra& { return art[size_t(y * kTex + x)]; };
+    // the lines it takes letters from have lettering where they should, and nothing is lit above ARCADE's
+    auto lit_in = [&](const NameLine& l, int x0, int x1) {
+        int n = 0;
+        for (int y = l.top; y <= l.bottom; y++)
+            for (int x = x0; x < x1; x++) n += Lit(px(x, y));
+        return n;
+    };
+    for (const Cut& c : kFireWord)
+        if (lit_in(*c.line, c.left, c.right) < 20) return false;
+    if (lit_in(kArcadeLine, 0, kTex) < 150 || lit_in({0, kArcadeLine.top - 4}, 0, kTex) != 0) return false;
+    // ARCADE's middle
+    int lo = kTex, hi = -1;
+    for (int y = kArcadeLine.top; y <= kArcadeLine.bottom; y++)
+        for (int x = 0; x < kTex; x++)
+            if (Lit(px(x, y))) lo = std::min(lo, x), hi = std::max(hi, x);
+    g_fire_x = (lo + hi) / 2;
+    // the haze's gain on KONQUEST's line: the least squares of the haze away from its letters against the blur
+    std::vector<float> lit(size_t(kTex * kTex));
+    for (int i = 0; i < kTex * kTex; i++) lit[size_t(i)] = Lit(art[size_t(i)]) ? 1.0f : 0.0f;
+    std::vector<float> blur = lit;
+    BoxMean(blur, kTex, kTex, kHaze);
+    BoxMean(blur, kTex, kTex, kHaze);
+    double ab = 0, bb = 0;
+    for (int y = kKonquestLine.top - 12; y < kKonquestLine.bottom + 13; y++)
+        for (int x = 3; x < kTex - 3; x++) {
+            bool near = false;
+            for (int dy = -3; dy <= 3 && !near; dy++)
+                for (int dx = -3; dx <= 3 && !near; dx++) near = lit[size_t((y + dy) * kTex + x + dx)] != 0;
+            if (near) continue;
+            const double b = blur[size_t(y * kTex + x)];
+            ab += double(px(x, y).a) * b;
+            bb += b * b;
+        }
+    const float gain = bb > 0 ? float(ab / bb) : 0;
+    if (gain < 50 || gain > 400) return false;
+    // the letters, each with its dark edge (what is within kEdge of its lettering, in its own columns and line)
+    const int core = kKonquestLine.bottom - kKonquestLine.top + 1, h = core + 2 * kFirePad;
+    int w = 2 * kFirePad;
+    for (const Cut& c : kFireWord) w += c.right - c.left;
+    std::vector<Bgra> out(size_t(w * h), Bgra{0, 0, 0, 0});
+    std::vector<uint8_t> own(size_t(w * h), 0);
+    int x = kFirePad;
+    for (const Cut& c : kFireWord) {
+        const int top = c.line->top - kFirePad;
+        auto letter = [&](int sx, int sy) {
+            return sx >= c.left && sx < c.right && sy >= c.line->top - 3 && sy < c.line->top + core + 3 && Lit(px(sx, sy));
+        };
+        for (int dy = 0; dy < h; dy++)
+            for (int sx = c.left; sx < c.right; sx++) {
+                const int sy = top + dy;
+                bool take = false;
+                for (int oy = -kEdge; oy <= kEdge && !take; oy++)
+                    for (int ox = -kEdge; ox <= kEdge && !take; ox++) take = letter(sx + ox, sy + oy);
+                if (!take) continue;
+                const size_t at = size_t(dy * w + x + sx - c.left);
+                out[at] = px(sx, sy);
+                own[at] = 1;
+            }
+        x += c.right - c.left;
+    }
+    // the haze made again for these letters, under them
+    std::vector<float> haze(size_t(w * h));
+    for (size_t i = 0; i < haze.size(); i++) haze[i] = Lit(out[i]) ? 1.0f : 0.0f;
+    BoxMean(haze, w, h, kHaze);
+    BoxMean(haze, w, h, kHaze);
+    for (size_t i = 0; i < haze.size(); i++) {
+        const int a = std::min(255, int(gain * haze[i] + 0.5f));
+        if (own[i] && out[i].a >= a) continue;
+        out[i] = Bgra{0, 0, uint8_t(a * 18 / 100), uint8_t(a)};
+    }
+    width = w;
+    return WritePng(file, w, h, out);
+}
+
+// a frame of the names' upper picture being drawn: its ONLINE picture (made the first time the frame is seen) goes
+// into the frame first, its lettering's rows where ARCADE's line was before the names went one row lower
+void FireFrame(const gpu::State& s, const uint8_t* vertices, uint32_t stride) {
+    gpu::TextureDesc d;
+    if (!gpu::Describe(s.textures[0], d) || d.format != 0x0B || d.width != uint32_t(kTex) ||
+        d.height != uint32_t(kTex) || !d.data || !mem::IsCommitted(d.data))
+        return;
+    float x0 = 1e9f, y0 = 1e9f;
+    for (int i = 0; i < 4; i++) {
+        float v[2];
+        std::memcpy(v, vertices + size_t(i) * stride, 8);
+        x0 = std::min(x0, v[0]);
+        y0 = std::min(y0, v[1]);
+    }
+    if (x0 != float(kNamesX)) return;
+    static int widths[kFireFrames] = {};
+    int n = 0;
+    while (n < g_fire_made && g_fire_data[n] != d.data) n++;
+    if (n == g_fire_made) {
+        // (the main menu loads the names again when it comes back, maybe elsewhere: the pictures made over then)
+        if (g_fire_made == int(kFireFrames)) n = g_fire_made = 0;
+        if (!mem::IsCommitted(s.palettes[0] + 4)) return;
+        const uint32_t colours = mem::VirtualFromPhysical(kernel::R32(s.palettes[0] + 4));
+        if (!mem::IsCommitted(colours)) return;
+        std::vector<uint8_t> raw;
+        uint32_t pitch = 0;
+        gpu::DecodeLevel(d, 0, 0, static_cast<const uint8_t*>(kernel::HostPtr(d.data)),
+                         static_cast<const uint32_t*>(kernel::HostPtr(colours)), raw, pitch);
+        if (raw.size() < size_t(kTex) * kTex * 4 || pitch < uint32_t(kTex) * 4) return;
+        std::vector<Bgra> art(size_t(kTex * kTex));
+        for (int y = 0; y < kTex; y++) std::memcpy(&art[size_t(y * kTex)], &raw[size_t(y) * pitch], size_t(kTex) * 4);
+        char name[40];
+        std::snprintf(name, sizeof name, "online-name-%02d.png", n);
+        if (!FireName(art, PictureDir() / name, widths[n])) {
+            g_fire_bad = true;
+            LOGR("online: the names' art is not as expected: ONLINE above the bowl in the text font");
+            return;
+        }
+        gpu::SetPicture(kPictureFire + uint32_t(n), PictureDir() / name);
+        g_fire_data[n] = d.data;
+        g_fire_made++;
+        if (g_fire_made == 1) LOGR("online: ONLINE above the bowl made of the names' art (%d wide)", widths[n]);
+    }
+    const float left = x0 + float(g_fire_x - widths[n] / 2);
+    const float top = y0 + float(kArcadeLine.top - kFirePad) - float(kStep);
+    const float h = float(kKonquestLine.bottom - kKonquestLine.top + 1 + 2 * kFirePad);
+    d3d::DrawPicture(kPictureFire + uint32_t(n), left, top, left + float(widths[n]), top + h);
+}
+
 // the renderer's draws (the draw filter, on the game's thread): the three labels' textures as they are drawn, in
-// their rows or out of sight; and ONLINE's label into the frame before the first text of the main menu
+// their rows or out of sight; ONLINE's name with the names above the bowl; and ONLINE's label, when it is selected,
+// into the frame before the first text of the main menu
 void Spy(const gpu::State& s, uint32_t, uint32_t count, const uint8_t* vertices, uint32_t stride) {
     if (g_label_next) {
         g_label_next = false;
-        d3d::DrawPicture(g_label_selected ? kPictureSelected : kPictureIdle, 20.0f, g_label_top, 20.0f + kLabelW,
-                         g_label_top + kLabelH);
+        d3d::DrawPicture(kPictureSelected, 20.0f, g_label_top, 20.0f + kLabelW, g_label_top + kLabelH);
     }
-    if (g_label || !vertices || stride < 8 || count != 4 || !s.textures[0] || !s.palettes[0]) return;
+    if (!vertices || stride < 8 || count != 4 || !s.textures[0] || !s.palettes[0]) return;
+    if (!g_fire_bad && !g_ours && kernel::R32(kMainTask) == kMainMenuTask) FireFrame(s, vertices, stride);
+    if (g_label) return;
     float x0 = 0;
     std::memcpy(&x0, vertices, 4);
     int row = -1, half = -1;
@@ -550,21 +784,24 @@ X86_FUNC(sub_000CD880) {
         ctx.esp += 4;
         return;
     }
+    if (g_table) LayOut();
     if (kernel::R32(kSelection) == kOurRow) kernel::W32(kDescribed, kOurRow);  // its description is ours to write
     if (kernel::R32(kRowDrawn) != kOurRow) {
         __imp__sub_000CD880(ctx, base);
         return;
     }
-    // our row, the last one drawn: the entry's label (lit on its bar when selected), its description beside the menu
-    const int x = int(kernel::R32(ctx.esp + 8)), y = int(kernel::R32(ctx.esp + 12));
+    // our row, the last one drawn, shown first (where row 0 was, one step above the game's rows): the entry's
+    // label when selected (its name above the bowl is drawn with the others' names), its description beside the menu
+    const int x = int(kernel::R32(ctx.esp + 8));
+    const int y = int(kernel::R32(kRowY)) == int(kGameRowY - kStep) ? int(kGameRowY) : int(kernel::R32(ctx.esp + 12));
     const bool selected = kernel::R32(ctx.esp + 16) != 0;
     ShowLabelsAway();
     kernel::CallGuest(ctx, kDeleteTexts, {kOurLabel});
-    if (g_label == 1) {
+    if (selected && g_label == 1) {
         g_label_wanted = true;
         g_label_selected = selected;
         g_label_top = float(480 - y - 64);  // a label's picture stands on its row's y (which counts up), 64 lines tall
-    } else {
+    } else if (selected || g_fire_bad || (!g_fire_made && ++g_fire_wait > 60)) {  // (never made: not drawn at x)
         Text(ctx, kOurLabel, 1, Word(0, "") + 5, x + 168, y + 6, selected ? 0xFFFFF4D8 : 0xFFC8782A);
     }
     if (selected && !g_described) {
