@@ -67,12 +67,6 @@ constexpr Rule kRed{185, 35, 60, 0.2, 356, 1.0, 1.25, 0.85};
 // Scorpion: the gold rims of his gear (sc_armor: shoulder pads, the plates on his thighs, knee guards; sc_pads: shin
 // and forearm guards) orange
 constexpr Rule kScorpionGearOrange{45, 18, 30, 0.3, 30, 1.2, 1.3, 0.9};
-// Bo' Rai Cho's second costume: its red pants (hue about 352) black; the yellow belt and the gold stay (SQUARE). Or
-// first the yellow and gold of the pants black, then their red Scorpion's yellow (sc_gold: hue 40, saturation 0.74, value
-// about twice the pants', TRIANGLE)
-constexpr Rule kBoBlackPants{352, 20, 35, 0.3, 0, 0.0, 0.5, 0.0};
-constexpr Rule kBoYellowToBlack{52, 18, 28, 0.35, 0, 0.0, 0.25, 0.0};
-constexpr Rule kBoRedToYellow{352, 20, 35, 0.3, 40, 0.9, 2.0, 0.7};
 // every colour a dark grey, a quarter of its value (Jax's hood in his two looks: light grey cloth, his cap black already)
 constexpr Rule kAllDark{0, 180, 180, -0.1, 0, 0.0, 0.25, 0.0};
 // Drahmin: the green of his mask's flat parts (Dflat) ivory (Crimson)
@@ -159,6 +153,44 @@ constexpr Ramp kRampSapphire{{88, 26, 14}, {122, 40, 21}}, kRampJet{{4, 4, 4}, {
 // Jax: a yellow jacket, gloves in the gold of Scorpion's gi (his first costume's gold trims: hue 44, saturation 0.56 in
 // the game on the gloves, 42 and 0.51 on Scorpion's Square look's trims)
 constexpr Ramp kRampJacketYellow{{2, 70, 100}, {50, 215, 255}}, kRampJaxGloveGold{{19, 58, 79}, {70, 172, 215}};
+// Jax's first costume's three looks, on its other colours (the grey-blue camouflage). Crimson / Charcoal: the
+// camouflage near black with burgundy patches and charcoal ones, a deep red beret, dark gunmetal arms, a dark charcoal
+// belt. Navy / Steel: the camouflage charcoal with navy patches and slate-blue ones, a navy beret, brushed silver arms,
+// the same belt. Desert / Bronze: the camouflage tan with dark brown patches and sand ones, a tan beret, bronze arms, a
+// dark brown belt. Measured in the game against the concept's colours (hue, saturation, value; the right-hand fighter's
+// beret is lit about twice as bright as the left-hand one's, so the berets sit between): Crimson's beret 0, 0.74, 0.17
+// on the left and 1, 0.78, 0.31 on the right (the concept's 1, 0.72, 0.25), its burgundy patches 358, 0.46, 0.21 (1,
+// 0.43, 0.22); Navy's beret 226, 0.47, 0.14 on the left (229, 0.37, 0.17), its camouflage's three colours within 0.03
+// of the concept's values; Desert's beret 29, 0.45, 0.47 on the right (30, 0.45, 0.46), its arms 31, 0.52, 0.39 (31,
+// 0.56, 0.40), its belt 28, 0.54, 0.20 (22, 0.58, 0.20), its camouflage's three colours within 0.02 of the concept's
+// values
+constexpr Ramp kRampJaxCamoBlack{{3, 3, 4}, {38, 40, 44}}, kRampJaxBurgundy{{7, 7, 26}, {44, 44, 151}},
+               kRampJaxCharcoal{{21, 22, 24}, {72, 76, 84}}, kRampJaxBeretRed{{2, 2, 10}, {20, 22, 110}},
+               kRampJaxBeltCharcoal{{12, 12, 13}, {97, 101, 108}}, kRampJaxGunmetal{{8, 8, 8}, {112, 108, 106}},
+               kRampJaxNavyCharcoal{{6, 4, 4}, {48, 40, 40}}, kRampJaxNavy{{18, 11, 10}, {112, 80, 70}},
+               kRampJaxSlate{{44, 36, 34}, {138, 118, 112}}, kRampJaxBeretNavy{{8, 4, 3}, {80, 53, 46}},
+               kRampJaxSteel{{24, 21, 20}, {235, 228, 225}}, kRampJaxTan{{20, 32, 46}, {88, 140, 198}},
+               kRampJaxDarkBrown{{7, 12, 20}, {47, 74, 124}}, kRampJaxSand{{39, 59, 80}, {117, 177, 240}},
+               kRampJaxBeretTan{{7, 11, 16}, {79, 120, 168}}, kRampJaxBeltBrown{{5, 9, 15}, {60, 92, 144}},
+               kRampJaxBronze{{3, 8, 14}, {72, 132, 210}};
+// Bo' Rai Cho's Crimson / Black, Navy / Ivory and Jade / Charcoal, the owner's concepts:
+// - deep crimson: in the game hue 3, saturation 0.60, value 0.15 to 0.25 on his vest and hip panels (the concept's
+//   swatch: hue 356, 0.60, 0.20)
+// - deep navy: hue 229, saturation 0.34 to 0.40, value 0.12 to 0.18 (the concept's: 229 to 240, 0.29, 0.15)
+// - deep jade: hue 99 to 105, saturation 0.33 to 0.36, value 0.12 to 0.20. The concept's green is a little olive
+//   (93 to 100 on the figure, 0.3 to 0.4, 0.14 to 0.17). The game's cool light moves a green about 12 towards blue,
+//   so the ramp itself is olive.
+// - warm ivory trousers: hue 35, saturation 0.37, value 0.26. The game's light is cool and dim, so the file's ivory is
+//   a light tan; a paler ivory read grey (saturation 0.08).
+// - charcoal trousers: a warm dark grey, value 0.09 to 0.13
+// - dark brown leather for Navy / Ivory's boots and bracer: hue 28 to 30, saturation 0.47 to 0.50, value 0.10 to 0.14
+//   (the concept's: 26, 0.5, 0.16)
+// - strap brown: the brown of the straps across his chest, for the straps the looks recolour. The sash round his
+//   waist reads hue 15, saturation 0.66, value 0.21.
+constexpr Ramp kRampBoCrimson{{9, 10, 32}, {76, 90, 214}}, kRampBoNavy{{13, 7, 6}, {158, 128, 127}},
+               kRampBoJade{{7, 12, 8}, {98, 160, 135}}, kRampBoIvory{{66, 108, 150}, {170, 220, 252}},
+               kRampBoCharcoal{{10, 11, 12}, {138, 155, 165}}, kRampBoDarkBrown{{6, 12, 22}, {60, 95, 140}},
+               kRampBoStrap{{4, 6, 36}, {44, 70, 120}};
 // Johnny Cage: a suit's red
 constexpr Ramp kRampSuitRed{{8, 8, 72}, {44, 44, 225}};
 // Reptile: his gi's deep forest green, his black scales; Nitara: crimson, dark purple (Kazuya's)
@@ -662,12 +694,52 @@ const std::vector<Rebuild> kScorpionBlackOrange = {
     {"sc_gold", "s4_gold", &kScorpionGold, {&kRampBlack, &kRampOrange}, 2}};
 const std::vector<Recolouring> kScorpionGearToOrange = {{"sc_armor", &kScorpionGearOrange, "s4_armor"},
                                                         {"sc_pads", &kScorpionGearOrange, "s4_pads"}};
-// Bo' Rai Cho's second costume with black pants (SQUARE)
-const std::vector<Recolouring> kBoRaiChoBlackPants = {{"AltBRC_pants", &kBoBlackPants, "BlkBRC_pants"}};
-// Bo' Rai Cho's second costume with Scorpion's yellow pants (TRIANGLE): his Square look's black pants Scorpion's yellow,
-// their yellow belt, trims and gold black; his top as the game's
-const std::vector<Recolouring> kBoRaiChoYellowPants = {{"AltBRC_pants", &kBoYellowToBlack, "YlwBRC_pants"},
-                                                       {"YlwBRC_pants", &kBoRedToYellow, nullptr}};
+// Bo' Rai Cho's Crimson / Black, the owner's concept, on his second costume, made from its other colours (the game's
+// navy vest and purple trousers: their gourd's bands and rings are a yellow gold, the START section's orange; the
+// wraps round the boots a greyer tan; the plate on the belt brown, not black):
+// - deep crimson: his vest, the hip panels (the trousers' cloth above the band at the front, the sides and the back,
+//   and the band's woven field) and the gourd on his back
+// - strap brown: the strap down the front of his vest, the sash round his waist and the strap across his back, in the
+//   brown of the straps across his chest
+// - jet black: the trousers below the band
+// - black leather: his boots, the studded bracer and the straps round his wrists
+// - the vest's class 2 is the bare ground two texels round its cloth, filled from the cloth so its edge has no seam
+// - as they are: the gold (the vest's ring and buckles, the band's gold lines, the medallion on his hip, the gourd's
+//   bands and rings, the back strap's buckle), the grey fur edging, the straps across his chest, the plate on the front
+//   of his belt, the wraps round his boots, the bracer's studs, the gourd's grey neck ring and his hair tie
+const std::vector<Rebuild> kBoRaiChoCrimsonBlack = {
+    {.texture = "APAltBRC_vest", .rename = "APCrmBRC_vest", .map = &kBo2Vest, .ramps = {&kRampBoCrimson, &kRampBoStrap},
+     .ramp_count = 2, .fill = 1u << 2, .fill_from = 0},
+    {"APAltBRC_pants", "APCrmBRC_pants", &kBo2Pants, {&kRampBoCrimson, &kRampBoCrimson, &kRampJet}, 3},
+    {"APAltBRC_leather", "APCrmBRC_leather", &kBo2Gourd, {&kRampBoCrimson, &kRampBoStrap}, 2},
+    {"APAltBRC_boot", "APCrmBRC_boot", &kBo2Boot, {&kRampBlack}, 1},
+    {"APAltBRC_belly", "APCrmBRC_belly", &kBo2Bracer, {&kRampBlack}, 1}};
+// Bo' Rai Cho's Navy / Ivory, the owner's concept, on his second costume, made from its other colours:
+// - deep navy: his vest, the hip panels and the gourd
+// - strap brown: the vest's front strap, the sash and the back strap
+// - warm ivory: the trousers below the band
+// - dark brown leather: his boots, the studded bracer and the wrist straps
+// - the gold, the fur and the rest as Crimson / Black has them
+const std::vector<Rebuild> kBoRaiChoNavyIvory = {
+    {.texture = "APAltBRC_vest", .rename = "APNvyBRC_vest", .map = &kBo2Vest, .ramps = {&kRampBoNavy, &kRampBoStrap},
+     .ramp_count = 2, .fill = 1u << 2, .fill_from = 0},
+    {"APAltBRC_pants", "APNvyBRC_pants", &kBo2Pants, {&kRampBoNavy, &kRampBoNavy, &kRampBoIvory}, 3},
+    {"APAltBRC_leather", "APNvyBRC_leather", &kBo2Gourd, {&kRampBoNavy, &kRampBoStrap}, 2},
+    {"APAltBRC_boot", "APNvyBRC_boot", &kBo2Boot, {&kRampBoDarkBrown}, 1},
+    {"APAltBRC_belly", "APNvyBRC_belly", &kBo2Bracer, {&kRampBoDarkBrown}, 1}};
+// Bo' Rai Cho's Jade / Charcoal, the owner's concept, on his second costume, made from its other colours:
+// - deep jade: his vest, the hip panels and the gourd
+// - strap brown: the vest's front strap, the sash and the back strap
+// - charcoal: the trousers below the band
+// - black leather: his boots, the studded bracer and the wrist straps
+// - the gold, the fur and the rest as Crimson / Black has them
+const std::vector<Rebuild> kBoRaiChoJadeCharcoal = {
+    {.texture = "APAltBRC_vest", .rename = "APJdeBRC_vest", .map = &kBo2Vest, .ramps = {&kRampBoJade, &kRampBoStrap},
+     .ramp_count = 2, .fill = 1u << 2, .fill_from = 0},
+    {"APAltBRC_pants", "APJdeBRC_pants", &kBo2Pants, {&kRampBoJade, &kRampBoJade, &kRampBoCharcoal}, 3},
+    {"APAltBRC_leather", "APJdeBRC_leather", &kBo2Gourd, {&kRampBoJade, &kRampBoStrap}, 2},
+    {"APAltBRC_boot", "APJdeBRC_boot", &kBo2Boot, {&kRampBlack}, 1},
+    {"APAltBRC_belly", "APJdeBRC_belly", &kBo2Bracer, {&kRampBlack}, 1}};
 
 // Jax, on his second costume's other colours (the game's red jacket): SQUARE his jacket yellow (the bands at his boots
 // with it, as the game's red jacket has them red), his gloves the gold of Scorpion's gi with the wide band at the base
@@ -683,6 +755,43 @@ const std::vector<Rebuild> kJaxRedGlovesRebuild = {
     {"altJx_boot", "redJx_belt", &kJaxGloveBelt, {&kRampGloveRed, &kRampGloveRed, &kRampWhite}, 3},
     {"ap-alt_vest", "c3-alt_vest", &kJaxShirt, {&kRampBlack}, 1}};
 const std::vector<Recolouring> kJaxRedGlovesRecolour = {{"altJX_hoodie", &kAllDark, "blkJX_hoodie"}};
+// Jax's Crimson / Charcoal, Navy / Steel and Desert / Bronze, the concept's three, on his first costume's other colours
+// (the grey-blue camouflage): the costume's own pieces, only their colours changed. Each recolours the camouflage by
+// its tones (its base, its mid and dark patches, its light patches: the pattern is the game's), the beret, the knee
+// pads and boots (jet black), the belt, the strap across his chest, the pouches and the bandolier's webbing (its brass
+// bullets and the buckle kept) and his cybernetic arms' plates and the backs of his fists (the pistons' rods are drawn
+// from the forearm plates, so they go with them). Kept: the black band round his knees, the beret's dark band, the
+// arms' black mesh and fingers, the gold rings at his shoulders and wrists, the sole, his shades and the gun on his
+// back (Jx_gun, in the shared section). Every texture a look changes is renamed
+// Crimson / Charcoal: the camouflage's base near black, its mid and dark patches burgundy, its light patches charcoal;
+// a deep red beret; dark gunmetal arms, the pistons' silver end caps kept (the silver joints); a dark charcoal belt
+const std::vector<Rebuild> kJaxCrimsonCharcoal = {
+    {.texture = "AP_jx_pants", .rename = "CR_jx_pants", .map = &kJax1Pants,
+     .ramps = {&kRampJaxCamoBlack, &kRampJaxBurgundy, &kRampJaxBurgundy, &kRampJaxCharcoal}, .ramp_count = 4},
+    {"ap_Jx_boot", "cr_Jx_boot", &kJax1Boot, {&kRampJaxBeretRed, &kRampJet, &kRampJet}, 3},
+    {.texture = "Jx_belt", .rename = "Cr_belt", .map = &kJax1Belt,
+     .ramps = {&kRampJaxBeltCharcoal, &kRampJaxBeltCharcoal, &kRampJaxBeltCharcoal, &kRampJaxBeltCharcoal},
+     .ramp_count = 4},
+    {"metal_arm", "crmet_arm", &kJax1Arm, {&kRampJaxGunmetal, &kRampJaxGunmetal}, 2}};
+// Navy / Steel: the camouflage's base charcoal, its mid and dark patches navy, its light patches slate blue; a navy
+// beret; brushed silver arms (the end caps the game's silver); the dark charcoal belt
+const std::vector<Rebuild> kJaxNavySteel = {
+    {.texture = "AP_jx_pants", .rename = "NV_jx_pants", .map = &kJax1Pants,
+     .ramps = {&kRampJaxNavyCharcoal, &kRampJaxNavy, &kRampJaxNavy, &kRampJaxSlate}, .ramp_count = 4},
+    {"ap_Jx_boot", "nv_Jx_boot", &kJax1Boot, {&kRampJaxBeretNavy, &kRampJet, &kRampJet}, 3},
+    {.texture = "Jx_belt", .rename = "Nv_belt", .map = &kJax1Belt,
+     .ramps = {&kRampJaxBeltCharcoal, &kRampJaxBeltCharcoal, &kRampJaxBeltCharcoal, &kRampJaxBeltCharcoal},
+     .ramp_count = 4},
+    {"metal_arm", "nvmet_arm", &kJax1Arm, {&kRampJaxSteel, &kRampJaxSteel}, 2}};
+// Desert / Bronze: the camouflage's base tan, its mid and dark patches dark brown, its light patches sand; a tan beret;
+// bronze arms with the pistons' end caps jet black (the dark joints); a dark brown belt
+const std::vector<Rebuild> kJaxDesertBronze = {
+    {.texture = "AP_jx_pants", .rename = "DS_jx_pants", .map = &kJax1Pants,
+     .ramps = {&kRampJaxTan, &kRampJaxDarkBrown, &kRampJaxDarkBrown, &kRampJaxSand}, .ramp_count = 4},
+    {"ap_Jx_boot", "ds_Jx_boot", &kJax1Boot, {&kRampJaxBeretTan, &kRampJet, &kRampJet}, 3},
+    {.texture = "Jx_belt", .rename = "Ds_belt", .map = &kJax1Belt,
+     .ramps = {&kRampJaxBeltBrown, &kRampJaxBeltBrown, &kRampJaxBeltBrown, &kRampJaxBeltBrown}, .ramp_count = 4},
+    {"metal_arm", "dsmet_arm", &kJax1Arm, {&kRampJaxBronze, &kRampJaxBronze, &kRampJet}, 3}};
 
 // Johnny Cage's White (SQUARE), the concept's, and Red/Black (TRIANGLE; the concept's Red/Gold until the user made its
 // gold black and its bow tie red after 2.0.3), on his second costume's other colours (the white tuxedo): White a white
@@ -1149,13 +1258,14 @@ std::vector<Fighter> g_fighters = {
       {false, false, Shown::Triangle, "SCORPION_BLACK_ORANGE.SEC", kScorpionBlackOrange, kScorpionGearToOrange},
       {false, true, Shown::Triangle, "SCORPION_BLACK_ORANGE_IN_COLOURS.SEC", kScorpionBlackOrange,
        kScorpionGearToOrange}}},
-    // SQUARE his second costume with black pants, TRIANGLE with Scorpion's yellow pants (its other colours, LT and
-    // START, the game's purple)
+    // on his second costume, made from its other colours: SQUARE Crimson / Black, TRIANGLE Navy / Ivory (the owner's
+    // picks of the concept's three; Jade / Charcoal, kBoRaiChoJadeCharcoal, made but not shown). Black pants and
+    // Scorpion's yellow pants until 2.0.8
     {kBoRaiCho, "BO' RAI CHO", true, "alt_drunkenfighter.ssf", {}, "x_drunkenfighter2.ssf",
-     {{false, false, Shown::Square, "BO_RAI_CHO_BLACK_PANTS.SEC", {}, kBoRaiChoBlackPants},
-      {false, true, Shown::Square, "BO_RAI_CHO_BLACK_PANTS_IN_COLOURS.SEC", {}, kBoRaiChoBlackPants},
-      {false, false, Shown::Triangle, "BO_RAI_CHO_YELLOW_PANTS.SEC", {}, kBoRaiChoYellowPants},
-      {false, true, Shown::Triangle, "BO_RAI_CHO_YELLOW_PANTS_IN_COLOURS.SEC", {}, kBoRaiChoYellowPants}}},
+     {{true, false, Shown::Square, "BO_RAI_CHO_CRIMSON_BLACK.SEC", kBoRaiChoCrimsonBlack, {}},
+      {true, true, Shown::Square, "BO_RAI_CHO_CRIMSON_BLACK_IN_COLOURS.SEC", kBoRaiChoCrimsonBlack, {}},
+      {true, false, Shown::Triangle, "BO_RAI_CHO_NAVY_IVORY.SEC", kBoRaiChoNavyIvory, {}},
+      {true, true, Shown::Triangle, "BO_RAI_CHO_NAVY_IVORY_IN_COLOURS.SEC", kBoRaiChoNavyIvory, {}}}},
     // on his second costume's other colours (the game's red jacket): SQUARE a yellow jacket, gold gloves white at their
     // base, the belt white and the undershirt and its hood black; TRIANGLE the red jacket with dark red gloves (his own
     // gloves, on his own model: the same collision); no shades
@@ -1164,6 +1274,13 @@ std::vector<Fighter> g_fighters = {
       {true, true, Shown::Square, "JAX_YELLOW_IN_COLOURS.SEC", kJaxYellowRebuild, kJaxYellowRecolour},
       {true, false, Shown::Triangle, "JAX_RED_GLOVES.SEC", kJaxRedGlovesRebuild, kJaxRedGlovesRecolour},
       {true, true, Shown::Triangle, "JAX_RED_GLOVES_IN_COLOURS.SEC", kJaxRedGlovesRebuild, kJaxRedGlovesRecolour}}},
+    // on his first costume's other colours (the grey-blue camouflage), LT held: SQUARE Crimson / Charcoal, TRIANGLE
+    // Navy / Steel (the owner's picks of the concept's three; Desert / Bronze, kJaxDesertBronze, made but not shown)
+    {kJax, "JAX", false, "jax.ssf", {}, "x_jax1.ssf",
+     {{true, false, Shown::Square, "JAX_CRIMSON_CHARCOAL.SEC", kJaxCrimsonCharcoal, {}},
+      {true, true, Shown::Square, "JAX_CRIMSON_CHARCOAL_IN_COLOURS.SEC", kJaxCrimsonCharcoal, {}},
+      {true, false, Shown::Triangle, "JAX_NAVY_STEEL.SEC", kJaxNavySteel, {}},
+      {true, true, Shown::Triangle, "JAX_NAVY_STEEL_IN_COLOURS.SEC", kJaxNavySteel, {}}}},
     // the concept's Bronze and Crimson, on his second costume: SQUARE Bronze (charcoal wraps, his green mask, bronze
     // metal, a red banner), made from its other colours; TRIANGLE Crimson, made from the costume itself, each with its
     // own copy of his shared section (the mask). His skin (Dface, Dtorso) is never touched
@@ -1566,7 +1683,9 @@ void Make(uint64_t) {
 // or the one with a look shown on `bit` (kThird: Triangle, kFourth: Square), with that look on both costumes the
 // second's when `lt` (LT held with the press), else the first's; null when it has none. Shang Tsung the other way
 // round (2.0.2, the owner: his Gold Vest and Yellow Pants are THE Square and Triangle looks): plain SQUARE/TRIANGLE
-// gives his second costume's, LT held his first costume's (black and gold, white and gold)
+// gives his second costume's, LT held his first costume's (black and gold, white and gold). Jax the same way (after
+// 2.0.8: his yellow and red-gloves looks stay on the plain buttons, Crimson / Charcoal on his first costume with LT)
+bool PlainIsSecond(uint32_t character) { return character == kShangTsung || character == kJax; }
 const Fighter* Find(uint32_t character, bool second) {
     if (!g_ready.load(std::memory_order_acquire)) return nullptr;
     for (const Fighter& f : g_fighters)
@@ -1575,7 +1694,7 @@ const Fighter* Find(uint32_t character, bool second) {
 }
 const Fighter* WithLook(uint32_t character, uint32_t bit, bool lt = false) {
     if (!g_ready.load(std::memory_order_acquire)) return nullptr;
-    const bool second = lt != (character == kShangTsung);
+    const bool second = lt != PlainIsSecond(character);
     const Fighter* other = nullptr;
     for (const Fighter& f : g_fighters) {
         if (f.character != character || !f.ready || !(bit == kFourth ? f.HasSquare() : f.HasTriangle())) continue;
@@ -1653,14 +1772,15 @@ bool Share(uint32_t word[2]) {
     return false;
 }
 
-// SQUARE (the pad's X) picks a fighter's Square look, TRIANGLE (the pad's Y) its Triangle look; held with LT, a
-// fighter with looks on both costumes gives its other costume's (Shang Tsung: his first's, WithLook) (LT alone picks nothing; with A or START
-// it asks for the other colours, colours.cpp, which a look does not take). The game picks with A and START only: a
-// player choosing (state 2) on such a fighter who presses one of them gets, that frame, the press that picks the
-// costume the look is made on (A for the first costume, START for the second), right after the pad update and before
-// the select screen reads the buttons, and the pick that follows (Picked) takes the look. Neither does anything else
-// on the select screen, online too (WHITE, L1, which picked costume 3 in 1.0.17 and 1.0.18, opens the handicap there
-// outside practice, and nobody picks while it is open). Practice picks both fighters with P1's controller
+// SQUARE (the pad's X) picks a fighter's Square look, TRIANGLE (the pad's Y) its Triangle look; held with LT, a fighter
+// with looks on both costumes gives its other costume's (Shang Tsung and Jax: their first's, WithLook) (LT alone picks
+// nothing; with A or START it asks for the other colours, colours.cpp, which a look does not take). The game picks with
+// A and START only: a player choosing (state 2) on such a fighter who presses one of them gets, that frame, the press
+// that picks the costume the look is made on (A for the first costume, START for the second), right after the pad
+// update and before the select screen reads the buttons, and the pick that follows (Picked) takes the look. Neither
+// does anything else on the select screen, online too (WHITE, L1, which picked costume 3 in 1.0.17 and 1.0.18, opens
+// the handicap there outside practice, and nobody picks while it is open). Practice picks both fighters with P1's
+// controller
 uint64_t g_square_until[2] = {}, g_triangle_until[2] = {};
 uint32_t OtherLook(uint32_t player, const Fighter& f);
 void LookPicks(uint64_t) {
