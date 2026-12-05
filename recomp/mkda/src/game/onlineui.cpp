@@ -653,7 +653,9 @@ void FireFrame(const gpu::State& s, const uint8_t* vertices, uint32_t stride) {
     int n = 0;
     while (n < g_fire_made && g_fire_data[n] != d.data) n++;
     if (n == g_fire_made) {
-        if (g_fire_made == int(kFireFrames) || !mem::IsCommitted(s.palettes[0] + 4)) return;
+        // (the main menu loads the names again when it comes back, maybe elsewhere: the pictures made over then)
+        if (g_fire_made == int(kFireFrames)) n = g_fire_made = 0;
+        if (!mem::IsCommitted(s.palettes[0] + 4)) return;
         const uint32_t colours = mem::VirtualFromPhysical(kernel::R32(s.palettes[0] + 4));
         if (!mem::IsCommitted(colours)) return;
         std::vector<uint8_t> raw;
