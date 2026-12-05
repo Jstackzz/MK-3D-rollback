@@ -91,20 +91,28 @@ bool g_shown = false;              // main thread: the game's text is up
 // with `align` 1) and its height in lines. The render path writes it with the view (g_lock), the main thread works out
 // where that is in the game's frame (FrameStart), and it goes into the frame with the veil, before the menu's first
 // text (TextDrawBegins, OnDraw).
+// The player's own badge in the card, top right (Card, 2026-12-05) goes the same way beside it, right aligned (align 2:
+// `x` its right edge) and smaller.
+constexpr float kBadgeH = 60, kBadgeMaxW = 200;  // lines; frame units (the MK ranks' pictures are 3 times as wide)
 struct Badge {
     std::string rank;
     float x = 0, y = 0, h = 0;
     int align = 0;
+    float max_w = kBadgeMaxW;  // the widest it may be, in frame units
     bool operator==(const Badge&) const = default;
 };
-constexpr float kBadgeH = 60, kBadgeMaxW = 200;  // lines; frame units (the MK ranks' pictures are 3 times as wide)
-Badge g_badge;                                  // with g_lock: the view's
+// the card's badge: two of the menu's lines tall (the regular pictures have room around the badge; MK God Prime's
+// fills it), as wide as DA's longest (Titan's, MK God Prime's) are at that height and no wider
+constexpr float kCardBadgeH = 40, kCardBadgeMaxW = 140;
+Badge g_badge;                                  // with g_lock: the view's (the opponent's)
+Badge g_card_badge;                             // with g_lock: the view's (the player's own, Card)
+Badge g_card_next;                              // render path: what Card asked for on the screen being made
 struct BadgeDraw {
     uint32_t picture = 0;  // the renderer's (ranks.h Badge), 0: none
     float rect[4] = {};    // x0 y0 x1 y1 in the frame's units across and its 480 lines down
     float frame_width = 640;
 };
-BadgeDraw g_badge_draw;                    // with g_lock: this frame's
+BadgeDraw g_badge_draw[2];                 // with g_lock: this frame's (the opponent's, the card's)
 std::atomic<bool> g_badge_armed{false};    // wanted this frame and not in it yet
 std::atomic<bool> g_badge_next{false};     // before the game's next draw
 std::atomic<bool> g_panel{false};          // OPPONENT over the game's practice (accepted, connecting): dimmed behind it
@@ -371,31 +379,58 @@ std::string ModeTitle(const Json& ui, const std::string& id) {
     return id;
 }
 
-// the player's card, top right: the name, the rank and Elo, then the two records apart, Ranked's (a ranked mode's
-// only; it counts sets) and Kasual's, all above the rows (the second record's line reaches over their column); and
-// the server's counts above the hints. Without the records (a search's screens): the title's row is the title's
-// alone, as OPPONENT FOUND needs it
+// The player's card, top right (2026-12-05, the owner: "instead of typing out your rank it shows your rank badge ...
+// the wins and losses are under each mode ... on the top keep your name and then the rank badge and then the elo"):
+//   NAME
+//   [badge]  ELO
+//   RANKED
+//   WINS 13  LOSSES 98
+//   KASUAL
+//   WINS 15  LOSSES 128
+// RANKED and its record (a ranked mode's only; it counts sets), KASUAL and its record; all right aligned, beside the
+// rows' labels; and the server's counts above the hints. The rank's name where its badge cannot be drawn (no picture
+// of it, or the shared menus' lettering has the menu), as before. Without the records (a search's screens, ONLINE
+// PRACTICE): the name and the badge's row only, clear of OPPONENT FOUND's title on the left.
+float Width(const std::string& s, const FontSize& f);  // (the grids')
+
 void Card(std::vector<Text>& out, const Json& ui, bool usable, bool records = true) {
     const Json& acc = ui["account"];
     if (usable) {
         out.push_back({Upper(Plain(acc["name"].Str(), 20)), kRight, 20, 2, kLit, 0});
-        float y = 42;
-        const std::string rank = Upper(Plain(acc["rank"].Str(), 24));
-        if (!rank.empty() || acc["elo"].Int()) {
-            out.push_back({rank + (rank.empty() ? "" : "  ") + std::to_string(acc["elo"].Int()), kRight, y, 2, kGold, 0});
-            y += 22;
+        float y = 52;
+        const std::string rank = Upper(Plain(acc["rank"].Str(), 24)), key = acc["badge"].Str();
+        const std::string elo = acc["elo"].Int() ? std::to_string(acc["elo"].Int()) : std::string();
+        uint32_t picture = 0;
+        float aspect = 0;
+        // the lettering's line (Deception's and Armageddon's small print is as tall as their items, 22; Deadly
+        // Alliance's font 0, 18)
+        const float tall = std::max(g_ui.menu.line, 22.0f), small = std::max(g_ui.menu.line, 20.0f);
+        const float under = y + std::max(tall, kCardBadgeH / 2 + tall / 2) + 10;  // the records' top
+        if (!key.empty() && GameDraws() && ranks::Badge(key, picture, aspect) && aspect > 0) {
+            // the Elo right aligned, the badge left of it, their middles on one line. The Elo's width in the menu's
+            // lettering (Deadly Alliance's table is its font 0's; its menu items' font 3 is a little narrower)
+            const float elo_w = Width(elo, g_ui.menu);
+            if (!elo.empty()) out.push_back({elo, kRight, y, 2, kGold, 0});
+            g_card_next = {key, kRight - elo_w - (elo.empty() ? 0.0f : 8.0f), y + tall / 2 - kCardBadgeH / 2,
+                           kCardBadgeH, 2, kCardBadgeMaxW};
+            y = under;
+        } else if (!rank.empty() || !elo.empty()) {
+            out.push_back({rank + (rank.empty() || elo.empty() ? "" : "  ") + elo, kRight, y, 2, kGold, 0});
+            y = under;
         }
         char line[64];
         if (records && acc["ranked"].Bool()) {
-            std::snprintf(line, sizeof line, "RANKED   WINS %d   LOSSES %d", int(acc["ranked_wins"].Int()),
+            out.push_back({"RANKED", kRight, y, 2, kGold, 1});
+            std::snprintf(line, sizeof line, "WINS %d  LOSSES %d", int(acc["ranked_wins"].Int()),
                           int(acc["ranked_losses"].Int()));
-            out.push_back({line, kRight, y, 2, kSoft, 1});
-            y += 20;
+            out.push_back({line, kRight, y + small, 2, kSoft, 1});
+            y += 2 * small + 8;
         }
         if (records) {
-            std::snprintf(line, sizeof line, "KASUAL   WINS %d   LOSSES %d", int(acc["casual_wins"].Int()),
+            out.push_back({"KASUAL", kRight, y, 2, kGold, 1});
+            std::snprintf(line, sizeof line, "WINS %d  LOSSES %d", int(acc["casual_wins"].Int()),
                           int(acc["casual_losses"].Int()));
-            out.push_back({line, kRight, y, 2, kSoft, 1});
+            out.push_back({line, kRight, y + small, 2, kSoft, 1});
         }
         std::snprintf(line, sizeof line, "PLAYERS ONLINE %d   IN MATCHES %d", int(ui["server"]["online"].Int()),
                       int(ui["server"]["in_matches"].Int()));
@@ -1579,7 +1614,7 @@ void FrameStart(uint64_t frame) {
     std::vector<int> sounds;
     std::vector<Box> boxes;
     bool fresh = false;
-    Badge badge;
+    Badge badges[2];
     {
         std::lock_guard<std::mutex> lock(g_lock);
         sounds.swap(g_sounds);
@@ -1588,7 +1623,8 @@ void FrameStart(uint64_t frame) {
             g_view_new = false;
             fresh = true;
         }
-        badge = g_badge;
+        badges[0] = g_badge;
+        badges[1] = g_card_badge;
         boxes = g_box_view;
     }
     for (int s : sounds) {
@@ -1612,21 +1648,31 @@ void FrameStart(uint64_t frame) {
     }
     // the opponent's badge, in the game's frame: the menu's 640 lines across in the middle of its width, the badge as
     // wide as its own shape on screen (as ranks.cpp: the frame's units over the 480 lines, stretched to the window)
-    BadgeDraw draw;
-    uint32_t picture = 0;
-    float aspect = 0;
-    if (visible && !last.empty() && !badge.rank.empty() && ranks::Badge(badge.rank, picture, aspect) && aspect > 0) {
-        const float unit = fw / (app::FrameAspect() * 480.0f);
-        float h = badge.h, w = h * aspect * unit;
-        if (w > kBadgeMaxW) h *= kBadgeMaxW / w, w = kBadgeMaxW;
-        const float x = badge.x + (fw - 640.0f) / 2, x0 = badge.align == 1 ? x - w / 2 : x;
-        draw = {picture, {x0, badge.y, x0 + w, badge.y + h}, fw};
+    // (and the player's own in the card: right aligned, its height lessened about its middle when it is too wide)
+    BadgeDraw draws[2];
+    for (int i = 0; i < 2; i++) {
+        const Badge& badge = badges[i];
+        uint32_t picture = 0;
+        float aspect = 0;
+        if (visible && !last.empty() && !badge.rank.empty() && ranks::Badge(badge.rank, picture, aspect) && aspect > 0) {
+            const float unit = fw / (app::FrameAspect() * 480.0f);
+            float h = badge.h, w = h * aspect * unit, y = badge.y;
+            if (w > badge.max_w) {
+                const float was = h;
+                h *= badge.max_w / w, w = badge.max_w;
+                if (badge.align == 2) y += (was - h) / 2;
+            }
+            const float x = badge.x + (fw - 640.0f) / 2;
+            const float x0 = badge.align == 1 ? x - w / 2 : badge.align == 2 ? x - w : x;
+            draws[i] = {picture, {x0, y, x0 + w, y + h}, fw};
+        }
     }
     {
         std::lock_guard<std::mutex> lock(g_lock);
-        g_badge_draw = draw;
+        g_badge_draw[0] = draws[0];
+        g_badge_draw[1] = draws[1];
     }
-    g_badge_armed = draw.picture != 0;
+    g_badge_armed = draws[0].picture != 0 || draws[1].picture != 0;
     if (!visible && g_shown) {
         g_ui.hide(*ctx);
         g_shown = false;
@@ -1715,14 +1761,17 @@ void OnDraw(const gpu::State& s, uint32_t prim, uint32_t count, const uint8_t* v
     }
     if (badge) {
         g_badge_next = false;
-        BadgeDraw d;
+        BadgeDraw ds[2];
         {
             std::lock_guard<std::mutex> lock(g_lock);
-            d = g_badge_draw;
+            ds[0] = g_badge_draw[0];
+            ds[1] = g_badge_draw[1];
         }
-        const float sx = float(w) / d.frame_width, sy = float(h) / 480.0f;
-        if (d.picture && w && h)
-            d3d::DrawPicture(d.picture, d.rect[0] * sx, d.rect[1] * sy, d.rect[2] * sx, d.rect[3] * sy);
+        for (const BadgeDraw& d : ds) {
+            const float sx = float(w) / d.frame_width, sy = float(h) / 480.0f;
+            if (d.picture && w && h)
+                d3d::DrawPicture(d.picture, d.rect[0] * sx, d.rect[1] * sy, d.rect[2] * sx, d.rect[3] * sy);
+        }
     }
 }
 
@@ -1840,10 +1889,12 @@ void Ui() {
                 menu::Text(t.s, t.x, t.y, t.align, t.style == 2 ? 26.0f : t.style == 0 ? 19.0f : 14.0f, t.argb);
             std::lock_guard<std::mutex> lock(g_lock);
             g_badge = {};
+            g_card_badge = {};
             return;
         }
         std::lock_guard<std::mutex> lock(g_lock);
         g_badge = std::move(badge);
+        g_card_badge = {};
         g_box_view.clear();
         if (out != g_view) {
             g_view = std::move(out);
@@ -1876,6 +1927,7 @@ void Ui() {
     const uint32_t pressed = menu::Pressed();
     std::vector<Text> out;
     Badge badge;
+    g_card_next = {};
     switch (g_screen) {
         case Screen::Top: Top(pressed, out, ui, usable, why); break;
         case Screen::Search: Search(pressed, out, badge, ui); break;
@@ -1909,6 +1961,7 @@ void Ui() {
     DrawPlain();
     std::lock_guard<std::mutex> lock(g_lock);
     g_badge = std::move(badge);
+    g_card_badge = g_card_next;
     if (g_boxes != g_box_view) g_box_view = g_boxes;
     if (out != g_view) {
         g_view = std::move(out);
