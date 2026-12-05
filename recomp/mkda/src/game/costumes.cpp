@@ -67,8 +67,6 @@ constexpr Rule kRed{185, 35, 60, 0.2, 356, 1.0, 1.25, 0.85};
 // Scorpion: the gold rims of his gear (sc_armor: shoulder pads, the plates on his thighs, knee guards; sc_pads: shin
 // and forearm guards) orange
 constexpr Rule kScorpionGearOrange{45, 18, 30, 0.3, 30, 1.2, 1.3, 0.9};
-// every colour a dark grey, a quarter of its value (Jax's hood in his two looks: light grey cloth, his cap black already)
-constexpr Rule kAllDark{0, 180, 180, -0.1, 0, 0.0, 0.25, 0.0};
 // Drahmin: the green of his mask's flat parts (Dflat) ivory (Crimson)
 constexpr Rule kIvoryFlat{110, 30, 50, 0.2, 42, 0.3, 1.2, 0.17};
 // Reptile's scales black: the teal green of his first costume's other colours, the yellow green of his damaged faces
@@ -150,9 +148,6 @@ constexpr Ramp kRampBlack{{4, 4, 5}, {58, 54, 50}}, kRampOrange{{0, 24, 70}, {10
                kRampDeepBlack{{3, 3, 3}, {34, 32, 30}}, kRampGold{{5, 45, 70}, {80, 200, 250}};
 // Frost: her gi's deep sapphire (narrow: one even colour; All Black's gi), jet black
 constexpr Ramp kRampSapphire{{88, 26, 14}, {122, 40, 21}}, kRampJet{{4, 4, 4}, {44, 42, 40}};
-// Jax: a yellow jacket, gloves in the gold of Scorpion's gi (his first costume's gold trims: hue 44, saturation 0.56 in
-// the game on the gloves, 42 and 0.51 on Scorpion's Square look's trims)
-constexpr Ramp kRampJacketYellow{{2, 70, 100}, {50, 215, 255}}, kRampJaxGloveGold{{19, 58, 79}, {70, 172, 215}};
 // Jax's first costume's three looks, on its other colours (the grey-blue camouflage). Crimson / Charcoal: the
 // camouflage near black with burgundy patches and charcoal ones, a deep red beret, dark gunmetal arms, a dark charcoal
 // belt. Navy / Steel: the camouflage charcoal with navy patches and slate-blue ones, a navy beret, brushed silver arms,
@@ -254,8 +249,8 @@ constexpr Ramp kRampMavadoPurple{{41, 2, 39}, {117, 23, 112}}, kRampMavadoRed{{8
 constexpr Ramp kRampLiMeiBlueTop{{66, 14, 18}, {200, 80, 76}}, kRampLiMeiBluePants{{126, 44, 42}, {250, 100, 90}},
                kRampLiMeiBlueSash{{54, 10, 14}, {186, 76, 72}}, kRampLiMeiRedTop{{14, 6, 84}, {62, 48, 236}},
                kRampLiMeiRedPants{{34, 25, 140}, {74, 61, 255}}, kRampLiMeiRedSash{{10, 2, 70}, {58, 44, 218}};
-// Cyrax: amber orange, and a yellow warmer than Jax's jacket (the concept's golden yellow: kRampJacketYellow looked
-// olive on him)
+// Cyrax: amber orange, and a yellow warmer than the yellow jacket Jax had until 2.0.8 (the concept's golden yellow:
+// the jacket's yellow looked olive on him)
 constexpr Ramp kRampCyraxAmber{{0, 32, 118}, {22, 148, 255}}, kRampCyraxYellow{{0, 84, 140}, {34, 208, 255}};
 // Kitana: a deep royal blue (her Deep Blue's bodice, shorts, mask and boots)
 constexpr Ramp kRampKitanaDeepBlue{{56, 16, 6}, {170, 72, 30}};
@@ -746,20 +741,6 @@ const std::vector<Rebuild> kBoRaiChoJadeCharcoal = {
     {"APAltBRC_boot", "APJdeBRC_boot", &kBo2Boot, {&kRampBlack}, 1},
     {"APAltBRC_belly", "APJdeBRC_belly", &kBo2Bracer, {&kRampBlack}, 1}};
 
-// Jax, on his second costume's other colours (the game's red jacket): SQUARE his jacket yellow (the bands at his boots
-// with it, as the game's red jacket has them red), his gloves the gold of Scorpion's gi with the wide band at the base
-// of each glove white, the belt white, the undershirt and its hood black (his cap black already); TRIANGLE the red
-// jacket with dark red gloves, the belt white, the undershirt and hood black. Neither wears shades (2.0.0 painted them
-// on his face; the user had them taken off): his face is the costume's own. Every texture a look changes is renamed
-// (the game's own sections of that costume keep the names)
-const std::vector<Rebuild> kJaxYellowRebuild = {
-    {"altJx_boot", "ylwJx_belt", &kJaxWhiteBoot, {&kRampJaxGloveGold, &kRampJaxGloveGold, &kRampWhite, &kRampWhite}, 4},
-    {"ap-alt_vest", "bg-alt_vest", &kJaxVest, {&kRampBlack, &kRampJacketYellow}, 2}};
-const std::vector<Recolouring> kJaxYellowRecolour = {{"altJX_hoodie", &kAllDark, "bglJX_hoodie"}};
-const std::vector<Rebuild> kJaxRedGlovesRebuild = {
-    {"altJx_boot", "redJx_belt", &kJaxGloveBelt, {&kRampGloveRed, &kRampGloveRed, &kRampWhite}, 3},
-    {"ap-alt_vest", "c3-alt_vest", &kJaxShirt, {&kRampBlack}, 1}};
-const std::vector<Recolouring> kJaxRedGlovesRecolour = {{"altJX_hoodie", &kAllDark, "blkJX_hoodie"}};
 // Jax's Crimson / Charcoal, Navy / Steel and Desert / Bronze, the concept's three, on his first costume's other colours
 // (the grey-blue camouflage): the costume's own pieces, only their colours changed. Each recolours the camouflage by
 // its tones (its base, its mid and dark patches, its light patches: the pattern is the game's), the beret, the knee
@@ -1271,17 +1252,10 @@ std::vector<Fighter> g_fighters = {
       {true, true, Shown::Square, "BO_RAI_CHO_CRIMSON_BLACK_IN_COLOURS.SEC", kBoRaiChoCrimsonBlack, {}},
       {true, false, Shown::Triangle, "BO_RAI_CHO_NAVY_IVORY.SEC", kBoRaiChoNavyIvory, {}},
       {true, true, Shown::Triangle, "BO_RAI_CHO_NAVY_IVORY_IN_COLOURS.SEC", kBoRaiChoNavyIvory, {}}}},
-    // on his second costume's other colours (the game's red jacket), LT held (the plain buttons until 2.0.8): SQUARE a
-    // yellow jacket, gold gloves white at their base, the belt white and the undershirt and its hood black; TRIANGLE the
-    // red jacket with dark red gloves (his own gloves, on his own model: the same collision); no shades
-    {kJax, "JAX", true, "alt_jax.ssf", {}, "x_jax.ssf",
-     {{true, false, Shown::Square, "JAX_YELLOW.SEC", kJaxYellowRebuild, kJaxYellowRecolour},
-      {true, true, Shown::Square, "JAX_YELLOW_IN_COLOURS.SEC", kJaxYellowRebuild, kJaxYellowRecolour},
-      {true, false, Shown::Triangle, "JAX_RED_GLOVES.SEC", kJaxRedGlovesRebuild, kJaxRedGlovesRecolour},
-      {true, true, Shown::Triangle, "JAX_RED_GLOVES_IN_COLOURS.SEC", kJaxRedGlovesRebuild, kJaxRedGlovesRecolour}}},
-    // on his first costume's other colours (the grey-blue camouflage), the plain buttons: SQUARE Crimson / Charcoal,
-    // TRIANGLE Desert / Bronze (the owner's picks of the concept's three; Navy / Steel, kJaxNavySteel, made but not
-    // shown)
+    // on his first costume's other colours (the grey-blue camouflage): SQUARE Crimson / Charcoal, TRIANGLE Desert /
+    // Bronze (the owner's picks of the concept's three; Navy / Steel, kJaxNavySteel, made but not shown). Until 2.0.8
+    // his looks were on his second costume's other colours: SQUARE a yellow jacket with gold gloves, TRIANGLE his red
+    // jacket with dark red gloves
     {kJax, "JAX", false, "jax.ssf", {}, "x_jax1.ssf",
      {{true, false, Shown::Square, "JAX_CRIMSON_CHARCOAL.SEC", kJaxCrimsonCharcoal, {}},
       {true, true, Shown::Square, "JAX_CRIMSON_CHARCOAL_IN_COLOURS.SEC", kJaxCrimsonCharcoal, {}},

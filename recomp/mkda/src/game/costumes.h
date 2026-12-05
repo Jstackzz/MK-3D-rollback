@@ -1,16 +1,15 @@
 #pragma once
 // Costumes: every fighter's own two costumes and their other colours as the game has them (A, START, LT with either for
 // the other colours, colours.h), and new looks on two buttons of their own, SQUARE (the pad's X) and TRIANGLE (the
-// pad's Y); a fighter with one new look has it on SQUARE; one with looks on both costumes gives its first costume's on
-// the plain buttons and its second's with LT held (Jax), Shang Tsung the other way round (2.0.2; costumes.cpp,
-// g_fighters, has each one's detail):
+// pad's Y); a fighter with one new look has it on SQUARE, and Shang Tsung, with looks on both costumes, gives his
+// second costume's on the plain buttons and his first's with LT held (2.0.2; costumes.cpp, g_fighters, has each one's
+// detail):
 //   RAIDEN       on his first costume: SQUARE a deeper blue, TRIANGLE red
 //   SCORPION     on his first costume: SQUARE black with its own gold, TRIANGLE black and orange
 //   BO' RAI CHO  on his second costume's other colours: SQUARE Crimson / Black, TRIANGLE Navy / Ivory (black pants
 //                and Scorpion's yellow pants until 2.0.8)
 //   JAX          on his first costume's other colours (the camouflage): SQUARE Crimson / Charcoal, TRIANGLE Desert /
-//                Bronze; LT held, on his second costume's other colours: SQUARE a yellow jacket and gold gloves
-//                (Scorpion's gi's gold), TRIANGLE his red jacket with dark red gloves; neither with shades
+//                Bronze (a yellow jacket and his red jacket with dark red gloves, on his second costume, until 2.0.8)
 //   DRAHMIN      on his second costume: SQUARE Bronze (its other colours, a white mask with black markings), TRIANGLE
 //                Crimson (an ivory mask with red markings); each mask a copy of his shared section
 //   SHANG TSUNG  on his second costume's other colours: SQUARE Gold Vest (black trousers, a gold vest, black ropes),

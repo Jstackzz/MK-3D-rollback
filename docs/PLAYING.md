@@ -514,13 +514,9 @@ whether to trust it: compare it with your host's.
     arms with their silver joints, a dark charcoal belt, black knee pads and
     boots); Triangle, Desert / Bronze (sand, tan and dark brown camouflage, a
     tan beret, bronze arms with dark joints, a dark brown belt, black knee
-    pads and boots). With LT (L2) held as you press Square or Triangle:
-    Square, a yellow jacket with gold gloves (the gold of Scorpion's gi,
-    white at their base) and a white belt; Triangle, his red jacket with a
-    white belt and dark red gloves; neither with shades (these two were on
-    the plain buttons until 2.0.8; before, Square was a white jacket with red
-    gloves; both had painted shades for a while, and Square's gloves were
-    yellow before they were gold).
+    pads and boots). Until 2.0.8 his looks were on his second costume:
+    Square, a yellow jacket with gold gloves, and Triangle, his red jacket
+    with dark red gloves.
   - Johnny Cage: Square, White (a white suit with black lapels and collar, a
     black shirt, a white bow tie); Triangle, Red/Black (a red suit, black
     inside the jacket's front edges, black trim, a black shirt, a red bow
