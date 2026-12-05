@@ -41,9 +41,12 @@ condition holds (and that many seconds more). Conditions:
     always            at once
     signed_in         ui.json's account is signed in
     ready / away      the game's own status (ready: its online menu)
-    practice          practising during a search: after a `queue` ask, when ui.json's practice_wait setting is On,
-                      the game says "ready at=practice" (as the games go to their practice by themselves) until a
-                      match's start (it answers "starting match=<id>" at once), `park` or a `cancel` ask
+    practice          practising during a search: after a `queue` ask, or whenever ui.json's queue says searching,
+                      when its practice_wait setting is On, the game says "ready at=practice" (as the games go to
+                      their practice by themselves) until a match's start (it answers "starting match=<id>" at once),
+                      `park` or a `cancel` ask (which keeps it on the searching panel, "ready panel=1", until the
+                      search ends); "ready at=practice fight=1" once its fight is up, MK3D_FAKE_PRACTICE_FIGHT
+                      seconds later (default 2; negative: never)
     queue=<state>     ui.json's queue.state (searching, found, accepted, connecting, starting, idle)
     series=<state>    ui.json's series.state (playing, choosing, waiting, over)
     lobby / nolobby   the player is in a lobby / is not
@@ -156,9 +159,27 @@ class FakeGame:
         self.choices_used = 0
         self.code_file = os.environ.get("MK3D_FAKE_CODE_FILE", "")
         self.at_practice = False  # practising while a search runs ("ready at=practice"), as the games do by themselves
+        self.practice_at = 0.0    # when that practice began
+        self.fight_after = float(os.environ.get("MK3D_FAKE_PRACTICE_FIGHT", "2"))  # its fight is up this much later
+        self.fight_told = False   # "fight=1" written
+        self.panel = False        # the player left practice for the searching panel: no practice again in this search
+
+    def fight_up(self) -> bool:
+        return self.at_practice and self.fight_after >= 0 and time.monotonic() - self.practice_at >= self.fight_after
 
     def ready_line(self) -> str:
-        return "ready at=select" if self.at_select else "ready at=practice" if self.at_practice else "ready"
+        if self.at_select:
+            return "ready at=select"
+        if self.at_practice:
+            return "ready at=practice fight=1" if self.fight_up() else "ready at=practice"
+        return "ready panel=1" if self.panel else "ready"
+
+    def enter_practice(self, why: str) -> None:
+        log(f"practice while searching ({why})")
+        self.at_practice = True
+        self.practice_at = time.monotonic()
+        self.fight_told = False
+        self.status(self.ready_line())
 
     def status(self, line: str) -> None:
         log(f"status: {line}")
@@ -439,14 +460,28 @@ class FakeGame:
         # a search: the game goes to its own practice meanwhile when ONLINE SETTINGS say so; cancelled, back to the menu
         practice = any(r.get("key") == "practice_wait" and r.get("value") == "On" for r in self.ui.get("settings", []))
         if verb == "queue" and practice and self.state == "ready" and not self.at_select:
-            self.at_practice = True
-            self.status(self.ready_line())
+            self.panel = False
+            self.enter_practice("the queue ask")
         elif verb == "cancel" and self.at_practice:
             self.at_practice = False
+            self.panel = True
             self.status(self.ready_line())
 
     def menu_step(self, now: float) -> None:
         self.read_ui(now)
+        # the search runs (a series' end searched again, a match found declined): practice again, as the games do
+        searching = bool(self.ui) and self.ui["queue"]["state"] == "searching"
+        if self.panel and self.ui and not searching:
+            self.panel = False
+            if self.state == "ready" and not self.away:
+                self.status(self.ready_line())
+        practice = any(r.get("key") == "practice_wait" and r.get("value") == "On" for r in self.ui.get("settings", []))
+        if (searching and practice and self.state == "ready" and not self.at_select and not self.at_practice and
+                not self.away and not self.panel):
+            self.enter_practice("the search runs")
+        if self.fight_up() and not self.fight_told and self.state == "ready":
+            self.fight_told = True
+            self.status(self.ready_line())
         if not self.steps or os.path.exists(os.path.join(self.session, "ask.txt")):
             return  # the launcher has not taken the last ask yet
         cond, _, line = self.steps[0].partition(":")

@@ -65,7 +65,8 @@ void KeepClear(float& p1_end, float& p2_start);
 
 // a rank's regular badge for another screen (the online menu's OPPONENT FOUND: online.cpp), by its key as the
 // launcher names it (lower case, dashes for spaces): the renderer's picture id and its width over its height; false
-// when there is no picture of it. Any thread.
+// when there is no picture of it. A rank the game has only the larger picture of (MK God Prime, Deadly Alliance's
+// only) gives that one. Any thread.
 bool Badge(const std::string& rank, uint32_t& picture, float& aspect);
 
 }  // namespace mk3d::ranks

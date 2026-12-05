@@ -128,6 +128,13 @@ MatchController::MatchController(ServerClient* server, QObject* parent)
     });
     keepaliveTimer_.setInterval(15000);
     connect(&keepaliveTimer_, &QTimer::timeout, this, &MatchController::sendKeepaliveHello);
+    // a search held for practice goes out after this long anyway (a game that never gets its practice fight up)
+    holdTimer_.setSingleShot(true);
+    holdTimer_.setInterval(qEnvironmentVariableIntValue("MK3D_TEST_HOLD_SECS") > 0
+                               ? qEnvironmentVariableIntValue("MK3D_TEST_HOLD_SECS") * 1000
+                               : 60000);
+    connect(&holdTimer_, &QTimer::timeout, this,
+            [this] { releaseHeldJoin(tr("no practice fight after %1 s").arg(holdTimer_.interval() / 1000)); });
     finishTimeout_.setSingleShot(true);
     connect(&finishTimeout_, &QTimer::timeout, this, [this] {
         if (phase_ != Phase::Finishing) return;
@@ -558,7 +565,11 @@ void MatchController::setPhase(Phase p, const QString& text) {
     if (p == Phase::Idle && solo_ && !soloFrozen_) p = Phase::Solo;  // nothing online: the single-player game's
     phase_ = p;
     phaseText_ = text;
-    if (p != Phase::Searching) keepaliveTimer_.stop();
+    if (p != Phase::Searching) {
+        keepaliveTimer_.stop();
+        heldJoin_ = {};  // no search any more: nothing held for it
+        holdTimer_.stop();
+    }
     if (tunnel_ && p != Phase::Found && p != Phase::Connecting && p != Phase::Starting && p != Phase::Playing &&
         p != Phase::Reporting && p != Phase::Finishing)
         closeTunnel();  // no match of this player's any more
@@ -1014,7 +1025,7 @@ void MatchController::onGameAway() {
     }
 }
 
-bool MatchController::findMatch(const QueueRequest& req, QString* error) {
+bool MatchController::findMatch(const QueueRequest& req, QString* error, bool holdForPractice) {
     if (playerSession() && !playerGameRunning()) {  // no search without the player's game
         if (error) *error = tr("Your game is closed: start it with PLAY ONLINE.");
         return false;
@@ -1056,13 +1067,45 @@ bool MatchController::findMatch(const QueueRequest& req, QString* error) {
                     {QStringLiteral("link"), server_->linkType()}};
     if (serverRttMs() >= 0) msg.insert(QStringLiteral("server_rtt"), serverRttMs());
     pingWiden_ = {};
-    server_->send(msg);
+    if (holdForPractice) {
+        heldJoin_ = msg;
+        holdTimer_.start();
+    } else {
+        heldJoin_ = {};
+        holdTimer_.stop();
+        server_->send(msg);
+    }
     searchClock_.start();
     setPhase(Phase::Searching, tr("Searching for a %1 %2 opponent...")
                                    .arg(req.ranked ? tr("ranked") : tr("Kasual"), req.mode));
     setSearchState(QStringLiteral("searching"), req.mode);
     keepaliveTimer_.start();
+    if (holdForPractice) {
+        log(tr("Not in the queue until your practice fight is up"));
+        if (game_) checkHeldJoin(game_->status());
+    }
     return true;
+}
+
+void MatchController::checkHeldJoin(const QString& status) {
+    if (heldJoin_.isEmpty() || status.section(QLatin1Char(' '), 0, 0) != QLatin1String("ready")) return;
+    const QHash<QString, QString> keys = GameProcess::parseKeys(status);
+    if (keys.value(QStringLiteral("at")) == QLatin1String("practice") &&
+        keys.value(QStringLiteral("fight")) == QLatin1String("1"))
+        releaseHeldJoin(tr("the practice fight is up"));
+    else if (keys.value(QStringLiteral("panel")) == QLatin1String("1"))
+        releaseHeldJoin(tr("the player stays on the searching panel"));
+}
+
+void MatchController::releaseHeldJoin(const QString& why) {
+    if (heldJoin_.isEmpty()) return;
+    const QJsonObject msg = heldJoin_;
+    heldJoin_ = {};
+    holdTimer_.stop();
+    if (phase_ != Phase::Searching || !server_->isLoggedIn()) return;
+    server_->send(msg);
+    searchClock_.start();  // the server's own clock (its ping widening) starts now
+    log(tr("In the queue: %1").arg(why));
 }
 
 void MatchController::sendKeepaliveHello() {
@@ -1707,6 +1750,7 @@ void MatchController::onGameStatus(const QString& line) {
             return;
         }
         if (st == QLatin1String("ready")) sendSeriesReady();  // a series' next match waited for the menu
+        checkHeldJoin(line);
     }
     if (phase_ == Phase::Watching) {
         onWatchStatus(st);
@@ -2019,8 +2063,11 @@ void MatchController::maybeSearchAfterSeries() {
     searchAfterSeries_ = false;
     if (playerSession() && !playerGameRunning()) return;  // the player's game closed: no search without it
     if (!series_.isEmpty() || (game_ && game_ == lobbyGame_) || !watch_.isEmpty() || !watchQueue_.isEmpty()) return;
+    // with practice while searching, the player's game goes back to its practice first: nobody finds them before its
+    // fight is up (heldJoin_)
+    const bool hold = playerSession() && game_ && game_->menus() && cfg::practiceWhileWaiting();
     QString err;
-    if (findMatch(request_, &err)) {
+    if (findMatch(request_, &err, hold)) {
         log(tr("The series is over: searching again"));
         setSearchState(QStringLiteral("searching_again"), request_.mode);
     }
