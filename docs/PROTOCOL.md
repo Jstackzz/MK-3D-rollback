@@ -726,7 +726,11 @@ S: {"type":"lobby_left","lobby":"K7WQ2"}
   every member's `ready`.
 - Spectators: `lobby_join` with `spectate:true` joins to watch (also while a
   match runs, and when both places to play are taken: a plain join then gets
-  `lobby_full`). `lobby_role` moves a member between the two: to `player`
+  `lobby_full`). The game's own plain join (LOBBIES, JOIN BY CODE) that gets
+  `lobby_full` is sent again by the launcher with `spectate:true`, the refusal
+  not shown, as the game's list can be older than the lobby's last place
+  taken (2.0.12; not King of the Hill, where that join waits in line).
+  `lobby_role` moves a member between the two: to `player`
   needs a free place and no match running (`lobby_full`, `busy`), to
   `spectator` is refused to a player whose match is set up or runs (`busy`).
   Spectators neither ready (`not_player`) nor play. `lobby_character` is

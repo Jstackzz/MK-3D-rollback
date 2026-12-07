@@ -940,7 +940,39 @@ void MenuBridge::sendJoin(const QJsonObject& msg) {
     using P = MatchController::Phase;
     if (controller_->phase() == P::Searching || controller_->phase() == P::Found)
         controller_->cancelSearch();  // queue_leave goes first, on the same connection
+    // The game's lobby_join to play (askLobbyJoin: its list says a place is free there). That list can be old: kept
+    // current every 4 s, and only for a minute after the game asked for it (LOBBIES left open, JOIN BY CODE typed
+    // slowly). A plain lobby whose places were taken since is watched all the same once the server says so
+    // (watchInstead), as the list's pick watches a full one: the game has no other way to watch it (2.0.12). King of
+    // the Hill's join waits in line instead.
+    joinToPlay_ = {};
+    if (s(msg, "type") == QLatin1String("lobby_join") && !msg.value(QStringLiteral("spectate")).toBool()) {
+        bool hill = false;
+        for (const auto& v : lobbies_)
+            if (s(v.toObject(), "id") == s(msg, "lobby")) hill = v.toObject().value(QStringLiteral("koth")).toBool();
+        if (!hill) {
+            joinToPlay_ = msg;
+            joinToPlayAt_ = now();
+        }
+    }
     server_->send(msg);
+}
+
+// The server's answer to that join to play: both places taken (a late join to a lobby whose match is on, the list
+// older than that), it goes again to watch, the refusal not shown. Its lobby state (joined) or another refusal ends
+// the wait for it.
+bool MenuBridge::watchInstead(const QJsonObject& msg) {
+    if (joinToPlay_.isEmpty()) return false;
+    const QString type = s(msg, "type");
+    const bool refused = type == QLatin1String("error") && s(msg, "re") == QLatin1String("lobby_join");
+    if (!refused && type != QLatin1String("lobby")) return false;
+    QJsonObject again = joinToPlay_;
+    joinToPlay_ = {};
+    if (!refused || s(msg, "code") != QLatin1String("lobby_full") || now() - joinToPlayAt_ > 10000) return false;
+    again.insert(QStringLiteral("spectate"), true);
+    applog::write(QStringLiteral("bridge: lobby %1 has its two players now: joining it to watch").arg(s(again, "lobby")));
+    server_->send(again);
+    return true;
 }
 
 void MenuBridge::askLobbyCreate(const QHash<QString, QString>& keys) {
@@ -1125,6 +1157,7 @@ void MenuBridge::onGameEnded() {
 void MenuBridge::onServerMessage(const QJsonObject& msg) {
     const QString type = s(msg, "type");
     if (onTournamentMessage(msg)) return;
+    if (watchInstead(msg)) return;
     // a release the server offers (the launcher's own window offers it too): the game's menu says so
     const QJsonValue offered = type == QLatin1String("update") ? QJsonValue(msg)
                                : type == QLatin1String("welcome") || (type == QLatin1String("error") &&
