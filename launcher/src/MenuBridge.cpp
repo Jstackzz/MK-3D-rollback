@@ -939,7 +939,39 @@ void MenuBridge::sendJoin(const QJsonObject& msg) {
     using P = MatchController::Phase;
     if (controller_->phase() == P::Searching || controller_->phase() == P::Found)
         controller_->cancelSearch();  // queue_leave goes first, on the same connection
+    // The game's lobby_join to play (askLobbyJoin: its list says a place is free there). That list can be old: kept
+    // current every 4 s, and only for a minute after the game asked for it (LOBBIES left open, JOIN BY CODE typed
+    // slowly). A plain lobby whose places were taken since is watched all the same once the server says so
+    // (watchInstead), as the list's pick watches a full one: the game has no other way to watch it (2.0.12). King of
+    // the Hill's join waits in line instead.
+    joinToPlay_ = {};
+    if (s(msg, "type") == QLatin1String("lobby_join") && !msg.value(QStringLiteral("spectate")).toBool()) {
+        bool hill = false;
+        for (const auto& v : lobbies_)
+            if (s(v.toObject(), "id") == s(msg, "lobby")) hill = v.toObject().value(QStringLiteral("koth")).toBool();
+        if (!hill) {
+            joinToPlay_ = msg;
+            joinToPlayAt_ = now();
+        }
+    }
     server_->send(msg);
+}
+
+// The server's answer to that join to play: both places taken (a late join to a lobby whose match is on, the list
+// older than that), it goes again to watch, the refusal not shown. Its lobby state (joined) or another refusal ends
+// the wait for it.
+bool MenuBridge::watchInstead(const QJsonObject& msg) {
+    if (joinToPlay_.isEmpty()) return false;
+    const QString type = s(msg, "type");
+    const bool refused = type == QLatin1String("error") && s(msg, "re") == QLatin1String("lobby_join");
+    if (!refused && type != QLatin1String("lobby")) return false;
+    QJsonObject again = joinToPlay_;
+    joinToPlay_ = {};
+    if (!refused || s(msg, "code") != QLatin1String("lobby_full") || now() - joinToPlayAt_ > 10000) return false;
+    again.insert(QStringLiteral("spectate"), true);
+    applog::write(QStringLiteral("bridge: lobby %1 has its two players now: joining it to watch").arg(s(again, "lobby")));
+    server_->send(again);
+    return true;
 }
 
 void MenuBridge::askLobbyCreate(const QHash<QString, QString>& keys) {
@@ -994,12 +1026,12 @@ void MenuBridge::askLobbyJoin(const QHash<QString, QString>& keys) {
     if (!lobby_.isEmpty()) return refuse(QStringLiteral("lobby_join"), tr("You are in a lobby: leave it first."));
     if (controller_->inMatch()) return refuse(QStringLiteral("lobby_join"), tr("Your match is still on."));
     // a lobby whose two places are taken is watched (King of the Hill: its line), as the list's double click does
-    bool full = false, hill = false;
+    bool full = false;
     for (const auto& v : lobbies_) {
         const QJsonObject lb = v.toObject();
-        if (s(lb, "id") != code) continue;
-        hill = lb.value(QStringLiteral("koth")).toBool();
-        full = !hill && (lb.value(QStringLiteral("players")).toInt() >= 2 || s(lb, "state") == QLatin1String("in_match"));
+        if (s(lb, "id") == code)
+            full = !lb.value(QStringLiteral("koth")).toBool() &&
+                   (lb.value(QStringLiteral("players")).toInt() >= 2 || s(lb, "state") == QLatin1String("in_match"));
     }
     QJsonObject msg{{QStringLiteral("type"), QStringLiteral("lobby_join")},
                     {QStringLiteral("lobby"), code},
@@ -1008,29 +1040,7 @@ void MenuBridge::askLobbyJoin(const QHash<QString, QString>& keys) {
                     {QStringLiteral("spectate"), full || on(keys.value(QStringLiteral("watch")))},
                     {QStringLiteral("link"), server_->linkType()}};
     if (controller_->serverRttMs() >= 0) msg.insert(QStringLiteral("server_rtt"), controller_->serverRttMs());
-    // ... but the list can be old: kept current every 4 s, and only for a minute after the game asked for it (LOBBIES
-    // left open, JOIN BY CODE typed slowly). A plain lobby whose places were taken since is watched all the same, once
-    // the server says so (watchInstead): the game has no other way to watch it (2.0.12)
-    joinToPlay_ = (msg.value(QStringLiteral("spectate")).toBool() || hill) ? QJsonObject() : msg;
-    joinToPlayAt_ = now();
     sendJoin(msg);
-}
-
-// The server's answer to the game's lobby_join to play (askLobbyJoin): both places taken (a late join to a lobby whose
-// match is on, its list older than that), it joins again to watch, the refusal not shown. Its lobby state (joined) or
-// another refusal ends the wait for it.
-bool MenuBridge::watchInstead(const QJsonObject& msg) {
-    if (joinToPlay_.isEmpty()) return false;
-    const QString type = s(msg, "type");
-    const bool refused = type == QLatin1String("error") && s(msg, "re") == QLatin1String("lobby_join");
-    if (!refused && type != QLatin1String("lobby")) return false;
-    QJsonObject again = joinToPlay_;
-    joinToPlay_ = {};
-    if (!refused || s(msg, "code") != QLatin1String("lobby_full") || now() - joinToPlayAt_ > 10000) return false;
-    again.insert(QStringLiteral("spectate"), true);
-    applog::write(QStringLiteral("bridge: lobby %1 has its two players now: joining it to watch").arg(s(again, "lobby")));
-    server_->send(again);
-    return true;
 }
 
 void MenuBridge::sendReady(bool ready) {
