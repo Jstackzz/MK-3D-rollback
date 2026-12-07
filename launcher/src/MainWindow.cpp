@@ -2,6 +2,7 @@
 
 #include "Upnp.h"
 
+#include <QAbstractSpinBox>
 #include <QApplication>
 #include <QButtonGroup>
 #include <QCloseEvent>
@@ -14,15 +15,19 @@
 #include <QJsonObject>
 #include <QKeyEvent>
 #include <QLabel>
+#include <QLineEdit>
 #include <QMessageBox>
 #include <QPainter>
+#include <QPlainTextEdit>
 #include <QProcessEnvironment>
 #include <QPushButton>
 #include <QStackedWidget>
+#include <QTextEdit>
 #include <QTimer>
 #include <QVBoxLayout>
 
 #include "AppPaths.h"
+#include "Controls.h"
 #include "ControlsPage.h"
 #ifdef MK3D_JUKEBOX
 #include "JukeboxPage.h"
@@ -41,6 +46,7 @@
 #include "Theme.h"
 #include "LobbyPage.h"
 #include "MatchController.h"
+#include "MenuBridge.h"
 #include "ReportSender.h"
 #include "Scene.h"
 #include "PlayPages.h"
@@ -255,8 +261,19 @@ MainWindow::MainWindow(const LaunchOptions& opts, QWidget* parent)
     };
     pad_->onStart = [this] { pressStart(); };
     // not while a match is played, nor (2.0.1) while a game is open at all: players steered the launcher behind
-    // their game without meaning to
-    pad_->paused = [this] { return controller_->inMatch() || controller_->gameOpen(); };
+    // their game without meaning to. But the launcher's lobby, up in front of the player's game for a lobby made or
+    // joined there (2.0.12), is steered with the controller: the game's menu leaves the presses to it meanwhile
+    // (ui.json launcher_pad, asked at each write and written again at once when it changes)
+    pad_->paused = [this] { return controller_->inMatch() || (controller_->gameOpen() && !lobbyHasPad()); };
+    controller_->menuBridge()->launcherPad = [this] { return pad_->inFront() && controller_->gameOpen(); };
+    connect(pad_, &GamepadNav::frontChanged, this, [this](bool front) {
+        const bool lobby = front && controller_->gameOpen();
+        if (lobby == padToLobby_) return;
+        padToLobby_ = lobby;
+        applog::write(lobby ? QStringLiteral("pad: the launcher's lobby has the controller")
+                            : QStringLiteral("pad: the controller is the game's again"));
+        controller_->menuBridge()->refresh();
+    });
     soloFrontTimer_.setInterval(400);
     connect(&soloFrontTimer_, &QTimer::timeout, this, [this] {
         GameProcess* solo = controller_->solo();
@@ -336,6 +353,7 @@ MainWindow::MainWindow(const LaunchOptions& opts, QWidget* parent)
             stepAsideTimer_.start();
             return;
         }
+        lobbyOverGame_ = lobbyEnterPending_ = false;  // no game to step aside for (its lobby is left: lobby_left)
         QTimer::singleShot(0, this, [this] {
             if (behindGame()) return;
             const QList<std::function<void()>> waiting = std::exchange(afterGame_, {});
@@ -344,6 +362,26 @@ MainWindow::MainWindow(const LaunchOptions& opts, QWidget* parent)
         whenFree();
     });
     connect(controller_, &MatchController::gameStatusChanged, this, whenFree);
+    // A lobby made or joined in the player's game: the launcher's lobby in front of the game (showLobbyOverGame). A
+    // moment later: out of the server's message (the launcher's LobbyPage takes it after the bridge), and after the
+    // watching a lobby joined during its match starts at once, which goes first, in the game.
+    connect(controller_->menuBridge(), &MenuBridge::lobbyEntered, this, [this] {
+        lobbyEnterPending_ = true;
+        QTimer::singleShot(300, this, &MainWindow::showLobbyOverGame);
+    });
+    // out of the lobby (its Leave here or in the game, the game closed, the connection lost): the launcher's lobby up
+    // over the game steps aside, and the launcher is not left on the lobbies' list for the next time it shows
+    if (auto* lobby = qobject_cast<LobbyPage*>(pages_[kLobby]))
+        connect(lobby, &Page::screenChanged, this, [this, lobby] {
+            if (lobby->inLobby()) return;
+            lobbyEnterPending_ = false;
+            const bool over = std::exchange(lobbyOverGame_, false);
+            if (!std::exchange(lobbyForGame_, false)) return;
+            if (stack_->currentIndex() == kLobby && !setupMode_ && !cfg::devOnlinePages()) selectPage(kHome);
+            if (over) stepAsideToGame(QStringLiteral("the lobby left"));
+        });
+    // the keyboard's B on that lobby (eventFilter): before the widget with the focus, which may want the letter
+    qApp->installEventFilter(this);
     connect(build_, &BuildPage::busyChanged, this, whenFree);
     connect(build_, &BuildPage::busyChanged, this, [this](bool busy) {
         if (!busy) updateGameLogos();  // a game just extracted brings its logo
@@ -424,6 +462,11 @@ MainWindow::MainWindow(const LaunchOptions& opts, QWidget* parent)
                 lobby->focusReady();
             }
         }
+        // the launcher's lobby up over the player's game: a match begins (played, or watched), in the game, and the
+        // launcher steps aside for it. A lobby joined while its match was on comes up once that is over.
+        if (controller_->inMatch() && !wasInMatch_ && lobbyOverGame_) stepAsideToGame(QStringLiteral("a match begins"));
+        if (p == MatchController::Phase::Idle && lobbyEnterPending_)
+            QTimer::singleShot(300, this, &MainWindow::showLobbyOverGame);
         wasInMatch_ = controller_->inMatch();
     });
     connect(controller_, &MatchController::seriesChanged, this, [this](const QJsonObject& s) {
@@ -960,6 +1003,11 @@ void MainWindow::goBack() {
         updateTitles();
         return;
     }
+    // the lobby made or joined in the player's game: back to the game, still in the lobby (Leave leaves it)
+    if (cur == kLobby && lobbyForGame_ && controller_->playerGameRunning()) {
+        stepAsideToGame(QStringLiteral("back to the game"));
+        return;
+    }
     if (setupMode_ || cur == kHome) return;
     const bool online = cur == kRanked || cur == kCasual || cur == kLobby || cur == kLeaderboard;
     const bool options = cur == kBuild || cur == kSupport;
@@ -976,6 +1024,7 @@ void MainWindow::openPage(int index) {
 
 // LB / RB, Page Up / Page Down: the game before or after (the classic launcher: its tabs)
 void MainWindow::stepGame(int step) {
+    if (lobbyHasPad()) return;  // the lobby's game is open under it: no other game is chosen meanwhile
     if (setupMode_) {
         const int n = int(kHome);
         selectPage((stack_->currentIndex() + step + n) % n);
@@ -1443,6 +1492,75 @@ void MainWindow::focusGame() {
     const bool front = winutil::bringProcessToFront(g->pid());
     applog::write(QStringLiteral("popup: the game %1").arg(front ? QStringLiteral("in front again")
                                                                  : QStringLiteral("not brought to the front")));
+}
+
+void MainWindow::showLobbyOverGame() {
+    if (!lobbyEnterPending_) return;
+    auto* lobby = qobject_cast<LobbyPage*>(pages_[kLobby]);
+    if (!lobby || !lobby->inLobby() || !controller_->playerGameRunning()) {  // left already, or the game closed
+        lobbyEnterPending_ = false;
+        return;
+    }
+    if (controller_->inMatch()) return;  // a match on, watched in the game: the lobby once it is over (phaseChanged)
+    lobbyEnterPending_ = false;
+    selectPage(kLobby);
+    // restored as it was before it was minimized (maximized stays maximized)
+    if (isMinimized()) setWindowState((windowState() & ~Qt::WindowMinimized) | Qt::WindowActive);
+    const bool front = winutil::bringToFront(this);
+    lobby->focusReady();
+    lobbyOverGame_ = lobbyForGame_ = true;
+    applog::write(QStringLiteral("popup: the lobby in front of the game%1")
+                      .arg(front ? QString() : QStringLiteral(" (the foreground not given)")));
+}
+
+// the game in front first (the launcher has the foreground to hand over), then the launcher minimized behind it
+void MainWindow::stepAsideToGame(const QString& why) {
+    lobbyOverGame_ = false;
+    if (!controller_->playerGameRunning() || isMinimized()) return;
+    focusGame();
+    showMinimized();
+    applog::write(QStringLiteral("popup: %1: the launcher minimized behind the game").arg(why));
+}
+
+bool MainWindow::lobbyHasPad() const {
+    if (!stack_ || stack_->currentIndex() != kLobby || isMinimized() || !controller_->playerGameRunning()) return false;
+    const auto* lobby = qobject_cast<LobbyPage*>(pages_[kLobby]);
+    return lobby && lobby->inLobby();
+}
+
+namespace {
+// a box the keyboard types into: its letters are text, never a button
+bool TakesText(const QObject* o) {
+    if (const auto* e = qobject_cast<const QLineEdit*>(o)) return !e->isReadOnly();
+    if (const auto* e = qobject_cast<const QTextEdit*>(o)) return !e->isReadOnly();
+    if (const auto* e = qobject_cast<const QPlainTextEdit*>(o)) return !e->isReadOnly();
+    if (const auto* c = qobject_cast<const QComboBox*>(o)) return c->isEditable();
+    return qobject_cast<const QAbstractSpinBox*>(o) != nullptr;
+}
+}  // namespace
+
+// The lobby up over the player's game (2.0.12): the key the games' controls make B (L unless changed in CONTROLS) is
+// B here too, back to the game and still in the lobby, as the controller's B and Esc: the owner's "if you press L in
+// game on your keyboard it doesn't show up the launcher lobby all the launcher it just minimizes it". Taken before the
+// widget with the focus gets it (a list would look for an item with that letter), but never from typing (the chat's
+// on-screen keyboard is an overlay that types what is pressed, a text box) nor when the keyboard does not play in the
+// games. The game reads its keys only while its own window is in front (the runtime's MergeKeyboard), so the press is
+// the launcher's alone.
+bool MainWindow::eventFilter(QObject* watched, QEvent* event) {
+    if (event->type() == QEvent::KeyPress && lobbyForGame_ && lobbyHasPad()) {
+        const auto* key = static_cast<const QKeyEvent*>(event);
+        const auto* w = qobject_cast<const QWidget*>(watched);
+        if (w && w->window() == this && !key->isAutoRepeat() && !GamepadNav::scopeIn(this) && !TakesText(w)) {
+            const int vk = controls::keyFromEvent(key);
+            const controls::Map m = controls::load();
+            if (vk && m.keyboard && m.keys[controls::B].contains(vk)) {
+                applog::write(QStringLiteral("keys: %1, the games' B, on the lobby").arg(controls::keyName(vk)));
+                goBack();
+                return true;
+            }
+        }
+    }
+    return QMainWindow::eventFilter(watched, event);
 }
 
 // once a run (LATER leaves the footer's button to come back to it), every time when this launcher is too old for the

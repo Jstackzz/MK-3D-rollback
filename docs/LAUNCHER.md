@@ -214,8 +214,29 @@ two looks around the same pages:
     nothing then, the taskbar never flashes, an update's window and the
     certificate question wait for the game to close (`afterGame`), and the
     Lobby page no longer comes back in front after a lobby match (it did after
-    every King of the Hill match in 2.0.9, over the game). The Lobby page itself
-    stays only for the developer switch and the command line's tests.
+    every King of the Hill match in 2.0.9, over the game).
+  - **The lobby made or joined in the game** (2.0.12, the owner: "when you
+    create a lobby have it go to the launcher lobby screen like before ... and
+    when you join as well"): the one exception. The game's `lobby_create` or
+    `lobby_join` answered with the lobby (`MenuBridge::lobbyEntered`), the
+    launcher restores itself, shows the Lobby page in front of the game with
+    Ready chosen (`MainWindow::showLobbyOverGame`), and the controller steers it
+    there: `GamepadNav` is not paused on that page, and ui.json's
+    `launcher_pad` keeps the game's menu from taking the same presses (A would
+    ready up behind it, B leave the lobby). It steps aside again, the game in
+    front and the launcher minimized (`stepAsideToGame`), when a match begins
+    (played or watched), when the lobby is left (its Leave here or in the game;
+    the home is underneath then), and on B, Esc or the keyboard's B of the
+    games' controls, L unless changed in CONTROLS (back to the game, still in
+    the lobby; the owner: "if you press L ... it just minimizes it"). L is
+    taken before the widget with the focus (`MainWindow::eventFilter`), never
+    from typing (an overlay up, a text box) nor when the keyboard does not
+    play in the games; the game reads its keys only while its own window is in
+    front, so the press is the launcher's alone. In the game's lobby room B (L)
+    leaves the lobby as before and nothing of the launcher comes up. Nothing
+    comes up after a match either, as in 2.0.10, and LB / RB do
+    not change the game while it is up. A lobby joined while its match is on is
+    watched in the game first; its Lobby page comes up once that match is over.
   - Text is typed on an **on-screen keyboard** (`launcher-signin-keyboard.png`):
     the d-pad moves over the keys, A types, Y deletes, START is done, B
     cancels; a real keyboard types into it directly (Ctrl+V pastes). A value
@@ -576,7 +597,12 @@ and from 2.0.1 while any game the player has on screen is open
 the controller does nothing in the launcher at all (`GamepadNav::paused`): a
 launcher left as the foreground window by a game that could not take the focus
 used to act on a fight's presses, and a player's buttons once reached the
-account menu's Sign out mid-match (Sign out is disabled during a match too). The focus
+account menu's Sign out mid-match (Sign out is disabled during a match too).
+The exception (2.0.12) is the Lobby page brought up in front of the player's
+game for a lobby made or joined there (`MainWindow::lobbyHasPad`): the
+controller steers it while it is in front, and `GamepadNav::frontChanged`
+rewrites ui.json at once so its `launcher_pad` keeps the game's menu from
+taking the same presses. The focus
 shows gold (`Style.cpp`). `MK3D_PAD_ANY_WINDOW=1` takes any active launcher
 window as in front, for tests on Qt's offscreen platform with an SDL virtual
 gamepad.

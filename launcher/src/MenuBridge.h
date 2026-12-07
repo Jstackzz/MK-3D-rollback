@@ -21,6 +21,8 @@
 #include <QStringList>
 #include <QTimer>
 
+#include <functional>
+
 class MatchController;
 class ServerClient;
 
@@ -38,9 +40,17 @@ public:
     void setUpdate(const QString& version, const QString& text);
     // ui.json's message: shown once by the game (a new id each time)
     void showMessage(const QString& text, bool error = false);
+    // ui.json's launcher_pad, asked at each write: the launcher's lobby is in front of the player's game and the
+    // controller steers it there (MainWindow), so the game's menu leaves the controller's presses to it
+    std::function<bool()> launcherPad;
+    void refresh() { markDirty(); }  // ui.json again at once: what launcherPad answers changed
 
 signals:
     void changed();  // something in state() changed
+    // a lobby the player's game asked for (lobby_create, lobby_join) is the player's now: MainWindow brings the
+    // launcher's lobby up in front of the game (2.0.12). Emitted inside the server's message: the launcher's own
+    // LobbyPage takes the same message after this class does.
+    void lobbyEntered();
 
 private:
     void onServerMessage(const QJsonObject& msg);
@@ -131,6 +141,7 @@ private:
     QString ratedMatch_;        // the match this player rated last
     QString lobbyPassword_;     // a private lobby this launcher created: its password
     QString pendingPassword_;   // the one the lobby_create on its way asked for
+    QElapsedTimer enterAsked_;  // the game asked to create or join a lobby: since when (invalid: no answer awaited)
     QJsonObject tour_;          // the server's tournament this player is in ({} none), and when it came
     qint64 tourAtMs_ = 0;
     QStringList tourChat_;

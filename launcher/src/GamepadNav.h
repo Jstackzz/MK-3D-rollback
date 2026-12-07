@@ -6,7 +6,10 @@
 // finds a match on a queue page. A window that comes up over a game ignores the buttons held from the game until they
 // are let go. While a match is played or a game is open (`paused`) the buttons are the game's alone, wherever the
 // focus is: a launcher left in front by a game that could not take the focus must not act on a fight's presses, nor
-// on what the player does in the game's menus (the mouse and the keyboard still work in the launcher then).
+// on what the player does in the game's menus (the mouse and the keyboard still work in the launcher then). The one
+// exception (2.0.12): the launcher's lobby, up in front of the player's game for a lobby made or joined there, is
+// steered with the controller, and the game's menu leaves the presses to it meanwhile (MainWindow, ui.json
+// launcher_pad).
 
 #include <QElapsedTimer>
 #include <QList>
@@ -40,6 +43,11 @@ public:
     static QWidget* scopeIn(QWidget* window);
     // a dialog that B leaves alone (its own buttons decide)
     static void keepFromBack(QWidget* dialog);
+    // the controllers steer the launcher now: one of its windows is in front and nothing pauses it (`paused`)
+    bool inFront() const { return front_; }
+
+signals:
+    void frontChanged(bool front);  // inFront() changed
 
 private:
     enum Button { Up, Down, Left, Right, A, B, Start, PrevPage, NextPage, Option, kButtons };
