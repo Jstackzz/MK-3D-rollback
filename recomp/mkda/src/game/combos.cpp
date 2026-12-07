@@ -44,8 +44,9 @@
 // 2.8). Now, once the 3 has made contact, the 2's last test is made with its spheres 10 times larger: the 2 that would
 // have missed lands there, or is blocked there if the 3 was blocked, on its last frame as a 2 from most of the 3's
 // reach does on its own, so the string's frames, damage and advantage stay the game's; a 2 that reaches on its own
-// lands as before. 10 leaves room for a 3 that reaches further (the growth Jax needs climbs to about 7 with the 3
-// reaching 10% further, 9 at 20%). Its condition: the 3's contact, kept per side at each frame's top in guest memory
+// lands as before. 10 leaves room for a 3 that reaches further: with bo-3-range's 3 (the other fighter's body 0.22
+// nearer for its test, 7 to 15% more reach) the 2 needed up to 6.7 (Raiden, Jax), with 0.44 up to 8.8 (Jax); on
+// block 3.5 at most. Its condition: the 3's contact, kept per side at each frame's top in guest memory
 // (the 2's strike clears the contact word as it starts), and the opponent still reeling from it (hit) or still blocking
 // standing (blocked). Blocked or not is the game's own rule as ever (sub_00054710 asks sub_00057F30 whatever the
 // spheres' size). It is all game state, so a rollback puts it back and two games online decide the same.
@@ -140,7 +141,8 @@ bool BlockIs(uint32_t block, const char* name) {
 
 // Bo' Rai Cho's Drunken Fist 3, 2 (see the top): in the block "drunken_3", the 2's strike command (0x8A: top byte 1,
 // 7 argument words, the first its end frame), the command after it, the reel the 3 leaves a standing opponent in, and
-// the growth of the 2's last test (the most it needed: 5.1 against Jax from the 3's longest reach)
+// the growth of the 2's last test (the most it needed: 5.1 against Jax from the 3's longest reach, 6.7 and 8.8 with
+// the 3 reaching 0.22 and 0.44 further)
 constexpr char kThreeTwoBlock[] = "drunken_3";
 constexpr uint32_t kThreeTwoStrike = 0xDE4, kThreeTwoAfter = 0xE04, kStrikeCommand = 0x0107008A;
 constexpr uint32_t kThreeReel = 0x0602;
@@ -190,8 +192,8 @@ const bool g_three_contact_registered = (OnFrameStart(&ThreeContactAtTop), true)
 
 // Bo' Rai Cho's 3, 2: whether this strike is its 2, its last test made larger when the 3 made contact and the opponent
 // still reels from it (0x602, the reel the 3 left it in, in a combo) or still blocks standing (0x0Axx). Any other state
-// is left to the game, a crouching block (0x09xx) among them, so the larger spheres never reach a crouching fighter the 2
-// would pass over.
+// is left to the game, a crouching block (0x09xx) among them: the 2 (level 0) is blocked standing only, and its larger
+// spheres must not reach a crouching blocker.
 bool ThreeTwo(X86Context& ctx, uint32_t self, uint32_t opp) {
     uint32_t at = 0;
     if (!InThreeTwo(self, at) || at != kThreeTwoAfter) return false;
