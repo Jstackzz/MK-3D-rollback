@@ -195,6 +195,13 @@ constexpr Ramp kRampBoCrimson{{9, 10, 32}, {76, 90, 214}}, kRampBoNavy{{13, 7, 6
                kRampBoJade{{7, 12, 8}, {98, 160, 135}}, kRampBoDesert{{56, 83, 121}, {138, 168, 204}},
                kRampBoCharcoal{{10, 11, 12}, {138, 155, 165}}, kRampBoDarkBrown{{6, 12, 22}, {60, 95, 140}},
                kRampBoStrap{{4, 6, 36}, {44, 70, 120}}, kRampBoBootBrown{{5, 11, 20}, {54, 86, 126}};
+// Shang Tsung's gold, for Bo' Rai Cho's Crimson / Black (the owner, 2026-12-07: "on bo rai cho's red and black ...
+// make it so that everything yellow is gold ... the same color as shang tsung's gold"): his first costume's own gold
+// (ShangTsungTexture2's trims, Texture1's belt buckle and chest ornament: 10955 texels of hue 30 to 62, saturation
+// 0.45 and up), a least-squares line through their colours against their brightness from its 2nd to its 98th
+// percentile, as a rebuild spreads a class: hue 40, saturation 0.68, value 0.60 at its middle (his texels there 40,
+// 0.70, 0.61; their median 40, 0.75, 0.65), within 0.02 of his texels at a quarter and three quarters
+constexpr Ramp kRampShangTsungGold{{6, 38, 71}, {91, 201, 235}};
 // Johnny Cage: a suit's red
 constexpr Ramp kRampSuitRed{{8, 8, 72}, {44, 44, 225}};
 // Reptile: his gi's deep forest green, his black scales; Nitara: crimson, dark purple (Kazuya's)
@@ -710,15 +717,21 @@ const std::vector<Recolouring> kScorpionGearToOrange = {{"sc_armor", &kScorpionG
 //   class 2: the strap strips' rows above the waist band's), in the brown of the straps across his chest
 // - black leather: his boots, the studded bracer and the straps round his wrists
 // - the vest's class 2 is the bare ground two texels round its cloth, filled from the cloth so its edge has no seam
-// - as they are: the gold (the vest's ring and buckles, the band's gold lines, the medallion on his hip, the gourd's
-//   bands and rings, the back strap's buckle), the grey fur edging, the straps across his chest, the plate on the front
-//   of his belt, the wraps round his boots, the bracer's studs, the gourd's grey neck ring and his hair tie
+// - Shang Tsung's gold (kRampShangTsungGold; the game's yellow until 2.0.12, the owner, 2026-12-07: "everything yellow
+//   is gold"): every yellow part, the maps' gold classes: the vest's ring and buckles, the band's gold lines and the
+//   medallion on his hip, the gourd's bands and rings, the back strap's buckle, his hair tie, the wraps round his boots
+//   and their buckles
+// - as they are: the grey fur edging, the straps across his chest, the plate on the front of his belt, the bracer's
+//   studs, the gourd's grey neck ring
+// (the vest's class 2 is filled from the cloth before the ramps: its ramp, kRampJet, is never used)
 const std::vector<Rebuild> kBoRaiChoCrimsonBlack = {
-    {.texture = "APAltBRC_vest", .rename = "APCrmBRC_vest", .map = &kBo2Vest, .ramps = {&kRampBoCrimson, &kRampJet},
-     .ramp_count = 2, .fill = 1u << 2, .fill_from = 0},
-    {"APAltBRC_pants", "APCrmBRC_pants", &kBo2Pants, {&kRampJet, &kRampBoCrimson, &kRampJet}, 3},
-    {"APAltBRC_leather", "APCrmBRC_leather", &kBo2Gourd, {&kRampBoCrimson, &kRampJet, &kRampBoStrap}, 3},
-    {"APAltBRC_boot", "APCrmBRC_boot", &kBo2Boot, {&kRampBlack}, 1},
+    {.texture = "APAltBRC_vest", .rename = "APCrmBRC_vest", .map = &kBo2Vest,
+     .ramps = {&kRampBoCrimson, &kRampJet, &kRampJet, &kRampShangTsungGold}, .ramp_count = 4, .fill = 1u << 2,
+     .fill_from = 0},
+    {"APAltBRC_pants", "APCrmBRC_pants", &kBo2Pants, {&kRampJet, &kRampBoCrimson, &kRampJet, &kRampShangTsungGold}, 4},
+    {"APAltBRC_leather", "APCrmBRC_leather", &kBo2Gourd,
+     {&kRampBoCrimson, &kRampJet, &kRampBoStrap, &kRampShangTsungGold}, 4},
+    {"APAltBRC_boot", "APCrmBRC_boot", &kBo2Boot, {&kRampBlack, &kRampShangTsungGold}, 2},
     {"APAltBRC_belly", "APCrmBRC_belly", &kBo2Bracer, {&kRampBlack}, 1}};
 // Bo' Rai Cho's Navy / Ivory, the owner's concept, on his second costume, made from its other colours (its trousers
 // desert tan after 2.0.10, so it shows as Navy / Desert; its names here stay Navy / Ivory):
@@ -728,7 +741,7 @@ const std::vector<Rebuild> kBoRaiChoCrimsonBlack = {
 //   trousers below the band
 // - strap brown: the vest's front strap, the band round his waist and the straps across his back and chest
 // - dark brown leather: the studded bracer and the wrist straps, and one shade darker (after 2.0.10) his boots
-// - the gold, the fur and the rest as Crimson / Black has them
+// - the gold (the game's yellow: the maps' gold classes are past its ramps), the fur and the rest as they are
 const std::vector<Rebuild> kBoRaiChoNavyIvory = {
     {.texture = "APAltBRC_vest", .rename = "APNvyBRC_vest", .map = &kBo2Vest, .ramps = {&kRampBoNavy, &kRampBoStrap},
      .ramp_count = 2, .fill = 1u << 2, .fill_from = 0},
@@ -741,7 +754,7 @@ const std::vector<Rebuild> kBoRaiChoNavyIvory = {
 // - strap brown: the vest's front strap, the band round his waist and the straps across his back and chest
 // - charcoal: the trousers below the band
 // - black leather: his boots, the studded bracer and the wrist straps
-// - the gold, the fur and the rest as Crimson / Black has them
+// - the gold (the game's yellow), the fur and the rest as they are
 const std::vector<Rebuild> kBoRaiChoJadeCharcoal = {
     {.texture = "APAltBRC_vest", .rename = "APJdeBRC_vest", .map = &kBo2Vest, .ramps = {&kRampBoJade, &kRampBoStrap},
      .ramp_count = 2, .fill = 1u << 2, .fill_from = 0},
