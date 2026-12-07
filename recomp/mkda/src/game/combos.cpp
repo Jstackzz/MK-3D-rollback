@@ -40,6 +40,7 @@
 // his reaction ends after the slip began, and the slipping fighter blocked his follow-up. Now the slip keeps it.
 #include "game/combos.h"
 
+#include <cmath>
 #include <cstdint>
 #include <cstdlib>
 #include <cstring>
@@ -159,6 +160,103 @@ void BeforeHitTest(X86Context& ctx) {
         scale *= grow;
         std::memcpy(kernel::HostPtr(ctx.esp + 8), &scale, sizeof scale);
         return;
+    }
+}
+
+// Bo' Rai Cho's Drunken Fist 3 (3DO 2.0.12; the owner: "increase te range of his bo rai cho 3 in drunkin fist by ten
+// percent"): his standing 3, a leaning push kick, connects from 10% farther. It is the script block "drunken_3" (both
+// costumes' scripts are the same), its one strike tested from command +0xB40 with kind 9, one leg's hip, knee, ankle
+// and foot (the 3 that starts his 3, 2 and 3, 3 is this strike too). A reach (sub_000483D0) would add a sphere past the
+// foot along its last bone, which in this kick points up, not at the opponent; so for this strike's hit test the other
+// fighter's body spheres stand `further` nearer along the way Bo faces (his control object's yaw), level, and are put
+// back as they were, to the bit, once it is done: as if the kick went that much further forward, no wider. The kick,
+// Bo and his test against the arena's objects are the game's; only how far it reaches the other fighter changes, not
+// its startup, active frames, recovery, damage or animation. It is the game's own state (the yaw's sine and cosine as
+// the game's own fsin and fcos take them), so two games online decide the same.
+// 0.242 is a tenth of how far apart (roots) the 3 connected from at most, 2.419 on average over Quan Chi, Li Mei, Jax
+// and Drahmin from both sides (2.18 to 2.62). Measured after, one search a side: 0.18 to 0.28 farther (the edge moves
+// by a few hundredths with the idle animations; Jax's by up to 0.4, his searches 0.46 and 0.03), 0.23 on average,
+// about as much when blocked; 4 tries a distance put Quan Chi's and Jax's edges 0.20 to 0.25 farther (to 0.05).
+// Mi Zong's 3 reaches as far as before.
+namespace {
+
+struct Reach {
+    const char* block;  // the block's first name
+    uint32_t command;   // the strike's command in it
+    float further;      // how much nearer the other fighter's body stands for the strike's test
+};
+constexpr Reach kBoThree = {"drunken_3", 0xB40, 0.242f};
+// MKDA_TEST_BO_THREE=<units> (tests): that much instead (0: the game's own reach)
+const float g_test_bo_three = [] {
+    const char* v = std::getenv("MKDA_TEST_BO_THREE");
+    return v ? float(std::atof(v)) : -1.0f;
+}();
+constexpr uint32_t kFighters[2] = {0x2EA540, 0x2EA544};
+// each fighter's spheres (sub_0004A120: the first fighter's, the second's): +0x04 the body's, +0x18 how many; 0x84
+// bytes each, the centre at +0x44 (x, y, z)
+constexpr uint32_t kShapes[2] = {0x25B210, 0x25B248};
+constexpr uint32_t kBodyArray = 0x04, kBodyCount = 0x18, kSphere = 0x84, kCentre = 0x44;
+constexpr uint32_t kBodyPoint = 0xA28;  // a fighter's body point (x, y, z), recomputed every frame
+// a fighter's control object and its id after the pointer; in the object the id at +4 and the yaw at +0xA8 (the game's
+// atan2 of x over z: 0 faces +z, pi / 2 faces +x)
+constexpr uint32_t kControl = 0x28, kControlId = 0x2C, kYaw = 0xA8;
+
+float F32(uint32_t va) {
+    const uint32_t w = kernel::R32(va);
+    float f;
+    std::memcpy(&f, &w, sizeof f);
+    return f;
+}
+
+uint32_t Bits(float f) {
+    uint32_t w;
+    std::memcpy(&w, &f, sizeof w);
+    return w;
+}
+
+}  // namespace
+
+FartherReach::FartherReach() {
+    const uint32_t self = kernel::R32(kSelf), opp = kernel::R32(kOpponent);
+    if (!self || !opp || kernel::R32(self + kCharacterId) != kBoRaiCho) return;
+    const uint32_t block = kernel::R32(self + kBlock);
+    if (kernel::R32(self + kCommand) - block != kBoThree.command || !BlockIs(block, kBoThree.block)) return;
+    const float further = g_test_bo_three >= 0 ? g_test_bo_three : kBoThree.further;
+    // the spheres the test takes for the other fighter's (sub_00048A80): those that are not the striker's
+    const uint32_t shape = self == kernel::R32(kFighters[0])   ? kShapes[1]
+                           : self == kernel::R32(kFighters[1]) ? kShapes[0]
+                                                               : 0;
+    if (!shape || !(further > 0)) return;
+    const uint32_t array = kernel::R32(shape + kBodyArray), count = kernel::R32(shape + kBodyCount);
+    if (!array || !count || count > kMost || !mem::IsCommitted(array) || !mem::IsCommitted(array + count * kSphere - 1))
+        return;
+    const uint32_t control = kernel::R32(self + kControl);
+    if (!control || !mem::IsCommitted(control) || !mem::IsCommitted(control + kYaw + 3) ||
+        kernel::R32(control + 4) != kernel::R32(self + kControlId))
+        return;
+    const double yaw = F32(control + kYaw);
+    if (!std::isfinite(yaw)) return;
+    const float mx = float(std::sin(yaw) * further), mz = float(std::cos(yaw) * further);
+    for (uint32_t i = 0; i < count; i++) {
+        const uint32_t at = array + i * kSphere + kCentre;
+        saved_[i][0] = kernel::R32(at);
+        saved_[i][1] = kernel::R32(at + 8);
+        kernel::W32(at, Bits(F32(at) - mx));
+        kernel::W32(at + 8, Bits(F32(at + 8) - mz));
+    }
+    array_ = array;
+    count_ = count;
+    const float dx = F32(opp + kBodyPoint) - F32(self + kBodyPoint);
+    const float dz = F32(opp + kBodyPoint + 8) - F32(self + kBodyPoint + 8);
+    LOGR_FIRST(16, "combos: Bo' Rai Cho's Drunken Fist 3: the other fighter's body %.3f nearer for its test "
+               "(body points %.3f apart, yaw %.3f)", further, std::sqrt(dx * dx + dz * dz), yaw);
+}
+
+FartherReach::~FartherReach() {
+    for (uint32_t i = 0; i < count_; i++) {
+        const uint32_t at = array_ + i * kSphere + kCentre;
+        kernel::W32(at, saved_[i][0]);
+        kernel::W32(at + 8, saved_[i][1]);
     }
 }
 

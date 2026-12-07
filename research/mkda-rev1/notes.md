@@ -572,6 +572,29 @@ Found with the debug monitor stepping versus fights (scratchpad r30: `versus_tra
 - A body point of each fighter: +0xA28 / +0xA2C / +0xA30 (x, y about 1.0, z), recomputed every frame (a write does
   not move the fighter); the distance between the two fighters' x and z is about 1.0 when a jab lands, 2.6 at a
   round's start.
+- Bo' Rai Cho's Drunken Fist 3 (2026-12-07, 3DO 2.0.12; the owner: "increase te range of his bo rai cho 3 in drunkin
+  fist by ten percent"): the block "drunken_3" (the same in `drunkenfighter.ssf` and `alt_drunkenfighter.ssf`), its
+  strike command 0x8A at +0xB20 (end frame 15, limb kind 9: one leg's hip, knee, ankle and foot; scale 1.0, damage
+  0.12 in the script, 0.09 of the bar, 0.009 blocked; reaction 0x2A); +0x9F8 reads +0xB40 through its window. The
+  panel: startup 15, active 3, recovery 29, total 46; +2, +3 or +4 on hit and -28, -27 or -26 blocked as it lands on
+  frame 15, 16 or 17. The 3 of 3, 2 (the 2 at +0xDE4, +0xE04) and of 3, 3 is this strike. The farthest the game's
+  own lands from, roots apart (the control object's +0x84 x, +0x8C z; one search a side, the fighters placed and the 3
+  pressed on one paused frame): Quan Chi 2.373 either side (2.270 with Bo's stance flag turned), Li Mei 2.620 / 2.614,
+  Jax 2.465, Drahmin 2.184 / 2.257; blocked standing: Quan Chi 2.429 / 2.356, Li Mei 2.498, Jax 2.704. The edge moves
+  with the idle animations: 4 tries a distance, Quan Chi (left) is hit every time up to 2.35, half the time up to
+  2.40, at times up to 2.55; Jax up to 2.65 every time from the left but from the right only 1 or 2 of 4 from 2.35 to
+  2.70. A reach does not lengthen this kick: the foot's last bone points up, not at the opponent.
+- The fighters' body spheres (sub_0004A120 fills them; the first fighter's at 0x25B210, the second's at 0x25B248):
+  +0x04 the array, +0x18 how many (20), 0x84 bytes each, the centre at +0x44 (x, y, z). sub_00048A80 tests a strike's
+  spheres against those of the fighter that is not the striker. The control object's yaw (+0xA8) is the game's atan2
+  of x over z in [0, 2 pi): a fighter faces (sin, cos), 1.571 for +x (P1 as a round starts), 4.712 for -x.
+  combos.cpp `FartherReach` (in the hit test's hook, framedata.cpp) puts the other fighter's body spheres 0.242 nearer
+  along the way Bo faces for the 3's test only (a tenth of the mean farthest hit above) and back to the bit after it.
+  After: Quan Chi 2.603 / 2.575 (2.500 turned), Li Mei 2.876 / 2.837, Drahmin 2.442 / 2.442, blocked Quan Chi
+  2.704 / 2.558, Li Mei 2.704, Jax 2.977 (0.18 to 0.28 farther, 0.23 on average); 4 tries a distance: Quan Chi every
+  time up to 2.55, half the time 2.65, at times 2.75; Jax from the left every time up to 2.90, from the right at times
+  up to 2.95. Mi Zong's 3 (block "mizong_3", +0x58C) 2.513 before and after; Bo's second costume as far as the first.
+  Two linked games (Bo in his second costume as P1, then as P2): 4478 and 4455 frames, none differed.
 - Blocking and the move gate: standing (sub_000BFCC0) and crouching (sub_000C0290) check block first each frame,
   through sub_00057E20 (not in 0x605 or 0x3202, +0x158 and +0x15C clear, +0x160 no later than now, 0x42C744 set, the
   block action held), which leaves out the move gate's +0x168. A strike that lands is blocked or not by sub_00057F30
