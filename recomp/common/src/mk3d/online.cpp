@@ -73,6 +73,11 @@ std::atomic<bool> g_match{false};  // a match's game has the screen: the menu wa
 std::atomic<bool> g_practice{false};  // the game's own practice while a search runs: a line of the search over it
 std::atomic<bool> g_capture{false};   // ... and a match found there: its ACCEPT and DECLINE have the controllers
 std::atomic<bool> g_in_lobby{false};       // the launcher's state has a lobby
+// The launcher's lobby screen is in front of the game (ui.json `launcher_pad`, 2.0.12): a lobby created or joined here
+// brings it up, and the controller steers it there. The game reads the controllers in the background, so this menu
+// takes none of their presses meanwhile (A would ready up here too, B leave the lobby), nor does BACK open LAUNCHER
+// OPTIONS behind the launcher.
+std::atomic<bool> g_launcher_pad{false};
 std::atomic<bool> g_left_practice{false};
 // The LAUNCHER OPTIONS menu: BACK (the controller's, its keyboard key) where the player's game is not in a match opens
 // it, over practice, the online menu or the game's own menus: CANCEL SEARCH, ONLINE MENU, CHANGE GAME, CLOSE GAME,
@@ -1512,7 +1517,8 @@ bool Options() {
     if (Since(opened) > 0.5)
         for (size_t i = 0; i < rows.size(); i++)
             if (at == rows[i].label) m.cursor = int(i);
-    const uint32_t pressed = menu::Pressed();
+    const uint32_t read = menu::Pressed();
+    const uint32_t pressed = g_launcher_pad.load() ? 0u : read;  // the launcher's lobby in front: its presses
     const int chosen = menu::Navigate(m, pressed);
     if (pressed & (menu::kUp | menu::kDown)) Play(kSoundMove);
     const bool back = (pressed & menu::kBack) || g_opts_wanted.exchange(false);  // B, Escape, or BACK again
@@ -1820,7 +1826,8 @@ void Pad(int port, input::Pad& pad) {
             // what BACK did there before stays first: while paused in practice it opens PRACTICE OPTIONS, and in the
             // practice fight it stops a recording or a playback (practice.h takes it out of the pad then)
             const bool here = (back || g_opts.load()) && OptionsHere();
-            if (back && !was && !g_capture.load() && (here || g_opts.load())) g_opts_wanted = true;  // (again: closes)
+            if (back && !was && !g_capture.load() && !g_launcher_pad.load() && (here || g_opts.load()))
+                g_opts_wanted = true;  // (again: closes)
             if (back && (here || g_opts.load())) pad.buttons &= ~0x20u;
         }
         if (g_opts.load() || g_opts_wanted.load()) {
@@ -1896,6 +1903,7 @@ void Ui() {
     g_plain = {};
     uilink::Poll(Visible() || g_practice.load() || g_opts.load());
     if (g_left_practice.exchange(false)) g_stay_panel = true;
+    g_launcher_pad = (*uilink::Now().ui)["launcher_pad"].Bool();
     if (Options()) return;
     // a tournament's room is a lobby's to the game: its matches end at the main menu, where the room is
     g_in_lobby = (*uilink::Now().ui)["lobby"].kind == Json::kObject ||
@@ -1948,7 +1956,9 @@ void Ui() {
         if (!first && g_message_error) Play(kSoundRefuse);
     }
     Follow(ui, usable);
-    const uint32_t pressed = menu::Pressed();
+    // the launcher's lobby in front: the presses are its own (read all the same, so none is left over for later)
+    const uint32_t read = menu::Pressed();
+    const uint32_t pressed = g_launcher_pad.load() ? 0u : read;
     std::vector<Text> out;
     Badge badge;
     g_card_next = {};

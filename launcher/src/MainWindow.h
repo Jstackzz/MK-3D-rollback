@@ -100,6 +100,8 @@ protected:
     void showEvent(QShowEvent* event) override;
     void keyPressEvent(QKeyEvent* event) override;
     void resizeEvent(QResizeEvent* event) override;
+    // the keyboard's B of the games' controls (L unless changed) on the lobby up over the player's game: B there too
+    bool eventFilter(QObject* watched, QEvent* event) override;
 
 private:
     QWidget* buildHeader();
@@ -142,11 +144,25 @@ private:
     void popUp(QWidget* dialog);  // in front of the game, the launcher's window restored first when minimized
     // The player's own game is open (PLAY ONLINE): everything online is in its menu, the lobbies, their chat, Ready and
     // the respect too, and the launcher never comes up over it (2.0.10): popUp does nothing, the taskbar does not
-    // flash, and what has to ask the player waits for the game to close (afterGame).
+    // flash, and what has to ask the player waits for the game to close (afterGame). The one exception is the lobby
+    // made or joined in the game (showLobbyOverGame, 2.0.12).
     bool behindGame() const;
     void afterGame(const QString& what, std::function<void()> fn);  // now, or once the player's game has closed
     void alertTaskbar();  // QApplication::alert, but never while behindGame
     void focusGame();             // the game's window in front again: the player is back in it
+    // A lobby created or joined in the player's game (2.0.12, the owner's "when you create a lobby have it go to the
+    // launcher lobby screen like before ... and when you join as well"): the launcher's lobby comes up in front of the
+    // game, Ready chosen, and the controller steers it (lobbyHasPad). It steps aside again, the game in front and the
+    // launcher minimized as 2.0.10 keeps it, when a match begins (played or watched), when the lobby is left, and on
+    // B, Esc or the keyboard's B, L ("if you press L ... it just minimizes it": back to the game, still in the lobby).
+    // After a match nothing comes up: the game's own lobby is there.
+    void showLobbyOverGame();
+    void stepAsideToGame(const QString& why);
+    bool lobbyHasPad() const;  // the launcher's lobby is up (not minimized) while the player's game runs
+    bool lobbyEnterPending_ = false;  // the game made or joined a lobby: its lobby comes up once nothing is played
+    bool lobbyOverGame_ = false;      // the launcher came up over the game with the lobby, and has not stepped aside
+    bool lobbyForGame_ = false;       // ... and the player is still in that lobby (left: the home, not the lobby list)
+    bool padToLobby_ = false;         // the controller steers the launcher's lobby, the game's menu leaving it alone
     void frontSoloWhenUp();       // single player's (practice's) new game window in front once it has one
     void showNotice(const QString& text, bool warn);
     // a release newer than this launcher (welcome, an update push, or the reply turning away a launcher too old)

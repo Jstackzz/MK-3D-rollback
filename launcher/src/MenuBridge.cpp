@@ -709,7 +709,8 @@ QJsonObject MenuBridge::state() const {
             {QStringLiteral("lobbies"), QJsonObject{{QStringLiteral("at"), lobbiesAt_}, {QStringLiteral("list"), list}}},
             {QStringLiteral("lobby"), lobby.isEmpty() ? QJsonValue(QJsonValue::Null) : QJsonValue(lobby)},
             {QStringLiteral("message"), message_},
-            {QStringLiteral("update"), update_}};
+            {QStringLiteral("update"), update_},
+            {QStringLiteral("launcher_pad"), launcherPad && launcherPad()}};
     // tournaments, with a server that has them: the game's TOURNAMENT entry shows only then
     if (server_->serverHas(QStringLiteral("tournament"))) {
         out.insert(QStringLiteral("tournaments"), tournamentsJson());
@@ -983,6 +984,7 @@ void MenuBridge::askLobbyCreate(const QHash<QString, QString>& keys) {
                     {QStringLiteral("link"), server_->linkType()}};
     if (koth) msg.insert(QStringLiteral("koth"), true);
     if (controller_->serverRttMs() >= 0) msg.insert(QStringLiteral("server_rtt"), controller_->serverRttMs());
+    enterAsked_.start();  // its lobby, once the server makes it, comes up in the launcher (lobbyEntered)
     sendJoin(msg);
 }
 
@@ -1008,6 +1010,7 @@ void MenuBridge::askLobbyJoin(const QHash<QString, QString>& keys) {
                     {QStringLiteral("spectate"), full || on(keys.value(QStringLiteral("watch")))},
                     {QStringLiteral("link"), server_->linkType()}};
     if (controller_->serverRttMs() >= 0) msg.insert(QStringLiteral("server_rtt"), controller_->serverRttMs());
+    enterAsked_.start();  // the lobby, once the server takes the player in, comes up in the launcher (lobbyEntered)
     sendJoin(msg);
 }
 
@@ -1158,9 +1161,14 @@ void MenuBridge::onServerMessage(const QJsonObject& msg) {
             // a code of another game's lobby: this game cannot play its matches
             showMessage(tr("That lobby is for another game."), true);
             server_->send({{QStringLiteral("type"), QStringLiteral("lobby_leave")}});
+            enterAsked_.invalidate();
             return;
         }
         const bool fresh = s(lb, "id") != s(lobby_, "id");
+        // the answer to the game's lobby_create or lobby_join (a lobby joined from the launcher's own page, or back
+        // after a dropped connection, is not)
+        const bool entered = fresh && enterAsked_.isValid() && enterAsked_.elapsed() < 20000;
+        if (fresh) enterAsked_.invalidate();
         if (fresh) {  // a lobby of its own now (created, joined)
             leftLobby();
             lobbyPassword_ = s(lb, "host") == server_->accountName() ? pendingPassword_ : QString();
@@ -1186,6 +1194,7 @@ void MenuBridge::onServerMessage(const QJsonObject& msg) {
         // the match just played: it plays its end first)
         if (!watching && !lb.value(QStringLiteral("koth")).toBool()) controller_->stopWatching();
         else if (watching) rejoinGrace_.stop();
+        if (entered) emit lobbyEntered();
     } else if (type == QLatin1String("lobby_left")) {
         if (!lobby_.isEmpty() && msg.contains(QStringLiteral("lobby")) && s(msg, "lobby") != s(lobby_, "id")) return;
         controller_->stopWatching();
@@ -1210,7 +1219,10 @@ void MenuBridge::onServerMessage(const QJsonObject& msg) {
             }
         } else if (re.startsWith(QLatin1String("lobby_")) || re.startsWith(QLatin1String("queue")) ||
                    re.startsWith(QLatin1String("series")) || re.startsWith(QLatin1String("match_"))) {
-            if (re == QLatin1String("lobby_create") || re == QLatin1String("lobby_join")) pendingPassword_.clear();
+            if (re == QLatin1String("lobby_create") || re == QLatin1String("lobby_join")) {
+                pendingPassword_.clear();
+                enterAsked_.invalidate();  // turned down: no lobby comes
+            }
             showMessage(text, true);
         }
     } else {

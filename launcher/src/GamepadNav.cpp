@@ -188,7 +188,9 @@ void GamepadNav::tick() {
     raw_ = now;
     const bool front = LauncherInFront() && !(paused && paused());
     if (front && !front_) sinceFront_.start();  // a launcher window came up, over a game maybe
+    const bool changed = front != front_;
     front_ = front;
+    if (changed) emit frontChanged(front);
     if (!front) {
         last_ = 0;
         latched_ = now;  // held from the game: counts once let go
