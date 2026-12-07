@@ -1714,9 +1714,10 @@ characters, a sentence about 60.
 - `message`: shown once per `id` for 6 s. `update`: a release the server
   names (every one is required).
 - `launcher_pad` (2.0.12): the launcher's own lobby is in front of the game and
-  the controller steers it there. A lobby the game created or joined
-  (`lobby_create`, `lobby_join`) brings the launcher's Lobby screen up in front
-  of the game; the game reads the controllers in the background, so while this
+  the controller steers it there. F1 in the game's lobby (`lobby_front`)
+  brings the launcher's Lobby screen up in front of the game, and after every
+  match of that lobby from then on; the game reads the controllers in the
+  background, so while this
   is true its menu takes none of their presses (A would ready up behind the
   launcher, B leave the lobby) and BACK opens no LAUNCHER OPTIONS. False again
   once the launcher steps aside (a match begins, the lobby is left, B, Esc or L
@@ -1739,9 +1740,10 @@ first), then does it. There is no reply: an ask refused sets `message` (kind
 | `mode value=<id>` | keeps the chosen mode (`mode`, `account`) |
 | `set key=<key> value=<value>` | one online setting (the table above) |
 | `lobbies` | `lobby_list` for this game, again every 4 s for a minute |
-| `lobby_create <key>=<value> ...` | `lobby_create` (1.10) with the `lobby_options` values; a search running is cancelled first. The lobby, once made, comes up in the launcher's Lobby screen in front of the game (2.0.12, `launcher_pad`) |
-| `lobby_join code=<code> [password=<text>] [watch=1]` | `lobby_join`; a listed lobby whose two places are taken is joined as a spectator, as the Lobby page's double click does. The lobby comes up in the launcher in front of the game as for `lobby_create` (one joined while its match is on: once that match, watched in the game, is over) |
+| `lobby_create <key>=<value> ...` | `lobby_create` (1.10) with the `lobby_options` values; a search running is cancelled first |
+| `lobby_join code=<code> [password=<text>] [watch=1]` | `lobby_join`; a listed lobby whose two places are taken is joined as a spectator, as the Lobby page's double click does |
 | `lobby_act what=<key> [value=<v>]` | one of `lobby.actions`: `ready`/`unready` `lobby_ready`, `watch`/`leave_line` `lobby_role spectator`, `play`/`line` `lobby_role player`, `respect` `lobby_rate`, `death_traps` `lobby_settings`, `leave` `lobby_leave` (1.10, 1.10.1, 1.10.2) |
+| `lobby_front` | F1 in the game's lobby room (2.0.12): the launcher's Lobby screen in front of the game (`launcher_pad`), at once or once a match watched in the game is over, and again after every match of that lobby (Online Practice's excepted) until it is left. Refused outside a lobby |
 | `lobby_chat text=<text>` | `lobby_chat` with the line (spaces collapsed, at most 200 characters), typed in the game's lobby after SQUARE or T (2.0.7); the server sends it back to everyone in the lobby, the sender too, and it shows in `lobby.chat`. Neither the game's log nor the launcher's holds the text |
 | `tournaments` | `tournament_list` for the game; the list is kept current for a minute after (1.15) |
 | `tour_create [size=8\|16] [format=<Single\|Double ...>] [rounds=<n>] [private=On]` | `tournament_create`; a private one gets a 4-digit password the launcher makes up (`tournament.password`, for its creator) |

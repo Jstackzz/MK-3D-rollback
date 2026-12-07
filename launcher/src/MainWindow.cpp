@@ -353,7 +353,7 @@ MainWindow::MainWindow(const LaunchOptions& opts, QWidget* parent)
             stepAsideTimer_.start();
             return;
         }
-        lobbyOverGame_ = lobbyEnterPending_ = false;  // no game to step aside for (its lobby is left: lobby_left)
+        lobbyOverGame_ = lobbyEnterPending_ = lobbyPopUps_ = false;  // no game to step aside for (its lobby is left)
         QTimer::singleShot(0, this, [this] {
             if (behindGame()) return;
             const QList<std::function<void()>> waiting = std::exchange(afterGame_, {});
@@ -362,19 +362,18 @@ MainWindow::MainWindow(const LaunchOptions& opts, QWidget* parent)
         whenFree();
     });
     connect(controller_, &MatchController::gameStatusChanged, this, whenFree);
-    // A lobby made or joined in the player's game: the launcher's lobby in front of the game (showLobbyOverGame). A
-    // moment later: out of the server's message (the launcher's LobbyPage takes it after the bridge), and after the
-    // watching a lobby joined during its match starts at once, which goes first, in the game.
-    connect(controller_->menuBridge(), &MenuBridge::lobbyEntered, this, [this] {
-        lobbyEnterPending_ = true;
-        QTimer::singleShot(300, this, &MainWindow::showLobbyOverGame);
+    // F1 in the player's game, in a lobby: the launcher's lobby in front of the game (showLobbyOverGame), and from
+    // then on after every match of that lobby (lobbyPopUps_). A match on (watched) goes first, in the game.
+    connect(controller_->menuBridge(), &MenuBridge::lobbyFrontAsked, this, [this] {
+        lobbyPopUps_ = lobbyEnterPending_ = true;
+        QTimer::singleShot(0, this, &MainWindow::showLobbyOverGame);
     });
     // out of the lobby (its Leave here or in the game, the game closed, the connection lost): the launcher's lobby up
     // over the game steps aside, and the launcher is not left on the lobbies' list for the next time it shows
     if (auto* lobby = qobject_cast<LobbyPage*>(pages_[kLobby]))
         connect(lobby, &Page::screenChanged, this, [this, lobby] {
             if (lobby->inLobby()) return;
-            lobbyEnterPending_ = false;
+            lobbyEnterPending_ = lobbyPopUps_ = false;  // a new lobby: no pop-ups until F1 again
             const bool over = std::exchange(lobbyOverGame_, false);
             if (!std::exchange(lobbyForGame_, false)) return;
             if (stack_->currentIndex() == kLobby && !setupMode_ && !cfg::devOnlinePages()) selectPage(kHome);
@@ -463,8 +462,13 @@ MainWindow::MainWindow(const LaunchOptions& opts, QWidget* parent)
             }
         }
         // the launcher's lobby up over the player's game: a match begins (played, or watched), in the game, and the
-        // launcher steps aside for it. A lobby joined while its match was on comes up once that is over.
+        // launcher steps aside for it. After F1 its lobby comes back in front after every match, as 2.0.9 did for the
+        // matches of a lobby (Online Practice's not: its next one starts by itself, the game in front)
         if (controller_->inMatch() && !wasInMatch_ && lobbyOverGame_) stepAsideToGame(QStringLiteral("a match begins"));
+        if (p == MatchController::Phase::Idle && wasInMatch_ && lobbyPopUps_) {
+            const auto* lobby = qobject_cast<LobbyPage*>(pages_[kLobby]);
+            if (lobby && lobby->inLobby() && !lobby->lobbyOnly()) lobbyEnterPending_ = true;
+        }
         if (p == MatchController::Phase::Idle && lobbyEnterPending_)
             QTimer::singleShot(300, this, &MainWindow::showLobbyOverGame);
         wasInMatch_ = controller_->inMatch();
