@@ -63,6 +63,7 @@ private:
     void askLobbies();
     void askLobbyCreate(const QHash<QString, QString>& keys);
     void askLobbyJoin(const QHash<QString, QString>& keys);
+    bool watchInstead(const QJsonObject& msg);  // the server's answer to that join: taken now, it goes to watch
     void askLobbyAct(const QString& what, const QString& value);
     void askLobbyChat(const QString& text);
     void sendJoin(const QJsonObject& msg);  // a search running is cancelled first: the server takes no lobby from it
@@ -125,6 +126,8 @@ private:
     QJsonArray lobbies_;
     qint64 lobbiesAt_ = 0;
     QElapsedTimer listWanted_;  // the game asked for the list lately: it is kept current meanwhile
+    QJsonObject joinToPlay_;    // the game's lobby_join to play on its way (askLobbyJoin), and when it went
+    qint64 joinToPlayAt_ = 0;
     QJsonObject lobby_;
     QStringList chat_;          // the lobby's last lines, "name: text"
     qint64 startsAtMs_ = 0, rateEndsMs_ = 0, readyByMs_ = 0;  // the lobby's countdowns, as LobbyPage keeps them

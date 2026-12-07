@@ -322,7 +322,10 @@ whether to trust it: compare it with your host's.
   The frame data panel (below) follows your own fighter on either side there;
   **F7** shows or hides it.
 - Watching a lobby: select it in the list and press Watch selected (or join it,
-  then press Watch). Each of its matches plays in your own game, a moment
+  then press Watch). In the game's ONLINE menu, pick it in LOBBIES (or enter
+  its code in JOIN BY CODE): a lobby whose two places are taken is joined to
+  watch, also when you come after its match began (2.0.12: a list left open
+  for a minute no longer stops that). Each of its matches plays in your own game, a moment
   behind the players, select screen and ending included; a match already under
   way comes on where the players are (your game catches up without showing it,
   holding its last picture for a few seconds), and one that ends early (a
