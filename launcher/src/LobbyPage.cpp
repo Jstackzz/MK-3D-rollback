@@ -428,7 +428,8 @@ void LobbyPage::sendChat() {
 
 void LobbyPage::appendChat(const QString& from, const QString& text, double ts) {
     const QString when = QDateTime::fromMSecsSinceEpoch(static_cast<qint64>(ts * 1000)).toString(QStringLiteral("hh:mm"));
-    // a line from the lobby itself (King of the Hill: who is king, who is next, Respect Points) has no name
+    // a line from the lobby itself (King of the Hill: who is king, who is next) has no name. Respect Points stay out of
+    // the chat (2.0.12): the rating row and the Respect column show them
     chat_->appendPlainText(from.isEmpty() ? QStringLiteral("%1  -- %2").arg(when, text)
                                           : QStringLiteral("%1  %2: %3").arg(when, from, text));
 }
@@ -486,15 +487,12 @@ void LobbyPage::onMessage(const QJsonObject& msg) {
     } else if (type == QLatin1String("lobby_chat")) {
         if (s(msg, "lobby") == s(lobby_, "id"))
             appendChat(s(msg, "from"), s(msg, "text"), msg.value(QStringLiteral("ts")).toDouble());
-    } else if (type == QLatin1String("lobby_rated")) {
-        const int score = msg.value(QStringLiteral("score")).toInt();
-        chat_->appendPlainText(score == 1 ? tr("-- You gave %1 1 Respect Point.").arg(s(msg, "winner"))
-                                          : tr("-- You gave %1 %2 Respect Points.").arg(s(msg, "winner")).arg(score));
     } else if (type == QLatin1String("error") && s(msg, "re").startsWith(QLatin1String("lobby_"))) {
+        // a rating's reply (lobby_rated) and its refusals put nothing in the chat: Respect Points stay out of it
         const QString text = s(msg, "message");
         if (lobby_.isEmpty())
             listInfo_->setText(text);
-        else
+        else if (s(msg, "re") != QLatin1String("lobby_rate"))
             chat_->appendPlainText(tr("-- %1").arg(text));
         if (s(msg, "re") == QLatin1String("lobby_ready")) ready_->setChecked(false);
     }

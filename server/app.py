@@ -2457,7 +2457,8 @@ class Server(TournamentMixin):
         return self.db.respect(account_id, game, mode)["points"]
 
     def _lobby_note(self, lobby: Lobby, text: str) -> None:
-        """A line from the lobby itself in its chat (no one's name): who is king, who is next, Respect Points."""
+        """A line from the lobby itself in its chat (no one's name): who is king, who is next. Nothing about Respect
+        Points goes in the chat (2.0.12, the owner: "make it so that respect points don't go in the chat")."""
         entry = {"from": "", "text": text, "ts": round(time.time(), 3)}
         lobby.chat.append(entry)
         for member in lobby.members:
@@ -2520,9 +2521,7 @@ class Server(TournamentMixin):
             text = f"{winner.name} is the king."
         if moved:
             text += f" Next up: {', '.join(mem.session.name or '?' for mem in moved)}."
-        if lobby.rating is not None:
-            text += f" Spectators, rate {winner.name}'s win (0 to 10)."
-        self._lobby_note(lobby, text)
+        self._lobby_note(lobby, text)  # the rating is in the lobby's state (`rating`), not in its chat
         log.info("lobby %s: %s is king (%d in a row)%s%s", lobby.id, winner.name, lobby.streak,
                  f", next up {', '.join(mem.session.name or '?' for mem in moved)}" if moved else "",
                  f", {len(lobby.rating.raters)} spectators rate the win" if lobby.rating is not None else "")
@@ -2550,18 +2549,13 @@ class Server(TournamentMixin):
             lobby.ready_pair = None
 
     def _close_rating(self, lobby: Lobby) -> None:
-        """The rating is over: the lobby is told what the winner got (each rating went to their Respect Points as it
-        came in)."""
+        """The rating is over (each rating went to the winner's Respect Points as it came in). The lobby's chat is not
+        told (2.0.12): the members' `respect` in the lobby's state shows the new points."""
         r, lobby.rating = lobby.rating, None
         if r is None:
             return
-        points, count = sum(r.scores.values()), len(r.scores)
         log.info("lobby %s: match %s rated, %s gets %d Respect Points from %d of %d spectators", lobby.id, r.match,
-                 r.winner_name, points, count, len(r.raters))
-        if count and self.db is not None:
-            total = self.db.respect(r.winner, lobby.game, lobby.mode)["points"]
-            self._lobby_note(lobby, f"{r.winner_name} gets {points} Respect Points from {count} "
-                                    f"{'rating' if count == 1 else 'ratings'} ({total} in all).")
+                 r.winner_name, sum(r.scores.values()), len(r.scores), len(r.raters))
 
     def _koth_ready_due(self, lobby: Lobby) -> None:
         """Someone waits in line and the time to ready is up: a player who has not readied goes to the back of the
