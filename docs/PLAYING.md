@@ -359,7 +359,7 @@ whether to trust it: compare it with your host's.
   the winner's fight from 0 to 10 (whole numbers; it starts at 5, LEFT and
   RIGHT choose, A gives it; 0 gives no points but still counts as your
   rating). The ratings add up to the winner's Respect Points in that game
-  and mode, and the lobby says how many they got. The next match starts once the
+  and mode; the lobby's chat stays free of them. The next match starts once the
   spectators have rated, or 40 seconds after the match ended at most. Each
   player's Respect Points show in the lobby and on the Leaderboard (its Respect
   column, and By Respect Points to list everyone by them). King of the Hill

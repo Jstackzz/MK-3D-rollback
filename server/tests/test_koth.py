@@ -57,8 +57,19 @@ async def fight(server, udp_peers, conns, players, winner):
 
 
 def notes(conn):
-    """The lobby's own lines in its chat so far (who is king, who is next, Respect Points)."""
+    """The lobby's own lines in its chat so far (who is king, who is next; never Respect Points since 2.0.12)."""
     return [c["text"] for c in conn.take_all("lobby_chat") if c["from"] == ""]
+
+
+def about_respect(text):
+    """A chat line about Respect Points or the rating that gives them (none may reach a lobby's chat: 2.0.12)."""
+    low = text.lower()
+    return "respect" in low or "rate" in low or "rating" in low
+
+
+def respect_in(state, name):
+    """A member's Respect Points in a pushed `lobby` state (None in one from before they joined)."""
+    return next((m["respect"] for m in state["lobby"]["members"] if m["name"] == name), None)
 
 
 async def test_the_winner_stays_on_and_the_line_rotates(server, connect, udp_peers):
@@ -80,7 +91,7 @@ async def test_the_winner_stays_on_and_the_line_rotates(server, connect, udp_pee
     rating = server.lobbies[code].rating
     assert rating is not None and set(rating.raters.values()) == {"Sheeva", "Motaro"}  # the spectators, not Goro
     said = await c["Sheeva"].expect("lobby_chat", pred=lambda m: m["from"] == "")
-    assert said["text"] == "Kintaro is the king. Next up: Sheeva. Spectators, rate Kintaro's win (0 to 10)."
+    assert said["text"] == "Kintaro is the king. Next up: Sheeva."  # the rating is in the state, not the chat
 
     # the next match waits for the rating: both ready, no countdown yet
     for n in ("Kintaro", "Sheeva"):
@@ -91,9 +102,10 @@ async def test_the_winner_stays_on_and_the_line_rotates(server, connect, udp_pee
     rated = await c["Sheeva"].request({"type": "lobby_rate", "match": rating.match, "score": 7})
     assert (rated["type"], rated["score"], rated["winner"]) == ("lobby_rated", 7, "Kintaro")
     await c["Motaro"].request({"type": "lobby_rate", "match": rating.match, "score": 10})
-    # every spectator rated: the rating closes, the lobby hears the result and the match counts down
-    said = await c["Goro"].expect("lobby_chat", pred=lambda m: "Respect" in m["text"])
-    assert said["text"] == "Kintaro gets 17 Respect Points from 2 ratings (17 in all)."
+    # every spectator rated: the rating closes and the match counts down; the chat hears nothing of it, the members'
+    # Respect does
+    await c["Goro"].expect("lobby", pred=lambda m: m["lobby"]["rating"] is None and respect_in(m, "Kintaro") == 17)
+    assert not [t for t in notes(c["Goro"]) if about_respect(t)]
     assert server.db.respect(server.db.account_by_name("Kintaro")["id"], "mkd", "kombat") == {"points": 17,
                                                                                                 "ratings": 2}
 
@@ -177,7 +189,7 @@ async def test_a_rating_of_zero_counts(server, connect, udp_peers):
     jax = server.db.account_by_name("Jax")["id"]
     assert server.db.respect(jax, "mkd", "kombat") == {"points": 0, "ratings": 1}
     assert [r["score"] for r in server.db.ratings(match)] == [0]
-    assert "Jax gets 0 Respect Points from 1 rating (0 in all)." in notes(c["Kano"])
+    assert not [t for t in notes(c["Kano"]) if about_respect(t)]
     with pytest.raises(ServerError) as exc:
         await c["Kano"].request({"type": "lobby_rate", "match": match, "score": 5})
     assert exc.value.code == "rating_closed"
@@ -203,7 +215,88 @@ async def test_rating_time_runs_out(server, connect, udp_peers):
     assert exc.value.code in ("rating_closed", "not_rater")
     found = [await c[n].expect("match_found", timeout=3) for n in ("Shinnok", "Fujin")]
     assert [f["side"] for f in found] == [1, 2]  # the king is player 1
-    assert not [t for t in notes(c["Raiden"]) if "Respect" in t]  # no ratings, no Respect line
+    assert not [t for t in notes(c["Raiden"]) if about_respect(t)]  # no Respect line, rated or not
+
+
+async def test_respect_stays_out_of_the_chat(server, connect, udp_peers):
+    """2.0.12 (the owner: "make it so that respect points don't go in the chat"): no line about Respect Points or the
+    rating reaches the lobby's chat, for the spectators who rate, the winner, the loser, nor its history for one who
+    comes in later; the lobby's other lines stay, and the ratings still count."""
+    code, c = await koth_lobby(server, connect, ["Baraka", "Mileena", "Kitana", "Jade"])
+    await c["Jade"].request({"type": "lobby_role", "role": "spectator"})  # watches only, out of the line
+    await fight(server, udp_peers, c, ["Baraka", "Mileena"], "Mileena")
+    match = server.lobbies[code].rating.match
+    for name, score in (("Kitana", 8), ("Jade", 0)):
+        rated = await c[name].request({"type": "lobby_rate", "match": match, "score": score})
+        assert (rated["type"], rated["score"], rated["winner"]) == ("lobby_rated", score, "Mileena")
+    # every member gets the closed rating in the lobby's state, the winner's points in it
+    for conn in c.values():
+        await conn.expect("lobby", pred=lambda m: m["lobby"]["rating"] is None and respect_in(m, "Mileena") == 8)
+    said = {name: notes(conn) for name, conn in c.items()}
+    for name, lines in said.items():
+        assert "Mileena is the king. Next up: Kitana." in lines, (name, lines)  # the lobby's own lines stay
+        assert not [t for t in lines if about_respect(t)], (name, lines)
+    assert not [e["text"] for e in server.lobbies[code].chat if about_respect(e["text"])]
+    # one who comes in later: the chat's history has none either
+    late = await connect("Tanya")
+    history = (await late.request({"type": "lobby_join", "lobby": code, "spectate": True}))["lobby"]["chat"]
+    assert "Mileena is the king. Next up: Kitana." in [e["text"] for e in history]
+    assert not [e["text"] for e in history if about_respect(e["text"])]
+    mileena = server.db.account_by_name("Mileena")["id"]
+    assert server.db.respect(mileena, "mkd", "kombat") == {"points": 8, "ratings": 2}
+
+
+async def test_no_respect_lines_pile_up_over_matches(server, connect, udp_peers):
+    """2.0.12, the owner: Respect Points in the chat "caused a lot of clutter". Three spectators rate each of three
+    matches (one of them waits in line, two only watch; the king changes once): from the first match on, every member's
+    chat holds the lobby's three lines about the king and what the players type, nothing about Respect Points (no line
+    per rating, no sum, no total), and its history for one who comes in later neither; every rating still counts, in
+    the members' Respect, the database and the Respect Points board."""
+    code, c = await koth_lobby(server, connect, ["Shujinko", "Ermac", "Sindel", "Kabal", "Nitara"])
+    for n in ("Kabal", "Nitara"):
+        await c[n].request({"type": "lobby_role", "role": "spectator"})  # they watch only, out of the line
+    assert lineup(server, code) == (["Shujinko", "Ermac"], ["Sindel"], ["Kabal", "Nitara"])
+    plays = [  # who fights, who wins, each spectator's rating of the win
+        (["Shujinko", "Ermac"], "Ermac", {"Sindel": 7, "Kabal": 9, "Nitara": 3}),
+        (["Ermac", "Sindel"], "Sindel", {"Shujinko": 10, "Kabal": 0, "Nitara": 5}),
+        (["Sindel", "Shujinko"], "Sindel", {"Ermac": 6, "Kabal": 6, "Nitara": 8}),
+    ]
+    totals: dict[str, int] = {}
+    for i, (players, winner, scores) in enumerate(plays):
+        await fight(server, udp_peers, c, players, winner)
+        rating = server.lobbies[code].rating
+        assert set(rating.raters.values()) == set(scores)  # the match's three spectators
+        for name, score in scores.items():
+            await c[name].request({"type": "lobby_rate", "match": rating.match, "score": score})
+        totals[winner] = totals.get(winner, 0) + sum(scores.values())
+        # all three rated: the rating closes, and every member's lobby state shows the winner's Respect with each rating
+        for conn in c.values():
+            await conn.expect("lobby", pred=lambda m, w=winner, t=totals[winner]:
+                              m["lobby"]["rating"] is None and respect_in(m, w) == t)
+        if i == 1:
+            await c["Kabal"].request({"type": "lobby_chat", "text": "gg"})  # the players' own lines stay
+    assert totals == {"Ermac": 19, "Sindel": 35}
+    kings = ["Ermac is the king. Next up: Sindel.",
+             "Sindel beat the king Ermac: Sindel is the new king. Next up: Shujinko.",
+             "Sindel stays king: 2 wins in a row. Next up: Ermac."]
+    for name, conn in c.items():  # each has had the last state, so every line before it is in
+        said = [(m["from"], m["text"]) for m in conn.take_all("lobby_chat")]  # Kabal's own line was the reply to it
+        assert not [text for _, text in said if about_respect(text)], (name, said)
+        lobby_lines = [text for who, text in said if who == ""]
+        assert lobby_lines[lobby_lines.index(kings[0]):] == kings, (name, said)  # nothing else from the lobby
+        if name != "Kabal":
+            assert ("Kabal", "gg") in said, (name, said)
+    history = [(e["from"], e["text"]) for e in server.lobbies[code].chat]
+    assert history[-4:] == [("", kings[0]), ("", kings[1]), ("Kabal", "gg"), ("", kings[2])]
+    late = await connect("Tanya")
+    joined = (await late.request({"type": "lobby_join", "lobby": code, "spectate": True}))["lobby"]
+    assert [(e["from"], e["text"]) for e in joined["chat"]] == history
+    assert not [text for _, text in history if about_respect(text)]
+    db = server.db
+    assert db.respect(db.account_by_name("Ermac")["id"], "mkd", "kombat") == {"points": 19, "ratings": 3}
+    assert db.respect(db.account_by_name("Sindel")["id"], "mkd", "kombat") == {"points": 35, "ratings": 6}
+    board = await late.request({"type": "leaderboard", "game": "mkd", "mode": "kombat", "by": "respect"})
+    assert [(r["name"], r["respect"], r["ratings"]) for r in board["rows"]] == [("Sindel", 35, 6), ("Ermac", 19, 3)]
 
 
 async def test_two_players_play_on_and_the_winner_is_player_one(server, connect, udp_peers):

@@ -824,8 +824,6 @@ S: {"type":"lobby","lobby":{"id":"K7WQ2", ..., "koth":true,"king":"Fujin","strea
                {"name":"Sindel","spectator":true,"line":1,"respect":7, ...}], ...}}
 C: {"type":"lobby_rate","match":"5f2c9a01d4e3","score":8}
 S: {"type":"lobby_rated","match":"5f2c9a01d4e3","score":8,"winner":"Fujin"}
-S: {"type":"lobby_chat","lobby":"K7WQ2","from":"","text":"Fujin gets 15 Respect Points from 2 ratings (127 in all).",
-    "ts":1761300112.4}
 ```
 
 - The line: a `lobby_join` to play (`spectate:false`) while both places are
@@ -846,7 +844,9 @@ S: {"type":"lobby_chat","lobby":"K7WQ2","from":"","text":"Fujin gets 15 Respect 
   two play again. A match one player's game left (`abandoned`) is lost by that
   player and rated by nobody; one nobody won (a desync, a lost connection, a
   dispute) has the same two play again. The lobby says what happened in its
-  chat, in lines with an empty `from`: who is king, who is next, Respect Points.
+  chat, in lines with an empty `from`: who is king, who is next. Nothing about
+  Respect Points goes in the chat (2.0.12; before, the king's line asked the
+  spectators to rate, and a line gave the rating's sum when it closed).
 - `rating`: open from the result of a match with a winner that had spectators,
   for 40 s (`seconds` left) or until every spectator of it still in the lobby
   has rated; `raters` are the lobby's spectators when the match ended, `rated`
@@ -855,8 +855,9 @@ S: {"type":"lobby_chat","lobby":"K7WQ2","from":"","text":"Fujin gets 15 Respect 
   counts once: `not_rater` (the two players, or someone who did
   not watch it), `already_rated`, `rating_closed` (another match, or its time
   is up). Each rating is kept (table `ratings`) and added to the winner's
-  Respect Points (table `respect`, points and how many ratings) as it comes;
-  when the rating closes the lobby's chat says the sum. The next match's 3-2-1
+  Respect Points (table `respect`, points and how many ratings) as it comes,
+  and the members' `respect` show it. The launcher adds no chat line of its
+  own for `lobby_rated` or a refused rating either (2.0.12). The next match's 3-2-1
   countdown does not start while a rating is open (a host's `lobby_start`
   closes it).
 - `ready_by`: with someone in line and no match, the seconds the two players

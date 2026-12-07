@@ -1205,9 +1205,8 @@ void MenuBridge::onServerMessage(const QJsonObject& msg) {
         addChat(s(msg, "from").isEmpty() ? QStringLiteral("-- ") + s(msg, "text")
                                          : QStringLiteral("%1: %2").arg(s(msg, "from"), s(msg, "text")));
     } else if (type == QLatin1String("lobby_rated")) {
-        const int score = msg.value(QStringLiteral("score")).toInt();
-        addChat(score == 1 ? tr("-- You gave %1 1 Respect Point.").arg(s(msg, "winner"))
-                           : tr("-- You gave %1 %2 Respect Points.").arg(s(msg, "winner")).arg(score));
+        // the rating went in: nothing in the chat (2.0.12, Respect Points stay out of it); GIVE RESPECT is gone and the
+        // RP column shows the winner's new points
     } else if (type == QLatin1String("error")) {
         const QString re = s(msg, "re"), code = s(msg, "code"), text = s(msg, "message");
         if (code == QLatin1String("no_such_series") && re == QLatin1String("series_ready")) return;  // its end says it
