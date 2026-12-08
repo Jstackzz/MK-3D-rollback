@@ -146,7 +146,7 @@ class ServerConfig:
     # King of the Hill lobbies (docs/PROTOCOL.md 1.10.2): how long a match's spectators have to rate its winner, from
     # the result (their games still play the match's end first, up to 30 s, behind the players); the next match
     # starts once the rating is done
-    respect_window: float = 40.0
+    respect_window: float = 5.0
     # and with someone waiting in line, how long the two players have to ready once they are the two to play; one
     # who has not goes to the back of the line (a king loses the crown), so nobody away holds the line up
     koth_ready_timeout: float = 90.0

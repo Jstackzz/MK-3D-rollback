@@ -852,7 +852,7 @@ S: {"type":"lobby_rated","match":"5f2c9a01d4e3","score":8,"winner":"Fujin"}
   Respect Points goes in the chat (2.0.12; before, the king's line asked the
   spectators to rate, and a line gave the rating's sum when it closed).
 - `rating`: open from the result of a match with a winner that had spectators,
-  for 40 s (`seconds` left) or until every spectator of it still in the lobby
+  for 5 s (`seconds` left) or until every spectator of it still in the lobby
   has rated; `raters` are the lobby's spectators when the match ended, `rated`
   those who have. `lobby_rate` (`score` a whole number 0-10, else
   `bad_request`; 1-10 before 2.0.10, and a 2.0.9 launcher still sends 1-10)
