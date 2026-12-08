@@ -52,6 +52,7 @@ X86_EXTERN_FUNC(__imp__sub_0011D560);
 X86_EXTERN_FUNC(__imp__sub_000E97A0);
 X86_EXTERN_FUNC(__imp__sub_00053650);
 X86_EXTERN_FUNC(__imp__sub_001381E0);
+X86_EXTERN_FUNC(__imp__sub_00138100);
 X86_EXTERN_FUNC(__imp__sub_00051B20);
 X86_EXTERN_FUNC(__imp__sub_00050DF0);
 
@@ -539,6 +540,72 @@ X86_FUNC(sub_001381E0) {
         if (LogMore()) LOGR("rules: an attack over Bo' Rai Cho's puddle: it slips");
         ctx.eax = 0;
     }
+}
+
+// sub_00138100 runs the floor projectile of sub_00137EB0 (type 0x500C) each frame. Its clock is +0x88 of the process
+// at 0x31FA8C (0 at the spawn, 1 more a frame). Under 30 it flies its object (0x31FA88: +0x84 the position, +0x94 the
+// speed, a thirtieth of the way) to its spot; from 30 it stands there armed (+0x2C 0x98) until its life (+0x64) is up.
+// It is armed from kArmAt: before that it flies 30 / kArmAt times as fast (its speed put back after each step), and at
+// kArmAt its clock goes on from 30 and the time skipped comes off its life, so it stays armed as long as before.
+// MKDA_TEST_ARM=<clock> (tests): that one.
+namespace {
+
+constexpr uint32_t kProcess = 0x31FA8C, kObject = 0x31FA88;
+constexpr uint32_t kLife = 0x64, kClock = 0x88, kSpeed = 0x94;
+constexpr float kArmed = 30.0f;  // the game's (0x232428)
+constexpr float kArmAt = 12.0f;
+const bool g_test_arm = std::getenv("MKDA_TEST_ARM") != nullptr;
+const float g_arm_at = [] {
+    const char* v = std::getenv("MKDA_TEST_ARM");
+    const float f = v ? float(std::atof(v)) : kArmAt;
+    return f > 0 && f <= kArmed ? f : kArmAt;
+}();
+
+uint32_t FloatBits(float f) {
+    uint32_t w;
+    std::memcpy(&w, &f, sizeof w);
+    return w;
+}
+
+// the object's speed, faster for one step and then as it was, to the bit
+class FasterStep {
+public:
+    FasterStep(uint32_t object, float times) : object_(object) {
+        for (uint32_t i = 0; i < 3; i++) {
+            saved_[i] = kernel::R32(object_ + kSpeed + 4 * i);
+            kernel::W32(object_ + kSpeed + 4 * i, FloatBits(mkda::rules::AsFloat(saved_[i]) * times));
+        }
+    }
+    ~FasterStep() {
+        for (uint32_t i = 0; i < 3; i++) kernel::W32(object_ + kSpeed + 4 * i, saved_[i]);
+    }
+    FasterStep(const FasterStep&) = delete;
+    FasterStep& operator=(const FasterStep&) = delete;
+
+private:
+    uint32_t object_;
+    uint32_t saved_[3];
+};
+
+}  // namespace
+
+X86_FUNC(sub_00138100) {
+    const uint32_t process = kernel::R32(kProcess), object = kernel::R32(kObject);
+    if (process && object && mem::IsCommitted(process + kLife) && mem::IsCommitted(process + kClock) &&
+        mem::IsCommitted(object + kSpeed + 11)) {
+        const float clock = mkda::rules::ReadFloat(process + kClock);
+        if (g_test_arm && clock == 0) LOGR("rules: process %08X object %08X starts", process, object);
+        if (clock >= g_arm_at && clock < kArmed) {
+            if (g_test_arm) LOGR("rules: process %08X armed at clock %.0f", process, clock);
+            kernel::W32(process + kClock, FloatBits(kArmed));
+            kernel::W32(process + kLife, FloatBits(mkda::rules::ReadFloat(process + kLife) - (kArmed - clock)));
+        } else if (clock >= 0 && clock < g_arm_at) {
+            const FasterStep faster(object, kArmed / g_arm_at);
+            __imp__sub_00138100(ctx, base);
+            return;
+        }
+    }
+    __imp__sub_00138100(ctx, base);
 }
 
 // Bo' Rai Cho's Jojutsu forward + 3 is -14 on block. The script's recovery command gives the block 15 more frames from
