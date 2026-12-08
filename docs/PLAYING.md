@@ -521,35 +521,21 @@ whether to trust it: compare it with your host's.
   - Raiden: Square, a deeper blue; Triangle, red.
   - Scorpion: Square, black with his own costume's gold; Triangle, black and
     orange.
-  - Bo' Rai Cho, on his second costume: Square, Crimson / Black (a crimson
-    vest and gourd, the game's light grey fur round his neck and shoulders,
-    black trousers, bracer and boots, and every yellow part in Shang Tsung's
-    gold: the trim, buckles and medallion, the gourd's bands, the wraps
-    round his boots and his hair tie); Triangle, Navy / Desert (a navy vest
-    and gourd, fur round his neck and shoulders in the brown of his boots,
-    trousers in the desert tan of Jax's Desert / Bronze, a dark brown
-    bracer, darker brown boots, the game's yellow gold). On both the band
-    round his waist and the one round his hips are the brown of the strap
-    over his shoulder, and the brown straps across his back and chest are
-    kept (until 2.0.8 Square was black pants and Triangle Scorpion's yellow
-    pants; until 2.0.10 Triangle was Navy / Ivory, with ivory trousers;
-    until 2.0.12 Square kept the game's yellow gold; until 2.0.16 Triangle
-    had the grey fur too, Square a black band round his waist and Triangle
-    a darker brown one, and the band round his hips was the vest's colour).
-    With LT (L2) held as you press Square or Triangle (after 2.0.17) he has
-    two more, the owner's concepts, made on his second costume's own
-    colours: Square, Orange Red / Denim Blue (an orange-red vest and gourd;
+  - Bo' Rai Cho, on his second costume (after 2.0.17), the owner's concepts
+    made on its own colours: Square, Orange Red / Denim Blue (an orange-red
+    vest and gourd, the gourd's designs and outline in the grey of his fur;
     denim blue trousers and hip panels, their outlines and the medallion on
-    his hip in the grey of his fur; a brown band round his waist with the
-    cloth hanging from it, a brown strap over his shoulder and a brown strip
-    down the front of his vest); Triangle, Rust / Burgundy / Charcoal (a
-    rust red vest; charcoal black trousers and hip panels with the same grey
-    outlines and medallion; the band round his waist with the cloth hanging
-    from it, the strap over his shoulder and the strip down his vest a deep
-    burgundy; the game's gourd with its gold bands). Both have jet black
-    boots with silver wraps and buckles, a jet black studded bracer and
-    wrist straps, and the game's grey fur and the gold buckles and medallion
-    on his chest.
+    his hip in the same grey; a brown band round his waist with the cloth
+    hanging from it, a brown strap over his shoulder and a brown strip down
+    the front of his vest); Triangle, Rust / Burgundy / Charcoal (a rust red
+    vest; charcoal black trousers and hip panels with the same grey outlines
+    and medallion; the band round his waist with the cloth hanging from it,
+    the strap over his shoulder and the strip down his vest a deep burgundy;
+    the game's gourd with its gold bands). Both have jet black boots with
+    silver wraps and buckles, a jet black studded bracer and wrist straps,
+    and the game's grey fur and the gold buckles and medallion on his chest.
+    Until 2.0.17 his looks were on his second costume's other colours:
+    Square, Crimson / Black, and Triangle, Navy / Desert.
   - Jax, on his first costume's camouflage: Square, Crimson / Charcoal
     (black, burgundy and charcoal camouflage, a deep red beret, dark gunmetal
     arms with their silver joints, a dark charcoal belt, black knee pads and
