@@ -136,7 +136,6 @@ struct FollowUp {
     float grow;            // its last test's spheres, times
 };
 constexpr FollowUp kFollowUps[] = {
-    {"drunken_3", 0xDE4, 0xE04, 0x0602, 1, false, 7.5f},
     {"jojutsu_2", 0x548, 0x568, 0x0602, 1, true, 7.5f},
     {"jojutsu_2", 0x7F0, 0x810, 0x0602, 2, false, 9.0f},
 };
