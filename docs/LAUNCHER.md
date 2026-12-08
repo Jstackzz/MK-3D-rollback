@@ -220,12 +220,23 @@ two looks around the same pages:
     that F1 shows the launcher lobby ... once you press F1 it works like it used
     to like after every match the lobby pops up"): the one exception. Making or
     joining a lobby brings nothing up. F1 in the game's lobby room (its hint
-    line says `F1  LAUNCHER LOBBY`) asks `lobby_front` (`MenuBridge::
+    line says `F1  LAUNCHER LOBBY: OFF`) asks `lobby_front` (`MenuBridge::
     lobbyFrontAsked`); the launcher restores itself, shows the Lobby page in
     front of the game with Ready chosen (`MainWindow::showLobbyOverGame`), and
     from then on does so again after every match of that lobby, Online
     Practice's excepted, as 2.0.9 did (`lobbyPopUps_`, off once the lobby is
-    left). The controller steers it
+    left). F1 is a switch (2.0.15, the owner: "if you press F1 again it makes
+    it so the launcher doesn't pop up after every match so you could toggle
+    between the two"; `MainWindow::toggleLobbyPopUps`): F1 again, in the game
+    or on the Lobby page up over it (`eventFilter`), turns `lobbyPopUps_` off,
+    and the page, if up, steps aside; the next F1 turns it on and brings the
+    page up again (pressed on the page, it only turns it on). ui.json's
+    `lobby_popups` carries it to the game, whose hint line ends `: ON` or
+    `: OFF` (set closer where it would not fit; Deadly Alliance's wide
+    lettering leaves out `A  SELECT`, which 2.0.12's line already lost off the
+    screen's edge), and the Lobby page has a line on it while the player's game runs
+    (`updateLobbyKeys`: "This page after every match: ON. B, Esc or L puts it
+    away until the next match is over; F1 turns it off."). The controller steers it
     there: `GamepadNav` is not paused on that page, and ui.json's
     `launcher_pad` keeps the game's menu from taking the same presses (A would
     ready up behind it, B leave the lobby). It steps aside again, the game in
@@ -233,7 +244,8 @@ two looks around the same pages:
     (played or watched), when the lobby is left (its Leave here or in the game;
     the home is underneath then), and on B, Esc or the keyboard's B of the
     games' controls, L unless changed in CONTROLS (back to the game, still in
-    the lobby; the owner: "if you press L ... it just minimizes it"). L is
+    the lobby, and the pop-ups stay on; the owner: "if you press L ... it just
+    minimizes it"). L is
     taken before the widget with the focus (`MainWindow::eventFilter`), never
     from typing (an overlay up, a text box) nor when the keyboard does not
     play in the games; the game reads its keys only while its own window is in
@@ -604,7 +616,8 @@ launcher left as the foreground window by a game that could not take the focus
 used to act on a fight's presses, and a player's buttons once reached the
 account menu's Sign out mid-match (Sign out is disabled during a match too).
 The exception (2.0.12) is the Lobby page brought up in front of the player's
-game by F1 in its lobby (`MainWindow::lobbyHasPad`): the
+game by F1 in its lobby, or after a match once F1 turned that on
+(`MainWindow::lobbyHasPad`): the
 controller steers it while it is in front, and `GamepadNav::frontChanged`
 rewrites ui.json at once so its `launcher_pad` keeps the game's menu from
 taking the same presses. The focus

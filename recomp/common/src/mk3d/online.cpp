@@ -1241,7 +1241,8 @@ void Room(uint32_t pressed, std::vector<Text>& out, const Json& ui) {
         pressed = 0;
     }
     // F1 (2.0.12, the owner's "make it so that F1 shows the launcher lobby"): the launcher's lobby comes up in front of
-    // the game, and from then on after every match of this lobby, until it is left (the launcher's; ask lobby_front)
+    // the game, and from then on after every match of this lobby, until it is left (the launcher's; ask lobby_front).
+    // F1 again (2.0.15) turns that off, then on again: the hint says which (ui.json lobby_popups)
     if (!g_typing && ImGui::IsKeyPressed(ImGuiKey_F1, false)) {
         Play(kSoundConfirm);
         uilink::Ask("lobby_front");
@@ -1299,7 +1300,21 @@ void Room(uint32_t pressed, std::vector<Text>& out, const Json& ui) {
     Members(out, lobby, x0, split);
     Rows(out, rows, cursor, kActionsY, 0, 99, false, x0 + kPad + 2, kActionStep);
     Chat(out, lobby["chat"], split + kGap, x1);
-    Hint(out, g_typing ? "ENTER  SEND      ESC  CANCEL" : "A  SELECT      SQUARE  CHAT      B  LEAVE      F1  LAUNCHER LOBBY");
+    if (g_typing) {
+        Hint(out, "ENTER  SEND      ESC  CANCEL");
+        return;
+    }
+    // F1's switch, ON or OFF (ui.json lobby_popups): the launcher's lobby after every match. The line is closer set
+    // where it would not fit the screen (Deadly Alliance's lettering is wide: 2.0.12's line lost its A  SELECT there)
+    const std::string f1 =
+        (*uilink::Now().ui)["lobby_popups"].Bool() ? "F1  LAUNCHER LOBBY: ON" : "F1  LAUNCHER LOBBY: OFF";
+    std::string hint;
+    for (const char* gap : {"      ", "    ", "   "}) {
+        hint = std::string("A  SELECT") + gap + "SQUARE  CHAT" + gap + "B  LEAVE" + gap + f1;
+        if (Width(hint, g_ui.menu) <= EdgeRight() - EdgeLeft()) break;
+    }
+    if (Width(hint, g_ui.menu) > EdgeRight() - EdgeLeft()) hint = "SQUARE  CHAT   B  LEAVE   " + f1;  // A is plain
+    out.push_back({hint, 320, kHintY, 1, kSoft, 1});
 }
 
 void Settings(uint32_t pressed, std::vector<Text>& out, const Json& ui) {

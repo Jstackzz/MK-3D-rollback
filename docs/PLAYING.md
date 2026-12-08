@@ -295,14 +295,19 @@ whether to trust it: compare it with your host's.
   where you press READY for the next one.
   Once your game is open the launcher stays out of the way (minimized), with
   one exception (2.0.12): in a lobby, press F1 in the game (its lobby room
-  says F1  LAUNCHER LOBBY) and the launcher's Lobby screen comes up in front
-  of the game, Ready chosen; from then on it comes up again after every match
-  of that lobby, as it used to. Making or joining a lobby brings nothing up,
-  and a new lobby starts without it until you press F1 there. Ready (A, or
+  says F1  LAUNCHER LOBBY: OFF) and the launcher's Lobby screen comes up in
+  front of the game, Ready chosen; from then on it comes up again after every
+  match of that lobby, as it used to, and the line says ON. Press F1 again
+  (2.0.15), in the game or on the launcher's Lobby screen, to turn that off:
+  the Lobby screen goes away and no longer comes up after a match, and the
+  line says OFF again. F1 a third time turns it back on, and so on. Making or
+  joining a lobby brings nothing up, and a new lobby starts with it off until
+  you press F1 there. Ready (A, or
   START), Watch, the chat and Leave work on the Lobby screen with the
   controller, the mouse or the keyboard; B, Esc or L (the keyboard's B in the
   games, or the key you gave B in CONTROLS) just minimizes the launcher: you
-  are back in the game and still in the lobby. When a match starts the
+  are back in the game and still in the lobby, and it still comes up after
+  the next match (F1 is what turns that off). When a match starts the
   launcher steps aside by itself and the game is in front. In the game's
   lobby room B (L) leaves the lobby, as before, and the launcher stays
   minimized. The launcher comes back when you close the game.
@@ -773,7 +778,8 @@ While a match is played or watched, and (from 2.0.1) whenever a game is open,
 the launcher ignores the controller altogether, even if its window is the one
 in front: what you press is the game's alone. The mouse and the keyboard still
 work in the launcher then. The one exception (2.0.12) is the Lobby screen that
-F1 in a lobby brings up in front of your game: while it is in front the
+F1 in a lobby brings up in front of your game (after every match too, until F1
+turns it off): while it is in front the
 controller is the launcher's, and the game's menu behind it leaves your presses
 alone.
 Typing (sign in, lobby names, chat) still takes the keyboard. The keyboard plays as player 1

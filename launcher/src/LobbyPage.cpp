@@ -123,6 +123,8 @@ LobbyPage::LobbyPage(ServerClient* server, MatchController* controller, QWidget*
     roomRows_->note(countdown_)->primary = true;
     nextInfo_ = ui::label(QString());
     roomRows_->note(nextInfo_);
+    gameKeys_ = ui::label(QString());
+    roomRows_->note(gameKeys_);
     character_ = new QComboBox;
     roomRows_->choice(tr("Fighter"), character_, tr("Your fighter in this lobby's matches."));
     ready_ = new QPushButton(tr("Ready"));
@@ -283,6 +285,12 @@ void LobbyPage::showView(int index) {
     if (isVisible()) QTimer::singleShot(0, this, [this] {
             if (isVisible()) focusFirst();
         });
+}
+
+void LobbyPage::setGameKeys(const QString& text) {
+    if (gameKeys_->text() == text) return;
+    gameKeys_->setText(text);
+    roomRows_->sync();
 }
 
 QString LobbyPage::screenTitle() const { return inLobby() ? lobbyTitle_->text() : QString(); }
