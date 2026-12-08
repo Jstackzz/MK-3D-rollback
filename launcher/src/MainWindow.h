@@ -150,16 +150,18 @@ private:
     void afterGame(const QString& what, std::function<void()> fn);  // now, or once the player's game has closed
     void alertTaskbar();  // QApplication::alert, but never while behindGame
     void focusGame();             // the game's window in front again: the player is back in it
-    // A lobby created or joined in the player's game (2.0.12, the owner's "when you create a lobby have it go to the
-    // launcher lobby screen like before ... and when you join as well"): the launcher's lobby comes up in front of the
-    // game, Ready chosen, and the controller steers it (lobbyHasPad). It steps aside again, the game in front and the
-    // launcher minimized as 2.0.10 keeps it, when a match begins (played or watched), when the lobby is left, and on
-    // B, Esc or the keyboard's B, L ("if you press L ... it just minimizes it": back to the game, still in the lobby).
-    // After a match nothing comes up: the game's own lobby is there.
+    // F1 in a lobby in the player's game (2.0.12, the owner's "make it so that F1 shows the launcher lobby ... once you
+    // press F1 it works like it used to like after every match the lobby pops up"): the launcher's lobby comes up in
+    // front of the game, Ready chosen, and the controller steers it (lobbyHasPad); from then on it comes up again
+    // after every match of that lobby, until it is left. Creating or joining a lobby brings nothing up. It steps aside,
+    // the game in front and the launcher minimized as 2.0.10 keeps it, when a match begins (played or watched), when
+    // the lobby is left, and on B, Esc or the keyboard's B, L ("if you press L ... it just minimizes it": back to the
+    // game, still in the lobby).
     void showLobbyOverGame();
     void stepAsideToGame(const QString& why);
     bool lobbyHasPad() const;  // the launcher's lobby is up (not minimized) while the player's game runs
-    bool lobbyEnterPending_ = false;  // the game made or joined a lobby: its lobby comes up once nothing is played
+    bool lobbyEnterPending_ = false;  // F1, or a match over after it: the lobby comes up once nothing is played
+    bool lobbyPopUps_ = false;        // F1 pressed in this lobby: its lobby in front after every match
     bool lobbyOverGame_ = false;      // the launcher came up over the game with the lobby, and has not stepped aside
     bool lobbyForGame_ = false;       // ... and the player is still in that lobby (left: the home, not the lobby list)
     bool padToLobby_ = false;         // the controller steers the launcher's lobby, the game's menu leaving it alone

@@ -814,6 +814,11 @@ void MenuBridge::ask(const QString& line) {
     else if (verb == QLatin1String("lobby_join")) askLobbyJoin(keys);
     else if (verb == QLatin1String("lobby_act")) askLobbyAct(keys.value(QStringLiteral("what")), keys.value(QStringLiteral("value")));
     else if (verb == QLatin1String("lobby_chat")) askLobbyChat(keys.value(QStringLiteral("text")));
+    // F1 in the game's lobby (2.0.12): the launcher's lobby in front of it, and after every match from then on
+    else if (verb == QLatin1String("lobby_front")) {
+        if (lobby_.isEmpty()) refuse(verb, tr("You are not in a lobby."));
+        else emit lobbyFrontAsked();
+    }
     else if (verb == QLatin1String("quit")) {
         // the game's LAUNCHER OPTIONS: CHANGE GAME (then=picker) or CLOSE GAME; the game closes itself once this is
         // taken, and its end leaves the search, the series and the lobby as any closing does (onGameEnded).
@@ -1016,7 +1021,6 @@ void MenuBridge::askLobbyCreate(const QHash<QString, QString>& keys) {
                     {QStringLiteral("link"), server_->linkType()}};
     if (koth) msg.insert(QStringLiteral("koth"), true);
     if (controller_->serverRttMs() >= 0) msg.insert(QStringLiteral("server_rtt"), controller_->serverRttMs());
-    enterAsked_.start();  // its lobby, once the server makes it, comes up in the launcher (lobbyEntered)
     sendJoin(msg);
 }
 
@@ -1042,7 +1046,6 @@ void MenuBridge::askLobbyJoin(const QHash<QString, QString>& keys) {
                     {QStringLiteral("spectate"), full || on(keys.value(QStringLiteral("watch")))},
                     {QStringLiteral("link"), server_->linkType()}};
     if (controller_->serverRttMs() >= 0) msg.insert(QStringLiteral("server_rtt"), controller_->serverRttMs());
-    enterAsked_.start();  // the lobby, once the server takes the player in, comes up in the launcher (lobbyEntered)
     sendJoin(msg);
 }
 
@@ -1194,14 +1197,9 @@ void MenuBridge::onServerMessage(const QJsonObject& msg) {
             // a code of another game's lobby: this game cannot play its matches
             showMessage(tr("That lobby is for another game."), true);
             server_->send({{QStringLiteral("type"), QStringLiteral("lobby_leave")}});
-            enterAsked_.invalidate();
             return;
         }
         const bool fresh = s(lb, "id") != s(lobby_, "id");
-        // the answer to the game's lobby_create or lobby_join (a lobby joined from the launcher's own page, or back
-        // after a dropped connection, is not)
-        const bool entered = fresh && enterAsked_.isValid() && enterAsked_.elapsed() < 20000;
-        if (fresh) enterAsked_.invalidate();
         if (fresh) {  // a lobby of its own now (created, joined)
             leftLobby();
             lobbyPassword_ = s(lb, "host") == server_->accountName() ? pendingPassword_ : QString();
@@ -1227,7 +1225,6 @@ void MenuBridge::onServerMessage(const QJsonObject& msg) {
         // the match just played: it plays its end first)
         if (!watching && !lb.value(QStringLiteral("koth")).toBool()) controller_->stopWatching();
         else if (watching) rejoinGrace_.stop();
-        if (entered) emit lobbyEntered();
     } else if (type == QLatin1String("lobby_left")) {
         if (!lobby_.isEmpty() && msg.contains(QStringLiteral("lobby")) && s(msg, "lobby") != s(lobby_, "id")) return;
         controller_->stopWatching();
@@ -1251,10 +1248,7 @@ void MenuBridge::onServerMessage(const QJsonObject& msg) {
             }
         } else if (re.startsWith(QLatin1String("lobby_")) || re.startsWith(QLatin1String("queue")) ||
                    re.startsWith(QLatin1String("series")) || re.startsWith(QLatin1String("match_"))) {
-            if (re == QLatin1String("lobby_create") || re == QLatin1String("lobby_join")) {
-                pendingPassword_.clear();
-                enterAsked_.invalidate();  // turned down: no lobby comes
-            }
+            if (re == QLatin1String("lobby_create") || re == QLatin1String("lobby_join")) pendingPassword_.clear();
             showMessage(text, true);
         }
     } else {

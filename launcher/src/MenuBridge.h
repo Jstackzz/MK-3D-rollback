@@ -47,10 +47,9 @@ public:
 
 signals:
     void changed();  // something in state() changed
-    // a lobby the player's game asked for (lobby_create, lobby_join) is the player's now: MainWindow brings the
-    // launcher's lobby up in front of the game (2.0.12). Emitted inside the server's message: the launcher's own
-    // LobbyPage takes the same message after this class does.
-    void lobbyEntered();
+    // F1 in the player's game, in a lobby (ask lobby_front, 2.0.12): MainWindow brings the launcher's lobby up in front
+    // of the game, and again after every match of that lobby until it is left
+    void lobbyFrontAsked();
 
 private:
     void onServerMessage(const QJsonObject& msg);
@@ -144,7 +143,6 @@ private:
     QString ratedMatch_;        // the match this player rated last
     QString lobbyPassword_;     // a private lobby this launcher created: its password
     QString pendingPassword_;   // the one the lobby_create on its way asked for
-    QElapsedTimer enterAsked_;  // the game asked to create or join a lobby: since when (invalid: no answer awaited)
     QJsonObject tour_;          // the server's tournament this player is in ({} none), and when it came
     qint64 tourAtMs_ = 0;
     QStringList tourChat_;

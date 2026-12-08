@@ -73,10 +73,10 @@ std::atomic<bool> g_match{false};  // a match's game has the screen: the menu wa
 std::atomic<bool> g_practice{false};  // the game's own practice while a search runs: a line of the search over it
 std::atomic<bool> g_capture{false};   // ... and a match found there: its ACCEPT and DECLINE have the controllers
 std::atomic<bool> g_in_lobby{false};       // the launcher's state has a lobby
-// The launcher's lobby screen is in front of the game (ui.json `launcher_pad`, 2.0.12): a lobby created or joined here
-// brings it up, and the controller steers it there. The game reads the controllers in the background, so this menu
-// takes none of their presses meanwhile (A would ready up here too, B leave the lobby), nor does BACK open LAUNCHER
-// OPTIONS behind the launcher.
+// The launcher's lobby screen is in front of the game (ui.json `launcher_pad`, 2.0.12): F1 in a lobby brings it up,
+// and after every match from then on, and the controller steers it there. The game reads the controllers in the
+// background, so this menu takes none of their presses meanwhile (A would ready up here too, B leave the lobby), nor
+// does BACK open LAUNCHER OPTIONS behind the launcher.
 std::atomic<bool> g_launcher_pad{false};
 std::atomic<bool> g_left_practice{false};
 // The LAUNCHER OPTIONS menu: BACK (the controller's, its keyboard key) where the player's game is not in a match opens
@@ -1240,6 +1240,12 @@ void Room(uint32_t pressed, std::vector<Text>& out, const Json& ui) {
         StartTyping();
         pressed = 0;
     }
+    // F1 (2.0.12, the owner's "make it so that F1 shows the launcher lobby"): the launcher's lobby comes up in front of
+    // the game, and from then on after every match of this lobby, until it is left (the launcher's; ask lobby_front)
+    if (!g_typing && ImGui::IsKeyPressed(ImGuiKey_F1, false)) {
+        Play(kSoundConfirm);
+        uilink::Ask("lobby_front");
+    }
     // what the player can do here is the launcher's list: [{key, name, value?, values?, enabled?}]
     std::vector<Row> rows = Options(lobby["actions"]);
     if (rows.empty()) rows.push_back({"leave", "LEAVE LOBBY"});
@@ -1293,7 +1299,7 @@ void Room(uint32_t pressed, std::vector<Text>& out, const Json& ui) {
     Members(out, lobby, x0, split);
     Rows(out, rows, cursor, kActionsY, 0, 99, false, x0 + kPad + 2, kActionStep);
     Chat(out, lobby["chat"], split + kGap, x1);
-    Hint(out, g_typing ? "ENTER  SEND      ESC  CANCEL" : "A  SELECT      SQUARE  CHAT      B  LEAVE");
+    Hint(out, g_typing ? "ENTER  SEND      ESC  CANCEL" : "A  SELECT      SQUARE  CHAT      B  LEAVE      F1  LAUNCHER LOBBY");
 }
 
 void Settings(uint32_t pressed, std::vector<Text>& out, const Json& ui) {

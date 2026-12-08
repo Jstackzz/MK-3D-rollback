@@ -215,12 +215,17 @@ two looks around the same pages:
     certificate question wait for the game to close (`afterGame`), and the
     Lobby page no longer comes back in front after a lobby match (it did after
     every King of the Hill match in 2.0.9, over the game).
-  - **The lobby made or joined in the game** (2.0.12, the owner: "when you
-    create a lobby have it go to the launcher lobby screen like before ... and
-    when you join as well"): the one exception. The game's `lobby_create` or
-    `lobby_join` answered with the lobby (`MenuBridge::lobbyEntered`), the
-    launcher restores itself, shows the Lobby page in front of the game with
-    Ready chosen (`MainWindow::showLobbyOverGame`), and the controller steers it
+  - **F1 in a lobby in the game** (2.0.12, the owner: "make it so that it
+    doesn't pop up automatically in the launcher the lobbies ... make it so
+    that F1 shows the launcher lobby ... once you press F1 it works like it used
+    to like after every match the lobby pops up"): the one exception. Making or
+    joining a lobby brings nothing up. F1 in the game's lobby room (its hint
+    line says `F1  LAUNCHER LOBBY`) asks `lobby_front` (`MenuBridge::
+    lobbyFrontAsked`); the launcher restores itself, shows the Lobby page in
+    front of the game with Ready chosen (`MainWindow::showLobbyOverGame`), and
+    from then on does so again after every match of that lobby, Online
+    Practice's excepted, as 2.0.9 did (`lobbyPopUps_`, off once the lobby is
+    left). The controller steers it
     there: `GamepadNav` is not paused on that page, and ui.json's
     `launcher_pad` keeps the game's menu from taking the same presses (A would
     ready up behind it, B leave the lobby). It steps aside again, the game in
@@ -234,9 +239,9 @@ two looks around the same pages:
     play in the games; the game reads its keys only while its own window is in
     front, so the press is the launcher's alone. In the game's lobby room B (L)
     leaves the lobby as before and nothing of the launcher comes up. Nothing
-    comes up after a match either, as in 2.0.10, and LB / RB do
-    not change the game while it is up. A lobby joined while its match is on is
-    watched in the game first; its Lobby page comes up once that match is over.
+    comes up after a match without F1, as in 2.0.10, and LB / RB do not change
+    the game while it is up. F1 just as a match begins brings the Lobby page
+    up once that match is over.
   - Text is typed on an **on-screen keyboard** (`launcher-signin-keyboard.png`):
     the d-pad moves over the keys, A types, Y deletes, START is done, B
     cancels; a real keyboard types into it directly (Ctrl+V pastes). A value
@@ -599,7 +604,7 @@ launcher left as the foreground window by a game that could not take the focus
 used to act on a fight's presses, and a player's buttons once reached the
 account menu's Sign out mid-match (Sign out is disabled during a match too).
 The exception (2.0.12) is the Lobby page brought up in front of the player's
-game for a lobby made or joined there (`MainWindow::lobbyHasPad`): the
+game by F1 in its lobby (`MainWindow::lobbyHasPad`): the
 controller steers it while it is in front, and `GamepadNav::frontChanged`
 rewrites ui.json at once so its `launcher_pad` keeps the game's menu from
 taking the same presses. The focus

@@ -294,20 +294,18 @@ whether to trust it: compare it with your host's.
   every lobby match your game goes back to the lobby room in its ONLINE menu,
   where you press READY for the next one.
   Once your game is open the launcher stays out of the way (minimized), with
-  one exception (2.0.12): when you create a lobby in the game's ONLINE menu,
-  or join one there (from the list or by its code), the launcher's Lobby
-  screen comes up in front of the game, Ready chosen, as it did before the
-  game had its own lobby menu. Ready (A, or START), Watch, the chat and Leave
-  work there with the controller, the mouse or the keyboard; B, Esc or L
-  (the keyboard's B in the games, or the key you gave B in CONTROLS) just
-  minimizes the launcher: you are back in the game and still in the lobby.
-  When the match starts the launcher steps aside by itself and the game is
-  in front. In the game's lobby room B (L) leaves the lobby, as before, and
-  the launcher stays minimized. After the match nothing of the launcher comes
-  up: your game's lobby room has READY, WATCH, the chat, the line and the
-  respect for the next one. A lobby you join while its match is on shows that
-  match in your game first, then the Lobby screen. The launcher comes back
-  when you close the game.
+  one exception (2.0.12): in a lobby, press F1 in the game (its lobby room
+  says F1  LAUNCHER LOBBY) and the launcher's Lobby screen comes up in front
+  of the game, Ready chosen; from then on it comes up again after every match
+  of that lobby, as it used to. Making or joining a lobby brings nothing up,
+  and a new lobby starts without it until you press F1 there. Ready (A, or
+  START), Watch, the chat and Leave work on the Lobby screen with the
+  controller, the mouse or the keyboard; B, Esc or L (the keyboard's B in the
+  games, or the key you gave B in CONTROLS) just minimizes the launcher: you
+  are back in the game and still in the lobby. When a match starts the
+  launcher steps aside by itself and the game is in front. In the game's
+  lobby room B (L) leaves the lobby, as before, and the launcher stays
+  minimized. The launcher comes back when you close the game.
   If your connection drops, sign back in within a minute (the launcher does it
   by itself) and you are put back in your lobby. Leave closes the game the
   lobby started at once, even in the middle of a match (which then counts as
@@ -772,9 +770,9 @@ While a match is played or watched, and (from 2.0.1) whenever a game is open,
 the launcher ignores the controller altogether, even if its window is the one
 in front: what you press is the game's alone. The mouse and the keyboard still
 work in the launcher then. The one exception (2.0.12) is the Lobby screen that
-comes up in front of your game when you create or join a lobby there: while it
-is in front the controller is the launcher's, and the game's menu behind it
-leaves your presses alone.
+F1 in a lobby brings up in front of your game: while it is in front the
+controller is the launcher's, and the game's menu behind it leaves your presses
+alone.
 Typing (sign in, lobby names, chat) still takes the keyboard. The keyboard plays as player 1
 while the game window is in front: arrows or WASD move, J I K L are X Y A B,
 Space is the right trigger, O the left trigger, U and P are white and black,
