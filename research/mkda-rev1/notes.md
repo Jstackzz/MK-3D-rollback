@@ -569,6 +569,32 @@ Found with the debug monitor stepping versus fights (scratchpad r30: `versus_tra
   against all 24 fighters (practice through the debug monitor, 4 distances x 2 timings of the 1, both
   orientations): the game's own size missed 8 (Li Mei, Mavado, Scorpion, Shang Tsung, Johnny Cage, Cyrax,
   Sub-Zero, Mokap), always mirrored; 1.25 left Li Mei and Mavado, 1.4 Li Mei, 1.5 none; 1.75 for a margin.
+- Bo' Rai Cho's Drunken Fist 3, 2 (2026-12-07, the owner's clip against Quan Chi in practice: the 3 lands from far
+  off, the 2 misses; the panel's "Startup 15, Active 3 (12) 5"). Both hits run in the block "drunken_3" (the same
+  bytes in drunkenfighter.ssf and alt_drunkenfighter.ssf): the 3 strikes from command +0xB20 (end frame 15, kind 9, a
+  leg; damage 0.12, reaction 0x2A), then come the branch table 0xAF at +0xB40 and the button checks (3: the 3, 3 at
+  word 0x2BC; 2: the 3, 2 at word 0x33A); the 2 strikes from +0xDE4 (end frame 14, kind 6, damage 0.16, reaction 0x34,
+  a knockdown, level 0: blocked standing only), +0x9F8 reading +0xE04 through it, tested on frames 30 to 34 as the
+  panel counts. A 3 that whiffs leaves the opponent where it stood and the 2 lands on frame 30 by itself. A 3 that
+  lands pushes the opponent back (reel 0x0602) while Bo steps in through the 2, which from most of the 3's reach lands
+  on its last frame (34); from the far part of it (the 3 on its last active frames, body points about 2.2 to 2.8 apart
+  at the start) the 2 missed, in both of Bo's mirror orientations (bit 17 of his control object's flags; with it set
+  a little sooner). combos.cpp ThreeTwo makes the 2's last test 10 times larger once the 3 made contact (kept per side
+  at each frame's top in guest memory, as the 2's strike clears +0x154) and the opponent still reels from it (0x0602
+  in a combo) or still blocks standing (0x0Axx); a crouching block (0x09xx) is left to the game, as a larger level 0
+  strike would hit a crouching blocker. MKDA_TEST_BO_THREE_TWO_GROW=<times> tries another size. Measured (practice
+  through the debug monitor, the distance hunted up to where the 3 misses, each distance in both orientations): the
+  size the 2's last test needed from the 3's longest reach was up to 5.1 (Jax; Raiden 5.0, Scorpion and Blaze 4.7,
+  Kung Lao 4.4, Kano 4.2, Quan Chi 2.8); with bo-3-range's longer 3 (the other fighter's body 0.22 nearer for its test,
+  7 to 15% more reach) up to 6.7 (Raiden, Jax), and with 0.44 up to 8.8 (Jax); on block 3.5 at most (61 of 192
+  blocked 2s at +0.22 reached only through the growth). With 10 the 2 hit after every 3 that hit (319 at +0.22, all
+  23 fighters; 124 at +0.44 and 69 at today's reach, the six that needed most; a first sweep of all 23 at today's
+  reach with 5 missed once in 190, Jax at 5.1) and was blocked after every blocked 3 (192 at +0.22, all 23; 50 at
+  +0.44; 30 at today's reach), never hit; the second costume and Bo facing left the same. Rescued 2s land on frame
+  34 with the game's damage (0.09 after the 3's 0.09) and recovery (Bo back in stance 45 frames in, the opponent
+  111), as a 2 from mid range does. Online: two sync tests (3600 frames each, one with the 3 at +0.22) without a
+  mismatch, though no 3 there landed far enough to need the growth; three linked games (80 ms, 20 ms jitter, Bo on
+  each side, one with the 3 at +0.22) without a desync, the growth applied 4 times, alike in both games.
 - A body point of each fighter: +0xA28 / +0xA2C / +0xA30 (x, y about 1.0, z), recomputed every frame (a write does
   not move the fighter); the distance between the two fighters' x and z is about 1.0 when a jab lands, 2.6 at a
   round's start.

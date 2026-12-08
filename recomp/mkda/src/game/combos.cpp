@@ -33,6 +33,24 @@
 // are 2% of that growth: 1 + 0.02 x 1.5 = 1.03 times and 1 + 0.02 x 3.5 = 1.07 times (DA test 32). His early button
 // after the style change stays the Xbox game's (noinfinites.cpp: 2% of its 20 frames is no whole frame).
 //
+// Bo' Rai Cho's Drunken Fist 3, 2 (3DO 2.0.12; the owner asked that its 2 never miss after a 3 from its longest
+// reach). Both hits run in the block "drunken_3": the 3 strikes from command +0xB20 (active on frames 15
+// to 17, as the frame data counts), the 2 from +0xDE4 (+0x9F8 is +0xE04 through it; frames 30 to 34, its test running
+// until the animation reaches 14). The 3 pushes the opponent back and Bo steps in through the 2, which from most of the
+// 3's reach lands on its last frame. From the far part of it (the 3 landing on its last frames) the opponent is still
+// too far there and the 2 missed, in both of Bo's mirror orientations (bit 17 of his control object's flags, which
+// turns after every combo; with it set a little sooner, as with Kenshi's San Shou 2, 1 below): from the 3's longest
+// reach the 2 needed up to 5.1 times its spheres' size (Jax; Raiden 5.0, Scorpion 4.7, Quan Chi of the owner's clip
+// 2.8). Now, once the 3 has made contact, the 2's last test is made with its spheres 10 times larger: the 2 that would
+// have missed lands there, or is blocked there if the 3 was blocked, on its last frame as a 2 from most of the 3's
+// reach does on its own, so the string's frames, damage and advantage stay the game's; a 2 that reaches on its own
+// lands as before. 10 leaves room for a 3 that reaches further: with bo-3-range's 3 (the other fighter's body 0.22
+// nearer for its test, 7 to 15% more reach) the 2 needed up to 6.7 (Raiden, Jax), with 0.44 up to 8.8 (Jax); on
+// block 3.5 at most. Its condition: the 3's contact, kept per side at each frame's top in guest memory
+// (the 2's strike clears the contact word as it starts), and the opponent still reeling from it (hit) or still blocking
+// standing (blocked). Blocked or not is the game's own rule as ever (sub_00054710 asks sub_00057F30 whatever the
+// spheres' size). It is all game state, so a rollback puts it back and two games online decide the same.
+//
 // A fighter slipping in Bo' Rai Cho's Puke Puddle cannot block (MK3D Online 0.1.24). The slip (state 0x4207, the
 // scripted reaction 0x11AE80) sets the slipping fighter's +0x15C, which keeps a hit from being blocked, until it
 // stands again. The end of the other fighter's move (sub_000558E0, the recovery 0x55AC0) or of its reaction's
@@ -47,6 +65,8 @@
 #include <iterator>
 
 #include "core/log.h"
+#include "game/events.h"
+#include "game/frame.h"
 #include "kernel/kernel.h"
 #include "kernel/memory.h"
 
@@ -120,11 +140,95 @@ bool BlockIs(uint32_t block, const char* name) {
            std::memcmp(kernel::HostPtr(block), name, n) == 0;
 }
 
+// Bo' Rai Cho's Drunken Fist 3, 2 (see the top): in the block "drunken_3", the 2's strike command (0x8A: top byte 1,
+// 7 argument words, the first its end frame), the command after it, the reel the 3 leaves a standing opponent in, and
+// the growth of the 2's last test (the most it needed: 5.1 against Jax from the 3's longest reach, 6.7 and 8.8 with
+// the 3 reaching 0.22 and 0.44 further)
+constexpr char kThreeTwoBlock[] = "drunken_3";
+constexpr uint32_t kThreeTwoStrike = 0xDE4, kThreeTwoAfter = 0xE04, kStrikeCommand = 0x0107008A;
+constexpr uint32_t kThreeReel = 0x0602;
+constexpr float kThreeTwoGrow = 10.0f;
+constexpr uint32_t kAnimation = 0x3209FC, kAnimationFrame = 0x34;  // the running fighter's animation, its frame
+constexpr uint32_t kContact = 0x154;  // a fighter's strike's contact: 0 none (a strike starts there), 1 hit, 2 blocked
+constexpr uint32_t kSideOf = 0x148;   // a fighter's side, 0 or 1
+// MKDA_TEST_BO_THREE_TWO_GROW=<times> (tests): that growth instead
+const float g_test_three_two = [] {
+    const char* v = std::getenv("MKDA_TEST_BO_THREE_TWO_GROW");
+    return v ? float(std::atof(v)) : 0.0f;
+}();
+
+// guest memory: per side, the contact the 3 of the 3, 2 made (0 none, 1 hit, 2 blocked)
+uint32_t g_three_contact = 0;
+
+// Bo' Rai Cho attacking from the block "drunken_3": `at`, the command after the one his script is at, from its name
+bool InThreeTwo(uint32_t fighter, uint32_t& at) {
+    if (kernel::R32(fighter + kCharacterId) != kBoRaiCho) return false;
+    const uint32_t kind = kernel::R32(fighter + kState) & 0xFF00;
+    const uint32_t block = kernel::R32(fighter + kBlock);
+    if ((kind != 0x1200 && kind != 0x1300) || !BlockIs(block, kThreeTwoBlock)) return false;
+    at = kernel::R32(fighter + kCommand) - block;
+    return true;
+}
+
+// at each frame's top: the 3's contact until the 2's strike starts (and clears the contact word), then kept
+void ThreeContactAtTop(uint64_t) {
+    if (!g_three_contact) {  // at the first frame after boot, the same moment in both games of a match
+        g_three_contact = mem::AllocContiguous(8, 0, 0xFFFFFFFF, 16);
+        if (!g_three_contact) return;
+        kernel::W32(g_three_contact, 0);
+        kernel::W32(g_three_contact + 4, 0);
+    }
+    for (uint32_t fighter_at : kFighter) {
+        const uint32_t f = kernel::R32(fighter_at);
+        if (!f || !mem::IsCommitted(f)) continue;
+        const uint32_t side = kernel::R32(f + kSideOf), word = g_three_contact + side * 4;
+        uint32_t at = 0;
+        if (side > 1) continue;
+        const uint32_t was = kernel::R32(word);
+        const uint32_t now = !InThreeTwo(f, at) ? 0 : at < kThreeTwoAfter ? kernel::R32(f + kContact) : was;
+        if (now != was) kernel::W32(word, now);
+    }
+}
+const bool g_three_contact_registered = (OnFrameStart(&ThreeContactAtTop), true);
+
+// Bo' Rai Cho's 3, 2: whether this strike is its 2, its last test made larger when the 3 made contact and the opponent
+// still reels from it (0x602, the reel the 3 left it in, in a combo) or still blocks standing (0x0Axx). Any other state
+// is left to the game, a crouching block (0x09xx) among them: the 2 (level 0) is blocked standing only, and its larger
+// spheres must not reach a crouching blocker.
+bool ThreeTwo(X86Context& ctx, uint32_t self, uint32_t opp) {
+    uint32_t at = 0;
+    if (!InThreeTwo(self, at) || at != kThreeTwoAfter) return false;
+    const uint32_t side = kernel::R32(self + kSideOf);
+    const uint32_t contact = g_three_contact && side <= 1 ? kernel::R32(g_three_contact + side * 4) : 0;
+    const uint32_t state = kernel::R32(opp + kState);
+    if (!(contact == 1 && state == kThreeReel && kernel::R32(opp + kComboHits)) &&
+        !(contact == 2 && (state & 0xFF00) == 0x0A00))
+        return true;
+    // its last test: sub_00054900 tests until the animation passes the strike's end frame, and clamps it there for that
+    // test
+    const uint32_t block = kernel::R32(self + kBlock), animation = kernel::R32(kAnimation);
+    if (kernel::R32(block + kThreeTwoStrike) != kStrikeCommand || !animation ||
+        !mem::IsCommitted(animation + kAnimationFrame + 3))
+        return true;
+    float frame, end, scale;
+    std::memcpy(&frame, kernel::HostPtr(animation + kAnimationFrame), sizeof frame);
+    std::memcpy(&end, kernel::HostPtr(block + kThreeTwoStrike + 4), sizeof end);
+    if (frame < end) return true;
+    std::memcpy(&scale, kernel::HostPtr(ctx.esp + 8), sizeof scale);
+    const float grow = g_test_three_two > 0 ? g_test_three_two : kThreeTwoGrow;
+    LOGR_FIRST(16, "combos: Bo' Rai Cho's 3, 2: the 3 %s, the 2's last test %.2f times larger (scale %.2f)",
+               contact == 1 ? "hit" : "was blocked", grow, scale);
+    scale *= grow;
+    std::memcpy(kernel::HostPtr(ctx.esp + 8), &scale, sizeof scale);
+    return true;
+}
+
 }  // namespace
 
 void BeforeHitTest(X86Context& ctx) {
     const uint32_t self = kernel::R32(kSelf), opp = kernel::R32(kOpponent);
     if (!self || !opp) return;
+    if (ThreeTwo(ctx, self, opp)) return;  // Bo' Rai Cho's Drunken Fist 3, 2: its own rule (above)
     const uint32_t character = kernel::R32(self + kCharacterId);
     if (character != kBoRaiCho && character != kJax && character != kFrost && character != kKitana &&
         character != kKenshi)
