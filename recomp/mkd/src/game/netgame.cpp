@@ -4,6 +4,7 @@
 
 #include <algorithm>
 #include <cstdio>
+#include <cstdlib>
 #include <cstring>
 #include <string>
 #include <vector>
@@ -22,6 +23,8 @@
 
 X86_EXTERN_FUNC(__imp__sub_0029B8AC);
 X86_EXTERN_FUNC(__imp__sub_00086370);
+X86_EXTERN_FUNC(__imp__sub_0006A9A0);
+X86_EXTERN_FUNC(__imp__sub_0006A6F0);
 
 namespace mkd {
 namespace {
@@ -118,14 +121,63 @@ bool SameMatch(uint32_t start, uint32_t now) {
     return now == start;
 }
 
+// A player's button table (the port block's +4, 16 entries of 12 bytes: the logical bits of a pad button first) gives
+// the bits each of the fighter's actions reads (sub_0008A210(port, action): the entry's bits all held). The pad
+// update sets an analog button's (WHITE RT LT BLACK Y B A X) bits from the default table whatever the player's own
+// says, so a player who moved an action reads it from another button through their own table. sub_0006A6F0(record)
+// gives a player theirs (sub_0006A9A0(record, table) sets it on the record's port), each from this PC's own: the
+// CONTROLLER options' copy (P1 0x621520, P2 0x621460) when set (0x6215E4, 0x6215E0), else the profile's (record
+// 0x5FDF60 / 0x5FD980, its +0x108 the 16 entries' bits, sub_0006A7D0) when one is in use (0x5FDF48 / 0x5FD968), else
+// the default one. Up to 2.0.16 each game gave both fighters its own PC's: a player who moved an action read it in
+// their own game from a button the other game read as the default's, and the games parted at the first press.
+constexpr uint32_t kButtonEntries = 16;
+constexpr uint32_t kDefaultButtons = 0x3E95A0;
+constexpr uint32_t kOptionsIn[2] = {0x6215E4, 0x6215E0}, kOptionsButtons[2] = {0x621520, 0x621460};
+constexpr uint32_t kProfileIn[2] = {0x5FDF48, 0x5FD968}, kProfile[2] = {0x5FDF60, 0x5FD980}, kProfileButtons = 0x108;
+
+// the bits of each entry of the button table this game's own setup gives a player (sub_0006A6F0); an entry's other two
+// words are the default table's in every table the game makes (sub_0006A7D0, sub_0006A880)
+void OwnButtons(int player, uint32_t out[kButtonEntries]) {
+    const bool options = kernel::R32(kOptionsIn[player]) != 0;
+    const bool profile = !options && kernel::R32(kProfileIn[player]) != 0;
+    for (uint32_t i = 0; i < kButtonEntries; i++)
+        out[i] = options ? kernel::R32(kOptionsButtons[player] + i * 12)
+                 : profile ? kernel::R32(kProfile[player] + kProfileButtons + i * 4)
+                           : kernel::R32(kDefaultButtons + i * 12);
+}
+
+// the two players' tables the match agreed on (Agree), in guest memory: every port of a player's record reads its
+// owner's, in both games
+uint32_t g_agreed_buttons = 0;  // P1's 16 entries, then P2's
+bool g_have_agreed_buttons = false;
+
+// MKD_TEST_BUTTONS=1 (tests): this PC's CONTROLLER options copy for P1 and P2 is the default table with WHITE's and
+// LT's bits swapped (the style change on WHITE); MKD_TEST_BUTTONS_KEEP=1 (tests): each game gives both fighters its
+// own PC's tables, as up to 2.0.16
+const bool g_keep_own_buttons = std::getenv("MKD_TEST_BUTTONS_KEEP") != nullptr;
+void TestButtons() {
+    static bool done = false;
+    if (done || !std::getenv("MKD_TEST_BUTTONS")) return;
+    done = true;
+    for (int p = 0; p < 2; p++) {
+        for (uint32_t o = 0; o < kButtonEntries * 12; o += 4)
+            kernel::W32(kOptionsButtons[p] + o, kernel::R32(kDefaultButtons + o));
+        kernel::W32(kOptionsButtons[p] + 0 * 12, kernel::R32(kDefaultButtons + 2 * 12));
+        kernel::W32(kOptionsButtons[p] + 2 * 12, kernel::R32(kDefaultButtons + 0 * 12));
+        kernel::W32(kOptionsIn[p], 1);
+    }
+}
+
 // READY words (ReadyWords / Agree)
 enum ReadyWord {
     kWordMode, kWordP1, kWordP2, kWordFrames, kWordGameFrames, kWordArena, kWordTeams,
     kWordOptions = kWordTeams + 10,  // the options a launcher match sets (linkgame.cpp): round time, blood, death traps
     kWordCostumes = kWordOptions + 3,  // each player's costume flags (record + 0x14): both games must have each's own
     kWordWidth = kWordCostumes + 2,    // this PC's viewport width (agreed_width.cpp)
-    kWordCount = kWordWidth + 1
+    kWordButtons,                      // this PC's player's button table's bits (OwnButtons), 16 words
+    kWordCount = kWordButtons + kButtonEntries
 };
+static_assert(kWordCount <= 64, "the core sends at most 64 READY words");
 constexpr uint32_t kOptions[3] = {0x5FC9AC, 0x5FC9B4, 0x5FC9B8};
 
 // Puzzle Kombat's last variant: sub_000F52A0 draws one of three and draws again while it equals this, and nothing but
@@ -216,6 +268,9 @@ void ReadyWords(std::vector<uint32_t>& out) {
     out[kWordCostumes] = kernel::R32(kP1Record + 0x14);
     out[kWordCostumes + 1] = kernel::R32(kP2Record + 0x14);
     out[kWordWidth] = width::ViewportWidth();
+    TestButtons();
+    const int side = mk3d::net::LocalSide();
+    if (side == 0 || side == 1) OwnButtons(side, &out[kWordButtons]);
 }
 
 std::string Describe() {
@@ -298,6 +353,28 @@ void Agree(X86Context&, int side, const std::vector<uint32_t>& mine, const std::
                 kernel::W32(va, value);
             }
         }
+    }
+    // each player's button table: their own game's, in both games (OwnButtons); a game before this one sent none
+    if (!g_keep_own_buttons) {
+        if (!g_agreed_buttons) g_agreed_buttons = mem::AllocSystem(2 * kButtonEntries * 12);
+        for (int player = 0; player < 2 && g_agreed_buttons; player++) {
+            const std::vector<uint32_t>& own = player == side ? mine : theirs;
+            bool sent = false;
+            for (uint32_t i = 0; i < kButtonEntries; i++) sent |= own[kWordButtons + i] != 0;
+            const uint32_t table = g_agreed_buttons + uint32_t(player) * kButtonEntries * 12;
+            bool moved = false;
+            for (uint32_t i = 0; i < kButtonEntries; i++) {
+                const uint32_t def = kDefaultButtons + i * 12, bits = sent ? own[kWordButtons + i] : kernel::R32(def);
+                kernel::W32(table + i * 12, bits);
+                kernel::W32(table + i * 12 + 4, kernel::R32(def + 4));
+                kernel::W32(table + i * 12 + 8, kernel::R32(def + 8));
+                moved |= bits != kernel::R32(def);
+            }
+            const uint32_t port = kernel::R32(player == 0 ? kP1Record : kP2Record);
+            if (port < 4) kernel::W32(kPortBlock + port * kPortStride + 4, table);
+            if (moved) LOGR("netplay: P%d plays with their own button configuration", player + 1);
+        }
+        g_have_agreed_buttons = g_agreed_buttons != 0;
     }
     // which port drives which fighter (player record + 4, port block + 8): the netplay writes P1's input to port 0
     // and P2's to port 1
@@ -480,4 +557,33 @@ X86_FUNC(sub_00086370) {
         logged = frame;
         LOGR("netplay: a round nobody was hurt in timed out: the coin flip gives it to P%u", ctx.eax);
     }
+}
+
+// A player's button table set on their record's port (sub_0006A9A0(record, table)): while a match is in sync, the one
+// the match agreed on (Agree), whatever this PC's own setup gives that player, so both games read each player's actions
+// from the same bits
+X86_FUNC(sub_0006A9A0) {
+    using mk3d::net::Status;
+    const Status st = mk3d::net::GetStatus();
+    const uint32_t record = kernel::R32(ctx.esp + 4);
+    const int player = record == mkd::kP1Record ? 0 : record == mkd::kP2Record ? 1 : -1;
+    if (player >= 0 && mkd::g_have_agreed_buttons &&
+        (st == Status::Barrier || st == Status::Lockstep || st == Status::Rollback)) {
+        const uint32_t table = mkd::g_agreed_buttons + uint32_t(player) * mkd::kButtonEntries * 12;
+        if (kernel::R32(ctx.esp + 8) != table) {
+            static uint32_t logged[2] = {};
+            if (logged[player] != kernel::R32(ctx.esp + 8))
+                LOGR("netplay: P%d's button table from this PC's setup (%08X) is the match's", player + 1,
+                     kernel::R32(ctx.esp + 8));
+            logged[player] = kernel::R32(ctx.esp + 8);
+            kernel::W32(ctx.esp + 8, table);
+        }
+    }
+    __imp__sub_0006A9A0(ctx, base);
+}
+
+// a player's own button table from this PC's options or profile (sub_0006A6F0(record), above)
+X86_FUNC(sub_0006A6F0) {
+    mkd::TestButtons();
+    __imp__sub_0006A6F0(ctx, base);
 }
