@@ -47,7 +47,7 @@ QWidget#Header {
     background: qlineargradient(x1:0, y1:0, x2:1, y2:0, stop:0 #2B0509, stop:0.42 #140A0B, stop:1 #0C0C0E);
     border-bottom: 2px solid #8E0E1C;
 }
-QLabel#TitleMain { font-family: "Bahnschrift"; font-size: 34pt; font-weight: 800; color: #E31D2B; background: transparent; }
+QLabel#TitleMain { font-family: "Bahnschrift"; font-size: 34pt; font-weight: 800; color: #EEBD55; background: transparent; }
 QLabel#TitleSub  { font-family: "Bahnschrift"; font-size: 34pt; font-weight: 300; color: #F4EEE6; background: transparent; }
 QLabel#Tagline   { color: #A1958B; font-size: 9pt; background: transparent; }
 QLabel#Emblem    { background: transparent; }
