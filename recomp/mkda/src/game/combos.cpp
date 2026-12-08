@@ -121,13 +121,23 @@ bool BlockIs(uint32_t block, const char* name) {
            std::memcmp(kernel::HostPtr(block), name, n) == 0;
 }
 
-// Block "jojutsu_2": the strike at +0x548 (+0x9F8 is +0x568 through it) after the one at +0x3D4. Its last test is
-// made larger once the first strike made contact (kept per side at each frame's top in guest memory, as a strike
-// clears +0x154 when it starts) and the opponent still reels from it (0x0602 in a combo) or still blocks (0x0Axx,
-// 0x09xx). All game state: a rollback restores it and both games of a match decide the same.
-constexpr char kFollowBlock[] = "jojutsu_2";
-constexpr uint32_t kFollowStrike = 0x548, kFollowAfter = 0x568, kFollowReel = 0x0602;
-constexpr float kFollowGrow = 7.5f;
+// Follow-up strikes: a strike in a block, made larger for its last test once the strike before it in the same block
+// made contact (kept per side at each frame's top in guest memory, as a strike clears +0x154 when it starts) and the
+// opponent still reels from it (the reel, in a combo) or still blocks (0x0Axx standing; 0x09xx crouching only for a
+// strike blocked there too, so the larger spheres never reach a crouching fighter a standing-only strike passes over).
+// All game state: a rollback restores it and both games of a match decide the same.
+struct FollowUp {
+    const char* block;     // the block's first name
+    uint32_t strike;       // the strike's command
+    uint32_t after;        // the command after it (+0x9F8 through the strike)
+    uint32_t reel;         // the reel the strike before it leaves a standing opponent in
+    bool crouch_block;     // blocked crouching too
+    float grow;            // its last test's spheres, times
+};
+constexpr FollowUp kFollowUps[] = {
+    {"drunken_3", 0xDE4, 0xE04, 0x0602, false, 7.5f},
+    {"jojutsu_2", 0x548, 0x568, 0x0602, true, 7.5f},
+};
 constexpr uint32_t kStrikeCommand = 0x0107008A;  // 0x8A: top byte 1, 7 argument words, the first its end frame
 constexpr uint32_t kAnimation = 0x3209FC, kAnimationFrame = 0x34;  // the running fighter's animation, its frame
 constexpr uint32_t kContact = 0x154;  // a fighter's strike's contact: 0 none, 1 hit, 2 blocked
@@ -138,16 +148,20 @@ const float g_test_follow = [] {
     return v ? float(std::atof(v)) : 0.0f;
 }();
 
-uint32_t g_first_contact = 0;  // guest memory: per side, the first strike's contact
+uint32_t g_first_contact = 0;  // guest memory: per side, the contact of the strike before the follow-up
 
-// `at`: the command after the one the fighter's script is at, from the block's name
-bool InFollowBlock(uint32_t fighter, uint32_t& at) {
-    if (kernel::R32(fighter + kCharacterId) != kBoRaiCho) return false;
+// the follow-up of the block the fighter attacks from, and `at`, the command after the one its script is at
+const FollowUp* InFollowBlock(uint32_t fighter, uint32_t& at) {
+    if (kernel::R32(fighter + kCharacterId) != kBoRaiCho) return nullptr;
     const uint32_t kind = kernel::R32(fighter + kState) & 0xFF00;
+    if (kind != 0x1200 && kind != 0x1300) return nullptr;
     const uint32_t block = kernel::R32(fighter + kBlock);
-    if ((kind != 0x1200 && kind != 0x1300) || !BlockIs(block, kFollowBlock)) return false;
-    at = kernel::R32(fighter + kCommand) - block;
-    return true;
+    for (const FollowUp& f : kFollowUps) {
+        if (!BlockIs(block, f.block)) continue;
+        at = kernel::R32(fighter + kCommand) - block;
+        return &f;
+    }
+    return nullptr;
 }
 
 void FirstContactAtTop(uint64_t) {
@@ -164,34 +178,36 @@ void FirstContactAtTop(uint64_t) {
         uint32_t at = 0;
         if (side > 1) continue;
         const uint32_t was = kernel::R32(word);
-        const uint32_t now = !InFollowBlock(f, at) ? 0 : at < kFollowAfter ? kernel::R32(f + kContact) : was;
+        const FollowUp* s = InFollowBlock(f, at);
+        const uint32_t now = !s ? 0 : at < s->after ? kernel::R32(f + kContact) : was;
         if (now != was) kernel::W32(word, now);
     }
 }
 const bool g_first_contact_registered = (OnFrameStart(&FirstContactAtTop), true);
 
-// whether this strike is the follow-up (then handled here)
+// whether this strike is a follow-up (then handled here)
 bool FollowUpReach(X86Context& ctx, uint32_t self, uint32_t opp) {
     uint32_t at = 0;
-    if (!InFollowBlock(self, at) || at != kFollowAfter) return false;
+    const FollowUp* s = InFollowBlock(self, at);
+    if (!s || at != s->after) return false;
     const uint32_t side = kernel::R32(self + kSideOf);
     const uint32_t contact = g_first_contact && side <= 1 ? kernel::R32(g_first_contact + side * 4) : 0;
     const uint32_t state = kernel::R32(opp + kState);
-    if (!(contact == 1 && state == kFollowReel && kernel::R32(opp + kComboHits)) &&
-        !(contact == 2 && ((state & 0xFF00) == 0x0A00 || (state & 0xFF00) == 0x0900)))
+    if (!(contact == 1 && state == s->reel && kernel::R32(opp + kComboHits)) &&
+        !(contact == 2 && ((state & 0xFF00) == 0x0A00 || (s->crouch_block && (state & 0xFF00) == 0x0900))))
         return true;
     // its last test: sub_00054900 tests until the animation passes the strike's end frame, and clamps it there
     const uint32_t block = kernel::R32(self + kBlock), animation = kernel::R32(kAnimation);
-    if (kernel::R32(block + kFollowStrike) != kStrikeCommand || !animation ||
+    if (kernel::R32(block + s->strike) != kStrikeCommand || !animation ||
         !mem::IsCommitted(animation + kAnimationFrame + 3))
         return true;
     float frame, end, scale;
     std::memcpy(&frame, kernel::HostPtr(animation + kAnimationFrame), sizeof frame);
-    std::memcpy(&end, kernel::HostPtr(block + kFollowStrike + 4), sizeof end);
+    std::memcpy(&end, kernel::HostPtr(block + s->strike + 4), sizeof end);
     if (frame < end) return true;
     std::memcpy(&scale, kernel::HostPtr(ctx.esp + 8), sizeof scale);
-    const float grow = g_test_follow > 0 ? g_test_follow : kFollowGrow;
-    LOGR_FIRST(16, "combos: follow-up %d, %.2f (scale %.2f)", int(contact), grow, scale);
+    const float grow = g_test_follow > 0 ? g_test_follow : s->grow;
+    LOGR_FIRST(32, "combos: follow-up %d: %d, %.2f (scale %.2f)", int(s - kFollowUps), int(contact), grow, scale);
     scale *= grow;
     std::memcpy(kernel::HostPtr(ctx.esp + 8), &scale, sizeof scale);
     return true;
