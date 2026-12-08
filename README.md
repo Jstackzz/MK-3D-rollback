@@ -1,5 +1,9 @@
 # MK3D Rollback
 
+**You need your own legally owned copy of each game.** Nothing from the games is
+in this repository or its downloads: each player builds every game on their own
+PC from their own disc.
+
 Native PC ports with rollback netplay for the original Xbox versions of the
 "3D era" Mortal Kombat fighters:
 
@@ -28,7 +32,7 @@ why the Xbox versions were chosen over the PS2 ones.
 - **Emulator track (secondary):** xemu or Cxbx-Reloaded as the reference
   oracle and, if ever needed, a rollback fork.
 
-Nothing from the games is distributed. You need your own disc images; see
+Nothing from the games is distributed. You need your own legally owned disc images; see
 [docs/TARGETS.md](docs/TARGETS.md) for the builds identified from the dumps on
 this machine.
 
@@ -36,7 +40,7 @@ this machine.
 
 **Download the player package from the
 [Releases page](https://github.com/Jstackzz/MK-3D-rollback/releases)**: unzip it,
-start `MK3DLauncher.exe`, build each game from your own disc on the *Build game*
+start `MK3DLauncher.exe`, build each game from your own legally owned disc on the *Build game*
 page, and play. It connects to the official server by itself; nothing from the
 games is in the download. Instructions: [docs/PLAYING.md](docs/PLAYING.md).
 

@@ -535,7 +535,7 @@ MainWindow::MainWindow(const LaunchOptions& opts, QWidget* parent)
     if (setupMode_ && opts_.page.isEmpty() && opts_.queue.isEmpty() && opts_.lobby.isEmpty() && !opts_.localTest)
         QTimer::singleShot(600, this, [this] {
             if (setupMode_)
-                showNotice(tr("Welcome to Project 3DO. Set up a game first: BUILD GAME takes your own disc image "
+                showNotice(tr("Welcome to Project 3DO. Set up a game first: BUILD GAME takes the disc image of your own legally owned copy "
                               "(SETTINGS has the game folders). Once a game is ready, the launcher's home opens."),
                            false);
         });
@@ -1135,7 +1135,7 @@ void MainWindow::openFromHome(const QString& what) {
 bool MainWindow::playGame(const QString& gameId, bool versus) {
     const Game* g = GameData::instance().game(gameId);
     if (!cfg::gameReady(gameId)) {  // not on this PC yet: its set-up
-        showNotice(tr("%1 is not set up on this PC yet. Build it here from your own disc image.").arg(g ? g->title : gameId), false);
+        showNotice(tr("%1 is not set up on this PC yet. Build it here from the disc image of your own legally owned copy.").arg(g ? g->title : gameId), false);
         openPage(kBuild);
         return false;
     }
