@@ -34,6 +34,51 @@ constexpr uint32_t kRandomIndex = 0x320A28, kRandomTable = 0x320A40;
 // a value the action's press records; sub_00142DD5 fills both from the defaults 0x266B50)
 constexpr uint32_t kConfig[2] = {0x42C640, 0x42C560};
 constexpr uint32_t kConfigActions = 17, kConfigStride = 12, kConfigWords = kConfigStride / 4;
+constexpr uint32_t kConfigAll = kConfigWords * kConfigActions;
+// Where a fight's configurations come from. The fight setup (sub_0006F680) ends with sub_0004F190, which loads both
+// players' configurations again, each from this PC's own: in a fight (screen state 0x2D4C4C 5) and unless 0x321424 is
+// set, player n's profile's buttons when that profile is in (0x320364 / 0x320158 == 1: the profile record 0x320380 /
+// 0x320160, its buttons at +0x114, each handler given as an index into the defaults), else the copy the controller
+// options keep when 0x42CAA8 / 0x42CAA4 is set (0x42C480 / 0x42C3A0), else the defaults 0x266B50 (sub_0004F260).
+constexpr uint32_t kDefaultConfig = 0x266B50;
+constexpr uint32_t kScreenState = 0x2D4C4C, kDefaultsOnly = 0x321424;
+constexpr uint32_t kProfileIn[2] = {0x320364, 0x320158}, kProfile[2] = {0x320380, 0x320160}, kProfileButtons = 0x114;
+constexpr uint32_t kSavedIn[2] = {0x42CAA8, 0x42CAA4}, kSaved[2] = {0x42C480, 0x42C3A0};
+
+// the configuration sub_0004F190 gives player `player` in a fight on this PC, word by word as it would write it
+void FightConfig(int player, uint32_t out[kConfigAll]) {
+    const bool defaults = kernel::R32(kDefaultsOnly) != 0;
+    const bool profile = !defaults && kernel::R32(kProfileIn[player]) == 1;
+    const bool saved = !defaults && !profile && kernel::R32(kSavedIn[player]) != 0;
+    const uint32_t from = profile ? kProfile[player] + kProfileButtons : saved ? kSaved[player] : kDefaultConfig;
+    for (uint32_t i = 0; i < kConfigActions; i++) {
+        const uint32_t e = from + i * kConfigStride;
+        out[i * 3] = kernel::R32(e);
+        out[i * 3 + 1] = profile ? kernel::R32(kDefaultConfig + 4 + kernel::R32(e + 4) * kConfigStride) : kernel::R32(e + 4);
+        out[i * 3 + 2] = kernel::R32(e + 8);
+    }
+}
+
+// the two players' configurations the match agreed on (Agree), which the fight setup's own load would replace
+uint32_t g_agreed_config[2][kConfigAll] = {};
+bool g_have_agreed_config = false;
+// MKDA_TEST_BUTTONS_KEEP=1 (tests): each game fights with its own PC's configurations for both players, as up to 2.0.15
+const bool g_keep_own_buttons = std::getenv("MKDA_TEST_BUTTONS_KEEP") != nullptr;
+
+// MKDA_TEST_BUTTONS=1 (tests): this PC's controller options moved the style change (action 2, LT) to WHITE and the
+// action WHITE had to LT, for both players, as a player who changed them in CONTROLLER options would have
+void TestButtons() {
+    static const bool on = std::getenv("MKDA_TEST_BUTTONS") != nullptr;
+    if (!on) return;
+    for (int p = 0; p < 2; p++) {
+        for (uint32_t i = 0; i < kConfigAll; i++) kernel::W32(kSaved[p] + i * 4, kernel::R32(kDefaultConfig + i * 4));
+        const uint32_t white = kernel::R32(kDefaultConfig), lt = kernel::R32(kDefaultConfig + 2 * kConfigStride);
+        kernel::W32(kSaved[p], lt);
+        kernel::W32(kSaved[p] + 2 * kConfigStride, white);
+        kernel::W32(kSavedIn[p], 1);
+    }
+}
+
 // the C runtime's per-thread data (_getptd, sub_001CA1EE): rand's state at +0x14
 constexpr uint32_t kGetPtd = 0x1CA1EE, kRandState = 0x14;
 // the two fighter objects come from a pool of two at 0x2E88D8 (sub_00100A80), 0xE2C bytes each
@@ -257,8 +302,19 @@ void ReadyWords(std::vector<uint32_t>& out) {
     out[kWordDifficulty] = kernel::R32(kOptDifficulty);
     out[kWordCostumeP1] = kernel::R32(kernel::R32(kCostume[0]));
     out[kWordCostumeP2] = kernel::R32(kernel::R32(kCostume[1]));
+    // this player's own configuration: the one this game's fight setup gives their side (FightConfig), as they would
+    // play with it here alone. Up to 2.0.15 it was the configuration word block of the player on port 0 as it stood
+    // (MKDA_TEST_BUTTONS_KEEP=1).
+    TestButtons();
+    const int side = mk3d::net::LocalSide();
+    if (side == 0 || side == 1) {
+        if (!g_keep_own_buttons) {
+            FightConfig(side, &out[kWordConfig]);
+            return;
+        }
+    }
     uint32_t config = LocalConfig();
-    for (uint32_t i = 0; i < kConfigWords * kConfigActions; i++) out[kWordConfig + i] = kernel::R32(config + i * 4);
+    for (uint32_t i = 0; i < kConfigAll; i++) out[kWordConfig + i] = kernel::R32(config + i * 4);
 }
 
 std::string Describe() {
@@ -284,8 +340,9 @@ constexpr uint32_t kCounterLead = 4096;
 // Both games reach the meeting point after their own time in the menus: the main loop's frame counters differ (the
 // engine's timers count on them), so both take the larger values and kCounterLead more. The match's options are the
 // left player's (the round time is set inside the fight setup, after this; the difficulty goes into the match record
-// sub_0001B700 keeps), and each player's button configuration is the one their own game has, so each plays with their
-// own buttons on both games. The arena loaded already: both games got it from the launcher's seed (linkgame.cpp), here
+// sub_0001B700 keeps), and each player's button configuration is the one their own game gives them, so each plays with
+// their own buttons on both games (kept: the fight setup's own load goes over it, sub_0004F190 below puts it back).
+// The arena loaded already: both games got it from the launcher's seed (linkgame.cpp), here
 // it is only checked.
 void Agree(X86Context&, int side, const std::vector<uint32_t>& mine, const std::vector<uint32_t>& theirs_in, FILE* log) {
     std::vector<uint32_t> theirs = theirs_in;
@@ -353,9 +410,12 @@ void Agree(X86Context&, int side, const std::vector<uint32_t>& mine, const std::
     if (!std::getenv("MKDA_TEST_BLOOD_KEEP")) kernel::W32(kBloodLevel, kernel::R32(kOptFatalities));
     for (int player = 0; player < 2; player++) {
         const std::vector<uint32_t>& own = player == side ? mine : theirs;
-        for (uint32_t i = 0; i < kConfigWords * kConfigActions; i++)
+        for (uint32_t i = 0; i < kConfigAll; i++) {
+            g_agreed_config[player][i] = own[kWordConfig + i];
             kernel::W32(kConfig[player] + i * 4, own[kWordConfig + i]);
+        }
     }
+    g_have_agreed_config = true;
 }
 
 // the engine's random generator (a Mersenne Twister variant) drew differently in the two games' menus: both seed it
@@ -488,4 +548,33 @@ X86_FUNC(sub_001C60C4) {
     }
     __imp__sub_001C60C4(ctx, base);
     mk3d::net::CountRand(ctx.eax);
+}
+
+// The fight's button configurations (sub_0004F190, the last call of the fight setup sub_0006F680; the pause menu's
+// exits too). It loads both players' from this PC's own profiles and controller options, over what the match agreed
+// at its meeting point a moment before: up to 2.0.15 each game then fought with its own PC's configurations for both
+// fighters, and a player who had moved a button in CONTROLLER options (the style change on WHITE) changed style in
+// their own game only (DESYNC: fighter +0x8A0, its style, apart; 2026-12-08, six matches of one player). In a match
+// the agreed configurations go back at once, so both games read each player's own buttons alike.
+X86_EXTERN_FUNC(__imp__sub_0004F190);
+X86_FUNC(sub_0004F190) {
+    __imp__sub_0004F190(ctx, base);
+    using mk3d::net::Status;
+    const Status st = mk3d::net::GetStatus();
+    if (!mkda::g_have_agreed_config || mkda::g_keep_own_buttons ||
+        (st != Status::Barrier && st != Status::Lockstep && st != Status::Rollback))
+        return;
+    int differed = 0;
+    for (int p = 0; p < 2; p++)
+        for (uint32_t i = 0; i < mkda::kConfigAll; i++) {
+            const uint32_t va = mkda::kConfig[p] + i * 4;
+            if (kernel::R32(va) != mkda::g_agreed_config[p][i]) {
+                differed |= 1 << p;
+                kernel::W32(va, mkda::g_agreed_config[p][i]);
+            }
+        }
+    if (differed)
+        LOGR("netplay: the fight loaded this PC's own button configurations (screen %u); the match's put back (P1 %s, "
+             "P2 %s)",
+             kernel::R32(mkda::kScreenState), differed & 1 ? "differed" : "same", differed & 2 ? "differed" : "same");
 }
