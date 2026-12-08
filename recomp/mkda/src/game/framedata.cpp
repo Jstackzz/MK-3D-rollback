@@ -149,7 +149,7 @@ const bool g_installed = [] {
 
 // The hit test: the strike loops (sub_00054900, sub_00054CF0, sub_00055000 and moves' own) test the attack of the
 // fighter whose task runs against the other one here, once a frame while the attack is live and has not made contact.
-// Bo' Rai Cho's string may reach further first (combos.cpp), and his Drunken Fist 3 reaches further for this test.
+// Bo' Rai Cho's string may reach further first (combos.cpp), and a strike may reach further for this test.
 X86_FUNC(sub_000547B0) {
     mkda::combos::BeforeHitTest(ctx);
     const mkda::combos::FartherReach reach;

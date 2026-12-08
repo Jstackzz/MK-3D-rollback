@@ -10,7 +10,7 @@ namespace mkda::combos {
 // a strike's hit test is about to run: sub_000547B0(kind, scale, reach), its arguments on the guest stack
 void BeforeHitTest(X86Context& ctx);
 
-// Bo' Rai Cho's Drunken Fist 3 reaches further (combos.cpp): made around a strike's hit test (sub_000547B0), for which
+// A strike's longer reach (combos.cpp): made around a strike's hit test (sub_000547B0), for which
 // the other fighter's body stands that much nearer, and then just as it was
 class FartherReach {
 public:

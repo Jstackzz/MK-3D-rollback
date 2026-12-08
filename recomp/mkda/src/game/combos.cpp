@@ -242,21 +242,12 @@ void BeforeHitTest(X86Context& ctx) {
     }
 }
 
-// Bo' Rai Cho's Drunken Fist 3 (3DO 2.0.12; the owner: "increase te range of his bo rai cho 3 in drunkin fist by ten
-// percent"): his standing 3, a leaning push kick, connects from 10% farther. It is the script block "drunken_3" (both
-// costumes' scripts are the same), its one strike tested from command +0xB40 with kind 9, one leg's hip, knee, ankle
-// and foot (the 3 that starts his 3, 2 and 3, 3 is this strike too). A reach (sub_000483D0) would add a sphere past the
-// foot along its last bone, which in this kick points up, not at the opponent; so for this strike's hit test the other
-// fighter's body spheres stand `further` nearer along the way Bo faces (his control object's yaw), level, and are put
-// back as they were, to the bit, once it is done: as if the kick went that much further forward, no wider. The kick,
-// Bo and his test against the arena's objects are the game's; only how far it reaches the other fighter changes, not
-// its startup, active frames, recovery, damage or animation. It is the game's own state (the yaw's sine and cosine as
-// the game's own fsin and fcos take them), so two games online decide the same.
-// 0.242 is a tenth of how far apart (roots) the 3 connected from at most, 2.419 on average over Quan Chi, Li Mei, Jax
-// and Drahmin from both sides (2.18 to 2.62). Measured after, one search a side: 0.18 to 0.28 farther (the edge moves
-// by a few hundredths with the idle animations; Jax's by up to 0.4, his searches 0.46 and 0.03), 0.23 on average,
-// about as much when blocked; 4 tries a distance put Quan Chi's and Jax's edges 0.20 to 0.25 farther (to 0.05).
-// Mi Zong's 3 reaches as far as before.
+// A strike's longer reach. A reach (sub_000483D0) would add a sphere past the limb along its last bone, which for this
+// strike points up, not at the opponent; so for its hit test the other fighter's body spheres stand `further` nearer
+// along the way the striker faces (its control object's yaw), level, and are put back as they were, to the bit, once
+// it is done: as if the strike went that much further forward, no wider. Only how far it reaches the other fighter
+// changes, not its startup, active frames, recovery, damage or animation. It is the game's own state (the yaw's sine
+// and cosine as the game's own fsin and fcos take them), so two games online decide the same.
 namespace {
 
 struct Reach {
@@ -327,7 +318,7 @@ FartherReach::FartherReach() {
     count_ = count;
     const float dx = F32(opp + kBodyPoint) - F32(self + kBodyPoint);
     const float dz = F32(opp + kBodyPoint + 8) - F32(self + kBodyPoint + 8);
-    LOGR_FIRST(16, "combos: Bo' Rai Cho's Drunken Fist 3: the other fighter's body %.3f nearer for its test "
+    LOGR_FIRST(16, "combos: reach: the other fighter's body %.3f nearer for its test "
                "(body points %.3f apart, yaw %.3f)", further, std::sqrt(dx * dx + dz * dz), yaw);
 }
 
