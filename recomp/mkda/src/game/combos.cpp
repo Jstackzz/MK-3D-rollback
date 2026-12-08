@@ -47,6 +47,8 @@
 #include <iterator>
 
 #include "core/log.h"
+#include "game/events.h"
+#include "game/frame.h"
 #include "kernel/kernel.h"
 #include "kernel/memory.h"
 
@@ -120,11 +122,88 @@ bool BlockIs(uint32_t block, const char* name) {
            std::memcmp(kernel::HostPtr(block), name, n) == 0;
 }
 
+// Block "jojutsu_2": the strike at +0x548 (+0x9F8 is +0x568 through it) after the one at +0x3D4. Its last test is
+// made larger once the first strike made contact (kept per side at each frame's top in guest memory, as a strike
+// clears +0x154 when it starts) and the opponent still reels from it (0x0602 in a combo) or still blocks (0x0Axx,
+// 0x09xx). All game state: a rollback restores it and both games of a match decide the same.
+constexpr char kFollowBlock[] = "jojutsu_2";
+constexpr uint32_t kFollowStrike = 0x548, kFollowAfter = 0x568, kFollowReel = 0x0602;
+constexpr float kFollowGrow = 7.5f;
+constexpr uint32_t kStrikeCommand = 0x0107008A;  // 0x8A: top byte 1, 7 argument words, the first its end frame
+constexpr uint32_t kAnimation = 0x3209FC, kAnimationFrame = 0x34;  // the running fighter's animation, its frame
+constexpr uint32_t kContact = 0x154;  // a fighter's strike's contact: 0 none, 1 hit, 2 blocked
+constexpr uint32_t kSideOf = 0x148;   // a fighter's side, 0 or 1
+// MKDA_TEST_FOLLOW_GROW=<times> (tests): that size instead
+const float g_test_follow = [] {
+    const char* v = std::getenv("MKDA_TEST_FOLLOW_GROW");
+    return v ? float(std::atof(v)) : 0.0f;
+}();
+
+uint32_t g_first_contact = 0;  // guest memory: per side, the first strike's contact
+
+// `at`: the command after the one the fighter's script is at, from the block's name
+bool InFollowBlock(uint32_t fighter, uint32_t& at) {
+    if (kernel::R32(fighter + kCharacterId) != kBoRaiCho) return false;
+    const uint32_t kind = kernel::R32(fighter + kState) & 0xFF00;
+    const uint32_t block = kernel::R32(fighter + kBlock);
+    if ((kind != 0x1200 && kind != 0x1300) || !BlockIs(block, kFollowBlock)) return false;
+    at = kernel::R32(fighter + kCommand) - block;
+    return true;
+}
+
+void FirstContactAtTop(uint64_t) {
+    if (!g_first_contact) {  // at the first frame after boot, the same moment in both games of a match
+        g_first_contact = mem::AllocContiguous(8, 0, 0xFFFFFFFF, 16);
+        if (!g_first_contact) return;
+        kernel::W32(g_first_contact, 0);
+        kernel::W32(g_first_contact + 4, 0);
+    }
+    for (uint32_t fighter_at : kFighter) {
+        const uint32_t f = kernel::R32(fighter_at);
+        if (!f || !mem::IsCommitted(f)) continue;
+        const uint32_t side = kernel::R32(f + kSideOf), word = g_first_contact + side * 4;
+        uint32_t at = 0;
+        if (side > 1) continue;
+        const uint32_t was = kernel::R32(word);
+        const uint32_t now = !InFollowBlock(f, at) ? 0 : at < kFollowAfter ? kernel::R32(f + kContact) : was;
+        if (now != was) kernel::W32(word, now);
+    }
+}
+const bool g_first_contact_registered = (OnFrameStart(&FirstContactAtTop), true);
+
+// whether this strike is the follow-up (then handled here)
+bool FollowUpReach(X86Context& ctx, uint32_t self, uint32_t opp) {
+    uint32_t at = 0;
+    if (!InFollowBlock(self, at) || at != kFollowAfter) return false;
+    const uint32_t side = kernel::R32(self + kSideOf);
+    const uint32_t contact = g_first_contact && side <= 1 ? kernel::R32(g_first_contact + side * 4) : 0;
+    const uint32_t state = kernel::R32(opp + kState);
+    if (!(contact == 1 && state == kFollowReel && kernel::R32(opp + kComboHits)) &&
+        !(contact == 2 && ((state & 0xFF00) == 0x0A00 || (state & 0xFF00) == 0x0900)))
+        return true;
+    // its last test: sub_00054900 tests until the animation passes the strike's end frame, and clamps it there
+    const uint32_t block = kernel::R32(self + kBlock), animation = kernel::R32(kAnimation);
+    if (kernel::R32(block + kFollowStrike) != kStrikeCommand || !animation ||
+        !mem::IsCommitted(animation + kAnimationFrame + 3))
+        return true;
+    float frame, end, scale;
+    std::memcpy(&frame, kernel::HostPtr(animation + kAnimationFrame), sizeof frame);
+    std::memcpy(&end, kernel::HostPtr(block + kFollowStrike + 4), sizeof end);
+    if (frame < end) return true;
+    std::memcpy(&scale, kernel::HostPtr(ctx.esp + 8), sizeof scale);
+    const float grow = g_test_follow > 0 ? g_test_follow : kFollowGrow;
+    LOGR_FIRST(16, "combos: follow-up %d, %.2f (scale %.2f)", int(contact), grow, scale);
+    scale *= grow;
+    std::memcpy(kernel::HostPtr(ctx.esp + 8), &scale, sizeof scale);
+    return true;
+}
+
 }  // namespace
 
 void BeforeHitTest(X86Context& ctx) {
     const uint32_t self = kernel::R32(kSelf), opp = kernel::R32(kOpponent);
     if (!self || !opp) return;
+    if (FollowUpReach(ctx, self, opp)) return;
     const uint32_t character = kernel::R32(self + kCharacterId);
     if (character != kBoRaiCho && character != kJax && character != kFrost && character != kKitana &&
         character != kKenshi)
