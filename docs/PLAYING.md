@@ -517,11 +517,21 @@ whether to trust it: compare it with your host's.
   X and Y). X, START and L2 with either pick the game's own two costumes and
   their other colours as ever (from 1.0.19; before, some looks took the place
   of the game's own colours, and L1 held with the pick, which opens the
-  game's HANDICAP outside practice, gave costume 3).
+  game's HANDICAP outside practice, gave costume 3), but for Bo' Rai Cho's
+  START (below).
   - Raiden: Square, a deeper blue; Triangle, red.
   - Scorpion: Square, black with his own costume's gold; Triangle, black and
     orange.
-  - Bo' Rai Cho, on his second costume: Square, Crimson / Black (a crimson
+  - Bo' Rai Cho, on his second costume: START itself is Orange Red / Denim
+    Blue after 2.0.17, the owner's concept (an orange-red vest, denim blue
+    trousers and hip panels with their lines and the medallion on his hip in
+    the grey of his fur, the band round his waist, the strap over his
+    shoulder and the vest's front strap brown, jet black boots and
+    wristbands with silver wraps, buckles and studs; the gold buckles and
+    medallion on his chest, the gourd on his back, the fur and the straps
+    across his chest as the game has them; until then the game's green vest
+    and crimson trousers). LT and START still give the game's other colours.
+    Square, Crimson / Black (a crimson
     vest and gourd, the game's light grey fur round his neck and shoulders,
     black trousers, bracer and boots, and every yellow part in Shang Tsung's
     gold: the trim, buckles and medallion, the gourd's bands, the wraps

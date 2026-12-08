@@ -214,6 +214,19 @@ constexpr Ramp kRampBoCrimson{{9, 10, 32}, {76, 90, 214}}, kRampBoNavy{{13, 7, 6
 //   its median a little lighter
 constexpr Ramp kRampBoBeltBrown{{7, 10, 52}, {75, 113, 176}}, kRampBoSashBrown{{6, 10, 47}, {69, 112, 156}},
                kRampBoFurBrown{{4, 9, 16}, {44, 70, 103}};
+// Bo' Rai Cho's Orange Red / Denim Blue (his second costume's own colours after 2.0.17), the owner's concept with its
+// swatches R G B 168 34 7, 54 68 92 and 102 53 32. A rebuild spreads each class's own brightness over its ramp, so
+// each is matched in the game to the concept's figure, with the game's own grey fur the measure of the light (the game
+// shows the fur at 0.41 of the concept's brightness side on as P1, 0.52 facing left as P2):
+// - orange-red: his vest reads hue 13 to 16, saturation 0.88 to 0.93 (the concept's figure: 13, 0.92 to 0.93), as
+//   bright as the concept's for the fur's measure (up to a tenth brighter); the ramp's dark end high, so the cloth is
+//   the concept's even orange-red, not speckled with dark
+// - denim blue: his trousers read hue 212 to 214, saturation 0.43 to 0.45 (the concept's: 219, 0.42)
+// - the fur's grey: the fur's own texels (their 98th percentile at 0.87, a neutral dark end), so the band's lines read
+//   as the fur beside them
+// - silver: the bracer's studs' own texels (their 2nd and 98th percentiles), for his boots' wraps and buckles
+constexpr Ramp kRampBoOrangeRed{{1, 10, 62}, {21, 70, 235}}, kRampBoDenim{{14, 11, 9}, {184, 151, 123}},
+               kRampBoFurGrey{{20, 20, 22}, {116, 123, 141}}, kRampBoSilver{{76, 76, 77}, {209, 210, 211}};
 // Shang Tsung's gold, for Bo' Rai Cho's Crimson / Black (the owner, 2026-12-07: "on bo rai cho's red and black ...
 // make it so that everything yellow is gold ... the same color as shang tsung's gold"): his first costume's own gold
 // (ShangTsungTexture2's trims, Texture1's belt buckle and chest ornament: 10955 texels of hue 30 to 62, saturation
@@ -724,6 +737,34 @@ const std::vector<Rebuild> kScorpionBlackOrange = {
     {"sc_gold", "s4_gold", &kScorpionGold, {&kRampBlack, &kRampOrange}, 2}};
 const std::vector<Recolouring> kScorpionGearToOrange = {{"sc_armor", &kScorpionGearOrange, "s4_armor"},
                                                         {"sc_pads", &kScorpionGearOrange, "s4_pads"}};
+// Bo' Rai Cho's Orange Red / Denim Blue, the owner's concept (2026-12-08: "this is for costume two"): his second
+// costume's own colours (START) for everyone after 2.0.17, made from them (the game's green vest and crimson trousers:
+// their gourd copper with orange-gold bands), the costume's pieces and shapes as they are, the same colours front and
+// back:
+// - orange-red ("inspired by Bob's shirt"): his vest
+// - denim blue: his trousers, the cloth above the band and the band's woven field (the hip panels and their point)
+// - the fur's grey ("gray to match the vest's fur"): the band's lines and the medallion on his hip (the trousers' gold
+//   class, with the kept gold texels round them: kBo2PantsLines)
+// - Crimson / Black's and Navy / Desert's brown ("diagonal sash and waist belt: brown"): the band round his waist (the
+//   sash, kRampBoSashBrown), the strap over his shoulder and across his back and chest (kRampBoStrap) and the vest's
+//   front strap, beside the buckles across his chest and round his waist under the sash (kRampBoSashBrown)
+// - jet black: his boots, the studded bracer and the straps round his wrists
+// - silver ("jet black with silver studs and fittings"): his boots' wraps and buckles (the bracer's studs are the
+//   game's silver)
+// - as they are ("chest buckles, badge, and hanging gourd: retain their gold finish"): the gourd on his back with its
+//   bands and rings (the leather's class 0, kept whole by kKeepAll, its ramp unused), the vest's gold (the buckles
+//   across his chest, the medallion), the fur round his neck and shoulders, the straps across his chest, the plate on
+//   the front of his belt, his hair, face and skin
+const std::vector<Rebuild> kBoRaiChoOrangeDenim = {
+    {.texture = "AltBRC_vest", .rename = "OrgBRC_vest", .map = &kBo2Vest,
+     .ramps = {&kRampBoOrangeRed, &kRampBoSashBrown}, .ramp_count = 2, .fill = 1u << 4, .fill_from = 0},
+    {"AltBRC_pants", "OrgBRC_pants", &kBo2PantsLines,
+     {&kRampBoDenim, &kRampBoDenim, &kRampBoDenim, &kRampBoFurGrey}, 4},
+    {.texture = "AltBRC_leather", .rename = "OrgBRC_leather", .map = &kBo2Gourd,
+     .ramps = {&kRampBoSashBrown, &kRampBoSashBrown, &kRampBoStrap}, .ramp_count = 3, .keep = &kKeepAll,
+     .keep_class = 0},
+    {"AltBRC_boot", "OrgBRC_boot", &kBo2Boot, {&kRampJet, &kRampBoSilver}, 2},
+    {"AltBRC_belly", "OrgBRC_belly", &kBo2Bracer, {&kRampJet}, 1}};
 // Bo' Rai Cho's Crimson / Black, the owner's concept, on his second costume, made from its other colours (the game's
 // navy vest and purple trousers: their gourd's bands and rings are a yellow gold, the START section's orange; the
 // wraps round the boots a greyer tan; the plate on the belt brown, not black):
@@ -1295,12 +1336,14 @@ std::vector<Fighter> g_fighters = {
       {false, false, Shown::Triangle, "SCORPION_BLACK_ORANGE.SEC", kScorpionBlackOrange, kScorpionGearToOrange},
       {false, true, Shown::Triangle, "SCORPION_BLACK_ORANGE_IN_COLOURS.SEC", kScorpionBlackOrange,
        kScorpionGearToOrange}}},
-    // on his second costume, made from its other colours: SQUARE Crimson / Black, TRIANGLE Navy / Desert (the owner's
-    // picks of the concept's three, with their changes; Jade / Charcoal, kBoRaiChoJadeCharcoal, made but not shown).
-    // Black pants and Scorpion's yellow pants until 2.0.8; Navy / Desert's trousers ivory until 2.0.10 (named Navy /
-    // Ivory here)
+    // on his second costume: its own colours (START) Orange Red / Denim Blue for everyone after 2.0.17 (the owner's
+    // concept, made from them; first, so a Square or Triangle look shown in that row comes after it and holds it);
+    // SQUARE Crimson / Black, TRIANGLE Navy / Desert, made from its other colours (the owner's picks of the concept's
+    // three, with their changes; Jade / Charcoal, kBoRaiChoJadeCharcoal, made but not shown). Black pants and
+    // Scorpion's yellow pants until 2.0.8; Navy / Desert's trousers ivory until 2.0.10 (named Navy / Ivory here)
     {kBoRaiCho, "BO' RAI CHO", true, "alt_drunkenfighter.ssf", {}, "x_drunkenfighter2.ssf",
-     {{true, false, Shown::Square, "BO_RAI_CHO_CRIMSON_BLACK.SEC", kBoRaiChoCrimsonBlack, {}},
+     {{false, false, Shown::Always, "BO_RAI_CHO_ORANGE_DENIM.SEC", kBoRaiChoOrangeDenim, {}},
+      {true, false, Shown::Square, "BO_RAI_CHO_CRIMSON_BLACK.SEC", kBoRaiChoCrimsonBlack, {}},
       {true, true, Shown::Square, "BO_RAI_CHO_CRIMSON_BLACK_IN_COLOURS.SEC", kBoRaiChoCrimsonBlack, {}},
       {true, false, Shown::Triangle, "BO_RAI_CHO_NAVY_IVORY.SEC", kBoRaiChoNavyIvory, {}},
       {true, true, Shown::Triangle, "BO_RAI_CHO_NAVY_IVORY_IN_COLOURS.SEC", kBoRaiChoNavyIvory, {}}}},
