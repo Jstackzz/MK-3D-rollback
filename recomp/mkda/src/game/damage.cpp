@@ -42,8 +42,8 @@ struct Strike {
     bool in_combo;       // only on a victim already in a combo (the string's hit before it landed)
 };
 
-constexpr Strike kStrikes[] = {{kBoRaiCho, "drunken_4_down", 0xF60, 0.09f, 0.0875f, false},
-                               {kBoRaiCho, "drunken_2", 0x90C, 0.09f, 0.061f / 0.75f, true}};
+constexpr Strike kStrikes[] = {{kBoRaiCho, "drunken_4_down", 0xF60, 0.09f, 0.09f, false},
+                               {kBoRaiCho, "drunken_2", 0x90C, 0.09f, 0.065f / 0.75f, true}};
 
 bool ScriptIs(uint32_t name, const char* script) {
     const uint32_t n = uint32_t(std::strlen(script)) + 1;  // with its zero
