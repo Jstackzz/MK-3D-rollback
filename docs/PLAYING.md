@@ -520,21 +520,18 @@ whether to trust it: compare it with your host's.
   - Raiden: Square, a deeper blue; Triangle, red.
   - Scorpion: Square, black with his own costume's gold; Triangle, black and
     orange.
-  - Bo' Rai Cho, on his second costume: Square, Black / Hot Pink (a black
-    vest, gourd and trousers, black panels inside the gold lines round his
-    hips, a hot-pink sash, waist band and the thin belt under it); Triangle,
-    Hot Pink / Black (a hot-pink vest, gourd, trousers, waist band and thin
-    belt, a black sash and black panels inside the gold lines); both with
-    black wristbands, black boots with black straps and silver buckles, the
-    game's gold, silver studs and grey fur. LT and START gives his black
-    pants look (that costume's dark green vest and orange sash with black
-    trousers) in place of the game's other colours, and so does START for
-    the second player of a Bo' Rai Cho mirror (from 2.0.14, as in 1.0.16 to
-    1.0.18; until 2.0.14 Square was Crimson / Black, a crimson vest with
-    black trousers and, from 2.0.12, Shang Tsung's gold, and Triangle Navy /
-    Desert, a navy vest with trousers in Jax's desert tan; until 2.0.10
-    Triangle had ivory trousers; until 2.0.8 Square was the black pants look
-    and Triangle Scorpion's yellow pants).
+  - Bo' Rai Cho, on his second costume: Square, Crimson / Black (a crimson
+    vest, gourd and band round his hips, a black band round his waist,
+    black trousers, bracer and boots, and every yellow part in Shang
+    Tsung's gold: the trim, buckles and medallion, the gourd's bands, the
+    wraps round his boots and his hair tie); Triangle, Navy / Desert (a navy
+    vest, gourd and band round his hips, a brown band round his waist,
+    trousers in the desert tan of Jax's Desert / Bronze, a dark brown bracer,
+    darker brown boots, the game's yellow gold); both keep the grey fur and
+    the brown straps across his back and chest (until 2.0.8 Square was
+    black pants and Triangle Scorpion's yellow pants; until 2.0.10
+    Triangle was Navy / Ivory, with ivory trousers; until 2.0.12 Square kept
+    the game's yellow gold).
   - Jax, on his first costume's camouflage: Square, Crimson / Charcoal
     (black, burgundy and charcoal camouflage, a deep red beret, dark gunmetal
     arms with their silver joints, a dark charcoal belt, black knee pads and

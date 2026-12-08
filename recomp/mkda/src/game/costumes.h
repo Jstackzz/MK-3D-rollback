@@ -6,11 +6,9 @@
 // detail):
 //   RAIDEN       on his first costume: SQUARE a deeper blue, TRIANGLE red
 //   SCORPION     on his first costume: SQUARE black with its own gold, TRIANGLE black and orange
-//   BO' RAI CHO  on his second costume's other colours: SQUARE Black / Hot Pink, TRIANGLE Hot Pink / Black, and LT
-//                with START his black pants look (the costume's own colours with black pants), from 2.0.14 (black
-//                pants on LT+START in 1.0.16 to 1.0.18 too); until then SQUARE Crimson / Black (its yellow Shang
-//                Tsung's gold from 2.0.12), TRIANGLE Navy / Desert (Jax's desert tan; ivory trousers until 2.0.10),
-//                and until 2.0.8 SQUARE the black pants, TRIANGLE Scorpion's yellow pants
+//   BO' RAI CHO  on his second costume's other colours: SQUARE Crimson / Black (its yellow Shang Tsung's gold from
+//                2.0.12), TRIANGLE Navy / Desert (Jax's desert tan; ivory trousers until 2.0.10, black pants and
+//                Scorpion's yellow pants until 2.0.8)
 //   JAX          on his first costume's other colours (the camouflage): SQUARE Crimson / Charcoal, TRIANGLE Desert /
 //                Bronze (a yellow jacket and his red jacket with dark red gloves, on his second costume, until 2.0.8)
 //   DRAHMIN      on his second costume: SQUARE Bronze (its other colours, a white mask with black markings), TRIANGLE
