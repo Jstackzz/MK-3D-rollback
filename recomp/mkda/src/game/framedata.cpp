@@ -7,7 +7,6 @@
 
 #include "cpu/x86_ops.h"
 #include "game/combos.h"
-#include "game/damage.h"
 #include "game/events.h"
 #include "kernel/kernel.h"
 #include "kernel/memory.h"
@@ -149,10 +148,9 @@ const bool g_installed = [] {
 
 // The hit test: the strike loops (sub_00054900, sub_00054CF0, sub_00055000 and moves' own) test the attack of the
 // fighter whose task runs against the other one here, once a frame while the attack is live and has not made contact.
-// Bo' Rai Cho's string may reach further first (combos.cpp), and his Drunken Fist 3 reaches further for this test.
+// Bo' Rai Cho's string may reach further first (combos.cpp).
 X86_FUNC(sub_000547B0) {
     mkda::combos::BeforeHitTest(ctx);
-    const mkda::combos::FartherReach reach;
     if (mk3d::framedata::Following()) {
         const uint32_t self = kernel::R32(mkda::kSelf);
         for (int side = 0; side < 2; side++) {
@@ -214,9 +212,6 @@ X86_FUNC(sub_0011B050) {
     mk3d::framedata::LowScope low(dummy, level, level == 1 || level == 8,
                                   dummy ? kernel::R32(victim + mkda::kState) : 0);
     if (low.Crouch()) kernel::W32(victim + mkda::kState, low.Crouch());
-    {
-        const mkda::damage::HitScope damage(ctx);  // some strikes' hits take more off the bar (damage.cpp)
-        __imp__sub_0011B050(ctx, base);
-    }
+    __imp__sub_0011B050(ctx, base);
     if (dummy && attacker) low.After(int(kernel::R32(attacker + mkda::kContact)), kernel::R32(victim + mkda::kState));
 }
