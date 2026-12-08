@@ -521,19 +521,19 @@ whether to trust it: compare it with your host's.
   - Raiden: Square, a deeper blue; Triangle, red.
   - Scorpion: Square, black with his own costume's gold; Triangle, black and
     orange.
-  - Bo' Rai Cho, on his second costume (after 2.0.17), the owner's concepts
-    made on its own colours: Square, Orange Red / Denim Blue (an orange-red
-    vest and gourd, the gourd's designs and outline in the grey of his fur;
+  - Bo' Rai Cho, on his second costume (after 2.0.17), made on its own
+    colours: Square, Orange Red / Denim Blue (a bright red vest and gourd;
     denim blue trousers and hip panels, their outlines and the medallion on
-    his hip in the same grey; a brown band round his waist with the cloth
+    his hip in the same red; a brown band round his waist with the cloth
     hanging from it, a brown strap over his shoulder and a brown strip down
     the front of his vest); Triangle, Rust / Burgundy / Charcoal (a rust red
-    vest; charcoal black trousers and hip panels with the same grey outlines
-    and medallion; the band round his waist with the cloth hanging from it,
-    the strap over his shoulder and the strip down his vest a deep burgundy;
-    the game's gourd with its gold bands). Both have jet black boots with
-    silver wraps and buckles, a jet black studded bracer and wrist straps,
-    and the game's grey fur and the gold buckles and medallion on his chest.
+    vest and gourd; charcoal black trousers and hip panels with grey
+    outlines and medallion; the band round his waist with the cloth hanging
+    from it, the strap over his shoulder and the strip down his vest a deep
+    burgundy). On both the gourd's designs and outline are gold. Both have
+    jet black boots with silver wraps and buckles, a jet black studded
+    bracer and wrist straps, and the game's grey fur and the gold buckles
+    and medallion on his chest.
     Until 2.0.17 his looks were on his second costume's other colours:
     Square, Crimson / Black, and Triangle, Navy / Desert.
   - Jax, on his first costume's camouflage: Square, Crimson / Charcoal

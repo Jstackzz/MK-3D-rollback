@@ -7,12 +7,12 @@
 //   RAIDEN       on his first costume: SQUARE a deeper blue, TRIANGLE red
 //   SCORPION     on his first costume: SQUARE black with its own gold, TRIANGLE black and orange
 //   BO' RAI CHO  on his second costume (after 2.0.17, the owner's concepts, made on its own colours): SQUARE Orange
-//                Red / Denim Blue, TRIANGLE Rust / Burgundy / Charcoal (an orange-red or a rust red vest, denim blue
-//                or charcoal black trousers and hip panels with their lines and hip medallion in the fur's grey, the
+//                Red / Denim Blue, TRIANGLE Rust / Burgundy / Charcoal (a bright red or a rust red vest and gourd, the
+//                gourd's designs and outline in Crimson / Black's gold; denim blue trousers and hip panels with their
+//                lines and hip medallion in the vest's red, or charcoal black ones with them in the fur's grey; the
 //                band round his waist (on TRIANGLE with the cloth hanging from it), the strap over his shoulder and
 //                the vest's front strap brown or deep burgundy, jet black boots with silver wraps and buckles, a jet
-//                black bracer; SQUARE's gourd its vest's orange-red with its designs and outline in the fur's grey,
-//                TRIANGLE's the game's; the fur and the gold the game's). Until 2.0.17, on its other colours: SQUARE
+//                black bracer; the fur and the vest's gold the game's). Until 2.0.17, on its other colours: SQUARE
 //                Crimson / Black, TRIANGLE Navy / Desert
 //   JAX          on his first costume's other colours (the camouflage): SQUARE Crimson / Charcoal, TRIANGLE Desert /
 //                Bronze (a yellow jacket and his red jacket with dark red gloves, on his second costume, until 2.0.8)
