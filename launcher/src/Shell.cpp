@@ -274,11 +274,11 @@ void TopBar::paintEvent(QPaintEvent*) {
     p.setRenderHints(QPainter::Antialiasing | QPainter::TextAntialiasing | QPainter::SmoothPixmapTransform);
     const qreal side = pxf(home_ ? 64 : 96);
     if (home_) {
-        // the brand: 3DO (the owner, 2026-12-05: the name without MK)
+        // the brand: PROJECT 3DO, all of it in gold (the owner, 2026-12-08)
         const QFont mk = theme::font(46, QFont::Black, 4);
-        const qreal mw = theme::textWidth(mk, QStringLiteral("3DO"));
+        const qreal mw = theme::textWidth(mk, QStringLiteral("PROJECT 3DO"));
         const QRectF mr(side, pxf(34), mw + pxf(8), pxf(60));
-        theme::goldText(p, mr, Qt::AlignLeft, QStringLiteral("3DO"), mk, false);
+        theme::goldText(p, mr, Qt::AlignLeft, QStringLiteral("PROJECT 3DO"), mk, false);
     } else {
         p.setFont(theme::font(22, QFont::Bold, 4));
         p.setPen(theme::dim);

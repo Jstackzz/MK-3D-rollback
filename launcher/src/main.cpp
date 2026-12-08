@@ -104,7 +104,7 @@ int main(int argc, char* argv[]) {
     QApplication::setApplicationVersion(QStringLiteral(MK3D_LAUNCHER_VERSION));
 
     QCommandLineParser cli;
-    cli.setApplicationDescription(QStringLiteral("3DO launcher"));
+    cli.setApplicationDescription(QStringLiteral("Project 3DO launcher"));
     cli.addHelpOption();
     cli.addVersionOption();
     const QCommandLineOption configOpt(QStringLiteral("config"), QStringLiteral("Settings file to use."), QStringLiteral("ini"));
@@ -236,14 +236,14 @@ int main(int argc, char* argv[]) {
     QLockFile lock(paths::configFile() + QStringLiteral(".instance"));
     lock.setStaleLockTime(0);
     if (!lock.tryLock(cli.isSet(updatedOpt) ? 30000 : 200)) {
-        QMessageBox::information(nullptr, QStringLiteral("3DO"),
-                                 QStringLiteral("3DO is already running with these settings."));
+        QMessageBox::information(nullptr, QStringLiteral("Project 3DO"),
+                                 QStringLiteral("Project 3DO is already running with these settings."));
         return 0;
     }
 
     QString error;
     if (!GameData::instance().load(&error)) {
-        QMessageBox::critical(nullptr, QStringLiteral("3DO"), error);
+        QMessageBox::critical(nullptr, QStringLiteral("Project 3DO"), error);
         return 1;
     }
 #ifdef MK3D_JUKEBOX

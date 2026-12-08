@@ -6,8 +6,9 @@ and Armageddon, with online play (rollback netcode): Kasual and ranked matchmaki
 lobbies, and the side modes (Chess Kombat, Puzzle Kombat, Motor Kombat) in Kasual
 and lobbies (Ranked is Kombat only).
 
-This package contains no game. You build each game once from your own disc image,
-on your PC; nothing from the games is downloaded.
+This package contains no game. You need your own legally owned copy of each game:
+you build it once from your own disc image, on your PC; nothing from the games is
+downloaded.
 
 
 What you need
@@ -15,7 +16,7 @@ What you need
 
 - Windows 10 or 11, 64-bit, and a graphics card with Direct3D 12.
 - About 6 GB free for each game you build (its files and its compiled code).
-- Your own disc image of the game, in these releases:
+- Your own legally owned copy of the game, as a disc image, in these releases:
     Mortal Kombat: Deception (USA)
     Mortal Kombat: Armageddon (USA)
     Mortal Kombat: Deadly Alliance (USA) (Rev 1)

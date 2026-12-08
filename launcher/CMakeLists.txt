@@ -64,7 +64,7 @@ qt_add_executable(MK3DLauncher WIN32
 )
 # its version and publisher, as Windows and antivirus programs read them (the games share it)
 include(${CMAKE_CURRENT_SOURCE_DIR}/../recomp/common/version/version.cmake)
-mk3d_version_info(MK3DLauncher MK3DLauncher "3DO launcher")
+mk3d_version_info(MK3DLauncher MK3DLauncher "Project 3DO launcher")
 
 qt_add_resources(MK3DLauncher "gamedata"
     PREFIX "/data"

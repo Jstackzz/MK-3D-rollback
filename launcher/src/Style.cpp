@@ -47,7 +47,7 @@ QWidget#Header {
     background: qlineargradient(x1:0, y1:0, x2:1, y2:0, stop:0 #2B0509, stop:0.42 #140A0B, stop:1 #0C0C0E);
     border-bottom: 2px solid #8E0E1C;
 }
-QLabel#TitleMain { font-family: "Bahnschrift"; font-size: 34pt; font-weight: 800; color: #E31D2B; background: transparent; }
+QLabel#TitleMain { font-family: "Bahnschrift"; font-size: 34pt; font-weight: 800; color: #EEBD55; background: transparent; }
 QLabel#TitleSub  { font-family: "Bahnschrift"; font-size: 34pt; font-weight: 300; color: #F4EEE6; background: transparent; }
 QLabel#Tagline   { color: #A1958B; font-size: 9pt; background: transparent; }
 QLabel#Emblem    { background: transparent; }
@@ -87,6 +87,7 @@ QLabel#StatValue { font-family: "Bahnschrift"; font-size: 18pt; font-weight: 700
 QLabel#StatLabel { color: #8E8780; font-size: 8pt; background: transparent; }
 QLabel#Warning { color: #F0B35A; background: transparent; }
 QLabel#Rank { font-family: "Bahnschrift"; font-size: 11pt; font-weight: 700; color: #E8B04B; background: transparent; }
+QLabel#OwnCopy { font-family: "Bahnschrift"; font-size: 11pt; font-weight: 700; color: #EEBD55; background: transparent; }
 QFrame#Card QLabel, QFrame#Card QCheckBox { background: transparent; }
 QFrame#Card QStackedWidget, QFrame#Card QStackedWidget > QWidget { background: transparent; }
 
@@ -185,6 +186,7 @@ QLabel#Big { font-size: @28@px; font-weight: 700; color: #f1e8da; }
 QLabel#Muted, QLabel#PageSubtitle, QLabel#HelpLine, QLabel#StatLabel { color: #a59a8b; }
 QLabel#Warning { color: #ff5a4f; font-weight: 600; }
 QLabel#Rank { color: #eebd55; font-weight: 700; }
+QLabel#OwnCopy { color: #eebd55; font-size: @21@px; font-weight: 700; }
 QLabel#StatValue { font-size: @34@px; font-weight: 800; }
 QLabel#PanelTitle, QLabel#CardTitle { color: #a59a8b; font-size: @18@px; font-weight: 700; letter-spacing: 3px; }
 QLabel#PageTitle { color: #eebd55; font-size: @30@px; font-weight: 800; letter-spacing: 3px; }

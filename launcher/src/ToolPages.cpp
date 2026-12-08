@@ -60,6 +60,11 @@ BuildPage::BuildPage(QWidget* parent) : Page(parent) {
                                    tr("The game is built on your PC from your own disc: the disc image is "
                                       "extracted into the game's assets folder, then the first launch compiles "
                                       "the game's code library. Nothing from the game is downloaded.")));
+    // the owner (2026-12-08): the build screen says a player needs their own legally owned copy of the game
+    auto* ownCopy = ui::label(tr("You need your own legally owned copy of the game: everything of the game is built "
+                                 "from your own disc."), "OwnCopy");
+    ownCopy->setWordWrap(true);
+    root->addWidget(ownCopy);
     auto* columns = new QHBoxLayout;
     columns->setSpacing(16);
     root->addLayout(columns);
@@ -82,7 +87,7 @@ BuildPage::BuildPage(QWidget* parent) : Page(parent) {
 
     QVBoxLayout* steps = nullptr;
     columns->addWidget(ui::card(tr("Steps"), &steps), 1);
-    steps->addWidget(ui::label(tr("1. Your disc image (.iso or .xiso.iso)"), "Muted"));
+    steps->addWidget(ui::label(tr("1. The disc image of your own copy (.iso or .xiso.iso)"), "Muted"));
     image_ = new QLineEdit;
     image_->setPlaceholderText(tr("path to your disc image"));
     browse_ = new QPushButton(tr("Browse..."));
@@ -363,7 +368,7 @@ SettingsPage::SettingsPage(ServerClient* server, QWidget* parent) : Page(parent)
     hub->action(tr("Account"), ask("account"), tr("Sign in, create an account, or sign out."))->value = [this] {
         return server_->isLoggedIn() ? server_->accountName().toUpper() : tr("NOT SIGNED IN");
     };
-    hub->action(tr("Set up games"), ask("build"), tr("Build a game from your own disc image, or build one again."));
+    hub->action(tr("Set up games"), ask("build"), tr("Build a game from the disc image of your own legally owned copy, or build one again."));
     hub->action(tr("Game folders"), go(5), tr("Where each game is on this PC."));
     hub->action(tr("Server"), go(4), tr("The server's address and certificate; connect and disconnect."))->value = [this] {
         return serverState_->text().toUpper();
