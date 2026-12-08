@@ -157,11 +157,17 @@ private:
     // the game in front and the launcher minimized as 2.0.10 keeps it, when a match begins (played or watched), when
     // the lobby is left, and on B, Esc or the keyboard's B, L ("if you press L ... it just minimizes it": back to the
     // game, still in the lobby).
+    // F1 again (2.0.15) turns the after-every-match off, and the page up over the game steps aside; F1 then turns it
+    // on again, and so on. F1 on the launcher's lobby up over the game does the same (eventFilter). Leaving the lobby
+    // turns it off. The game's lobby hint says which (ui.json lobby_popups), and so does the page (updateLobbyKeys).
     void showLobbyOverGame();
+    void toggleLobbyPopUps(bool onPage);  // F1: in the player's game (ask lobby_front), or on the launcher's lobby
+    void setLobbyPopUps(bool on);         // lobbyPopUps_, and ui.json and the page's line with it
+    void updateLobbyKeys();               // the launcher's lobby's line on its keys, while the player's game runs
     void stepAsideToGame(const QString& why);
     bool lobbyHasPad() const;  // the launcher's lobby is up (not minimized) while the player's game runs
     bool lobbyEnterPending_ = false;  // F1, or a match over after it: the lobby comes up once nothing is played
-    bool lobbyPopUps_ = false;        // F1 pressed in this lobby: its lobby in front after every match
+    bool lobbyPopUps_ = false;        // F1 turned on in this lobby: its lobby in front after every match
     bool lobbyOverGame_ = false;      // the launcher came up over the game with the lobby, and has not stepped aside
     bool lobbyForGame_ = false;       // ... and the player is still in that lobby (left: the home, not the lobby list)
     bool padToLobby_ = false;         // the controller steers the launcher's lobby, the game's menu leaving it alone

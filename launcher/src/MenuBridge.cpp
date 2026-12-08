@@ -710,7 +710,8 @@ QJsonObject MenuBridge::state() const {
             {QStringLiteral("lobby"), lobby.isEmpty() ? QJsonValue(QJsonValue::Null) : QJsonValue(lobby)},
             {QStringLiteral("message"), message_},
             {QStringLiteral("update"), update_},
-            {QStringLiteral("launcher_pad"), launcherPad && launcherPad()}};
+            {QStringLiteral("launcher_pad"), launcherPad && launcherPad()},
+            {QStringLiteral("lobby_popups"), lobbyPopUps && lobbyPopUps()}};
     // tournaments, with a server that has them: the game's TOURNAMENT entry shows only then
     if (server_->serverHas(QStringLiteral("tournament"))) {
         out.insert(QStringLiteral("tournaments"), tournamentsJson());
@@ -814,7 +815,8 @@ void MenuBridge::ask(const QString& line) {
     else if (verb == QLatin1String("lobby_join")) askLobbyJoin(keys);
     else if (verb == QLatin1String("lobby_act")) askLobbyAct(keys.value(QStringLiteral("what")), keys.value(QStringLiteral("value")));
     else if (verb == QLatin1String("lobby_chat")) askLobbyChat(keys.value(QStringLiteral("text")));
-    // F1 in the game's lobby (2.0.12): the launcher's lobby in front of it, and after every match from then on
+    // F1 in the game's lobby (2.0.12): the launcher's lobby in front of it, and after every match from then on; again
+    // (2.0.15) turns that off, and so on (ui.json lobby_popups)
     else if (verb == QLatin1String("lobby_front")) {
         if (lobby_.isEmpty()) refuse(verb, tr("You are not in a lobby."));
         else emit lobbyFrontAsked();

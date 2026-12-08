@@ -39,6 +39,9 @@ public:
     void focusReady();
     // the lobby's mode is lobby-only (Online Practice): its next match comes by itself, nothing to ready up for
     bool lobbyOnly() const;
+    // the line under how the next match starts while the player's game is open (MainWindow): the keys back to the game
+    // and F1's after-every-match switch; empty hides it
+    void setGameKeys(const QString& text);
     QString screenTitle() const override;  // in a lobby: its name
     void focusFirst() override;
 
@@ -78,6 +81,7 @@ private:
     QPushButton* ready_;
     QLabel* countdown_;  // STARTING IN 3, 2, 1 / MATCH IN PROGRESS
     QLabel* nextInfo_;   // how the next match starts, when nothing counts down
+    QLabel* gameKeys_;   // the player's game open: B, Esc or L back to it, F1 on or off (setGameKeys)
     QWidget* ratePanel_;  // King of the Hill: rate the last match's winner, 0 to 10
     QLabel* rateLabel_;
     QList<QPushButton*> rateButtons_;

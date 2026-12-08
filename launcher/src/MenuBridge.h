@@ -43,12 +43,15 @@ public:
     // ui.json's launcher_pad, asked at each write: the launcher's lobby is in front of the player's game and the
     // controller steers it there (MainWindow), so the game's menu leaves the controller's presses to it
     std::function<bool()> launcherPad;
-    void refresh() { markDirty(); }  // ui.json again at once: what launcherPad answers changed
+    // ui.json's lobby_popups, asked at each write: F1 turned on the launcher's lobby in front of the player's game
+    // after every match of this lobby (MainWindow); the game's lobby hint says ON or OFF
+    std::function<bool()> lobbyPopUps;
+    void refresh() { markDirty(); }  // ui.json again at once: what launcherPad or lobbyPopUps answers changed
 
 signals:
     void changed();  // something in state() changed
     // F1 in the player's game, in a lobby (ask lobby_front, 2.0.12): MainWindow brings the launcher's lobby up in front
-    // of the game, and again after every match of that lobby until it is left
+    // of the game, and again after every match of that lobby until it is left; F1 again turns that off (2.0.15)
     void lobbyFrontAsked();
 
 private:

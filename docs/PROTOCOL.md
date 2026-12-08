@@ -1635,7 +1635,8 @@ characters, a sentence about 60.
                "actions": [ { "key": "ready", "name": "Ready" }, { "key": "leave", "name": "Leave lobby" } ] },
   "message": { "id": 0, "kind": "info" | "error", "text": "" },
   "update":  { "version": "", "text": "" },
-  "launcher_pad": false }
+  "launcher_pad": false,
+  "lobby_popups": false }
 ```
 
 - `account`: the records of the chosen `mode` in this game, each apart: in a
@@ -1728,6 +1729,10 @@ characters, a sentence about 60.
   once the launcher steps aside (a match begins, the lobby is left, B, Esc or L
   there) or the player goes back to the game themselves. A game that does not
   know it acts on both.
+- `lobby_popups` (2.0.15): F1 turned on the launcher's Lobby screen in front
+  of the game after every match of this lobby (`lobby_front` is a switch: on,
+  off, on). The game's lobby hint line ends `F1  LAUNCHER LOBBY: ON` or
+  `: OFF` by it. False outside a lobby, and again in each new one.
 
 **ask.txt (game -> launcher).** One line, `ask n=<count> <verb> key=value
 ...`, values percent-encoded (bytes other than `[A-Za-z0-9_.-]` as `%XX`). The
@@ -1748,7 +1753,7 @@ first), then does it. There is no reply: an ask refused sets `message` (kind
 | `lobby_create <key>=<value> ...` | `lobby_create` (1.10) with the `lobby_options` values; a search running is cancelled first |
 | `lobby_join code=<code> [password=<text>] [watch=1]` | `lobby_join`; a listed lobby whose two places are taken is joined as a spectator, as the Lobby page's double click does |
 | `lobby_act what=<key> [value=<v>]` | one of `lobby.actions`: `ready`/`unready` `lobby_ready`, `watch`/`leave_line` `lobby_role spectator`, `play`/`line` `lobby_role player`, `respect` `lobby_rate`, `death_traps` `lobby_settings`, `leave` `lobby_leave` (1.10, 1.10.1, 1.10.2) |
-| `lobby_front` | F1 in the game's lobby room (2.0.12): the launcher's Lobby screen in front of the game (`launcher_pad`), at once or once a match watched in the game is over, and again after every match of that lobby (Online Practice's excepted) until it is left. Refused outside a lobby |
+| `lobby_front` | F1 in the game's lobby room (2.0.12): a switch (2.0.15). Off: on, the launcher's Lobby screen in front of the game (`launcher_pad`), at once or once a match watched in the game is over, and again after every match of that lobby (Online Practice's excepted) until it is left or F1 turns it off. On: off, the Lobby screen steps aside if it is up and comes up no more. ui.json's `lobby_popups` says which. Refused outside a lobby |
 | `lobby_chat text=<text>` | `lobby_chat` with the line (spaces collapsed, at most 200 characters), typed in the game's lobby after SQUARE or T (2.0.7); the server sends it back to everyone in the lobby, the sender too, and it shows in `lobby.chat`. Neither the game's log nor the launcher's holds the text |
 | `tournaments` | `tournament_list` for the game; the list is kept current for a minute after (1.15) |
 | `tour_create [size=8\|16] [format=<Single\|Double ...>] [rounds=<n>] [private=On]` | `tournament_create`; a private one gets a 4-digit password the launcher makes up (`tournament.password`, for its creator) |
