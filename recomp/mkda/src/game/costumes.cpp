@@ -136,6 +136,8 @@ constexpr Except kBlackButGold{46, 23, 26, 0.45, 0.2, 0, 0.0, 0.22};
 // every colour black or dark purple (Nitara's jacket)
 constexpr Except kAllBlack{0, 180, 180, 2.0, 0.0, 0, 0.0, 0.32};
 constexpr Except kAllPurple{0, 180, 180, 2.0, 0.0, 280, 0.58, 0.55};
+// every colour kept: a Rebuild's whole keep_class as the texture has it (Bo' Rai Cho's fur in Crimson / Black)
+constexpr Except kKeepAll{0, 180, 180, -1.0, -1.0, 0, 0.0, 0.0};
 
 // A texture made again by a map of its texels (costumes_maps.h, from its UV layout): each texel of a ramp's class keeps
 // its brightness on that ramp of a new palette (64 entries each, 48 with four ramps), each kept texel (255, or a class
@@ -735,20 +737,20 @@ const std::vector<Recolouring> kScorpionGearToOrange = {{"sc_armor", &kScorpionG
 //   below the band
 // - strap brown: the strap over his shoulder and across his back to the gourd and the one down his chest (the leather's
 //   class 2: the strap strips' rows above the waist band's), in the brown of the straps across his chest
-// - black: the fur round his neck and shoulders (the vest's class 2; grey until 2.0.16. The owner, 2026-12-08: "on his
-//   c3 make the fur around his neck and shoulder black")
 // - black leather: his boots, the studded bracer and the straps round his wrists
 // - the vest's class 4 is the bare ground two texels round its cloth, filled from the cloth so its edge has no seam
 // - Shang Tsung's gold (kRampShangTsungGold; the game's yellow until 2.0.12, the owner, 2026-12-07: "everything yellow
 //   is gold"): every yellow part, the maps' gold classes: the vest's ring and buckles, the band's gold lines and the
 //   medallion on his hip, the gourd's bands and rings, the back strap's buckle, his hair tie, the wraps round his boots
 //   and their buckles
-// - as they are: the straps across his chest, the plate on the front of his belt, the bracer's studs, the gourd's grey
-//   neck ring
+// - as they are: the fur round his neck and shoulders (the vest's class 2, kept whole by kKeepAll, its ramp unused as
+//   in 2.0.16: the made vest is 2.0.16's byte for byte. The owner, 2026-12-08, had it black, then: "could you make the
+//   fur on the black one back to white": the game's light grey), the straps across his chest, the plate on the front
+//   of his belt, the bracer's studs, the gourd's grey neck ring
 const std::vector<Rebuild> kBoRaiChoCrimsonBlack = {
     {.texture = "APAltBRC_vest", .rename = "APCrmBRC_vest", .map = &kBo2Vest,
-     .ramps = {&kRampBoCrimson, &kRampJet, &kRampBlack, &kRampShangTsungGold}, .ramp_count = 4, .fill = 1u << 4,
-     .fill_from = 0},
+     .ramps = {&kRampBoCrimson, &kRampJet, &kRampJet, &kRampShangTsungGold}, .ramp_count = 4, .keep = &kKeepAll,
+     .keep_class = 2, .fill = 1u << 4, .fill_from = 0},
     {"APAltBRC_pants", "APCrmBRC_pants", &kBo2Pants,
      {&kRampJet, &kRampBoBeltBrown, &kRampJet, &kRampShangTsungGold}, 4},
     {"APAltBRC_leather", "APCrmBRC_leather", &kBo2Gourd,

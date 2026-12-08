@@ -9,8 +9,8 @@
 //   BO' RAI CHO  on his second costume's other colours: SQUARE Crimson / Black (its yellow Shang Tsung's gold from
 //                2.0.12), TRIANGLE Navy / Desert (Jax's desert tan; ivory trousers until 2.0.10, black pants and
 //                Scorpion's yellow pants until 2.0.8); after 2.0.16 both have the band round his waist and the one
-//                round his hips in the brown of the strap over his shoulder, and the fur black (SQUARE) or in his
-//                boots' brown (TRIANGLE)
+//                round his hips in the brown of the strap over his shoulder, and TRIANGLE's fur is in his boots'
+//                brown (SQUARE's keeps the game's light grey)
 //   JAX          on his first costume's other colours (the camouflage): SQUARE Crimson / Charcoal, TRIANGLE Desert /
 //                Bronze (a yellow jacket and his red jacket with dark red gloves, on his second costume, until 2.0.8)
 //   DRAHMIN      on his second costume: SQUARE Bronze (its other colours, a white mask with black markings), TRIANGLE
