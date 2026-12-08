@@ -195,6 +195,13 @@ constexpr Ramp kRampBoCrimson{{9, 10, 32}, {76, 90, 214}}, kRampBoNavy{{13, 7, 6
                kRampBoJade{{7, 12, 8}, {98, 160, 135}}, kRampBoDesert{{56, 83, 121}, {138, 168, 204}},
                kRampBoCharcoal{{10, 11, 12}, {138, 155, 165}}, kRampBoDarkBrown{{6, 12, 22}, {60, 95, 140}},
                kRampBoStrap{{4, 6, 36}, {44, 70, 120}}, kRampBoBootBrown{{5, 11, 20}, {54, 86, 126}};
+// - the sash's brown for the band's woven field round his hips on both looks, after 2.0.16 (the owner, 2026-12-08:
+//   "make the color of his belt the same color as his sash and do the same for c3"): Navy / Desert's band round his
+//   waist (the leather's class 1 in kRampBoStrap: its texels' median R G B 76 36 23, hue 15, saturation 0.70, value
+//   0.30). A rebuild spreads each class's own brightness over its ramp, so kRampBoStrap on the band's field gave value
+//   0.25 (hue 13): kRampBoSashBelt is kRampBoStrap scaled per channel to the sash's median (within 1 of it in each
+//   channel on both looks)
+constexpr Ramp kRampBoSashBelt{{5, 8, 42}, {58, 92, 141}};
 // Shang Tsung's gold, for Bo' Rai Cho's Crimson / Black (the owner, 2026-12-07: "on bo rai cho's red and black ...
 // make it so that everything yellow is gold ... the same color as shang tsung's gold"): his first costume's own gold
 // (ShangTsungTexture2's trims, Texture1's belt buckle and chest ornament: 10955 texels of hue 30 to 62, saturation
@@ -708,44 +715,50 @@ const std::vector<Recolouring> kScorpionGearToOrange = {{"sc_armor", &kScorpionG
 // Bo' Rai Cho's Crimson / Black, the owner's concept, on his second costume, made from its other colours (the game's
 // navy vest and purple trousers: their gourd's bands and rings are a yellow gold, the START section's orange; the
 // wraps round the boots a greyer tan; the plate on the belt brown, not black):
-// - deep crimson: his vest, the band's woven field round his hips (under its gold lines) and the gourd on his back
+// - deep crimson: his vest and the gourd on his back (and until 2.0.16 the band's woven field round his hips)
+// - the sash's brown (Navy / Desert's band round his waist, after 2.0.16): the band's woven field round his hips (under
+//   its gold lines), in kRampBoSashBelt
 // - jet black: the band round his waist and the strap at the front of his vest just under it (the owner, 2026-12-05:
 //   "make his strap that goes around his waist black"), the top of his trousers (the cloth above the band, at the
 //   front, the sides and the back: crimson in the concept, black at the owner's word the same day) and the trousers
 //   below the band
 // - strap brown: the strap over his shoulder and across his back to the gourd and the one down his chest (the leather's
 //   class 2: the strap strips' rows above the waist band's), in the brown of the straps across his chest
+// - black: the fur round his neck and shoulders (the vest's class 2; grey until 2.0.16. The owner, 2026-12-08: "on his
+//   c3 make the fur around his neck and shoulder black")
 // - black leather: his boots, the studded bracer and the straps round his wrists
-// - the vest's class 2 is the bare ground two texels round its cloth, filled from the cloth so its edge has no seam
+// - the vest's class 4 is the bare ground two texels round its cloth, filled from the cloth so its edge has no seam
 // - Shang Tsung's gold (kRampShangTsungGold; the game's yellow until 2.0.12, the owner, 2026-12-07: "everything yellow
 //   is gold"): every yellow part, the maps' gold classes: the vest's ring and buckles, the band's gold lines and the
 //   medallion on his hip, the gourd's bands and rings, the back strap's buckle, his hair tie, the wraps round his boots
 //   and their buckles
-// - as they are: the grey fur edging, the straps across his chest, the plate on the front of his belt, the bracer's
-//   studs, the gourd's grey neck ring
-// (the vest's class 2 is filled from the cloth before the ramps: its ramp, kRampJet, is never used)
+// - as they are: the straps across his chest, the plate on the front of his belt, the bracer's studs, the gourd's grey
+//   neck ring
 const std::vector<Rebuild> kBoRaiChoCrimsonBlack = {
     {.texture = "APAltBRC_vest", .rename = "APCrmBRC_vest", .map = &kBo2Vest,
-     .ramps = {&kRampBoCrimson, &kRampJet, &kRampJet, &kRampShangTsungGold}, .ramp_count = 4, .fill = 1u << 2,
+     .ramps = {&kRampBoCrimson, &kRampJet, &kRampBlack, &kRampShangTsungGold}, .ramp_count = 4, .fill = 1u << 4,
      .fill_from = 0},
-    {"APAltBRC_pants", "APCrmBRC_pants", &kBo2Pants, {&kRampJet, &kRampBoCrimson, &kRampJet, &kRampShangTsungGold}, 4},
+    {"APAltBRC_pants", "APCrmBRC_pants", &kBo2Pants, {&kRampJet, &kRampBoSashBelt, &kRampJet, &kRampShangTsungGold}, 4},
     {"APAltBRC_leather", "APCrmBRC_leather", &kBo2Gourd,
      {&kRampBoCrimson, &kRampJet, &kRampBoStrap, &kRampShangTsungGold}, 4},
     {"APAltBRC_boot", "APCrmBRC_boot", &kBo2Boot, {&kRampBlack, &kRampShangTsungGold}, 2},
     {"APAltBRC_belly", "APCrmBRC_belly", &kBo2Bracer, {&kRampBlack}, 1}};
 // Bo' Rai Cho's Navy / Ivory, the owner's concept, on his second costume, made from its other colours (its trousers
 // desert tan after 2.0.10, so it shows as Navy / Desert; its names here stay Navy / Ivory):
-// - deep navy: his vest, the band's woven field round his hips (under its gold lines) and the gourd
+// - deep navy: his vest and the gourd (and until 2.0.16 the band's woven field round his hips)
 // - desert tan (ivory until 2.0.10): the top of his trousers (the cloth above the band: navy in the concept, ivory at
-//   the owner's word, 2026-12-05: "the top of his pants is ivory not the part with the blue and gold") and the
-//   trousers below the band
-// - strap brown: the vest's front strap, the band round his waist and the straps across his back and chest
+//   the owner's word, 2026-12-05: "the top of his pants is ivory not the part with the blue and gold"), the trousers
+//   below the band and, after 2.0.16, the fur round his neck and shoulders (the vest's class 2: grey until then. The
+//   owner, 2026-12-08: "instead of c4 make the fur around his neck the desert"; its texels' median within 0.03 of the
+//   trousers' value, at their hue and saturation)
+// - strap brown: the vest's front strap, the band round his waist (the sash) and the straps across his back and chest
+// - the sash's brown (after 2.0.16): the band's woven field round his hips (under its gold lines), in kRampBoSashBelt
 // - dark brown leather: the studded bracer and the wrist straps, and one shade darker (after 2.0.10) his boots
-// - the gold (the game's yellow: the maps' gold classes are past its ramps), the fur and the rest as they are
+// - the gold (the game's yellow: the maps' gold classes are past its ramps) and the rest as they are
 const std::vector<Rebuild> kBoRaiChoNavyIvory = {
-    {.texture = "APAltBRC_vest", .rename = "APNvyBRC_vest", .map = &kBo2Vest, .ramps = {&kRampBoNavy, &kRampBoStrap},
-     .ramp_count = 2, .fill = 1u << 2, .fill_from = 0},
-    {"APAltBRC_pants", "APNvyBRC_pants", &kBo2Pants, {&kRampBoDesert, &kRampBoNavy, &kRampBoDesert}, 3},
+    {.texture = "APAltBRC_vest", .rename = "APNvyBRC_vest", .map = &kBo2Vest,
+     .ramps = {&kRampBoNavy, &kRampBoStrap, &kRampBoDesert}, .ramp_count = 3, .fill = 1u << 4, .fill_from = 0},
+    {"APAltBRC_pants", "APNvyBRC_pants", &kBo2Pants, {&kRampBoDesert, &kRampBoSashBelt, &kRampBoDesert}, 3},
     {"APAltBRC_leather", "APNvyBRC_leather", &kBo2Gourd, {&kRampBoNavy, &kRampBoStrap, &kRampBoStrap}, 3},
     {"APAltBRC_boot", "APNvyBRC_boot", &kBo2Boot, {&kRampBoBootBrown}, 1},
     {"APAltBRC_belly", "APNvyBRC_belly", &kBo2Bracer, {&kRampBoDarkBrown}, 1}};
@@ -757,7 +770,7 @@ const std::vector<Rebuild> kBoRaiChoNavyIvory = {
 // - the gold (the game's yellow), the fur and the rest as they are
 const std::vector<Rebuild> kBoRaiChoJadeCharcoal = {
     {.texture = "APAltBRC_vest", .rename = "APJdeBRC_vest", .map = &kBo2Vest, .ramps = {&kRampBoJade, &kRampBoStrap},
-     .ramp_count = 2, .fill = 1u << 2, .fill_from = 0},
+     .ramp_count = 2, .fill = 1u << 4, .fill_from = 0},
     {"APAltBRC_pants", "APJdeBRC_pants", &kBo2Pants, {&kRampBoJade, &kRampBoJade, &kRampBoCharcoal}, 3},
     {"APAltBRC_leather", "APJdeBRC_leather", &kBo2Gourd, {&kRampBoJade, &kRampBoStrap, &kRampBoStrap}, 3},
     {"APAltBRC_boot", "APJdeBRC_boot", &kBo2Boot, {&kRampBlack}, 1},
