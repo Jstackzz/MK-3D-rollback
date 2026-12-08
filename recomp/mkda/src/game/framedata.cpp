@@ -7,6 +7,7 @@
 
 #include "cpu/x86_ops.h"
 #include "game/combos.h"
+#include "game/damage.h"
 #include "game/events.h"
 #include "kernel/kernel.h"
 #include "kernel/memory.h"
@@ -213,6 +214,9 @@ X86_FUNC(sub_0011B050) {
     mk3d::framedata::LowScope low(dummy, level, level == 1 || level == 8,
                                   dummy ? kernel::R32(victim + mkda::kState) : 0);
     if (low.Crouch()) kernel::W32(victim + mkda::kState, low.Crouch());
-    __imp__sub_0011B050(ctx, base);
+    {
+        const mkda::damage::HitScope damage(ctx);  // per-strike hit damage (damage.cpp)
+        __imp__sub_0011B050(ctx, base);
+    }
     if (dummy && attacker) low.After(int(kernel::R32(attacker + mkda::kContact)), kernel::R32(victim + mkda::kState));
 }
