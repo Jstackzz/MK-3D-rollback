@@ -39,8 +39,8 @@ void SelectEnds() {
     for (int s = 0; s < 2; s++) {
         int character = -1, arena = -1;
         uint32_t costume = 0;
-        constexpr uint32_t kAgreed =
-            3u | costumes::kAltPick | costumes::kMirrorLook | costumes::kThird | costumes::kFourth;
+        constexpr uint32_t kAgreed = 3u | costumes::kAltPick | costumes::kMirrorLook | costumes::kThird |
+                                     costumes::kFourth | costumes::kLtLook;
         if (autopilot::AgreedPick(s, character, costume, arena)) word[s] = (word[s] & ~kAgreed) | (costume & kAgreed);
     }
     const int side = costumes::Settle(word);  // a player in a look of a costume takes the other row itself
