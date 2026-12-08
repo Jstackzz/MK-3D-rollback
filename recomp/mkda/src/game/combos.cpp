@@ -131,12 +131,14 @@ struct FollowUp {
     uint32_t strike;       // the strike's command
     uint32_t after;        // the command after it (+0x9F8 through the strike)
     uint32_t reel;         // the reel the strike before it leaves a standing opponent in
+    uint32_t hits;         // the strikes before it that must have made contact (on hit: the combo's hits, at least)
     bool crouch_block;     // blocked crouching too
     float grow;            // its last test's spheres, times
 };
 constexpr FollowUp kFollowUps[] = {
-    {"drunken_3", 0xDE4, 0xE04, 0x0602, false, 7.5f},
-    {"jojutsu_2", 0x548, 0x568, 0x0602, true, 7.5f},
+    {"drunken_3", 0xDE4, 0xE04, 0x0602, 1, false, 7.5f},
+    {"jojutsu_2", 0x548, 0x568, 0x0602, 1, true, 7.5f},
+    {"jojutsu_2", 0x7F0, 0x810, 0x0602, 2, false, 9.0f},
 };
 constexpr uint32_t kStrikeCommand = 0x0107008A;  // 0x8A: top byte 1, 7 argument words, the first its end frame
 constexpr uint32_t kAnimation = 0x3209FC, kAnimationFrame = 0x34;  // the running fighter's animation, its frame
@@ -148,18 +150,23 @@ const float g_test_follow = [] {
     return v ? float(std::atof(v)) : 0.0f;
 }();
 
-uint32_t g_first_contact = 0;  // guest memory: per side, the contact of the strike before the follow-up
+// guest memory, per side: bits 0-1 the contact of the strike before the follow-up, 2-3 of the one before that, 4 set
+// while in a follow-up's strike
+uint32_t g_first_contact = 0;
+constexpr uint32_t kInStrike = 0x10;
 
-// the follow-up of the block the fighter attacks from, and `at`, the command after the one its script is at
-const FollowUp* InFollowBlock(uint32_t fighter, uint32_t& at) {
+// the follow-up the fighter strikes with (its script at the command after that strike), else none; `in_block`:
+// attacking from a block that has one
+const FollowUp* InFollowUp(uint32_t fighter, bool& in_block) {
+    in_block = false;
     if (kernel::R32(fighter + kCharacterId) != kBoRaiCho) return nullptr;
     const uint32_t kind = kernel::R32(fighter + kState) & 0xFF00;
     if (kind != 0x1200 && kind != 0x1300) return nullptr;
-    const uint32_t block = kernel::R32(fighter + kBlock);
+    const uint32_t block = kernel::R32(fighter + kBlock), at = kernel::R32(fighter + kCommand) - block;
     for (const FollowUp& f : kFollowUps) {
         if (!BlockIs(block, f.block)) continue;
-        at = kernel::R32(fighter + kCommand) - block;
-        return &f;
+        in_block = true;
+        if (at == f.after) return &f;
     }
     return nullptr;
 }
@@ -175,11 +182,14 @@ void FirstContactAtTop(uint64_t) {
         const uint32_t f = kernel::R32(fighter_at);
         if (!f || !mem::IsCommitted(f)) continue;
         const uint32_t side = kernel::R32(f + kSideOf), word = g_first_contact + side * 4;
-        uint32_t at = 0;
         if (side > 1) continue;
+        bool in_block = false;
         const uint32_t was = kernel::R32(word);
-        const FollowUp* s = InFollowBlock(f, at);
-        const uint32_t now = !s ? 0 : at < s->after ? kernel::R32(f + kContact) : was;
+        const FollowUp* s = InFollowUp(f, in_block);
+        // a strike starting clears the contact, and with it the one before
+        const uint32_t live = kernel::R32(f + kContact) & 3;
+        const uint32_t earlier = !live ? 0 : was & kInStrike ? was & 3 : (was >> 2) & 3;
+        const uint32_t now = !in_block ? 0 : s ? was | kInStrike : live | earlier << 2;
         if (now != was) kernel::W32(word, now);
     }
 }
@@ -187,13 +197,15 @@ const bool g_first_contact_registered = (OnFrameStart(&FirstContactAtTop), true)
 
 // whether this strike is a follow-up (then handled here)
 bool FollowUpReach(X86Context& ctx, uint32_t self, uint32_t opp) {
-    uint32_t at = 0;
-    const FollowUp* s = InFollowBlock(self, at);
-    if (!s || at != s->after) return false;
+    bool in_block = false;
+    const FollowUp* s = InFollowUp(self, in_block);
+    if (!s) return false;
     const uint32_t side = kernel::R32(self + kSideOf);
-    const uint32_t contact = g_first_contact && side <= 1 ? kernel::R32(g_first_contact + side * 4) : 0;
+    const uint32_t word = g_first_contact && side <= 1 ? kernel::R32(g_first_contact + side * 4) : 0;
+    const uint32_t contact = word & 3;
+    if (s->hits >= 2 && !((word >> 2) & 3)) return true;
     const uint32_t state = kernel::R32(opp + kState);
-    if (!(contact == 1 && state == s->reel && kernel::R32(opp + kComboHits)) &&
+    if (!(contact == 1 && state == s->reel && kernel::R32(opp + kComboHits) >= s->hits) &&
         !(contact == 2 && ((state & 0xFF00) == 0x0A00 || (s->crouch_block && (state & 0xFF00) == 0x0900))))
         return true;
     // its last test: sub_00054900 tests until the animation passes the strike's end frame, and clamps it there
