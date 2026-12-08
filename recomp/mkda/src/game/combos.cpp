@@ -194,6 +194,29 @@ void FirstContactAtTop(uint64_t) {
 }
 const bool g_first_contact_registered = (OnFrameStart(&FirstContactAtTop), true);
 
+// A move whose recovery gives the block and the move gate the same time: the block opens kBlockSooner frames before
+// the gate. Seen at a frame's top after the recovery set both (equal, still ahead); once moved they differ, so it moves
+// once. The gate stays. Game state only: a rollback restores it and both games of a match decide the same.
+constexpr uint32_t kGameFrames = 0x42A8A0;            // the game's frame count
+constexpr uint32_t kBlockFrom = 0x160, kGate = 0x168;  // no block before this frame, no new move before this one
+constexpr char kSoonerBlock[] = "belly_vomit";
+constexpr uint32_t kBlockSooner = 8;
+
+void SoonerBlockAtTop(uint64_t) {
+    for (uint32_t fighter_at : kFighter) {
+        const uint32_t f = kernel::R32(fighter_at);
+        if (!f || !mem::IsCommitted(f) || kernel::R32(f + kCharacterId) != kBoRaiCho) continue;
+        const uint32_t kind = kernel::R32(f + kState) & 0xFF00;
+        if (kind != 0x1200 && kind != 0x1300) continue;
+        const uint32_t from = kernel::R32(f + kBlockFrom), now = kernel::R32(kGameFrames);
+        if (from != kernel::R32(f + kGate) || from <= now + kBlockSooner || !BlockIs(kernel::R32(f + kBlock), kSoonerBlock))
+            continue;
+        kernel::W32(f + kBlockFrom, from - kBlockSooner);
+        LOGR_FIRST(8, "combos: block %u frames sooner (gate %u)", kBlockSooner, from - now);
+    }
+}
+const bool g_sooner_block_registered = (OnFrameStart(&SoonerBlockAtTop), true);
+
 // whether this strike is a follow-up (then handled here)
 bool FollowUpReach(X86Context& ctx, uint32_t self, uint32_t opp) {
     bool in_block = false;
