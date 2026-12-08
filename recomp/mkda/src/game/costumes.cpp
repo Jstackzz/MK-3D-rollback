@@ -195,13 +195,23 @@ constexpr Ramp kRampBoCrimson{{9, 10, 32}, {76, 90, 214}}, kRampBoNavy{{13, 7, 6
                kRampBoJade{{7, 12, 8}, {98, 160, 135}}, kRampBoDesert{{56, 83, 121}, {138, 168, 204}},
                kRampBoCharcoal{{10, 11, 12}, {138, 155, 165}}, kRampBoDarkBrown{{6, 12, 22}, {60, 95, 140}},
                kRampBoStrap{{4, 6, 36}, {44, 70, 120}}, kRampBoBootBrown{{5, 11, 20}, {54, 86, 126}};
-// - the sash's brown for the band's woven field round his hips on both looks, after 2.0.16 (the owner, 2026-12-08:
-//   "make the color of his belt the same color as his sash and do the same for c3"): Navy / Desert's band round his
-//   waist (the leather's class 1 in kRampBoStrap: its texels' median R G B 76 36 23, hue 15, saturation 0.70, value
-//   0.30). A rebuild spreads each class's own brightness over its ramp, so kRampBoStrap on the band's field gave value
-//   0.25 (hue 13): kRampBoSashBelt is kRampBoStrap scaled per channel to the sash's median (within 1 of it in each
-//   channel on both looks)
-constexpr Ramp kRampBoSashBelt{{5, 8, 42}, {58, 92, 141}};
+// - the brown of the strap over his shoulder, for the band round his waist (the sash) and the band's woven field
+//   round his hips (the belt) on both looks after 2.0.16 (the owner, 2026-12-08, with a picture of Navy / Desert's
+//   chest: "make the sash brown like in the photo and on both make his belt brown like in this photo like the same
+//   color of brown"): that strap reads R G B 59 31 21 to 64 34 23 (hue 16, saturation 0.64, value 0.24) in the picture
+//   and in the game. A rebuild spreads each class's own brightness over its ramp and the game lights each part its own
+//   way, so each ramp is fitted in the game, side on to the camera as P1: the old ramp scaled per channel by that brown
+//   over what the part read there. The belt read 49 26 17 in kRampBoStrap scaled to the sash's texels (too dark), the
+//   sash 47 20 14 in kRampBoStrap (the game lights the sash redder, so its texels are a warmer brown than the belt's).
+//   Both now read 60 32 21 to 63 35 23 there on both looks (hue 16 to 18, saturation 0.63 to 0.66), the belt's dark,
+//   middle and light parts each within 3 of the strap's hue; from the front, in one frame, the belt has the shoulder
+//   strap's hue and saturation (17, 0.64), darker in his belly's shadow
+// - the boots' brown for Navy / Desert's fur (the owner, 2026-12-08: "on c4 make the color of the fur the same as his
+//   boots"): kRampBoBootBrown scaled per channel so the fur's texels' median is the boots' (R G B 55 36 21). In the
+//   game, side on, the fur's most common colour is the boots' (36 26 17 against 36 25 16); its lighter strands make
+//   its median a little lighter
+constexpr Ramp kRampBoBeltBrown{{7, 10, 52}, {75, 113, 176}}, kRampBoSashBrown{{6, 10, 47}, {69, 112, 156}},
+               kRampBoFurBrown{{4, 9, 16}, {44, 70, 103}};
 // Shang Tsung's gold, for Bo' Rai Cho's Crimson / Black (the owner, 2026-12-07: "on bo rai cho's red and black ...
 // make it so that everything yellow is gold ... the same color as shang tsung's gold"): his first costume's own gold
 // (ShangTsungTexture2's trims, Texture1's belt buckle and chest ornament: 10955 texels of hue 30 to 62, saturation
@@ -716,10 +726,11 @@ const std::vector<Recolouring> kScorpionGearToOrange = {{"sc_armor", &kScorpionG
 // navy vest and purple trousers: their gourd's bands and rings are a yellow gold, the START section's orange; the
 // wraps round the boots a greyer tan; the plate on the belt brown, not black):
 // - deep crimson: his vest and the gourd on his back (and until 2.0.16 the band's woven field round his hips)
-// - the sash's brown (Navy / Desert's band round his waist, after 2.0.16): the band's woven field round his hips (under
-//   its gold lines), in kRampBoSashBelt
-// - jet black: the band round his waist and the strap at the front of his vest just under it (the owner, 2026-12-05:
-//   "make his strap that goes around his waist black"), the top of his trousers (the cloth above the band, at the
+// - the brown of the strap over his shoulder (after 2.0.16, the owner's picture): the band round his waist (the sash,
+//   kRampBoSashBrown; jet black from 2026-12-05 until 2.0.16) and the band's woven field round his hips (under its
+//   gold lines, kRampBoBeltBrown)
+// - jet black: the strap at the front of his vest (the owner, 2026-12-05: "make his strap that goes around his waist
+//   black", with the band round his waist until 2.0.16), the top of his trousers (the cloth above the band, at the
 //   front, the sides and the back: crimson in the concept, black at the owner's word the same day) and the trousers
 //   below the band
 // - strap brown: the strap over his shoulder and across his back to the gourd and the one down his chest (the leather's
@@ -738,28 +749,31 @@ const std::vector<Rebuild> kBoRaiChoCrimsonBlack = {
     {.texture = "APAltBRC_vest", .rename = "APCrmBRC_vest", .map = &kBo2Vest,
      .ramps = {&kRampBoCrimson, &kRampJet, &kRampBlack, &kRampShangTsungGold}, .ramp_count = 4, .fill = 1u << 4,
      .fill_from = 0},
-    {"APAltBRC_pants", "APCrmBRC_pants", &kBo2Pants, {&kRampJet, &kRampBoSashBelt, &kRampJet, &kRampShangTsungGold}, 4},
+    {"APAltBRC_pants", "APCrmBRC_pants", &kBo2Pants,
+     {&kRampJet, &kRampBoBeltBrown, &kRampJet, &kRampShangTsungGold}, 4},
     {"APAltBRC_leather", "APCrmBRC_leather", &kBo2Gourd,
-     {&kRampBoCrimson, &kRampJet, &kRampBoStrap, &kRampShangTsungGold}, 4},
+     {&kRampBoCrimson, &kRampBoSashBrown, &kRampBoStrap, &kRampShangTsungGold}, 4},
     {"APAltBRC_boot", "APCrmBRC_boot", &kBo2Boot, {&kRampBlack, &kRampShangTsungGold}, 2},
     {"APAltBRC_belly", "APCrmBRC_belly", &kBo2Bracer, {&kRampBlack}, 1}};
 // Bo' Rai Cho's Navy / Ivory, the owner's concept, on his second costume, made from its other colours (its trousers
 // desert tan after 2.0.10, so it shows as Navy / Desert; its names here stay Navy / Ivory):
 // - deep navy: his vest and the gourd (and until 2.0.16 the band's woven field round his hips)
 // - desert tan (ivory until 2.0.10): the top of his trousers (the cloth above the band: navy in the concept, ivory at
-//   the owner's word, 2026-12-05: "the top of his pants is ivory not the part with the blue and gold"), the trousers
-//   below the band and, after 2.0.16, the fur round his neck and shoulders (the vest's class 2: grey until then. The
-//   owner, 2026-12-08: "instead of c4 make the fur around his neck the desert"; its texels' median within 0.03 of the
-//   trousers' value, at their hue and saturation)
-// - strap brown: the vest's front strap, the band round his waist (the sash) and the straps across his back and chest
-// - the sash's brown (after 2.0.16): the band's woven field round his hips (under its gold lines), in kRampBoSashBelt
+//   the owner's word, 2026-12-05: "the top of his pants is ivory not the part with the blue and gold") and the trousers
+//   below the band
+// - strap brown: the vest's front strap and the straps across his back and chest (and until 2.0.16 the band round his
+//   waist)
+// - the brown of the strap over his shoulder (after 2.0.16, the owner's picture): the band round his waist (the sash,
+//   kRampBoSashBrown) and the band's woven field round his hips (under its gold lines, kRampBoBeltBrown)
+// - the boots' brown (after 2.0.16, kRampBoFurBrown): the fur round his neck and shoulders (the vest's class 2: grey
+//   until 2.0.16. The owner, 2026-12-08: "on c4 make the color of the fur the same as his boots")
 // - dark brown leather: the studded bracer and the wrist straps, and one shade darker (after 2.0.10) his boots
 // - the gold (the game's yellow: the maps' gold classes are past its ramps) and the rest as they are
 const std::vector<Rebuild> kBoRaiChoNavyIvory = {
     {.texture = "APAltBRC_vest", .rename = "APNvyBRC_vest", .map = &kBo2Vest,
-     .ramps = {&kRampBoNavy, &kRampBoStrap, &kRampBoDesert}, .ramp_count = 3, .fill = 1u << 4, .fill_from = 0},
-    {"APAltBRC_pants", "APNvyBRC_pants", &kBo2Pants, {&kRampBoDesert, &kRampBoSashBelt, &kRampBoDesert}, 3},
-    {"APAltBRC_leather", "APNvyBRC_leather", &kBo2Gourd, {&kRampBoNavy, &kRampBoStrap, &kRampBoStrap}, 3},
+     .ramps = {&kRampBoNavy, &kRampBoStrap, &kRampBoFurBrown}, .ramp_count = 3, .fill = 1u << 4, .fill_from = 0},
+    {"APAltBRC_pants", "APNvyBRC_pants", &kBo2Pants, {&kRampBoDesert, &kRampBoBeltBrown, &kRampBoDesert}, 3},
+    {"APAltBRC_leather", "APNvyBRC_leather", &kBo2Gourd, {&kRampBoNavy, &kRampBoSashBrown, &kRampBoStrap}, 3},
     {"APAltBRC_boot", "APNvyBRC_boot", &kBo2Boot, {&kRampBoBootBrown}, 1},
     {"APAltBRC_belly", "APNvyBRC_belly", &kBo2Bracer, {&kRampBoDarkBrown}, 1}};
 // Bo' Rai Cho's Jade / Charcoal, the owner's concept, on his second costume, made from its other colours:
