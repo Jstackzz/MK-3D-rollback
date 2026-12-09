@@ -166,6 +166,7 @@ Screen g_screen = Screen::Top;
 Clock::time_point g_screen_since;  // when this screen came up
 Clock::time_point g_left_at;       // when the player last left a search or a lobby: the launcher's state lags a moment
 std::map<Screen, int> g_cursor;
+std::string g_room_row;            // the key of the lobby room's row under the cursor (Room: it stays on it)
 int g_scroll = 0;                  // a list's first row shown
 std::string g_mode;                // the mode to search and to list ("" until the launcher said)
 std::map<std::string, std::pair<std::string, Clock::time_point>> g_chosen;  // a setting just changed here, until it echoes
@@ -221,6 +222,10 @@ void Go(Screen s) {
         s == Screen::Practice)
         g_cursor[s] = 0;
     if (s == Screen::Tour || s == Screen::TourCreate || s == Screen::TourRoom) g_cursor[s] = 0;
+    if (s == Screen::Room) {  // a lobby's room from its top row (READY for a player), not the last lobby's place
+        g_cursor[s] = 0;
+        g_room_row.clear();
+    }
     if (s != Screen::Code) g_code_tour = false;
     g_tour_page_said = -1;
 }
@@ -1263,7 +1268,22 @@ void Room(uint32_t pressed, std::vector<Text>& out, const Json& ui) {
     std::vector<Row> rows = Options(lobby["actions"]);
     if (rows.empty()) rows.push_back({"leave", "LEAVE LOBBY"});
     int& cursor = g_cursor[Screen::Room];
+    // The cursor stays on its row (by its key) when the launcher's list changes under it, as it does when the
+    // player's place does: a King of the Hill line's first becomes a player ([LEAVE LINE, LEAVE] -> [READY, WATCH,
+    // LEAVE]), and a match's spectators have GIVE RESPECT on top for a moment after it. Kept by its place in the list,
+    // the cursor went from READY onto WATCH by itself when GIVE RESPECT went, and the next A (READY, as the player
+    // saw it a moment before) stepped them aside for the next in line (2.0.18, the owner's "in mka koth player two
+    // sometimes gets randomly chosen as spectator"). A row that is gone: READY (NOT READY) where there is one.
+    if (!g_room_row.empty() && (size_t(cursor) >= rows.size() || rows[size_t(cursor)].id != g_room_row)) {
+        int to = -1;
+        for (size_t i = 0; i < rows.size() && to < 0; i++)
+            if (rows[i].id == g_room_row) to = int(i);
+        for (size_t i = 0; i < rows.size() && to < 0; i++)
+            if (rows[i].id == "ready" || rows[i].id == "unready") to = int(i);
+        cursor = std::max(to, 0);
+    }
     Move(cursor, rows, pressed);
+    g_room_row = rows[size_t(cursor)].id;
     const Row& at = rows[size_t(cursor)];
     if (pressed & menu::kBack) {
         uilink::Ask("lobby_act", {{"what", "leave"}});
