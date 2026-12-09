@@ -214,11 +214,11 @@ constexpr Ramp kRampBoCrimson{{9, 10, 32}, {76, 90, 214}}, kRampBoNavy{{13, 7, 6
 //   its median a little lighter
 constexpr Ramp kRampBoBeltBrown{{7, 10, 52}, {75, 113, 176}}, kRampBoSashBrown{{6, 10, 47}, {69, 112, 156}},
                kRampBoFurBrown{{4, 9, 16}, {44, 70, 103}};
-// Bo' Rai Cho's Orange Red / Denim Blue (his second costume's own colours, START itself, after 2.0.17; its SQUARE look
-// from the owner's second round to the fifth), the owner's concept with its swatches R G B 168 34 7, 54 68 92 and 102
-// 53 32. A rebuild spreads each class's own brightness over its ramp, so each is matched in the game to the concept's
-// figure, with the game's own grey fur the measure of the light (the game shows the fur at 0.41 of the concept's
-// brightness side on as P1, 0.52 facing left as P2):
+// Bo' Rai Cho's Orange Red / Denim Blue (his second costume's other colours, LT with START, after 2.0.17; START itself
+// in the owner's sixth round, its SQUARE look from the second round to the fifth), the owner's concept with its
+// swatches R G B 168 34 7, 54 68 92 and 102 53 32. A rebuild spreads each class's own brightness over its ramp, so each
+// is matched in the game to the concept's figure, with the game's own grey fur the measure of the light (the game shows
+// the fur at 0.41 of the concept's brightness side on as P1, 0.52 facing left as P2):
 // - red (for his vest, the jug's body and the band's lines; the owner's third round, 2026-12-08: "make the jug and his
 //   shirt an overall brighter red"; the fourth, 2026-12-09: "make the red a few shades lighter and change the jug color
 //   along with it"; the sixth, the same day: "make the red a shade darker"): a truer red than the concept's orange-red.
@@ -713,8 +713,7 @@ std::string Change(Bytes& d, size_t at, size_t size, const std::vector<Rebuild>&
 
 // --- the fighters ---
 
-// a change of one of the costume's two sections in its file (the same sizes: nothing moves): Bo' Rai Cho's START
-// after 2.0.17, his Orange Red / Denim Blue
+// a change of one of the costume's two sections in its file (the same sizes: nothing moves)
 struct InPlace {
     bool colours;  // the other colours' section, else the costume's own
     std::vector<Rebuild> rebuild;
@@ -810,10 +809,12 @@ const std::vector<Rebuild> kScorpionBlackOrange = {
 const std::vector<Recolouring> kScorpionGearToOrange = {{"sc_armor", &kScorpionGearOrange, "s4_armor"},
                                                         {"sc_pads", &kScorpionGearOrange, "s4_pads"}};
 // Bo' Rai Cho's Orange Red / Denim Blue, the owner's concept (2026-12-08: "this is for costume two"): his second
-// costume's own colours after 2.0.17, START itself, its section changed in the file (Fighter::in_place; the owner's
-// sixth round, 2026-12-09: "make this red and denum one his alternate cotume two", in place of the game's green vest
-// and crimson trousers, with Crimson / Black back on SQUARE and Rust / Burgundy / Charcoal on TRIANGLE). From the
-// owner's second round to the fifth it was the SQUARE look, in Crimson / Black's place (the owner, 2026-12-08, first on
+// costume's other colours after 2.0.17, LT with START, a look shown to everyone in that row (Shown::Always), in place
+// of the game's navy vest and purple trousers (the owner's sixth round, 2026-12-09: "make this red and denum one his
+// alternate cotume two", which first made START itself Orange Red / Denim Blue, its section changed in the file; the
+// seventh, the same day: "I thought the orange / denum color taking LT+start", START the game's own green vest and
+// crimson trousers again, Crimson / Black on SQUARE and Rust / Burgundy / Charcoal on TRIANGLE). From the owner's
+// second round to the fifth it was the SQUARE look, in Crimson / Black's place (the owner, 2026-12-08, first on
 // LT+SQUARE: "if I like how these come out these will replace the old square and triangle outfits"; then: "replace the
 // square and triangle outfits with the new one"). Made from START's own colours as the game has them (its green vest
 // and crimson trousers, their gourd copper with orange-gold bands), the costume's pieces and shapes as they are, the
@@ -859,9 +860,8 @@ const std::vector<Rebuild> kBoRaiChoOrangeDenim = {
     {"AltBRC_belly", "OrgBRC_belly", &kBo2Bracer, {&kRampJet}, 1}};
 // Bo' Rai Cho's Rust / Burgundy / Charcoal, the owner's concept (2026-12-08, the second "for costume two"): his second
 // costume's TRIANGLE look after 2.0.17, in Navy / Desert's place (first on LT+TRIANGLE), made like Orange Red / Denim
-// Blue from START's own colours as the game has them (the game's own file: its START is Orange Red / Denim Blue only in
-// the copy given to the game), the costume's construction as it is ("keep the original costume construction and assets
-// unchanged"):
+// Blue from START's own colours as the game has them, the costume's construction as it is ("keep the original costume
+// construction and assets unchanged"):
 // - rust red ("keeping the existing fabric pattern"): his vest, and the jug on his back (the owner's third round,
 //   2026-12-08, Orange Red / Denim Blue's jug on this look too: "do the jug changes for the other costume, add in the
 //   gold design like how we currently have for costume three"): its body (the leather's class 0 in kBo2GourdJug)
@@ -1466,20 +1466,22 @@ std::vector<Fighter> g_fighters = {
       {false, false, Shown::Triangle, "SCORPION_BLACK_ORANGE.SEC", kScorpionBlackOrange, kScorpionGearToOrange},
       {false, true, Shown::Triangle, "SCORPION_BLACK_ORANGE_IN_COLOURS.SEC", kScorpionBlackOrange,
        kScorpionGearToOrange}}},
-    // on his second costume after 2.0.17 (the owner's sixth round, 2026-12-09): START itself Orange Red / Denim Blue,
-    // the owner's concept, its own section changed in the file (in place of the game's green vest and crimson
-    // trousers), SQUARE Crimson / Black as in 2.0.17 (the owner's pick of the concept's three, made from its other
-    // colours) and TRIANGLE Rust / Burgundy / Charcoal (the owner's concept, made from START's own colours as the game
-    // has them). LT with START gives the costume's other colours as the game has them (its navy vest and purple
-    // trousers), and so does the game's mirror rule to a second Bo' Rai Cho on START; so does Share to a player on
-    // plain START beside P1's look (the row the look leaves). From the owner's second round to the fifth
-    // (2026-12-08/09) Orange Red / Denim Blue was the SQUARE look; until 2.0.17 TRIANGLE was Navy / Desert, made from
-    // the other colours (black pants and Scorpion's yellow pants until 2.0.8, Navy / Desert's trousers ivory until
-    // 2.0.10, named Navy / Ivory here): kBoRaiChoNavyIvory and Jade / Charcoal, kBoRaiChoJadeCharcoal, made but not
-    // shown
-    {kBoRaiCho, "BO' RAI CHO", true, "alt_drunkenfighter.ssf", {{false, kBoRaiChoOrangeDenim, {}}},
-     "x_drunkenfighter2.ssf",
-     {{true, false, Shown::Square, "BO_RAI_CHO_CRIMSON_BLACK.SEC", kBoRaiChoCrimsonBlack, {}},
+    // on his second costume after 2.0.17 (the owner's seventh round, 2026-12-09): LT with START Orange Red / Denim
+    // Blue, the owner's concept, a look shown to everyone in the other colours' row (Shown::Always, first: a player's
+    // own look in that row, P2's SQUARE or TRIANGLE, comes after it and shows instead), in place of the game's navy
+    // vest and purple trousers; START the game's own green vest and crimson trousers; SQUARE Crimson / Black as in
+    // 2.0.17 (the owner's pick of the concept's three, made from its other colours) and TRIANGLE Rust / Burgundy /
+    // Charcoal (the owner's concept, made from START's own colours as the game has them). The game's mirror rule gives
+    // a second Bo' Rai Cho on START Orange Red / Denim Blue and a second on LT with START the green; Share gives a
+    // plain one beside P1's look Orange Red / Denim Blue and one beside P2's look the green (the rows the looks leave),
+    // whichever he asked for. In the owner's sixth round (2026-12-09) START itself was Orange Red / Denim Blue, its
+    // section changed in the file; from the second round to the fifth (2026-12-08/09) it was the SQUARE look; until
+    // 2.0.17 TRIANGLE was Navy / Desert, made from the other colours (black pants and Scorpion's yellow pants until
+    // 2.0.8, Navy / Desert's trousers ivory until 2.0.10, named Navy / Ivory here): kBoRaiChoNavyIvory and Jade /
+    // Charcoal, kBoRaiChoJadeCharcoal, made but not shown
+    {kBoRaiCho, "BO' RAI CHO", true, "alt_drunkenfighter.ssf", {}, "x_drunkenfighter2.ssf",
+     {{false, true, Shown::Always, "BO_RAI_CHO_ORANGE_DENIM_IN_COLOURS.SEC", kBoRaiChoOrangeDenim, {}},
+      {true, false, Shown::Square, "BO_RAI_CHO_CRIMSON_BLACK.SEC", kBoRaiChoCrimsonBlack, {}},
       {true, true, Shown::Square, "BO_RAI_CHO_CRIMSON_BLACK_IN_COLOURS.SEC", kBoRaiChoCrimsonBlack, {}},
       {false, false, Shown::Triangle, "BO_RAI_CHO_RUST_BURGUNDY.SEC", kBoRaiChoRustBurgundy, {}},
       {false, true, Shown::Triangle, "BO_RAI_CHO_RUST_BURGUNDY_IN_COLOURS.SEC", kBoRaiChoRustBurgundy, {}}}},
