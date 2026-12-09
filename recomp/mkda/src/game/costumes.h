@@ -1,20 +1,21 @@
 #pragma once
 // Costumes: every fighter's own two costumes and their other colours as the game has them (A, START, LT with either for
-// the other colours, colours.h), and new looks on two buttons of their own, SQUARE (the pad's X) and TRIANGLE (the
-// pad's Y); a fighter with one new look has it on SQUARE, and Shang Tsung, with looks on both costumes, gives his
-// second costume's on the plain buttons and his first's with LT held (2.0.2; costumes.cpp, g_fighters, has each one's
-// detail):
+// the other colours, colours.h; but Bo' Rai Cho's START, his Orange Red / Denim Blue after 2.0.17), and new looks on
+// two buttons of their own, SQUARE (the pad's X) and TRIANGLE (the pad's Y); a fighter with one new look has it on
+// SQUARE, and Shang Tsung, with looks on both costumes, gives his second costume's on the plain buttons and his first's
+// with LT held (2.0.2; costumes.cpp, g_fighters, has each one's detail):
 //   RAIDEN       on his first costume: SQUARE a deeper blue, TRIANGLE red
 //   SCORPION     on his first costume: SQUARE black with its own gold, TRIANGLE black and orange
-//   BO' RAI CHO  on his second costume (after 2.0.17, the owner's concepts, made on its own colours): SQUARE Orange
-//                Red / Denim Blue, TRIANGLE Rust / Burgundy / Charcoal (a bright red or a rust red vest and gourd, the
-//                gourd's designs and outline in Crimson / Black's gold; denim blue trousers and hip panels with their
-//                lines and hip medallion in the vest's red, or charcoal black ones with them in the fur's grey; the
-//                band round his waist (on TRIANGLE with the cloth hanging from it) and the vest's front strap brown
-//                or deep burgundy, the strap over his shoulder the trousers' denim blue or deep burgundy; jet black
-//                boots, their wraps black with a silver buckle and studs, or silver; a jet black bracer; the fur and
-//                the vest's gold the game's). Until 2.0.17, on its other colours: SQUARE Crimson / Black, TRIANGLE
-//                Navy / Desert
+//   BO' RAI CHO  on his second costume after 2.0.17: START itself Orange Red / Denim Blue (the owner's concept, its own
+//                section changed in the file: a red vest and gourd, the gourd's designs and outline in Crimson /
+//                Black's gold; denim blue trousers and hip panels with their lines and hip medallion in the vest's red;
+//                the strap over his shoulder, the band round his waist, the cloth hanging from it and the vest's front
+//                strap in the fur's grey; jet black boots, their wraps black with a silver buckle and studs; a jet
+//                black bracer); SQUARE Crimson / Black as in 2.0.17 (on its other colours); TRIANGLE Rust / Burgundy /
+//                Charcoal (the owner's concept, on START's colours as the game has them: a rust red vest and gourd, the
+//                gourd's designs and outline gold; charcoal black trousers and hip panels with their lines in the fur's
+//                grey; the sash deep burgundy; jet black boots with silver wraps; a jet black bracer). Until 2.0.17
+//                START was the game's own and TRIANGLE Navy / Desert
 //   JAX          on his first costume's other colours (the camouflage): SQUARE Crimson / Charcoal, TRIANGLE Desert /
 //                Bronze (a yellow jacket and his red jacket with dark red gloves, on his second costume, until 2.0.8)
 //   DRAHMIN      on his second costume: SQUARE Bronze (its other colours, a white mask with black markings), TRIANGLE
@@ -58,15 +59,15 @@
 // type} names its file through that list: every section of the file with its offset and size (rayden.ssf's at
 // 0x238C20).
 //
-// Nothing ships with the game's data: at the first frame the looks are made from the player's own files (palette
-// rules and maps of some textures' texels, costumes.cpp and costumes_maps.h) into ExeDir()\costumes, and an open hook
-// gives the game those (a change made in the file itself, the in_place kind, is used by no fighter since 1.0.19: the
-// game's own costumes stay as they are); a look made from one of the costume's sections is a copy of it at the end of a
-// copy of the file (x_rayden.ssf, x_drunkenfighter2.ssf: each fighter's own looks file, g_fighters) under the section
-// id of the row that shows it, with an entry of its own and a copy of the file's
-// list naming that file, in guest memory taken at the first frame (the same address on both games of a match). Before
-// every lookup (sub_00103150) the rows hold the looks' entries (a player's own look for that player, a look of the
-// kind having it under both rows' section ids); a look with its own copy of the fighter's shared section (row +0x80:
+// Nothing ships with the game's data: at the first frame the looks are made from the player's own files (palette rules
+// and maps of some textures' texels, costumes.cpp and costumes_maps.h) into ExeDir()\costumes, and an open hook gives
+// the game those (a change made in the file itself, the in_place kind, used since 1.0.19 only by Bo' Rai Cho's START
+// after 2.0.17: every other costume of the game stays as it is); a look made from one of the costume's sections is a
+// copy of it at the end of a copy of the file (x_rayden.ssf, x_drunkenfighter2.ssf: each fighter's own looks file,
+// g_fighters) under the section id of the row that shows it, with an entry of its own and a copy of the file's list
+// naming that file, in guest memory taken at the first frame (the same address on both games of a match). Before every
+// lookup (sub_00103150) the rows hold the looks' entries (a player's own look for that player, a look of the kind
+// having it under both rows' section ids); a look with its own copy of the fighter's shared section (row +0x80:
 // Drahmin's mask) has the row's shared entry point at it for the fighter whose lookup lands on that look (the loader
 // reads it right after). A texture changed in one look of a costume is renamed (the game knows textures by name, and
 // both sections of a costume have the same names).

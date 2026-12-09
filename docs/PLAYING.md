@@ -515,28 +515,41 @@ whether to trust it: compare it with your host's.
 - Deadly Alliance's new looks, picked on the select screen with a button of
   their own: **Square** or **Triangle** on the fighter (on an Xbox controller
   X and Y). X, START and L2 with either pick the game's own two costumes and
-  their other colours as ever (from 1.0.19; before, some looks took the place
-  of the game's own colours, and L1 held with the pick, which opens the
-  game's HANDICAP outside practice, gave costume 3).
+  their other colours as ever, but for Bo' Rai Cho's START after 2.0.17,
+  below (from 1.0.19; before, some looks took the place of the game's own
+  colours, and L1 held with the pick, which opens the game's HANDICAP
+  outside practice, gave costume 3).
   - Raiden: Square, a deeper blue; Triangle, red.
   - Scorpion: Square, black with his own costume's gold; Triangle, black and
     orange.
-  - Bo' Rai Cho, on his second costume (after 2.0.17), made on its own
-    colours: Square, Orange Red / Denim Blue (a bright red vest and gourd;
-    denim blue trousers and hip panels, their outlines and the medallion on
-    his hip in the same red; a denim blue strap over his shoulder; a brown
-    band round his waist with the cloth hanging from it and a brown strip
-    down the front of his vest; jet black boots with black wraps and a
-    silver buckle and studs); Triangle, Rust / Burgundy / Charcoal (a rust
-    red vest and gourd; charcoal black trousers and hip panels with grey
-    outlines and medallion; the band round his waist with the cloth hanging
-    from it, the strap over his shoulder and the strip down his vest a deep
-    burgundy; jet black boots with silver wraps and buckles). On both the
-    gourd's designs and outline are gold. Both have a jet black studded
-    bracer and wrist straps, and the game's grey fur and the gold buckles
-    and medallion on his chest.
-    Until 2.0.17 his looks were on his second costume's other colours:
-    Square, Crimson / Black, and Triangle, Navy / Desert.
+  - Bo' Rai Cho, on his second costume: START, Orange Red / Denim Blue
+    (after 2.0.17), in place of the game's green vest and crimson trousers
+    (a red vest and gourd, the gourd's designs and outline gold; denim blue
+    trousers and hip panels, their outlines and the medallion on his hip in
+    the same red; the strap over his shoulder, the band round his waist with
+    the cloth hanging from it and the strip down the front of his vest in
+    the grey of his fur; jet black boots with black wraps and a silver
+    buckle and studs); Square, Crimson / Black (a crimson vest and gourd,
+    the game's light grey fur round his neck and shoulders, black trousers,
+    bracer and boots, the band round his waist and the one round his hips
+    the brown of the strap over his shoulder, the brown straps across his
+    back and chest kept, and every yellow part in Shang Tsung's gold: the
+    trim, buckles and medallion, the gourd's bands, the wraps round his
+    boots and his hair tie); Triangle, Rust / Burgundy / Charcoal (after
+    2.0.17: a rust red vest and gourd, the gourd's designs and outline gold;
+    charcoal black trousers and hip panels with grey outlines and medallion;
+    the band round his waist with the cloth hanging from it, the strap over
+    his shoulder and the strip down his vest a deep burgundy; jet black
+    boots with silver wraps and buckles). START and Triangle have a jet
+    black studded bracer and wrist straps, and the game's grey fur and the
+    gold buckles and medallion on his chest. LT and START give the game's
+    own other colours, a navy vest and purple trousers, which a second Bo'
+    Rai Cho on START gets too, and so does a Bo' Rai Cho on START beside
+    player 1's Square or Triangle (below). Until 2.0.17 START was the game's
+    own costume and Triangle was Navy / Desert (until 2.0.8 Square was black
+    pants; until 2.0.12 it kept the game's yellow gold; until 2.0.16 it had
+    a black band round his waist, and the band round his hips was the vest's
+    colour).
   - Jax, on his first costume's camouflage: Square, Crimson / Charcoal
     (black, burgundy and charcoal camouflage, a deep red beret, dark gunmetal
     arms with their silver joints, a dark charcoal belt, black knee pads and
