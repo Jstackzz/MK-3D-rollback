@@ -70,8 +70,9 @@ ROUNDS_ALLOWED = (1, 3, 5)
 DELAY_MAX = 4
 # what a launcher can do beyond the protocol's start, as its hello says (`features`) and the server's welcome lists:
 # "koth", King of the Hill lobbies (docs/PROTOCOL.md 1.10.2); "players", PLAYERS ONLINE: who is on and what they are
-# doing, and each game's chat room (1.14); "tournament", tournaments of 8 or 16 players (1.15)
-FEATURES: tuple[str, ...] = ("koth", "players", "tournament")
+# doing, and each game's chat room (1.14); "tournament", tournaments of 8 or 16 players (1.15); "invite", a lobby
+# host's invites to players whose game is open and who are free (1.10.3, 2.0.18)
+FEATURES: tuple[str, ...] = ("koth", "players", "tournament", "invite")
 RATING_MIN, RATING_MAX = 0, 10  # a King of the Hill rating of the winner, a whole number
 
 
