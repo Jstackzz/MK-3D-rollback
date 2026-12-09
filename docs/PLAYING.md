@@ -347,6 +347,32 @@ whether to trust it: compare it with your host's.
   player left) is dropped. If your connection drops for a moment, your game keeps watching.
   Up to eight people can watch a lobby.
   Press Play to take a free place to play between matches, Watch to step aside.
+- Inviting (2.0.18): the host of a lobby has INVITE in the lobby room of their
+  game (between WATCH and LEAVE LOBBY; nobody else has it). It lists the
+  players you can invite, each with their rank: those signed in whose game is
+  open and is the lobby's game, and who are not searching, in no lobby and in
+  no match (a launcher open without its game does not count). A invites the
+  one under the cursor, B goes back to the room; if nobody can be invited, the
+  list says so; a player in practice (or any fight of their own, not
+  searching) can be invited. The invited player hears Scorpion's GET OVER
+  HERE! (as for a match found; with Match found sound off, a plain beep) and
+  their game shows NAME, their rank, HAS INVITED YOU TO THEIR LOBBY, with
+  ACCEPT and DECLINE and the seconds left, over whatever they are doing: the
+  ONLINE menu, the main menu, a pause menu, practice or a fight. A fight
+  (practice, arcade, versus) is paused while it is up, so nobody is hit
+  meanwhile, and the controls are the invite's until it is answered (no
+  button counts until GET OVER HERE! is over). DECLINE leaves you where you
+  were, the fight going on as it was. ACCEPT joins the
+  lobby as its code does, password or not: a free place to play, King of the
+  Hill's line, or to watch when both places are taken; from practice or a
+  fight the game goes to its main menu and on to the lobby room by itself;
+  from another screen the lobby room opens once you are back at the main menu
+  (a line says so until then). An invite is open for 45
+  seconds; the host's room says when it is accepted, declined, ran out, or
+  was withdrawn because the player started a search, joined another lobby or
+  closed their game meanwhile. A player has one invite at a time, and a host
+  whose invite was declined or ran out can invite that player again after 30
+  seconds.
 - King of the Hill: tick King of the Hill when you create a lobby (any mode but
   Online Practice, which is for two players alone). Two players
   fight; the winner is the king and stays on as player 1, the loser goes to the
