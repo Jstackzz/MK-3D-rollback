@@ -106,7 +106,10 @@ it under ONLINE SETTINGS.
 
 - Choose RANKED MATCH or KASUAL MATCH and the search starts. With "practice
   while searching" on (ONLINE SETTINGS) you practise in the game meanwhile,
-  with SEARCHING on screen. When a match is found, ACCEPT and DECLINE come up
+  with SEARCHING on screen. Leaving practice yourself (its pause menu's QUIT
+  GAME, or B on its character select) leaves the search too, as CANCEL SEARCH
+  does (2.0.18), and takes you back to the ONLINE menu; LAUNCHER OPTIONS'
+  ONLINE MENU takes you to the search instead, still running. When a match is found, ACCEPT and DECLINE come up
   over whatever you are doing, and on ACCEPT the same game goes to character
   select and the match: no second window opens. ACCEPT and DECLINE take no
   buttons until Scorpion's GET OVER HERE! is over (about two seconds) and you
@@ -298,17 +301,18 @@ whether to trust it: compare it with your host's.
   one exception (2.0.12): in a lobby, press F1 in the game (its lobby room
   says F1  LAUNCHER LOBBY: OFF) and the launcher's Lobby screen comes up in
   front of the game, Ready chosen; from then on it comes up again after every
-  match of that lobby, as it used to, and the line says ON. Press F1 again
-  (2.0.15), in the game or on the launcher's Lobby screen, to turn that off:
-  the Lobby screen goes away and no longer comes up after a match, and the
-  line says OFF again. F1 a third time turns it back on, and so on. Making or
-  joining a lobby brings nothing up, and a new lobby starts with it off until
-  you press F1 there. Ready (A, or
+  match of that lobby, as it used to, and the line says ON. F1 on the
+  launcher's Lobby screen (2.0.18) puts it away: you are back in the game,
+  still in the lobby, it no longer comes up after a match, and the line says
+  OFF again. So F1 flips between the two as often as you like: in the game it
+  always brings the Lobby screen up, on the Lobby screen it always takes you
+  back to the game. Making or joining a lobby brings nothing up, and a new
+  lobby starts with it off until you press F1 there. Ready (A, or
   START), Watch, the chat and Leave work on the Lobby screen with the
   controller, the mouse or the keyboard; B, Esc or L (the keyboard's B in the
   games, or the key you gave B in CONTROLS) just minimizes the launcher: you
   are back in the game and still in the lobby, and it still comes up after
-  the next match (F1 is what turns that off). When a match starts the
+  the next match (F1 on the Lobby screen is what turns that off). When a match starts the
   launcher steps aside by itself and the game is in front. In the game's
   lobby room B (L) leaves the lobby, as before, and the launcher stays
   minimized. The launcher comes back when you close the game.
@@ -780,7 +784,7 @@ the launcher ignores the controller altogether, even if its window is the one
 in front: what you press is the game's alone. The mouse and the keyboard still
 work in the launcher then. The one exception (2.0.12) is the Lobby screen that
 F1 in a lobby brings up in front of your game (after every match too, until F1
-turns it off): while it is in front the
+on it puts it away): while it is in front the
 controller is the launcher's, and the game's menu behind it leaves your presses
 alone.
 Typing (sign in, lobby names, chat) still takes the keyboard. The keyboard plays as player 1

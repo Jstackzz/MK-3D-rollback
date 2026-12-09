@@ -85,8 +85,12 @@ void Pad(int port, input::Pad& pad);
 // the launcher link: the game's own practice while a search runs (link.h BeginSearchPractice) began or ended; over it
 // the menu shows the search in one line, and a match found with ACCEPT and DECLINE
 void SetPractice(bool on);
-// ... ended by the player's own leaving (not by a match): the searching panel, not practice again
-void LeftPractice();
+// ... ended by the player's own leaving (not by a match). `by_hand`: out of practice itself (its pause menu's QUIT
+// GAME, B on its select screen), which leaves the queue as CANCEL SEARCH does and shows the ONLINE menu (2.0.18, the
+// owner's "if someone is waiting in practice for a match queue and they leave practice back to the main menu it
+// counts as them leaving the queue"); otherwise (LAUNCHER OPTIONS' ONLINE MENU) the searching panel, not practice
+// again
+void LeftPractice(bool by_hand);
 // ... and the searching panel is where the player stays until the search is over (any thread)
 bool StaysOnPanel();
 // the LAUNCHER OPTIONS menu (BACK, when the player's game is not in a match): up now

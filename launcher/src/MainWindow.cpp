@@ -366,9 +366,9 @@ MainWindow::MainWindow(const LaunchOptions& opts, QWidget* parent)
     });
     connect(controller_, &MatchController::gameStatusChanged, this, whenFree);
     // F1 in the player's game, in a lobby: the launcher's lobby in front of the game (showLobbyOverGame), and from
-    // then on after every match of that lobby (lobbyPopUps_); F1 again turns that off (toggleLobbyPopUps). A match on
-    // (watched) goes first, in the game.
-    connect(controller_->menuBridge(), &MenuBridge::lobbyFrontAsked, this, [this] { toggleLobbyPopUps(false); });
+    // then on after every match of that lobby (lobbyPopUps_); F1 on that lobby puts it away and turns that off
+    // (lobbyF1). A match on (watched) goes first, in the game.
+    connect(controller_->menuBridge(), &MenuBridge::lobbyFrontAsked, this, [this] { lobbyF1(false); });
     // out of the lobby (its Leave here or in the game, the game closed, the connection lost): the launcher's lobby up
     // over the game steps aside, and the launcher is not left on the lobbies' list for the next time it shows
     if (auto* lobby = qobject_cast<LobbyPage*>(pages_[kLobby]))
@@ -1522,19 +1522,19 @@ void MainWindow::showLobbyOverGame() {
                       .arg(front ? QString() : QStringLiteral(" (the foreground not given)")));
 }
 
-// F1 (2.0.15, the owner's "if you press F1 again it makes it so the launcher doesn't pop up after every match so you
-// could toggle between the two"): on, the lobby comes up now (pressed in the game) and after every match; off, it
-// comes up no more, and the page up over the game steps aside, the player back in the game and still in the lobby
-void MainWindow::toggleLobbyPopUps(bool onPage) {
-    const bool on = !lobbyPopUps_;
-    setLobbyPopUps(on);
+// F1 flips between the two (2.0.18, the owner's "toggle between the launcher and not the launcher as many times as
+// you want in lobbies with the F1 key"): pressed in the game it always brings the lobby up, and on after every match
+// from then on; pressed on the lobby it always puts it away, the player back in the game and still in the lobby, and
+// no more after every match. (2.0.15's F1 was a switch for after every match alone: pressed in the game while on, it
+// turned that off and brought nothing up, so F1 seemed to work every other time.)
+void MainWindow::lobbyF1(bool onPage) {
+    setLobbyPopUps(!onPage);
     applog::write(QStringLiteral("keys: F1 %1, the lobby after every match %2")
                       .arg(onPage ? QStringLiteral("on the lobby") : QStringLiteral("in the game"),
-                           on ? QStringLiteral("on") : QStringLiteral("off")));
-    lobbyEnterPending_ = on && !onPage;
+                           onPage ? QStringLiteral("off") : QStringLiteral("on")));
+    lobbyEnterPending_ = !onPage;
     if (lobbyEnterPending_) QTimer::singleShot(0, this, &MainWindow::showLobbyOverGame);
-    else if (on) lobbyOverGame_ = lobbyForGame_ = true;  // up already: it steps aside as one F1 brought up
-    else if (lobbyHasPad()) stepAsideToGame(QStringLiteral("F1, the lobby after every match off"));
+    else stepAsideToGame(QStringLiteral("F1, the lobby after every match off"));
 }
 
 void MainWindow::setLobbyPopUps(bool on) {
@@ -1559,10 +1559,13 @@ void MainWindow::updateLobbyKeys() {
         if (lobby->lobbyOnly())
             text = tr("%1 puts this page away: back to the game, still in the lobby.").arg(back);
         else if (lobbyPopUps_)
-            text = tr("This page after every match: ON. %1 puts it away until the next match is over; F1 turns it off.")
+            text = tr("This page after every match: ON. %1 puts it away until the next match is over; F1 puts it away "
+                      "and turns it off.")
                        .arg(back);
         else
-            text = tr("This page after every match: OFF. %1 puts it away; F1 turns it on.").arg(back);
+            text = tr("This page after every match: OFF. %1 or F1 puts it away; F1 in the game brings it up and turns "
+                      "it on.")
+                       .arg(back);
     }
     lobby->setGameKeys(text);
 }
@@ -1600,13 +1603,13 @@ bool TakesText(const QObject* o) {
 // on-screen keyboard is an overlay that types what is pressed, a text box) nor when the keyboard does not play in the
 // games. The game reads its keys only while its own window is in front (the runtime's MergeKeyboard), so the press is
 // the launcher's alone.
-// F1 there, as in the game's lobby, turns its coming up after every match on or off (off: it steps aside too).
+// F1 there puts it away, and it comes up no more after every match (F1 in the game brings it up again: lobbyF1).
 bool MainWindow::eventFilter(QObject* watched, QEvent* event) {
     if (event->type() == QEvent::KeyPress && lobbyHasPad()) {
         const auto* key = static_cast<const QKeyEvent*>(event);
         const auto* w = qobject_cast<const QWidget*>(watched);
         if (key->key() == Qt::Key_F1 && w && w->window() == this && !key->isAutoRepeat() && !GamepadNav::scopeIn(this)) {
-            toggleLobbyPopUps(true);
+            lobbyF1(true);
             return true;
         }
     }

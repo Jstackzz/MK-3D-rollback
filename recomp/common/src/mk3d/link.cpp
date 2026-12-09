@@ -659,15 +659,16 @@ void Update() {
             return;
         }
         WriteStatus(PracticeLine());
-        // the player left practice by hand (its pause menu's way out, B on its select screen): the online menu again
+        // the player left practice by hand (its pause menu's way out, B on its select screen): the online menu again,
+        // and out of the queue (online.cpp LeftPractice)
         // (the main menu again: the autopilot's walk starts on it, and is done a moment before the menu is gone)
         if (!game::AtMainMenu()) g_practice_off_menu = true;
         if (g_practice_off_menu && std::chrono::steady_clock::now() - g_practice_since > std::chrono::seconds(3) &&
             !game::AutopilotActive() && game::AtMainMenu()) {
-            LOGR("link: the player left practice: the online menu");
+            LOGR("link: the player left practice: the online menu, out of the queue");
             g_search_practice = false;
             online::SetPractice(false);
-            online::LeftPractice();
+            online::LeftPractice(true);
             Park();
         }
         return;
@@ -859,7 +860,7 @@ void LeaveSearchPractice() {
     LOGR("link: the player left practice from the LAUNCHER OPTIONS menu: the online menu");
     g_search_practice = false;
     online::SetPractice(false);
-    online::LeftPractice();
+    online::LeftPractice(false);
     Park();
 }
 
