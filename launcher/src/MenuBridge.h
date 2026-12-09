@@ -117,6 +117,7 @@ private:
     QJsonValue tournamentJson() const;
     // lobby invites (MenuBridgeInvite.cpp, 2.0.18): the host's INVITE list, the invite this player got
     void setupInvites();
+    void refreshInvitable();
     bool askInvite(const QString& verb, const QHash<QString, QString>& keys);  // false: not an invite ask
     bool onInviteMessage(const QJsonObject& msg);                             // false: not only an invite's
     QJsonObject inviteJson() const;

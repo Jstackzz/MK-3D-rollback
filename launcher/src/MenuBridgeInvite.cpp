@@ -37,6 +37,13 @@ void MenuBridge::setupInvites() {
     });
 }
 
+// the list asked for again at once while the game's INVITE screen is up: an answer changes it
+void MenuBridge::refreshInvitable() {
+    if (!inviteListWanted_.isValid() || inviteListWanted_.elapsed() > 60000 || lobby_.isEmpty()) return;
+    if (server_->isLoggedIn()) server_->send({{QStringLiteral("type"), QStringLiteral("lobby_invitable")}});
+    if (!inviteListTimer_.isActive()) inviteListTimer_.start();
+}
+
 // ui.json's invite: {list: {at, players: [{name, rank, badge, invited}]}, got: {id, from, rank, badge, lobby, koth,
 // left} or null}
 QJsonObject MenuBridge::inviteJson() const {
@@ -122,6 +129,7 @@ bool MenuBridge::onInviteMessage(const QJsonObject& msg) {
                 invitable_.replace(i, p);
             }
         }
+        refreshInvitable();
     } else if (type == QLatin1String("lobby_invite_result")) {
         const QString name = s(msg, "name"), result = s(msg, "result");
         if (result == QLatin1String("accepted")) showMessage(tr("%1 accepted your invite.").arg(name));
@@ -129,8 +137,7 @@ bool MenuBridge::onInviteMessage(const QJsonObject& msg) {
         else if (result == QLatin1String("expired")) showMessage(tr("%1 did not answer your invite.").arg(name), true);
         else if (result == QLatin1String("full")) showMessage(tr("%1 could not join: your lobby is full.").arg(name), true);
         else if (result == QLatin1String("busy")) showMessage(tr("%1 is busy now: your invite is withdrawn.").arg(name), true);
-        if (inviteListTimer_.isActive() && server_->isLoggedIn())
-            server_->send({{QStringLiteral("type"), QStringLiteral("lobby_invitable")}});
+        refreshInvitable();  // its row is no longer "Invited" (or the player is gone from the list)
     } else if (type == QLatin1String("lobby_invited")) {
         invited_ = msg;
         invitedUntilMs_ = now() + qint64(msg.value(QStringLiteral("seconds")).toDouble(45) * 1000.0);
