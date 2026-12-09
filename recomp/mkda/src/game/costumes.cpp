@@ -218,17 +218,19 @@ constexpr Ramp kRampBoBeltBrown{{7, 10, 52}, {75, 113, 176}}, kRampBoSashBrown{{
 // swatches R G B 168 34 7, 54 68 92 and 102 53 32. A rebuild spreads each class's own brightness over its ramp, so
 // each is matched in the game to the concept's figure, with the game's own grey fur the measure of the light (the game
 // shows the fur at 0.41 of the concept's brightness side on as P1, 0.52 facing left as P2):
-// - red (the owner's third round, 2026-12-08: "make the jug and his shirt an overall brighter red"; for his vest, the
-//   jug's body and the band's lines): a truer red than the concept's orange-red, and brighter. Side on as P1, from the
-//   front, his vest reads hue 2.5 to 3.9, saturation 0.90, its median value 1.13 of the fur's beside it (the concept's
-//   orange-red, kRampBoOrangeRed {{1, 10, 62}, {21, 70, 235}} until the third round, read hue 10 to 14, saturation
-//   0.94 and 0.70 of the fur there). The ramp's dark end high, so the cloth stays even, not speckled with dark
+// - red (for his vest, the jug's body and the band's lines; the owner's third round, 2026-12-08: "make the jug and his
+//   shirt an overall brighter red"; the fourth, 2026-12-09: "make the red a few shades lighter and change the jug color
+//   along with it"): a truer red than the concept's orange-red, lighter. Side on as P1, from the front, his vest reads
+//   hue 2.7 to 3.8, saturation 0.82, its median value 1.62 of the fur's beside it (in the same runs the third round's
+//   red, {{9, 15, 120}, {28, 42, 255}}, read hue 2.6 to 4.1, saturation 0.90 and 1.17 of the fur; the concept's
+//   orange-red, kRampBoOrangeRed {{1, 10, 62}, {21, 70, 235}} until the third round, read hue 10 to 14, saturation 0.94
+//   and 0.70). The ramp's dark end high, so the cloth stays even, not speckled with dark
 // - denim blue: his trousers read hue 212 to 214, saturation 0.43 to 0.45 (the concept's: 219, 0.42)
 // - the fur's grey: the fur's own texels (their 98th percentile at 0.87, a neutral dark end), so the band's lines read
 //   as the fur beside them (Rust / Burgundy / Charcoal's; Orange Red / Denim Blue's until the third round, and its
 //   jug's designs and outline in the second)
 // - silver: the bracer's studs' own texels (their 2nd and 98th percentiles), for his boots' wraps and buckles
-constexpr Ramp kRampBoRed{{9, 15, 120}, {28, 42, 255}}, kRampBoDenim{{14, 11, 9}, {184, 151, 123}},
+constexpr Ramp kRampBoRed{{24, 34, 185}, {58, 71, 255}}, kRampBoDenim{{14, 11, 9}, {184, 151, 123}},
                kRampBoFurGrey{{20, 20, 22}, {116, 123, 141}}, kRampBoSilver{{76, 76, 77}, {209, 210, 211}};
 // Bo' Rai Cho's Rust / Burgundy / Charcoal (his second costume's TRIANGLE look after 2.0.17), the owner's concept with
 // its swatches R G B 109 35 14, 71 14 20 and 39 35 32, matched in the game the same way: each part the concept's
@@ -796,12 +798,13 @@ const std::vector<Recolouring> kScorpionGearToOrange = {{"sc_armor", &kScorpionG
 // their gourd copper with orange-gold bands), the costume's pieces and shapes as they are, the same colours front and
 // back:
 // - red (the concept's orange-red, "inspired by Bob's shirt", until the owner's third round, 2026-12-08: "make the jug
-//   and his shirt an overall brighter red"): his vest; the jug on his back (the owner's first change, the same day:
-//   "Make his jugg the same color as the shirt"): its body, the ornament band's dark ground, its base, its neck and the
-//   ring of its mouth (the leather's class 0 in kBo2GourdJug), its pattern the ramp's lighter and darker shades; and
-//   the band's lines and the medallion on his hip (the trousers' gold class, with the kept gold texels round them:
-//   kBo2PantsLines; the fur's grey, "gray to match the vest's fur", until the third round: "make his pants the logo
-//   outline instead of the same color as his fur, make it red")
+//   and his shirt an overall brighter red"; a few shades lighter in the fourth, 2026-12-09, "the jug color along with
+//   it"): his vest; the jug on his back (the owner's first change, 2026-12-08: "Make his jugg the same color as the
+//   shirt"): its body, the ornament band's dark ground, its base, its neck and the ring of its mouth (the leather's
+//   class 0 in kBo2GourdJug), its pattern the ramp's lighter and darker shades; and the band's lines and the medallion
+//   on his hip (the trousers' gold class, with the kept gold texels round them: kBo2PantsLines; the fur's grey, "gray
+//   to match the vest's fur", until the third round: "make his pants the logo outline instead of the same color as his
+//   fur, make it red")
 // - denim blue: his trousers, the cloth above the band and the band's woven field (the hip panels and their point)
 // - the jugs' gold (kRampBoJugGold, Crimson / Black's gold; the owner's third round: "the designs and the outline make
 //   it that same color that's on the costume three right now, that yellow"; the fur's grey in the second: "Keep the
