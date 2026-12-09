@@ -490,7 +490,9 @@ whether to trust it: compare it with your host's.
   2.0.1; it crouches to block a low one, as a player would, and stands to
   block the rest), low (it crouches and blocks: what must be blocked
   standing hits it), after first hit (it blocks once a hit has landed, so
-  only a real combo keeps hitting), random, then off again. After first hit
+  only a real combo keeps hitting), random (it stands until your attack
+  starts and then blocks about one attack in two, so you cannot see which
+  is coming), then off again. After first hit
   and random crouch for lows as all does. In Deception and Armageddon the
   dummy goes down at the last moment (their standing block braces for each
   attack first), or as the low lands. **F6** makes it tech roll when it lands from a knockdown

@@ -31,6 +31,10 @@ struct Fighter {
     bool can_act = false;       // the game would start a new move for it in this frame (its own gate)
     bool can_act_next = false;  // holding block where letting go is possible now: it could attack from the next frame
     bool neutral = false;       // standing in its stance: not walking, not in a move or a reaction (the practice record)
+    // its state, the three games' numbers alike: 0 stance, 0x100 / 0x101 crouching, 0x900 / 0x901 crouch blocking,
+    // 0xA00 to 0xA03 standing block, 0x12xx / 0x13xx attacks, 0x20xx walking, 0x60xx / 0x62xx jumps, 0x32xx an attack
+    // in the air, 0x6xx hit reactions ...
+    uint32_t state = 0;
     bool can_block = false;     // holding block, a hit landing in this frame would be blocked (Adapter::block_rule;
                                 // else false)
     bool block_waits_over = false;  // ... but for its no-block flags (Adapter::block_flags_early)
@@ -97,7 +101,8 @@ enum class Dummy { Stands, Blocks, CrouchBlocks };
 Dummy DummyBlock();
 // The block setting behind it (the practice options menu, practice.h; F8 steps through them): the dummy never blocks,
 // always blocks, crouches and blocks, blocks once a hit has landed until it is free again (so only a real combo goes
-// on hitting), or blocks one attack in two at random. A dummy that blocks standing (all, after the first hit, at
+// on hitting), or blocks one attack in two at random (it stands until player 1's attack starts, and the coin is thrown
+// then, so nothing shows it before). A dummy that blocks standing (all, after the first hit, at
 // random) crouches to block low attacks (2.0.1 to 2.0.4 blocked them standing) and stands to block the rest; the
 // crouching one is hit by what must be blocked standing.
 enum class Block { Off, All, Low, AfterHit, Random };

@@ -109,6 +109,7 @@ bool Read(int side, mk3d::framedata::Fighter& f) {
                  routine == kCrouchBlockHold);
     f.can_act_next = alive && routine == kBlockHold && now + 1 >= busy;
     f.neutral = alive && state == 0;
+    f.state = state;
     f.can_block = alive && state != 0x605 && state != 0x3202 && !kernel::R32(obj + kNoBlock) &&
                   !kernel::R32(obj + kNoBlockToo) && now >= kernel::R32(obj + kBlockFrom) && kernel::R32(kBlockingOn);
     f.striking = g_strike_command[side] && kernel::R32(obj + kCommand) == g_strike_command[side];
