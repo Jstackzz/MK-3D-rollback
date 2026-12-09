@@ -524,14 +524,15 @@ whether to trust it: compare it with your host's.
   - Bo' Rai Cho, on his second costume (after 2.0.17), made on its own
     colours: Square, Orange Red / Denim Blue (a bright red vest and gourd;
     denim blue trousers and hip panels, their outlines and the medallion on
-    his hip in the same red; a brown band round his waist with the cloth
-    hanging from it, a brown strap over his shoulder and a brown strip down
-    the front of his vest); Triangle, Rust / Burgundy / Charcoal (a rust red
-    vest and gourd; charcoal black trousers and hip panels with grey
+    his hip in the same red; a denim blue strap over his shoulder; a brown
+    band round his waist with the cloth hanging from it and a brown strip
+    down the front of his vest; jet black boots with black wraps and a
+    silver buckle and studs); Triangle, Rust / Burgundy / Charcoal (a rust
+    red vest and gourd; charcoal black trousers and hip panels with grey
     outlines and medallion; the band round his waist with the cloth hanging
     from it, the strap over his shoulder and the strip down his vest a deep
-    burgundy). On both the gourd's designs and outline are gold. Both have
-    jet black boots with silver wraps and buckles, a jet black studded
+    burgundy; jet black boots with silver wraps and buckles). On both the
+    gourd's designs and outline are gold. Both have a jet black studded
     bracer and wrist straps, and the game's grey fur and the gold buckles
     and medallion on his chest.
     Until 2.0.17 his looks were on his second costume's other colours:

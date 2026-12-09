@@ -10,10 +10,11 @@
 //                Red / Denim Blue, TRIANGLE Rust / Burgundy / Charcoal (a bright red or a rust red vest and gourd, the
 //                gourd's designs and outline in Crimson / Black's gold; denim blue trousers and hip panels with their
 //                lines and hip medallion in the vest's red, or charcoal black ones with them in the fur's grey; the
-//                band round his waist (on TRIANGLE with the cloth hanging from it), the strap over his shoulder and
-//                the vest's front strap brown or deep burgundy, jet black boots with silver wraps and buckles, a jet
-//                black bracer; the fur and the vest's gold the game's). Until 2.0.17, on its other colours: SQUARE
-//                Crimson / Black, TRIANGLE Navy / Desert
+//                band round his waist (on TRIANGLE with the cloth hanging from it) and the vest's front strap brown
+//                or deep burgundy, the strap over his shoulder the trousers' denim blue or deep burgundy; jet black
+//                boots, their wraps black with a silver buckle and studs, or silver; a jet black bracer; the fur and
+//                the vest's gold the game's). Until 2.0.17, on its other colours: SQUARE Crimson / Black, TRIANGLE
+//                Navy / Desert
 //   JAX          on his first costume's other colours (the camouflage): SQUARE Crimson / Charcoal, TRIANGLE Desert /
 //                Bronze (a yellow jacket and his red jacket with dark red gloves, on his second costume, until 2.0.8)
 //   DRAHMIN      on his second costume: SQUARE Bronze (its other colours, a white mask with black markings), TRIANGLE
