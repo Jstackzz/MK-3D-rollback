@@ -40,6 +40,16 @@ bool PlayerFree();
 // that practice left for the online menu (the LAUNCHER OPTIONS menu's ONLINE MENU): its searching panel when a search
 // still runs (any thread)
 void LeaveSearchPractice();
+// a lobby invite accepted outside the online menu (online.cpp, 2.0.18): the online menu, where the lobby's matches are
+// taken, opens once the game is at its main menu (at once when it is there). The game is never taken there: the player
+// goes (a fight's own way out, B through its screens). Off: not wanted any more (the lobby was left). Any thread.
+void WantOnlineMenu(bool on);
+bool OnlineMenuWanted();
+// ... accepted in a fight (the player's own practice, arcade, versus; practice kept after a search): the game leaves
+// it for its main menu (the park) once the fight can be left, out of a pause first (online.cpp Pad), and its online
+// menu opens there. Any thread.
+void LeaveForLobby();
+bool LeavingForLobby();
 // the launcher's game is still on its way to its hold point the first time (booting): its window is black meanwhile
 bool Booting();
 // the player's own controller is kept from the game (menus are the autopilot's, the player plays the match)

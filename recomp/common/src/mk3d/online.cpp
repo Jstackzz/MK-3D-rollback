@@ -23,6 +23,7 @@
 #include "gpu/texture.h"
 #include "xdk/d3d8.h"
 #include "core/log.h"
+#include "mk3d/framedata.h"
 #include "mk3d/game.h"
 #include "mk3d/link.h"
 #include "mk3d/linkgame.h"
@@ -156,7 +157,7 @@ constexpr uint32_t kFirstBoxPicture = 0x3E0, kLastBoxPicture = 0x3EE;
 
 // ---- render path only: the menu's state ----
 
-enum class Screen { Top, Search, Lobbies, Create, Room, Settings, Code, Practice, Tour, TourCreate, TourRoom };
+enum class Screen { Top, Search, Lobbies, Create, Room, Settings, Code, Practice, Tour, TourCreate, TourRoom, Invite };
 Screen g_screen = Screen::Top;
 Clock::time_point g_screen_since;  // when this screen came up
 Clock::time_point g_left_at;       // when the player last left a search or a lobby: the launcher's state lags a moment
@@ -1226,6 +1227,8 @@ void Chat(std::vector<Text>& out, const Json& chat, float x0, float x1) {
     }
 }
 
+#include "mk3d/invite.inc"
+
 void Room(uint32_t pressed, std::vector<Text>& out, const Json& ui) {
     const Json& lobby = ui["lobby"];
     const bool practice = lobby["mode"].Str() == "practice";
@@ -1236,14 +1239,15 @@ void Room(uint32_t pressed, std::vector<Text>& out, const Json& ui) {
     if (g_typing) {
         Typing();
         pressed = 0;
-    } else if ((pressed & menu::kSquare) || (ImGui::IsKeyPressed(ImGuiKey_T, false) && Since(g_screen_since) > 0.3)) {
+    } else if ((pressed & menu::kSquare) ||
+               (ImGui::IsKeyPressed(ImGuiKey_T, false) && Since(g_screen_since) > 0.3 && g_invite_words.empty())) {
         StartTyping();
         pressed = 0;
     }
     // F1 (2.0.12, the owner's "make it so that F1 shows the launcher lobby"): the launcher's lobby comes up in front of
     // the game, and from then on after every match of this lobby, until it is left (the launcher's; ask lobby_front).
     // F1 again (2.0.15) turns that off, then on again: the hint says which (ui.json lobby_popups)
-    if (!g_typing && ImGui::IsKeyPressed(ImGuiKey_F1, false)) {
+    if (!g_typing && g_invite_words.empty() && ImGui::IsKeyPressed(ImGuiKey_F1, false)) {
         Play(kSoundConfirm);
         uilink::Ask("lobby_front");
     }
@@ -1262,6 +1266,9 @@ void Room(uint32_t pressed, std::vector<Text>& out, const Json& ui) {
     }
     if (at.values.size() > 1 && (pressed & (menu::kLeft | menu::kRight))) {
         g_chosen[at.id] = {Turn(at, pressed), Clock::now() + std::chrono::seconds(30)};
+    } else if ((pressed & menu::kConfirm) && at.id == "invite" && at.enabled) {
+        Play(kSoundConfirm);
+        return OpenInvite();  // the host's INVITE: its screen (invite.inc)
     } else if (pressed & menu::kConfirm) {
         Play(kSoundConfirm);
         std::vector<std::pair<std::string, std::string>> keys = {{"what", at.id}};
@@ -1402,8 +1409,9 @@ void Follow(const Json& ui, bool usable) {
     if (in_tour && g_screen != Screen::TourRoom && !left_now) Go(Screen::TourRoom);
     else if (!in_tour && g_screen == Screen::TourRoom && !new_screen) Go(Screen::Tour);
     else if (in_tour) {}
-    else if (in_lobby && g_screen != Screen::Room && !left_now) Go(Screen::Room);
-    else if (!in_lobby && g_screen == Screen::Room && !new_screen) Go(g_room_practice ? Screen::Practice : Screen::Lobbies);
+    else if (in_lobby && g_screen != Screen::Room && g_screen != Screen::Invite && !left_now) Go(Screen::Room);
+    else if (!in_lobby && (g_screen == Screen::Room || g_screen == Screen::Invite) && !new_screen)
+        Go(g_room_practice ? Screen::Practice : Screen::Lobbies);
     else if (searching && !in_lobby && g_screen != Screen::Search && !left_now) {
         Go(Screen::Search);
     }
@@ -1847,7 +1855,8 @@ void Pad(int port, input::Pad& pad) {
             // what BACK did there before stays first: while paused in practice it opens PRACTICE OPTIONS, and in the
             // practice fight it stops a recording or a playback (practice.h takes it out of the pad then)
             const bool here = (back || g_opts.load()) && OptionsHere();
-            if (back && !was && !g_capture.load() && !g_launcher_pad.load() && (here || g_opts.load()))
+            if (back && !was && !g_capture.load() && !g_launcher_pad.load() && !g_invite_up.load() &&
+                (here || g_opts.load()))
                 g_opts_wanted = true;  // (again: closes)
             if (back && (here || g_opts.load())) pad.buttons &= ~0x20u;
         }
@@ -1856,6 +1865,21 @@ void Pad(int port, input::Pad& pad) {
             const bool connected = pad.connected;
             pad = input::Pad{};
             pad.connected = connected;
+            return;
+        }
+        // a lobby invite's pop-up (invite.inc): its ACCEPT and DECLINE have the controllers, and what is still held
+        // once it is answered stays from the game until let go
+        if (g_invite_up.load()) {
+            g_menu_had_pad |= 1u << port;
+            menu::FeedMore(port, pad);
+            const bool connected = pad.connected;
+            pad = input::Pad{};
+            pad.connected = connected;
+            // a fight under it: the game's own pause, START in short presses until it is paused
+            if (port == 0 && g_invite_pause.load() && !record::GamePaused() && framedata::FightOnScreen()) {
+                const auto ms = std::chrono::duration_cast<std::chrono::milliseconds>(Clock::now().time_since_epoch()).count();
+                if ((ms / 120) % 3 == 0) pad.buttons |= 0x10;  // START
+            }
             return;
         }
     }
@@ -1875,8 +1899,10 @@ void Pad(int port, input::Pad& pad) {
     }
     // the after-match menu too (rematch.h), in a game with this menu: its choice is made with the controllers, and
     // the select screen the game holds on behind it gets none of it
-    // (and while a match's start waits to take the game out of practice: the curtain is up, the controls are ours)
-    if (!Visible() && !g_capture.load() && !link::HandoverWaiting() && !(Enabled() && rematch::Up())) {
+    // (and while a match's start waits to take the game out of practice: the curtain is up, the controls are ours;
+    // so while a lobby invite accepted in a fight waits to leave it)
+    if (!Visible() && !g_capture.load() && !link::HandoverWaiting() && !link::LeavingForLobby() &&
+        !g_invite_resume.load() && !(Enabled() && rematch::Up())) {
         menu::FeedMore(port, input::Pad{});
         // A press that began on our menu stays ours until it is let go. The game behind the menu saw none of it, so
         // the rest of the B that closed the menu was a new B to the game: Deadly Alliance's main menu went on to its
@@ -1906,7 +1932,8 @@ void Pad(int port, input::Pad& pad) {
     // A match found while the game is paused (its pause menu, a moves list, the practice options over it): the
     // player must see it, so the game is taken out of its pause: B, then START, in turn (B leaves a page under the
     // pause menu, START resumes), until it runs again. The owner's matches found from there went unanswered.
-    if (port == 0 && (g_capture.load() || link::HandoverWaiting()) && record::GamePaused()) {
+    if (port == 0 && (g_capture.load() || link::HandoverWaiting() || link::LeavingForLobby() || g_invite_resume.load()) &&
+        record::GamePaused()) {
         const auto ms = std::chrono::duration_cast<std::chrono::milliseconds>(Clock::now().time_since_epoch()).count();
         const int step = int((ms / 220) % 4);
         if (step == 0) pad.analog[1] = 0xFF;  // B
@@ -1922,10 +1949,11 @@ void Pad(int port, input::Pad& pad) {
 void Ui() {
     if (!Enabled()) return;
     g_plain = {};
-    uilink::Poll(Visible() || g_practice.load() || g_opts.load());
+    uilink::Poll(Visible() || g_practice.load() || g_opts.load() || g_invite_up.load());
     if (g_left_practice.exchange(false)) g_stay_panel = true;
     g_launcher_pad = (*uilink::Now().ui)["launcher_pad"].Bool();
     if (Options()) return;
+    if (Invited()) return;  // a lobby invite's pop-up (invite.inc)
     // a tournament's room is a lobby's to the game: its matches end at the main menu, where the room is
     g_in_lobby = (*uilink::Now().ui)["lobby"].kind == Json::kObject ||
                  (*uilink::Now().ui)["tournament"].kind == Json::kObject;
@@ -1979,7 +2007,8 @@ void Ui() {
     Follow(ui, usable);
     // the launcher's lobby in front: the presses are its own (read all the same, so none is left over for later)
     const uint32_t read = menu::Pressed();
-    const uint32_t pressed = g_launcher_pad.load() ? 0u : read;
+    // (a lobby invite's pop-up up: its own, Invited)
+    const uint32_t pressed = g_launcher_pad.load() || !g_invite_words.empty() ? 0u : read;
     std::vector<Text> out;
     Badge badge;
     g_card_next = {};
@@ -1995,8 +2024,15 @@ void Ui() {
         case Screen::Tour: Tour(pressed, out, ui); break;
         case Screen::TourCreate: TourCreate(pressed, out, ui); break;
         case Screen::TourRoom: TourRoom(pressed, out, ui); break;
+        case Screen::Invite: Invite(pressed, out, ui); break;
     }
     if (g_screen != Screen::Room && g_screen != Screen::TourRoom) StopTyping(false);  // the lobby left (or gone): its line with it
+    if (!g_invite_words.empty()) {  // a lobby invite's pop-up in place of the screen (invite.inc)
+        out = g_invite_words;
+        g_boxes = g_invite_boxes;
+        badge = {};
+        g_card_next = {};
+    }
     if (!g_open.load()) return;
     // the launcher's word on the last thing asked (refused, or done), over a screen's own note for a while
     if (!g_message.empty() && Clock::now() < g_message_until) {
