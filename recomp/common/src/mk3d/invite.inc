@@ -130,6 +130,7 @@ std::vector<Box> g_invite_boxes;
 bool Invited() {
     g_invite_words.clear();
     g_invite_boxes.clear();
+    g_invite_over = false;
     if (g_invite_resume.load() && (!record::GamePaused() || Since(g_invite_resume_since) > 4.0)) g_invite_resume = false;
     ToTheLobby();
     const Json& got = (*uilink::Now().ui)["invite"]["got"];
@@ -213,9 +214,14 @@ bool Invited() {
     words.push_back({"A  SELECT      B  DECLINE      " + std::to_string(left), 320, 330, 1, kDimLit, 1});
     const Box boxes[] = {{92, 124, 548, 356, 0xEC070709}, {92, 124, 548, 125, kEdgeLine}, {92, 355, 548, 356, kEdgeLine},
                          {92, 124, 93, 356, kEdgeLine}, {547, 124, 548, 356, kEdgeLine}};
-    if (Visible() && !g_practice.load()) {  // the online menu up: Ui shows these in place of its screen
+    // The game draws it where it can, in its own lettering: in place of the online menu's screen, elsewhere (the main
+    // menu, a screen without a fight) the same way with the veil (Ui, FrameStart). Over a fight (practice too) the fight
+    // is paused under it and the game's pause menu would be drawn over the game's lettering: there it is drawn over all
+    // of it, as LAUNCHER OPTIONS is
+    if (GameDraws() && !(fight || record::GamePaused())) {
         g_invite_words = std::move(words);
         g_invite_boxes.assign(std::begin(boxes), std::end(boxes));
+        g_invite_over = !(Visible() && !g_practice.load());
         return false;
     }
     menu::Veil(0.55f);

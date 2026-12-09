@@ -136,6 +136,9 @@ const unsigned char kVeilPng[] = {
     0x42, 0x60, 0x82};
 DrawSpy g_spy = nullptr;
 std::atomic<bool> g_veil_armed{false};  // wanted this frame and not in it yet
+// a lobby invite's pop-up drawn by the game away from the online menu (practice, a fight, the main menu): the game's
+// lettering and the veil, as an opponent found over practice (invite.inc)
+std::atomic<bool> g_invite_over{false};
 std::atomic<bool> g_veil_next{false};   // before the game's next draw
 
 // the grids' rectangles, drawn the veil's way: pictures of one colour each (SolidPng) into the frame before the
@@ -1669,11 +1672,12 @@ void FrameStart(uint64_t frame) {
         else if (g_ui.sound) g_ui.sound(*ctx, s);
     }
     // an opponent found over a fight, and OPPONENT after it: the fight dimmed behind them
-    g_veil_armed = g_capture.load() || g_panel.load();
+    g_veil_armed = g_capture.load() || g_panel.load() || g_invite_over.load();
     static std::vector<Text> last;  // what the game was last asked to show
     static bool backdrop = false, again = false;
     if (fresh) last = std::move(view);
-    const bool open = g_open.load(), visible = (Visible() || g_practice.load()) && !g_opts.load();
+    const bool open = g_open.load(),
+               visible = (Visible() || g_practice.load() || g_invite_over.load()) && !g_opts.load();
     const float fw = g_ui.frame_width ? std::clamp(g_ui.frame_width(), 640.0f, 2000.0f) : 640.0f;
     // the grids' boxes into this frame, under the menu's text (TextDrawBegins, OnDraw)
     {
@@ -1964,6 +1968,7 @@ void Ui() {
         std::vector<Text> out;
         Badge badge;
         OverPractice(out, badge, *r.ui);
+        if (!g_invite_words.empty()) out = g_invite_words, badge = {};  // a lobby invite's pop-up over it
         if (!GameDraws()) {
             if (g_capture.load() || g_panel.load()) menu::Veil(0.55f);
             for (const Text& t : out)
@@ -1976,7 +1981,7 @@ void Ui() {
         std::lock_guard<std::mutex> lock(g_lock);
         g_badge = std::move(badge);
         g_card_badge = {};
-        g_box_view.clear();
+        g_box_view = g_invite_boxes;
         if (out != g_view) {
             g_view = std::move(out);
             g_view_new = true;
@@ -1986,7 +1991,15 @@ void Ui() {
     if (!Visible()) {
         StopTyping(false);
         std::lock_guard<std::mutex> lock(g_lock);
-        g_box_view.clear();
+        g_box_view = g_invite_boxes;  // a lobby invite's pop-up, the game's to draw (invite.inc), or nothing
+        if (!g_invite_words.empty()) {
+            g_badge = {};
+            g_card_badge = {};
+            if (g_invite_words != g_view) {
+                g_view = g_invite_words;
+                g_view_new = true;
+            }
+        }
         return;
     }
     g_boxes.clear();

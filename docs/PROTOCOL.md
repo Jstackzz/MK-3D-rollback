@@ -1664,16 +1664,18 @@ can be invited now" and who could be. `invite.got` is shown by the game wherever
 the player is (`online.cpp` `Invited`, `invite.inc`): a pop-up (LOBBY INVITE,
 the name, the rank, HAS INVITED YOU TO THEIR LOBBY, KING OF THE HILL for one,
 ACCEPT, DECLINE, the seconds left) takes the controllers until answered
-(`invite_answer`; B declines), in the online menu in place of its screen in
-the game's own lettering (as OPPONENT FOUND), elsewhere (the game's own menus,
-a pause menu, practice or any fight, `framedata::FightOnScreen`, each game's
-`fighting`) over the game as LAUNCHER OPTIONS is drawn, the controls the
-pop-up's. A fight that runs is paused by the game's own pause (START pressed
-for the player, `g_invite_pause`) while it is up, so neither the CPU, a second
-player nor practice's dummy hits anyone; after DECLINE, or when the invite is
-over, it is resumed as a paused match found is (`g_invite_resume`). It comes with GET OVER HERE! as a match found does (`match_sound`
-On; off, the confirm sound), and no control counts for it until that is over
-(`kFoundQuiet`). Nothing while a match has the game (`link::PlayerFree`).
+(`invite_answer`; B declines). It is drawn in the game's own lettering (as
+OPPONENT FOUND) in the online menu in place of its screen and on the game's
+other screens over a veil (`g_invite_over`); over practice or any fight
+(`framedata::FightOnScreen`, each game's `fighting`) or a pause menu it is drawn
+over all of it as LAUNCHER OPTIONS is, since the game's pause menu would cover
+the game's lettering. A fight that runs is paused by the game's own pause
+(START pressed for the player, `g_invite_pause`) while it is up, so neither the
+CPU, a second player nor practice's dummy hits anyone; after DECLINE, or when
+the invite is over, it is resumed as a paused match found is
+(`g_invite_resume`). It comes with GET OVER HERE! as a match found does
+(`match_sound` On; off, the confirm sound), and no control counts for it until
+that is over (`kFoundQuiet`). Nothing while a match has the game (`link::PlayerFree`).
 ACCEPT in a fight (`link::LeaveForLobby`): out of a pause, the fight left once
 it is up a moment (the park), and the online menu opens at the main menu;
 practice kept after a search is left as LAUNCHER OPTIONS leaves it. ACCEPT on
