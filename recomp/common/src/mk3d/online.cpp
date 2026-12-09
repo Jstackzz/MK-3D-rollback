@@ -78,7 +78,8 @@ std::atomic<bool> g_in_lobby{false};       // the launcher's state has a lobby
 // background, so this menu takes none of their presses meanwhile (A would ready up here too, B leave the lobby), nor
 // does BACK open LAUNCHER OPTIONS behind the launcher.
 std::atomic<bool> g_launcher_pad{false};
-std::atomic<int> g_left_practice{0};  // the player left that practice (LeftPractice): 1 for the panel, 2 by hand
+// the player left that practice (LeftPractice): 1 for the panel; by hand 2 out of its fight, 3 out of its select screen
+std::atomic<int> g_left_practice{0};
 // The LAUNCHER OPTIONS menu: BACK (the controller's, its keyboard key) where the player's game is not in a match opens
 // it, over practice, the online menu or the game's own menus: CANCEL SEARCH, ONLINE MENU, CHANGE GAME, CLOSE GAME,
 // RESUME. While it is up the game gets no controls; a match found closes it.
@@ -1813,7 +1814,7 @@ void SetPractice(bool on) {
     if (!on) g_capture = g_panel = false;
 }
 
-void LeftPractice(bool by_hand) { g_left_practice = by_hand ? 2 : 1; }
+void LeftPractice(bool by_hand, bool from_fight) { g_left_practice = !by_hand ? 1 : from_fight ? 2 : 3; }
 
 bool StaysOnPanel() { return g_stay_panel.load(); }
 
@@ -1933,13 +1934,14 @@ void Ui() {
     uilink::Poll(Visible() || g_practice.load() || g_opts.load());
     if (const int left = g_left_practice.exchange(0)) {
         const std::string q = (*uilink::Now().ui)["queue"]["state"].Str();
-        if (left == 1) {
+        const bool searching = q == "searching" || q == "accepted";
+        if (left == 1 || (left == 3 && searching)) {
             g_stay_panel = true;
         } else {
-            // out of practice itself: out of the queue as CANCEL SEARCH takes the player out of it (the server's too,
+            // out of practice's fight: out of the queue as CANCEL SEARCH takes the player out of it (the server's too,
             // so nobody is matched with a player who left), and the ONLINE menu's first screen, not the main menu's
-            // (the menu stayed open under practice)
-            if (q == "searching" || q == "accepted") {
+            // (the menu stayed open under practice); the first screen too where the search was over already
+            if (left == 2 && searching) {
                 uilink::Ask("cancel");
                 LOGR("online: practice left while searching: the search cancelled");
             }

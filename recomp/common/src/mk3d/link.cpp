@@ -197,6 +197,10 @@ void Park();
 std::atomic<bool> g_search_practice{false};  // in it: "ready at=practice"
 std::chrono::steady_clock::time_point g_practice_since;
 bool g_practice_off_menu = false;  // the game has left its main menu for practice's screens
+// where practice was last seen before the main menu: its fight up (true), or its select screen and the load after it.
+// Only leaving the fight ends the search (the owner, 2026-12-09: "character select should keep searching ... wait for
+// the player to be fully in training")
+bool g_practice_left_fight = false;
 // A match's start in practice leaves it by the game's own state switch, which may come only where practice can be
 // left: on its select screen, or once its fight is up (set up a moment ago). Between the two the fight loads, and a
 // state switch in the middle of that load left Armageddon hung ("I got a game while I was loading in in training
@@ -660,15 +664,23 @@ void Update() {
         }
         WriteStatus(PracticeLine());
         // the player left practice by hand (its pause menu's way out, B on its select screen): the online menu again,
-        // and out of the queue (online.cpp LeftPractice)
+        // and out of the queue if they left its fight (online.cpp LeftPractice)
         // (the main menu again: the autopilot's walk starts on it, and is done a moment before the menu is gone)
-        if (!game::AtMainMenu()) g_practice_off_menu = true;
+        if (!game::AtMainMenu()) {
+            g_practice_off_menu = true;
+            if (g_select.up && g_select.up()) g_practice_left_fight = false;
+            else if (PracticeFightUp()) g_practice_left_fight = true;
+        }
         if (g_practice_off_menu && std::chrono::steady_clock::now() - g_practice_since > std::chrono::seconds(3) &&
             !game::AutopilotActive() && game::AtMainMenu()) {
-            LOGR("link: the player left practice: the online menu, out of the queue");
+            // from the fight (QUIT GAME): out of the queue, the ONLINE menu's first screen; from its select screen
+            // (B there, however the player got to it) or before the fight was up: the searching panel, still searching
+            LOGR("link: the player left practice from %s", g_practice_left_fight
+                     ? "its fight: the online menu, out of the queue"
+                     : "its select screen: the searching panel, still searching");
             g_search_practice = false;
             online::SetPractice(false);
-            online::LeftPractice(true);
+            online::LeftPractice(true, g_practice_left_fight);
             Park();
         }
         return;
@@ -878,6 +890,7 @@ bool BeginSearchPractice() {
     if (!g_in_match) return false;
     g_search_practice = true;
     g_practice_off_menu = false;
+    g_practice_left_fight = false;
     g_handover_wait = false;
     g_setups_seen = game::MatchesStarted();
     g_fight_up_at = {};

@@ -106,10 +106,13 @@ it under ONLINE SETTINGS.
 
 - Choose RANKED MATCH or KASUAL MATCH and the search starts. With "practice
   while searching" on (ONLINE SETTINGS) you practise in the game meanwhile,
-  with SEARCHING on screen. Leaving practice yourself (its pause menu's QUIT
-  GAME, or B on its character select) leaves the search too, as CANCEL SEARCH
-  does (2.0.18), and takes you back to the ONLINE menu; LAUNCHER OPTIONS'
-  ONLINE MENU takes you to the search instead, still running. When a match is found, ACCEPT and DECLINE come up
+  with SEARCHING on screen. Quitting practice's fight (its pause menu's QUIT
+  GAME or MAIN MENU) leaves the search too, as CANCEL SEARCH does (2.0.18),
+  and takes you back to the ONLINE menu. Until the fight is up you are still
+  searching: B on practice's character select (however you got there: just
+  after starting the search, after a match, or PLAYER SELECT from the fight)
+  takes you to the search, still running, as LAUNCHER OPTIONS' ONLINE MENU
+  does. Only CANCEL SEARCH, or quitting the fight, ends it. When a match is found, ACCEPT and DECLINE come up
   over whatever you are doing, and on ACCEPT the same game goes to character
   select and the match: no second window opens. ACCEPT and DECLINE take no
   buttons until Scorpion's GET OVER HERE! is over (about two seconds) and you
