@@ -115,6 +115,11 @@ private:
     QString tournamentText() const;
     QJsonArray tournamentActions() const;
     QJsonValue tournamentJson() const;
+    // lobby invites (MenuBridgeInvite.cpp, 2.0.18): the host's INVITE list, the invite this player got
+    void setupInvites();
+    bool askInvite(const QString& verb, const QHash<QString, QString>& keys);  // false: not an invite ask
+    bool onInviteMessage(const QJsonObject& msg);                             // false: not only an invite's
+    QJsonObject inviteJson() const;
 
     ServerClient* server_;
     MatchController* controller_;
@@ -155,6 +160,12 @@ private:
     QTimer tourListTimer_;
     QString tourPassword_, tourPendingPassword_;  // a private tournament this launcher created: its password
     QString tourWatching_;      // the bracket match being watched ("" none)
+    QTimer inviteListTimer_;        // the host's INVITE list kept current while the game's screen wants it
+    QElapsedTimer inviteListWanted_;
+    QJsonArray invitable_;          // who the host can invite, as the server last said, and when (0: not yet)
+    qint64 invitableAt_ = 0;
+    QJsonObject invited_;           // the invite this player has open ({} none), and when it runs out
+    qint64 invitedUntilMs_ = 0;
     QTimer rejoinGrace_;        // a spectator's dropped connection: back in the lobby within this, or watching stops
     bool watchingHere_ = false;
     QJsonObject message_{{QStringLiteral("id"), 0}, {QStringLiteral("kind"), QStringLiteral("info")},

@@ -181,8 +181,10 @@ void ServerClient::sendHello() {
                       {QStringLiteral("client"), QLatin1String(kClientName)},
                       {QStringLiteral("version"), QStringLiteral(MK3D_LAUNCHER_VERSION)},
                       {QStringLiteral("os"), QStringLiteral("windows")},
-                      // King of the Hill lobbies (docs/PROTOCOL.md 1.10.2): a launcher without it only watches them
-                      {QStringLiteral("features"), QJsonArray{QStringLiteral("koth"), QStringLiteral("players"), QStringLiteral("tournament")}}};
+                      // King of the Hill lobbies (docs/PROTOCOL.md 1.10.2): a launcher without it only watches them;
+                      // lobby invites (1.10.3, 2.0.18): only a launcher that has them is invited
+                      {QStringLiteral("features"), QJsonArray{QStringLiteral("koth"), QStringLiteral("players"),
+                                                              QStringLiteral("tournament"), QStringLiteral("invite")}}};
     send(hello);
 }
 
