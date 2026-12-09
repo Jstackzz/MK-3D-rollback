@@ -70,6 +70,9 @@ bool Practice() {
 
 uint32_t Time() { return kernel::R32(kGameFrames); }
 
+// a fight is on screen, whatever the mode (Practice's test without its mode): a lobby invite waits under it
+bool Fighting() { return kernel::R32(kMainTask) == kFightTask; }
+
 // Player 1's strike on its way is a low one, read as the game's own computer player reads it to block: sub_000E7480 and
 // sub_000E7110 crouch for an opponent's +0x23C of 1 or 8, sub_000E7B70 stands for 0 or 7. The strike loops
 // (sub_00054900, sub_00054CF0, sub_00055000: move script commands 0x8A to 0x8C) set it as a strike starts (a plain
@@ -140,7 +143,7 @@ bool LowComing() {
 }
 
 const bool g_installed = [] {
-    mk3d::framedata::Install({Practice, Time, Read, Name, true, false, &g_local, sizeof g_local, LowComing});
+    mk3d::framedata::Install({Practice, Time, Read, Name, true, false, &g_local, sizeof g_local, LowComing, Fighting});
     return true;
 }();
 

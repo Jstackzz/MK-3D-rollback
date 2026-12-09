@@ -529,6 +529,8 @@ Dummy DummyBlock() {
 
 bool PracticeFight() { return g_fight.load(std::memory_order_relaxed); }
 
+bool FightOnScreen() { return g_installed && g_game.fighting && g_game.fighting(); }
+
 bool TopFighter(int side, Fighter& out) {
     if (!g_fight.load(std::memory_order_relaxed) || (side != 0 && side != 1)) return false;
     out = g_top[side];

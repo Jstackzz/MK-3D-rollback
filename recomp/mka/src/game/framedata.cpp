@@ -55,6 +55,9 @@ bool Practice() {
 
 uint32_t Time() { return kernel::R32(kGameFrames); }
 
+// a fight is on screen, whatever the mode (Practice's test without its mode): a lobby invite waits under it
+bool Fighting() { return !InFrontEnd() && FightSetups() > 0; }
+
 bool Read(int side, mk3d::framedata::Fighter& f) {
     const uint32_t record = Record(side), obj = kernel::R32(record + kRecordFighter);
     if (!obj || !mem::IsCommitted(obj)) return false;
@@ -104,7 +107,7 @@ bool LowComing() {
 }
 
 const bool g_installed = [] {
-    mk3d::framedata::Install({Practice, Time, Read, Name, true, true, nullptr, 0, LowComing});
+    mk3d::framedata::Install({Practice, Time, Read, Name, true, true, nullptr, 0, LowComing, Fighting});
     return true;
 }();
 
