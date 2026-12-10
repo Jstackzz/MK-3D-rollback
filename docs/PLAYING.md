@@ -543,10 +543,10 @@ whether to trust it: compare it with your host's.
     and the strip down his vest a deep burgundy; the game's own brown boots
     a touch darker, with their tan laces and yellow buckle); LT and Square,
     Hot Pink / Black (after 2.0.17: a hot pink vest and trousers; a black
-    gourd, its designs and outline hot pink; the band round his hips pink
-    with a black outline; the medallion on his hip, the band round his waist
-    with the cloth hanging from it, the strap over his shoulder and the
-    strip down his vest black; jet black boots with hot pink laces and a
+    gourd, its designs and outline hot pink; a black band round his hips
+    with pink designs inside; the medallion on his hip, the band round his
+    waist with the cloth hanging from it, the strap over his shoulder and
+    the strip down his vest black; jet black boots with hot pink laces and a
     silver buckle and studs). Orange Red / Denim Blue, Triangle and Hot Pink
     / Black have a jet black studded bracer and wrist straps, and the game's
     grey fur and the gold buckles and medallion on his chest. A second Bo'

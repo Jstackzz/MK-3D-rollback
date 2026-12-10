@@ -366,7 +366,7 @@ struct Rebuild {
     const char* texture;
     const char* rename;
     const ClassMap* map;
-    const Ramp* ramps[4];
+    const Ramp* ramps[5];
     int ramp_count;
     const Except* keep = nullptr;  // texels of class keep_class whose colour is inside this band keep it
     int keep_class = 0;
@@ -583,18 +583,18 @@ uint32_t Swizzle(uint32_t x, uint32_t y, uint32_t w, uint32_t h) {
 
 double Luminance(const uint8_t* bgra) { return (0.114 * bgra[0] + 0.587 * bgra[1] + 0.299 * bgra[2]) / 255.0; }
 
-// a texture made again by its map: ramp k takes palette per * k to per * k + per - 1 (per: 64, 48 with four ramps),
-// each class's texels spread over their own
-// brightness (the class's 2nd to 98th percentile; filled and smoothed first, should the Rebuild ask); the kept texels
-// (255, or a class with no ramp) keep their colours, the most used of them in the palette's other entries, the rest the
-// nearest of those; empty, or what failed
+// a texture made again by its map: ramp k takes palette per * k to per * k + per - 1 (per: 64; 48 with four or five
+// ramps, five leaving 16 entries for the kept colours), each class's texels spread over their own brightness (the
+// class's 2nd to 98th percentile; filled and smoothed first, should the Rebuild ask); the kept texels (255, or a class
+// with no ramp) keep their colours, the most used of them in the palette's other entries, the rest the nearest of
+// those; empty, or what failed
 std::string RebuildTexture(Bytes& d, size_t at, size_t size, const Rebuild& r) {
     std::vector<Item> items;
     if (!ReadSection(d, at, size, items)) return "no section at " + std::to_string(at);
     Texture t;
     if (!FindTexture(d, at, items, r.texture, t)) return std::string("no texture ") + r.texture;
     if (t.w != r.map->w || t.h != r.map->h) return std::string("the map is not the size of ") + r.texture;
-    if (r.ramp_count < 1 || r.ramp_count > 4) return std::string("no ramps for ") + r.texture;
+    if (r.ramp_count < 1 || r.ramp_count > 5) return std::string("no ramps for ") + r.texture;
     const size_t n = size_t(t.w) * t.h;
     std::vector<uint8_t> of;
     of.reserve(n);
@@ -655,7 +655,7 @@ std::string RebuildTexture(Bytes& d, size_t at, size_t size, const Rebuild& r) {
             }
         bright.swap(smooth);
     }
-    double lo[4] = {}, hi[4] = {};
+    double lo[5] = {}, hi[5] = {};
     for (int c = 0; c < k; c++) {
         std::vector<double> vals;
         for (size_t m = 0; m < n; m++)
@@ -920,23 +920,24 @@ const std::vector<Recolouring> kBoRaiChoRustBoots = {{"AltBRC_boot", &kBoBootSha
 // with pink laces and a black belt and a black sash"; the ninth, the same day, with a close-up of the band round his
 // hips on the game's own trousers: "for the pink one make the design on the pants, make the outline black and the
 // inside of the logo make it pink ... just have a black outline with a pink inside", then "and also make his jug black
-// with the outline pink"): his second costume's LT with SQUARE look after 2.0.17, made like Orange Red / Denim Blue
-// from START's own colours as the game has them, the costume's construction as it is:
+// with the outline pink"; the tenth, after the ninth's pictures: "make the outline of his embroidery black but the
+// inner designs make it pink"): his second costume's LT with SQUARE look after 2.0.17, made like Orange Red / Denim
+// Blue from START's own colours as the game has them, the costume's construction as it is:
 // - hot pink: his vest (kRampBoHotPinkVest), his trousers and the cloth above the band (kBo2PantsBand's classes 2 and
-//   0), the laces wrapped round his boots (kBo2BootLaces' class 1), and since the ninth round the band round his hips
-//   inside its outline: its woven field with the ornament at its front, the specks in its weave and the lines' dim
-//   inner fringe (kBo2PantsBand's class 1, on the trousers' ramp, its shading kept; in the eighth round the field was
-//   black and the ornament jet black with the lines), and the jug's designs and outline: its bands, the ring round its
-//   base, the lines round it and the ornament band's circles and spine (the leather's class 3 in kBo2GourdJug; jet
-//   black in the eighth round)
-// - black (kRampBoPinkBlack): the whole sash as on Orange Red / Denim Blue: the strap over his shoulder and across his
-//   back and chest (the leather's class 2), the band round his waist, the black belt (its class 1), the cloth hanging
-//   from it and the vest's front strap (kBo2VestTongue's class 1); and since the ninth round the jug on his back, its
-//   body, base, neck and the ring of its mouth with the ornament band's ground (the leather's class 0, its shading kept
-//   so its shape reads; hot pink in the eighth round)
-// - jet black: the band's outline (its gold lines on the game's trousers) and the medallion on his hip (kBo2PantsBand's
-//   class 3: the medallion is in the lines' class, so black with them), his boots, the studded bracer and the straps
-//   round his wrists
+//   0), the laces wrapped round his boots (kBo2BootLaces' class 1), since the tenth round the inner designs of the band
+//   round his hips: the ornament at its front with its knob and the specks in its weave (kBo2PantsBand's class 4, its
+//   shading kept; jet black with the band's lines in the eighth round, pink with its field in the ninth), and since the
+//   ninth the jug's designs and outline: its bands, the ring round its base, the lines round it and the ornament band's
+//   circles and spine (the leather's class 3 in kBo2GourdJug; jet black in the eighth round)
+// - black (kRampBoPinkBlack): the band's woven field (kBo2PantsBand's class 1, as in the eighth round; hot pink in the
+//   ninth), the whole sash as on Orange Red / Denim Blue: the strap over his shoulder and across his back and chest
+//   (the leather's class 2), the band round his waist, the black belt (its class 1), the cloth hanging from it and the
+//   vest's front strap (kBo2VestTongue's class 1); and since the ninth round the jug on his back, its body, base, neck
+//   and the ring of its mouth with the ornament band's ground (the leather's class 0, its shading kept so its shape
+//   reads; hot pink in the eighth round)
+// - jet black: the band's outline, its gold lines on the game's trousers with their dim inner fringe, and the medallion
+//   on his hip (kBo2PantsBand's class 3: the medallion is in the lines' class, so black with them), his boots, the
+//   studded bracer and the straps round his wrists
 // - silver: his boots' buckle and the studs on their flaps
 // - as they are: the vest's gold (the buckles across his chest, the medallion), the stopper in the jug's mouth and the
 //   grey ring at its neck, the strap's buckle and his hair tie, the fur round his neck and shoulders, the straps across
@@ -945,7 +946,7 @@ const std::vector<Rebuild> kBoRaiChoHotPink = {
     {.texture = "AltBRC_vest", .rename = "PnkBRC_vest", .map = &kBo2VestTongue,
      .ramps = {&kRampBoHotPinkVest, &kRampBoPinkBlack}, .ramp_count = 2, .fill = 1u << 4, .fill_from = 0},
     {"AltBRC_pants", "PnkBRC_pants", &kBo2PantsBand,
-     {&kRampBoHotPink, &kRampBoHotPink, &kRampBoHotPink, &kRampJet}, 4},
+     {&kRampBoHotPink, &kRampBoPinkBlack, &kRampBoHotPink, &kRampJet, &kRampBoHotPink}, 5},
     {"AltBRC_leather", "PnkBRC_leather", &kBo2GourdJug,
      {&kRampBoPinkBlack, &kRampBoPinkBlack, &kRampBoPinkBlack, &kRampBoHotPink}, 4},
     {"AltBRC_boot", "PnkBRC_boot", &kBo2BootLaces, {&kRampJet, &kRampBoHotPink, &kRampBoSilver}, 3},
@@ -1534,23 +1535,23 @@ std::vector<Fighter> g_fighters = {
       {false, false, Shown::Triangle, "SCORPION_BLACK_ORANGE.SEC", kScorpionBlackOrange, kScorpionGearToOrange},
       {false, true, Shown::Triangle, "SCORPION_BLACK_ORANGE_IN_COLOURS.SEC", kScorpionBlackOrange,
        kScorpionGearToOrange}}},
-    // on his second costume after 2.0.17 (the owner's seventh to ninth rounds, 2026-12-09): LT with START Orange Red /
+    // on his second costume after 2.0.17 (the owner's seventh to tenth rounds, 2026-12-09): LT with START Orange Red /
     // Denim Blue, the owner's concept, a look shown to everyone in the other colours' row (Shown::Always, first: a
     // player's own look in that row, P2's SQUARE, TRIANGLE or LT with SQUARE, comes after it and shows instead), in
     // place of the game's navy vest and purple trousers; START the game's own green vest and crimson trousers; SQUARE
     // Crimson / Black as in 2.0.17 (the owner's pick of the concept's three, made from its other colours); TRIANGLE
     // Rust / Burgundy / Charcoal (the owner's concept, made from START's own colours as the game has them; since the
     // eighth round with the game's own boots, since the ninth their brown a touch darker); and LT with SQUARE Hot Pink
-    // / Black (the eighth round, made from START's own colours; since the ninth the band round his hips pink inside a
-    // black outline and the jug black with its outline pink; kLtLook). The game's mirror rule gives a second Bo' Rai
-    // Cho on START Orange Red / Denim Blue and a second on LT with START the green; Share gives a plain one beside P1's
-    // look Orange Red / Denim Blue and one beside P2's look the green (the rows the looks leave), whichever he asked
-    // for; two on LT with SQUARE both wear Hot Pink / Black (he has no LT with TRIANGLE look for the second). In the
-    // owner's sixth round (2026-12-09) START itself was Orange Red / Denim Blue, its section changed in the file; from
-    // the second round to the fifth (2026-12-08/09) it was the SQUARE look; until 2.0.17 TRIANGLE was Navy / Desert,
-    // made from the other colours (black pants and Scorpion's yellow pants until 2.0.8, Navy / Desert's trousers ivory
-    // until 2.0.10, named Navy / Ivory here): kBoRaiChoNavyIvory and Jade / Charcoal, kBoRaiChoJadeCharcoal, made but
-    // not shown
+    // / Black (the eighth round, made from START's own colours; since the ninth the jug black with its outline pink,
+    // since the tenth the band round his hips black with its inner designs pink; kLtLook). The game's mirror rule gives
+    // a second Bo' Rai Cho on START Orange Red / Denim Blue and a second on LT with START the green; Share gives a
+    // plain one beside P1's look Orange Red / Denim Blue and one beside P2's look the green (the rows the looks leave),
+    // whichever he asked for; two on LT with SQUARE both wear Hot Pink / Black (he has no LT with TRIANGLE look for the
+    // second). In the owner's sixth round (2026-12-09) START itself was Orange Red / Denim Blue, its section changed in
+    // the file; from the second round to the fifth (2026-12-08/09) it was the SQUARE look; until 2.0.17 TRIANGLE was
+    // Navy / Desert, made from the other colours (black pants and Scorpion's yellow pants until 2.0.8, Navy / Desert's
+    // trousers ivory until 2.0.10, named Navy / Ivory here): kBoRaiChoNavyIvory and Jade / Charcoal,
+    // kBoRaiChoJadeCharcoal, made but not shown
     {kBoRaiCho, "BO' RAI CHO", true, "alt_drunkenfighter.ssf", {}, "x_drunkenfighter2.ssf",
      {{false, true, Shown::Always, "BO_RAI_CHO_ORANGE_DENIM_IN_COLOURS.SEC", kBoRaiChoOrangeDenim, {}},
       {true, false, Shown::Square, "BO_RAI_CHO_CRIMSON_BLACK.SEC", kBoRaiChoCrimsonBlack, {}},

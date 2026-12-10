@@ -18,9 +18,9 @@
 //                designs and outline gold; charcoal black trousers and hip panels with their lines in the fur's grey;
 //                the sash deep burgundy; the game's own boots, their brown a touch darker; a jet black bracer); LT with
 //                SQUARE Hot Pink / Black (on START's colours: a hot pink vest and trousers; the gourd black, its
-//                designs and outline hot pink; the band round his hips pink inside a black outline; the hip medallion
-//                and the whole sash black; jet black boots with hot pink laces and a silver buckle and studs; a jet
-//                black bracer). Until 2.0.17 LT with START was the game's own and TRIANGLE Navy / Desert
+//                designs and outline hot pink; the band round his hips black with its inner designs pink; the hip
+//                medallion and the whole sash black; jet black boots with hot pink laces and a silver buckle and studs;
+//                a jet black bracer). Until 2.0.17 LT with START was the game's own and TRIANGLE Navy / Desert
 //   JAX          on his first costume's other colours (the camouflage): SQUARE Crimson / Charcoal, TRIANGLE Desert /
 //                Bronze (a yellow jacket and his red jacket with dark red gloves, on his second costume, until 2.0.8)
 //   DRAHMIN      on his second costume: SQUARE Bronze (its other colours, a white mask with black markings), TRIANGLE
