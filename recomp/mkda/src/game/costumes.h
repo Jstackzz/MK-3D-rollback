@@ -15,8 +15,8 @@
 //                SQUARE Crimson / Black as in 2.0.17 (on its other colours); TRIANGLE Rust / Burgundy / Charcoal (the
 //                owner's concept, on START's colours as the game has them: a rust red vest and gourd, the gourd's
 //                designs and outline gold; charcoal black trousers and hip panels with their lines in the fur's grey;
-//                the sash deep burgundy; jet black boots with silver wraps; a jet black bracer). Until 2.0.17 LT with
-//                START was the game's own and TRIANGLE Navy / Desert
+//                the sash deep burgundy; the game's own boots, their brown a shade darker; a jet black bracer). Until
+//                2.0.17 LT with START was the game's own and TRIANGLE Navy / Desert
 //   JAX          on his first costume's other colours (the camouflage): SQUARE Crimson / Charcoal, TRIANGLE Desert /
 //                Bronze (a yellow jacket and his red jacket with dark red gloves, on his second costume, until 2.0.8)
 //   DRAHMIN      on his second costume: SQUARE Bronze (its other colours, a white mask with black markings), TRIANGLE
