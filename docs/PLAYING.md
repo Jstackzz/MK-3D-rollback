@@ -541,17 +541,24 @@ whether to trust it: compare it with your host's.
     trousers and hip panels with grey outlines and medallion; the band round
     his waist with the cloth hanging from it, the strap over his shoulder
     and the strip down his vest a deep burgundy; the game's own brown boots
-    a shade darker, with their tan laces and yellow buckle). Orange Red /
-    Denim Blue and Triangle have a jet black studded bracer and wrist
-    straps, and the game's grey fur and the gold buckles and medallion on
-    his chest. A second Bo' Rai Cho on START gets Orange Red / Denim Blue
-    and a second on LT and START the green; a Bo' Rai Cho on either beside
-    player 1's Square or Triangle gets Orange Red / Denim Blue, and beside
-    player 2's the green (below). Until 2.0.17 LT and START gave the game's
-    own navy vest and purple trousers and Triangle was Navy / Desert (until
-    2.0.8 Square was black pants; until 2.0.12 it kept the game's yellow
-    gold; until 2.0.16 it had a black band round his waist, and the band
-    round his hips was the vest's colour).
+    a shade darker, with their tan laces and yellow buckle); LT and Square,
+    Hot Pink / Black (after 2.0.17: a hot pink vest, trousers and gourd, the
+    gourd's designs and outline black; a black band round his hips, the
+    trousers' lines and the medallion on his hip black; the band round his
+    waist with the cloth hanging from it, the strap over his shoulder and
+    the strip down his vest black; jet black boots with hot pink laces and a
+    silver buckle and studs). Orange Red / Denim Blue, Triangle and Hot Pink
+    / Black have a jet black studded bracer and wrist straps, and the game's
+    grey fur and the gold buckles and medallion on his chest. A second Bo'
+    Rai Cho on START gets Orange Red / Denim Blue and a second on LT and
+    START the green; a Bo' Rai Cho on either beside a look of player 1's
+    (Square, Triangle, or LT and Square) gets Orange Red / Denim Blue, and
+    beside player 2's the green (below); two on LT and Square both get Hot
+    Pink / Black. Until 2.0.17 LT and START gave the game's own navy vest
+    and purple trousers and Triangle was Navy / Desert (until 2.0.8 Square
+    was black pants; until 2.0.12 it kept the game's yellow gold; until
+    2.0.16 it had a black band round his waist, and the band round his hips
+    was the vest's colour).
   - Jax, on his first costume's camouflage: Square, Crimson / Charcoal
     (black, burgundy and charcoal camouflage, a deep red beret, dark gunmetal
     arms with their silver joints, a dark charcoal belt, black knee pads and

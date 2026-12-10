@@ -3,7 +3,8 @@
 // the other colours, colours.h; but Bo' Rai Cho's LT with START, his Orange Red / Denim Blue after 2.0.17), and new
 // looks on two buttons of their own, SQUARE (the pad's X) and TRIANGLE (the pad's Y); a fighter with one new look has
 // it on SQUARE, and Shang Tsung, with looks on both costumes, gives his second costume's on the plain buttons and his
-// first's with LT held (2.0.2; costumes.cpp, g_fighters, has each one's detail):
+// first's with LT held (2.0.2), and Bo' Rai Cho has a third, LT with SQUARE, after 2.0.17 (costumes.cpp, g_fighters,
+// has each one's detail):
 //   RAIDEN       on his first costume: SQUARE a deeper blue, TRIANGLE red
 //   SCORPION     on his first costume: SQUARE black with its own gold, TRIANGLE black and orange
 //   BO' RAI CHO  on his second costume after 2.0.17: LT with START Orange Red / Denim Blue (the owner's concept, a look
@@ -15,7 +16,10 @@
 //                SQUARE Crimson / Black as in 2.0.17 (on its other colours); TRIANGLE Rust / Burgundy / Charcoal (the
 //                owner's concept, on START's colours as the game has them: a rust red vest and gourd, the gourd's
 //                designs and outline gold; charcoal black trousers and hip panels with their lines in the fur's grey;
-//                the sash deep burgundy; the game's own boots, their brown a shade darker; a jet black bracer). Until
+//                the sash deep burgundy; the game's own boots, their brown a shade darker; a jet black bracer); LT with
+//                SQUARE Hot Pink / Black (on START's colours: a hot pink vest, trousers and gourd, the gourd's designs
+//                and outline black; the band round his hips, the trousers' lines and hip medallion and the whole sash
+//                black; jet black boots with hot pink laces and a silver buckle and studs; a jet black bracer). Until
 //                2.0.17 LT with START was the game's own and TRIANGLE Navy / Desert
 //   JAX          on his first costume's other colours (the camouflage): SQUARE Crimson / Charcoal, TRIANGLE Desert /
 //                Bronze (a yellow jacket and his red jacket with dark red gloves, on his second costume, until 2.0.8)
