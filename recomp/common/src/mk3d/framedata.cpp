@@ -276,13 +276,94 @@ void Reset() {
 
 void Track(const Fighter p[2], uint32_t t);
 
+// A state player 1 is in without attacking (Fighter::state): standing, crouching, landing, blocking, walking, jumping
+// (0x6000 up and forward, 0x6001 in the air, 0x6200 back; its attack in the air is 0x32xx), a reaction, down or getting
+// up. Anything else it goes into is an attack: a strike, a special move, a throw.
+bool NoAttack(uint32_t state) {
+    const uint32_t kind = state & 0xFF00;
+    return state == 0 || kind == 0x100 || kind == 0x200 || kind == 0x900 || kind == 0xA00 || kind == 0x600 ||
+           kind == 0x2000 || (state & 0xF000) == 0x6000 || kind == 0x4200;
+}
+
+// Block::Random (main thread): the dummy stands as with the block off until player 1's attack starts, and the coin is
+// thrown then, on the attack's first frame (seen at the top of its second, the first the dummy's block is asked in
+// after it): heads, the dummy holds block at once and for the whole attack, its block stun with it; tails, it takes the
+// attack. Nothing shows the coin before the attack is on its way. A new attack (one started from a stance, a walk, a
+// crouch, a block or a jump, or as player 1 could act again) gets a new coin; the hits of one string share theirs.
+struct RandomBlock {
+    bool coin = false;     // the attack under way came up heads
+    bool holding = false;  // the dummy held block last frame
+    bool could = true;     // player 1 could act at the last frame's top
+    uint32_t state = 0;    // player 1's state then
+    uint32_t draw = 0;     // the coin's generator, seeded from the clock once: a new order every time the game runs
+    // tests' trace (<prefix>_FRAMEDATA_TRACE=1): each attack, its coin and what came of it
+    int attacks = 0, heads = 0, blocked = 0, hit = 0;
+    bool on = false;      // an attack is under way
+    int result = 0;       // its contact so far: 1 hit, 2 blocked
+    uint32_t started = 0;
+
+    bool Flip() {
+        if (!draw) {
+            LARGE_INTEGER now;
+            QueryPerformanceCounter(&now);
+            draw = uint32_t(now.QuadPart ^ (now.QuadPart >> 32)) | 1u;
+        }
+        draw ^= draw << 13;
+        draw ^= draw >> 17;
+        draw ^= draw << 5;
+        return (draw >> 7) & 1;
+    }
+
+    void End() {
+        if (!on) return;
+        on = false;
+        if (result == 2) blocked++;
+        else if (result == 1) hit++;
+        if (g_trace)
+            LOGR("framedata: trace random block attack %d from frame %u: %s, %s (%d heads, %d blocked, %d hit)", attacks,
+                 started, coin ? "heads" : "tails", result == 2 ? "blocked" : result == 1 ? "hit" : "no contact", heads,
+                 blocked, hit);
+    }
+
+    // one frame's top: whether the dummy holds block in it
+    bool Frame(const Fighter p[2], uint32_t t) {
+        const bool p1_free = p[0].can_act || p[0].can_act_next;
+        const bool dummy_free = p[1].can_act || p[1].can_act_next;
+        if (on && p[0].contact > result) result = p[0].contact == 1 || result == 1 ? 1 : 2;
+        const bool starts = !NoAttack(p[0].state) && ((could && !p[0].can_act) || NoAttack(state));
+        if (starts) {
+            End();
+            coin = Flip();
+            attacks++;
+            heads += coin;
+            on = true;
+            result = 0;
+            started = t - 1;
+            if (g_trace)
+                LOGR("framedata: trace random block attack %d starts in frame %u (player 1's state 0x%X): %s", attacks,
+                     t - 1, p[0].state, coin ? "heads, the dummy blocks" : "tails, the dummy takes it");
+        } else if (p1_free) {
+            End();
+            coin = false;
+        }
+        // heads: through the attack; a block already held: until its stun is over
+        holding = coin || (holding && !dummy_free);
+        if (g_trace)
+            LOGR("framedata: trace random block frame %u: player 1 0x%X%s, the dummy 0x%X%s, %s", t, p[0].state,
+                 p1_free ? " free" : "", p[1].state, dummy_free ? " free" : "", holding ? "holds block" : "stands");
+        could = p[0].can_act;
+        state = p[0].state;
+        return holding;
+    }
+};
+RandomBlock g_random;
+
 // What the dummy does this frame under the block setting (a practice fight on this PC alone, main thread). After the
 // first hit: it blocks from the frame after a hit landed on it until it has been free (out of the hit or the block)
-// for a third of a second, so the hits of a real combo land and anything slower is blocked. At random: a coin for
-// each of player 1's attacks, thrown as player 1 becomes free to attack again.
+// for a third of a second, so the hits of a real combo land and anything slower is blocked. At random: RandomBlock.
 void UpdateBlock(const Fighter p[2], uint32_t t) {
-    static uint32_t last_t = 0, free_frames = 0, draw = 0x2545F491u;
-    static bool guard = false, could = true, coin = true;
+    static uint32_t last_t = 0, free_frames = 0;
+    static bool guard = false, random = false;
     const Block b = Block(g_block.load(std::memory_order_relaxed));
     if (t != last_t) {  // not paused
         last_t = t;
@@ -290,16 +371,16 @@ void UpdateBlock(const Fighter p[2], uint32_t t) {
         free_frames = is_free ? free_frames + 1 : 0;
         if (p[0].contact == 1 && !is_free) guard = true;
         else if (free_frames >= 20) guard = false;
-        if (p[0].can_act && !could) {
-            draw ^= draw << 13;
-            draw ^= draw >> 17;
-            draw ^= draw << 5;
-            coin = (draw >> 7) & 1;
+        if (b == Block::Random) {
+            random = g_random.Frame(p, t);
+        } else {  // another setting: a coin only for the attacks that start once it is chosen
+            g_random.coin = g_random.holding = g_random.on = random = false;
+            g_random.could = p[0].can_act;
+            g_random.state = p[0].state;
         }
-        could = p[0].can_act;
     }
     Dummy d = Dummy::Stands;
-    if (b == Block::All || (b == Block::AfterHit && guard) || (b == Block::Random && coin)) d = Dummy::Blocks;
+    if (b == Block::All || (b == Block::AfterHit && guard) || (b == Block::Random && random)) d = Dummy::Blocks;
     else if (b == Block::Low) d = Dummy::CrouchBlocks;
     g_dummy.store(int(d), std::memory_order_relaxed);
 }
