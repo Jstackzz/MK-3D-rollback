@@ -78,7 +78,8 @@ std::atomic<bool> g_in_lobby{false};       // the launcher's state has a lobby
 // background, so this menu takes none of their presses meanwhile (A would ready up here too, B leave the lobby), nor
 // does BACK open LAUNCHER OPTIONS behind the launcher.
 std::atomic<bool> g_launcher_pad{false};
-std::atomic<bool> g_left_practice{false};
+// the player left that practice (LeftPractice): 1 for the panel; by hand 2 out of its fight, 3 out of its select screen
+std::atomic<int> g_left_practice{0};
 // The LAUNCHER OPTIONS menu: BACK (the controller's, its keyboard key) where the player's game is not in a match opens
 // it, over practice, the online menu or the game's own menus: CANCEL SEARCH, ONLINE MENU, CHANGE GAME, CLOSE GAME,
 // RESUME. While it is up the game gets no controls; a match found closes it.
@@ -1242,9 +1243,13 @@ void Room(uint32_t pressed, std::vector<Text>& out, const Json& ui) {
     }
     // F1 (2.0.12, the owner's "make it so that F1 shows the launcher lobby"): the launcher's lobby comes up in front of
     // the game, and from then on after every match of this lobby, until it is left (the launcher's; ask lobby_front).
-    // F1 again (2.0.15) turns that off, then on again: the hint says which (ui.json lobby_popups)
+    // F1 on the launcher's lobby puts it away again and turns that off (2.0.18, the owner's "toggle between the
+    // launcher and not the launcher as many times as you want"): F1 here always brings it up, and turns it on; the hint
+    // says which (ui.json lobby_popups). The key was pressed in this window, the one in front, which may hand the
+    // front to the launcher: Windows lets a process in the background take it only then (SetForegroundWindow's rules)
     if (!g_typing && ImGui::IsKeyPressed(ImGuiKey_F1, false)) {
         Play(kSoundConfirm);
+        AllowSetForegroundWindow(ASFW_ANY);
         uilink::Ask("lobby_front");
     }
     // what the player can do here is the launcher's list: [{key, name, value?, values?, enabled?}]
@@ -1809,7 +1814,7 @@ void SetPractice(bool on) {
     if (!on) g_capture = g_panel = false;
 }
 
-void LeftPractice() { g_left_practice = true; }
+void LeftPractice(bool by_hand, bool from_fight) { g_left_practice = !by_hand ? 1 : from_fight ? 2 : 3; }
 
 bool StaysOnPanel() { return g_stay_panel.load(); }
 
@@ -1852,6 +1857,10 @@ void Pad(int port, input::Pad& pad) {
             if (back && (here || g_opts.load())) pad.buttons &= ~0x20u;
         }
         if (g_opts.load() || g_opts_wanted.load()) {
+            // the press that closes it (A on CANCEL SEARCH) stays out of the game until it is let go, as our menu's
+            // (below): the rest of that A picked a fighter on practice's select screen, so the B after it only took
+            // the pick back and the player stayed in practice (2.0.18)
+            g_menu_had_pad |= 1u << port;
             menu::FeedMore(port, pad);
             const bool connected = pad.connected;
             pad = input::Pad{};
@@ -1923,7 +1932,25 @@ void Ui() {
     if (!Enabled()) return;
     g_plain = {};
     uilink::Poll(Visible() || g_practice.load() || g_opts.load());
-    if (g_left_practice.exchange(false)) g_stay_panel = true;
+    if (const int left = g_left_practice.exchange(0)) {
+        const std::string q = (*uilink::Now().ui)["queue"]["state"].Str();
+        const bool searching = q == "searching" || q == "accepted";
+        if (left == 1 || (left == 3 && searching)) {
+            g_stay_panel = true;
+        } else {
+            // out of practice's fight: out of the queue as CANCEL SEARCH takes the player out of it (the server's too,
+            // so nobody is matched with a player who left), and the ONLINE menu's first screen, not the main menu's
+            // (the menu stayed open under practice); the first screen too where the search was over already
+            if (left == 2 && searching) {
+                uilink::Ask("cancel");
+                LOGR("online: practice left while searching: the search cancelled");
+            }
+            g_stay_panel = false;
+            g_left_at = Clock::now();
+            Go(Screen::Top);
+            Enter();
+        }
+    }
     g_launcher_pad = (*uilink::Now().ui)["launcher_pad"].Bool();
     if (Options()) return;
     // a tournament's room is a lobby's to the game: its matches end at the main menu, where the room is

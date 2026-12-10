@@ -225,18 +225,25 @@ two looks around the same pages:
     front of the game with Ready chosen (`MainWindow::showLobbyOverGame`), and
     from then on does so again after every match of that lobby, Online
     Practice's excepted, as 2.0.9 did (`lobbyPopUps_`, off once the lobby is
-    left). F1 is a switch (2.0.15, the owner: "if you press F1 again it makes
-    it so the launcher doesn't pop up after every match so you could toggle
-    between the two"; `MainWindow::toggleLobbyPopUps`): F1 again, in the game
-    or on the Lobby page up over it (`eventFilter`), turns `lobbyPopUps_` off,
-    and the page, if up, steps aside; the next F1 turns it on and brings the
-    page up again (pressed on the page, it only turns it on). ui.json's
+    left). F1 flips between the two (2.0.18, the owner: "make it so that you
+    could toggle between the launcher and not the launcher as many times as
+    you want in lobbies with the F1 key"; `MainWindow::lobbyF1`): pressed in
+    the game it always brings the Lobby page up and turns `lobbyPopUps_` on;
+    pressed on the Lobby page up over the game (`eventFilter`) it always puts
+    the page away (`stepAsideToGame`) and turns `lobbyPopUps_` off. 2.0.15's
+    F1 was a switch for `lobbyPopUps_` alone: pressed in the game while on, it
+    turned it off and brought nothing up, so F1 seemed to work every other
+    time. The game's F1 also calls `AllowSetForegroundWindow` before its ask:
+    the key went to the window in front, so the launcher in the background may
+    take the front (Windows' rules for `SetForegroundWindow`). ui.json's
     `lobby_popups` carries it to the game, whose hint line ends `: ON` or
     `: OFF` (set closer where it would not fit; Deadly Alliance's wide
     lettering leaves out `A  SELECT`, which 2.0.12's line already lost off the
     screen's edge), and the Lobby page has a line on it while the player's game runs
     (`updateLobbyKeys`: "This page after every match: ON. B, Esc or L puts it
-    away until the next match is over; F1 turns it off."). The controller steers it
+    away until the next match is over; F1 puts it away and turns it off.";
+    off: "... OFF. B, Esc or L or F1 puts it away; F1 in the game brings it up
+    and turns it on."). The controller steers it
     there: `GamepadNav` is not paused on that page, and ui.json's
     `launcher_pad` keeps the game's menu from taking the same presses (A would
     ready up behind it, B leave the lobby). It steps aside again, the game in
@@ -616,7 +623,7 @@ launcher left as the foreground window by a game that could not take the focus
 used to act on a fight's presses, and a player's buttons once reached the
 account menu's Sign out mid-match (Sign out is disabled during a match too).
 The exception (2.0.12) is the Lobby page brought up in front of the player's
-game by F1 in its lobby, or after a match once F1 turned that on
+game by F1 in its lobby, or after a match until F1 on it put it away
 (`MainWindow::lobbyHasPad`): the
 controller steers it while it is in front, and `GamepadNav::frontChanged`
 rewrites ui.json at once so its `launcher_pad` keeps the game's menu from

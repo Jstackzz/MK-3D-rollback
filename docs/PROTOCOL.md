@@ -1589,8 +1589,8 @@ against the same opponent need no new start.
 |---|---|
 | `away` | the game runs, the player is somewhere else in it (its main menu, arcade, practice ...); never started into, never parked. The first status after `booting` |
 | `ready` | ONLY while the online menu is up (the game at its main menu behind it); a `start` is taken only then. A `start` sent while `away` is answered with `away` again (not taken). After `park` the game goes to its main menu, the online menu comes back by itself and the status is `ready` |
-| `ready at=practice` | the player picked Ranked or Kasual and the game went into its own practice mode while the search runs (when ONLINE SETTINGS' `practice_wait` is On). Exactly like `ready`: a `start` may be sent, the game answers `starting match=<id>` at once, leaves practice behind a curtain and begins the match. Not the select hold (`ready at=select`), not `away`, never parked for being there; leaving practice by hand brings `ready` again. `fight=1` (2.0.9): practice's fight is up, its load done (not on its select screen) |
-| `ready panel=1` | (2.0.9) the player left that practice by hand and the searching panel stays up until the search ends |
+| `ready at=practice` | the player picked Ranked or Kasual and the game went into its own practice mode while the search runs (when ONLINE SETTINGS' `practice_wait` is On). Exactly like `ready`: a `start` may be sent, the game answers `starting match=<id>` at once, leaves practice behind a curtain and begins the match. Not the select hold (`ready at=select`), not `away`, never parked for being there; leaving practice's fight by hand once it was up (`fight=1`; its pause menu's QUIT GAME or MAIN MENU) brings `ready` again, with the ONLINE menu's first screen, and (2.0.18) the game asks `cancel` while the search runs, as CANCEL SEARCH does, so the player is out of the queue; leaving from its select screen (B there) or before the fight was up brings `ready panel=1`, the search still on. `fight=1` (2.0.9): practice's fight is up, its load done (not on its select screen) |
+| `ready panel=1` | (2.0.9) the player left that practice for the searching panel (LAUNCHER OPTIONS' ONLINE MENU; B on practice's select screen, or out of practice before its fight was up; before 2.0.18 any leaving by hand) and it stays up until the search ends |
 
 Everything else is as in 3.4 (`starting`, `in_match`, `result`, `ready
 at=select [choice=..]`, `desync` ...). When the game goes from `ready` to
@@ -1722,17 +1722,19 @@ characters, a sentence about 60.
 - `launcher_pad` (2.0.12): the launcher's own lobby is in front of the game and
   the controller steers it there. F1 in the game's lobby (`lobby_front`)
   brings the launcher's Lobby screen up in front of the game, and after every
-  match of that lobby from then on; the game reads the controllers in the
+  match of that lobby from then on, until F1 on it puts it away; the game reads the controllers in the
   background, so while this
   is true its menu takes none of their presses (A would ready up behind the
   launcher, B leave the lobby) and BACK opens no LAUNCHER OPTIONS. False again
   once the launcher steps aside (a match begins, the lobby is left, B, Esc or L
   there) or the player goes back to the game themselves. A game that does not
   know it acts on both.
-- `lobby_popups` (2.0.15): F1 turned on the launcher's Lobby screen in front
-  of the game after every match of this lobby (`lobby_front` is a switch: on,
-  off, on). The game's lobby hint line ends `F1  LAUNCHER LOBBY: ON` or
-  `: OFF` by it. False outside a lobby, and again in each new one.
+- `lobby_popups` (2.0.15): the launcher's Lobby screen comes up in front of
+  the game after every match of this lobby: on since F1 in the game
+  (`lobby_front`) brought it up, off once F1 on the Lobby screen put it away
+  (2.0.18; in 2.0.15 to 2.0.17 `lobby_front` was a switch: on, off, on). The
+  game's lobby hint line ends `F1  LAUNCHER LOBBY: ON` or `: OFF` by it.
+  False outside a lobby, and again in each new one.
 
 **ask.txt (game -> launcher).** One line, `ask n=<count> <verb> key=value
 ...`, values percent-encoded (bytes other than `[A-Za-z0-9_.-]` as `%XX`). The
@@ -1753,7 +1755,7 @@ first), then does it. There is no reply: an ask refused sets `message` (kind
 | `lobby_create <key>=<value> ...` | `lobby_create` (1.10) with the `lobby_options` values; a search running is cancelled first |
 | `lobby_join code=<code> [password=<text>] [watch=1]` | `lobby_join`; a listed lobby whose two places are taken is joined as a spectator, as the Lobby page's double click does |
 | `lobby_act what=<key> [value=<v>]` | one of `lobby.actions`: `ready`/`unready` `lobby_ready`, `watch`/`leave_line` `lobby_role spectator`, `play`/`line` `lobby_role player`, `respect` `lobby_rate`, `death_traps` `lobby_settings`, `leave` `lobby_leave` (1.10, 1.10.1, 1.10.2) |
-| `lobby_front` | F1 in the game's lobby room (2.0.12): a switch (2.0.15). Off: on, the launcher's Lobby screen in front of the game (`launcher_pad`), at once or once a match watched in the game is over, and again after every match of that lobby (Online Practice's excepted) until it is left or F1 turns it off. On: off, the Lobby screen steps aside if it is up and comes up no more. ui.json's `lobby_popups` says which. Refused outside a lobby |
+| `lobby_front` | F1 in the game's lobby room (2.0.12): the launcher's Lobby screen in front of the game (`launcher_pad`), at once or once a match watched in the game is over, every time (2.0.18; a switch in 2.0.15 to 2.0.17), and again after every match of that lobby (Online Practice's excepted, `lobby_popups` on) until it is left or F1 on the Lobby screen puts it away. Refused outside a lobby |
 | `lobby_chat text=<text>` | `lobby_chat` with the line (spaces collapsed, at most 200 characters), typed in the game's lobby after SQUARE or T (2.0.7); the server sends it back to everyone in the lobby, the sender too, and it shows in `lobby.chat`. Neither the game's log nor the launcher's holds the text |
 | `tournaments` | `tournament_list` for the game; the list is kept current for a minute after (1.15) |
 | `tour_create [size=8\|16] [format=<Single\|Double ...>] [rounds=<n>] [private=On]` | `tournament_create`; a private one gets a 4-digit password the launcher makes up (`tournament.password`, for its creator) |

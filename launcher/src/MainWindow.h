@@ -161,7 +161,7 @@ private:
     // on again, and so on. F1 on the launcher's lobby up over the game does the same (eventFilter). Leaving the lobby
     // turns it off. The game's lobby hint says which (ui.json lobby_popups), and so does the page (updateLobbyKeys).
     void showLobbyOverGame();
-    void toggleLobbyPopUps(bool onPage);  // F1: in the player's game (ask lobby_front), or on the launcher's lobby
+    void lobbyF1(bool onPage);            // F1: in the player's game (ask lobby_front), or on the launcher's lobby
     void setLobbyPopUps(bool on);         // lobbyPopUps_, and ui.json and the page's line with it
     void updateLobbyKeys();               // the launcher's lobby's line on its keys, while the player's game runs
     void stepAsideToGame(const QString& why);

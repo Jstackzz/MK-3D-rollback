@@ -716,7 +716,13 @@ void Apply(int port, input::Pad& pad) {
                     return;
                 }
                 Enter(g_wait_for_request && !g_have_request ? Phase::Hold : Phase::Settle);
-                if (g_phase == Phase::Hold) LOGI("autopilot: at the hold point");
+                if (g_phase == Phase::Hold) {
+                    LOGI("autopilot: at the hold point");
+                    // the main menu is the player's again: the last match's action (practice's, versus') is no longer
+                    // asked for. Left set, it took the player's own next pick: ONLINE in the main menu went to
+                    // practice's select screen after practice while searching (the owner's video, 2026-12-09)
+                    RequestAction(-1);
+                }
                 return;
             }
             if (g_base_menus == 0 && port == 0 && Pulse(t, 0.7, 0.1)) pad.buttons |= 0x10;  // START (boot only)
