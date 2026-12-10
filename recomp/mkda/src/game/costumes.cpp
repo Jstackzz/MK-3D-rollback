@@ -916,18 +916,23 @@ constexpr Rule kBoBootShadeDarker{22, 18, 30, 0.45, -1, 1.0, 0.95, 0.0, 0.6};
 const std::vector<Recolouring> kBoRaiChoRustBoots = {{"AltBRC_boot", &kBoBootShadeDarker, "RstBRC_boot"}};
 // Bo' Rai Cho's Hot Pink / Black (the owner's eighth round, 2026-12-09: "also make another skin with a hot pink pants
 // and shirt with a hot pink jug with black outline and make the embroidery on his pants black and make the boots black
-// with pink laces and a black belt and a black sash"): his second costume's LT with SQUARE look after 2.0.17, made like
-// Orange Red / Denim Blue from START's own colours as the game has them, the costume's construction as it is:
-// - hot pink: his vest (kRampBoHotPinkVest), his trousers and the cloth above the band (kBo2PantsLines' classes 2
-//   and 0), and the jug on his back, its body (the leather's class 0 in kBo2GourdJug), the laces wrapped round his
-//   boots (kBo2BootLaces' class 1)
-// - black (kRampBoPinkBlack): the band round his hips, the belt (its woven field, kBo2PantsLines' class 1), and the
-//   whole sash as on Orange Red / Denim Blue: the strap over his shoulder and across his back and chest (the leather's
-//   class 2), the band round his waist (its class 1), the cloth hanging from it and the vest's front strap
-//   (kBo2VestTongue's class 1)
-// - jet black: the trousers' embroidery, the band's lines with the ornament at its front and the medallion on his hip
-//   (kBo2PantsLines' class 3: the medallion is in the lines' class, so black with them), the jug's designs and outline
-//   (the leather's class 3), his boots, the studded bracer and the straps round his wrists
+// with pink laces and a black belt and a black sash"; the ninth, the same day, with a close-up of the band round his
+// hips on the game's own trousers: "for the pink one make the design on the pants, make the outline black and the
+// inside of the logo make it pink ... just have a black outline with a pink inside"): his second costume's LT with
+// SQUARE look after 2.0.17, made like Orange Red / Denim Blue from START's own colours as the game has them, the
+// costume's construction as it is:
+// - hot pink: his vest (kRampBoHotPinkVest), his trousers and the cloth above the band (kBo2PantsBand's classes 2 and
+//   0), the jug on his back, its body (the leather's class 0 in kBo2GourdJug), the laces wrapped round his boots
+//   (kBo2BootLaces' class 1), and since the ninth round the band round his hips inside its outline: its woven field
+//   with the ornament at its front, the specks in its weave and the lines' dim inner fringe (kBo2PantsBand's class 1,
+//   on the trousers' ramp, its shading kept; in the eighth round the field was black and the ornament jet black with
+//   the lines)
+// - black (kRampBoPinkBlack): the whole sash as on Orange Red / Denim Blue: the strap over his shoulder and across his
+//   back and chest (the leather's class 2), the band round his waist, the black belt (its class 1), the cloth hanging
+//   from it and the vest's front strap (kBo2VestTongue's class 1)
+// - jet black: the band's outline (its gold lines on the game's trousers) and the medallion on his hip (kBo2PantsBand's
+//   class 3: the medallion is in the lines' class, so black with them), the jug's designs and outline (the leather's
+//   class 3), his boots, the studded bracer and the straps round his wrists
 // - silver: his boots' buckle and the studs on their flaps
 // - as they are: the vest's gold (the buckles across his chest, the medallion), the stopper in the jug's mouth and the
 //   grey ring at its neck, the strap's buckle and his hair tie, the fur round his neck and shoulders, the straps across
@@ -935,8 +940,8 @@ const std::vector<Recolouring> kBoRaiChoRustBoots = {{"AltBRC_boot", &kBoBootSha
 const std::vector<Rebuild> kBoRaiChoHotPink = {
     {.texture = "AltBRC_vest", .rename = "PnkBRC_vest", .map = &kBo2VestTongue,
      .ramps = {&kRampBoHotPinkVest, &kRampBoPinkBlack}, .ramp_count = 2, .fill = 1u << 4, .fill_from = 0},
-    {"AltBRC_pants", "PnkBRC_pants", &kBo2PantsLines,
-     {&kRampBoHotPink, &kRampBoPinkBlack, &kRampBoHotPink, &kRampJet}, 4},
+    {"AltBRC_pants", "PnkBRC_pants", &kBo2PantsBand,
+     {&kRampBoHotPink, &kRampBoHotPink, &kRampBoHotPink, &kRampJet}, 4},
     {"AltBRC_leather", "PnkBRC_leather", &kBo2GourdJug,
      {&kRampBoHotPink, &kRampBoPinkBlack, &kRampBoPinkBlack, &kRampJet}, 4},
     {"AltBRC_boot", "PnkBRC_boot", &kBo2BootLaces, {&kRampJet, &kRampBoHotPink, &kRampBoSilver}, 3},
@@ -1532,15 +1537,15 @@ std::vector<Fighter> g_fighters = {
     // Crimson / Black as in 2.0.17 (the owner's pick of the concept's three, made from its other colours); TRIANGLE
     // Rust / Burgundy / Charcoal (the owner's concept, made from START's own colours as the game has them; since the
     // eighth round with the game's own boots, since the ninth their brown a touch darker); and LT with SQUARE Hot Pink
-    // / Black (the eighth round, made from START's own colours; kLtLook). The game's mirror rule gives a second Bo' Rai
-    // Cho on START Orange Red / Denim Blue and a second on LT with START the green; Share gives a plain one beside P1's
-    // look Orange Red / Denim Blue and one beside P2's look the green (the rows the looks leave), whichever he asked
-    // for; two on LT with SQUARE both wear Hot Pink / Black (he has no LT with TRIANGLE look for the second). In the
-    // owner's sixth round (2026-12-09) START itself was Orange Red / Denim Blue, its section changed in the file; from
-    // the second round to the fifth (2026-12-08/09) it was the SQUARE look; until 2.0.17 TRIANGLE was Navy / Desert,
-    // made from the other colours (black pants and Scorpion's yellow pants until 2.0.8, Navy / Desert's trousers ivory
-    // until 2.0.10, named Navy / Ivory here): kBoRaiChoNavyIvory and Jade / Charcoal, kBoRaiChoJadeCharcoal, made but
-    // not shown
+    // / Black (the eighth round, made from START's own colours, the band round his hips since the ninth pink inside a
+    // black outline; kLtLook). The game's mirror rule gives a second Bo' Rai Cho on START Orange Red / Denim Blue and a
+    // second on LT with START the green; Share gives a plain one beside P1's look Orange Red / Denim Blue and one
+    // beside P2's look the green (the rows the looks leave), whichever he asked for; two on LT with SQUARE both wear
+    // Hot Pink / Black (he has no LT with TRIANGLE look for the second). In the owner's sixth round (2026-12-09) START
+    // itself was Orange Red / Denim Blue, its section changed in the file; from the second round to the fifth
+    // (2026-12-08/09) it was the SQUARE look; until 2.0.17 TRIANGLE was Navy / Desert, made from the other colours
+    // (black pants and Scorpion's yellow pants until 2.0.8, Navy / Desert's trousers ivory until 2.0.10, named Navy /
+    // Ivory here): kBoRaiChoNavyIvory and Jade / Charcoal, kBoRaiChoJadeCharcoal, made but not shown
     {kBoRaiCho, "BO' RAI CHO", true, "alt_drunkenfighter.ssf", {}, "x_drunkenfighter2.ssf",
      {{false, true, Shown::Always, "BO_RAI_CHO_ORANGE_DENIM_IN_COLOURS.SEC", kBoRaiChoOrangeDenim, {}},
       {true, false, Shown::Square, "BO_RAI_CHO_CRIMSON_BLACK.SEC", kBoRaiChoCrimsonBlack, {}},
