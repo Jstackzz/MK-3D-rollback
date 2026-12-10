@@ -38,8 +38,8 @@ using Bytes = std::vector<uint8_t>;
 // the costume table (costumes.h): a row per character, the entries of its two costumes and of their other colours
 constexpr uint32_t kTable = 0x243B40, kStride = 0x110, kFirst = 0x00, kSecond = 0x30, kFirstColours = 0x60,
                    kSecondColours = 0x70;
-// the fighter's shared section's entry (sh_drahmin.sec: his mask's model, Dmask), every costume's; the loader reads it
-// right after the fighter's costume lookup (sub_00103250 -> sub_00103230)
+// the fighter's shared section's entry (sh_drahmin.sec: his mask's model, Dmask; sh_mavado.sec: Mavado's Hookswords),
+// every costume's; the loader reads it right after the fighter's costume lookup (sub_00103250 -> sub_00103230)
 constexpr uint32_t kShared = 0x80;
 constexpr uint32_t kScorpion = 0, kJax = 1, kShangTsung = 2, kKungLao = 3, kLiMei = 4, kKenshi = 5, kCyrax = 6,
                    kHsuHao = 7, kSonya = 9, kRaiden = 10, kFrost = 11, kQuanChi = 12, kMavado = 13, kJohnnyCage = 14,
@@ -1315,7 +1315,8 @@ const std::vector<Rebuild> kKenshiRed = {
 // dark red, the coat's inside), his trousers the game's own black leather. Both: the emblem's black field and the seams
 // across the coat's back gone (made of the coat around them; then the coat once more, renamed already: round the
 // emblem smoothed), his long left glove and chest strap black, his shoulder armour, boots and the strap's buckle black
-// metal; the studs and buttons silver as they are
+// metal; the studs and buttons silver as they are; and since 2026-12-09 the grips of his Hookswords black, in each
+// look's own copy of his shared section (kMavadoBlackGrips)
 const std::vector<Rebuild> kMavadoPurple = {
     {.texture = "mOVRCOAT", .rename = "pOVRCOAT", .map = &kMavadoCoat,
      .ramps = {&kRampMavadoPurple, &kRampBlack, &kRampMavadoEmblemRed}, .ramp_count = 3, .fill = 1u << 5 | 1u << 6,
@@ -1332,6 +1333,15 @@ const std::vector<Rebuild> kMavadoRed = {
      .ramp_count = 1, .blur_class = 0, .blur = 3},
     {.texture = "mSTUFF", .rename = "rSTUFF", .map = &kMavadoStuff, .ramps = {&kRampMavadoMetal}, .ramp_count = 1}};
 const std::vector<Recolouring> kMavadoRedLining = {{"insidecoat", nullptr, "rnsidecoat", &kAllBlack}};
+// Mavado's Hookswords' grips black on both looks (the owner, 2026-12-09: "could you make the grips on his hook swords
+// for c3 and c4 black"): the swords are his shared section (sh_mavado.sec, every costume's), so each look has its own
+// copy of it (as Drahmin's masks), whoever wears the look gets it, and the game's own costumes keep the game's brown
+// grips. In the copy wp_hooksword's wood (its grips, x 0 to 58 and y 0 to 42 of 128: 36 palette entries of hue 15 to
+// 25, saturation 0.55 and up, value up to 0.40) a neutral black, value * 0.55 (the wood's lightest 0.22, kRampBlack's
+// light end, his long glove's black), its grain kept; the blades' metal (saturation 0.13 and below) and the swords'
+// trail as they are. Two near black entries the wood shares with the swords' outlines stay black
+constexpr Rule kMavadoGripsBlack{20, 15, 30, 0.25, 0, 0.0, 0.55, 0.0};
+const std::vector<Recolouring> kMavadoBlackGrips = {{"wp_hooksword", &kMavadoGripsBlack, "bp_hooksword"}};
 
 // Li Mei's Deep Blue / White (SQUARE) and Deep Red / White (TRIANGLE), the concept's, both made on her first costume's
 // own colours: her pink top, purple and magenta trousers and pink waist sash one deep blue (crimson); the white flowers
@@ -1629,12 +1639,17 @@ std::vector<Fighter> g_fighters = {
       {false, true, Shown::Square, "KENSHI_RED_IN_COLOURS.SEC", kKenshiRed, {}},
       {false, false, Shown::Triangle, "KENSHI_DEEP_BLUE.SEC", kKenshiDeepBlue, {}},
       {false, true, Shown::Triangle, "KENSHI_DEEP_BLUE_IN_COLOURS.SEC", kKenshiDeepBlue, {}}}},
-    // on his first costume: SQUARE Deep Purple / Black, TRIANGLE Deep Red / Black (the red look's lining black)
+    // on his first costume: SQUARE Deep Purple / Black, TRIANGLE Deep Red / Black (the red look's lining black); both
+    // with black grips on his Hookswords (2026-12-09), each look with its own copy of his shared section
     {kMavado, "MAVADO", false, "mavado.ssf", {}, "x_mavado.ssf",
-     {{false, false, Shown::Square, "MAVADO_PURPLE.SEC", kMavadoPurple, {}},
-      {false, true, Shown::Square, "MAVADO_PURPLE_IN_COLOURS.SEC", kMavadoPurple, {}},
-      {false, false, Shown::Triangle, "MAVADO_RED.SEC", kMavadoRed, kMavadoRedLining},
-      {false, true, Shown::Triangle, "MAVADO_RED_IN_COLOURS.SEC", kMavadoRed, kMavadoRedLining}}},
+     {{false, false, Shown::Square, "MAVADO_PURPLE.SEC", kMavadoPurple, {}, "MAVADO_PURPLE_HOOKSWORDS.SEC",
+       kMavadoBlackGrips},
+      {false, true, Shown::Square, "MAVADO_PURPLE_IN_COLOURS.SEC", kMavadoPurple, {},
+       "MAVADO_PURPLE_HOOKSWORDS_2.SEC", kMavadoBlackGrips},
+      {false, false, Shown::Triangle, "MAVADO_RED.SEC", kMavadoRed, kMavadoRedLining, "MAVADO_RED_HOOKSWORDS.SEC",
+       kMavadoBlackGrips},
+      {false, true, Shown::Triangle, "MAVADO_RED_IN_COLOURS.SEC", kMavadoRed, kMavadoRedLining,
+       "MAVADO_RED_HOOKSWORDS_2.SEC", kMavadoBlackGrips}}},
     // on her first costume: SQUARE Deep Blue / White, TRIANGLE Deep Red / White
     {kLiMei, "LI MEI", false, "limei.ssf", {}, "x_limei.ssf",
      {{false, false, Shown::Square, "LI_MEI_BLUE.SEC", kLiMeiBlueRebuild, kLiMeiBlue},

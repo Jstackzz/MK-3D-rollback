@@ -609,7 +609,7 @@ whether to trust it: compare it with your host's.
     and boots black, the dark red lining); Triangle, Deep Red (a deep red
     coat with a black emblem on its back and a black lining, his trousers,
     long glove, chest strap, shoulder armour and boots black); both on his
-    first costume.
+    first costume, with black grips on his Hookswords.
   - Kung Lao: Square, Blue (deep blue trousers, sash and hat band, a black
     shirt, front panel and boots); Triangle, Dark Yellow (the same in dark
     yellow, the front panel too); both on his second costume.

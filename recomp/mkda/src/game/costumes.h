@@ -38,7 +38,7 @@
 //   KENSHI       on his first costume, one template: SQUARE Red (a very deep red), TRIANGLE Deep Blue (shorts, the
 //                backs of his pants and his left shoulder pad in the colour, the fronts and the knee pads jet black)
 //   MAVADO       on his first costume: SQUARE Deep Purple/Black (a red emblem), TRIANGLE Deep Red/Black (a black
-//                emblem)
+//                emblem); both with black grips on his Hookswords (each look's own copy of his shared section)
 //   LI MEI       on her first costume: SQUARE Deep Blue/White, TRIANGLE Deep Red/White
 //   CYRAX        on his first costume: SQUARE Yellow/Black, TRIANGLE Amber Orange/Black
 //   KITANA       on her first costume (alt_kitana.ssf): SQUARE Deep Blue/Black, TRIANGLE White/Black
