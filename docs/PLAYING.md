@@ -415,7 +415,8 @@ whether to trust it: compare it with your host's.
   then press Ready again. Online matches also play with the game's default
   round time and blood, whatever your own game's options say, so both players
   play the same fight. Deadly Alliance's Acid Bath never sprays its acid
-  (since 1.0.4), online and offline.
+  (since 1.0.4), online and offline. Its Lin Kuei Temple, Lost Tomb and
+  Moloch's Lair have no pillars (since 2.0.18), online and offline.
 - Everything is unlocked in all three games, whatever your profile has
   unlocked: every fighter, alternate costume and arena, in single player
   (arcade, versus, practice, Puzzle and Chess Kombat, Konquest) and in every
