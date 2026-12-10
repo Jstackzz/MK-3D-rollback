@@ -1,25 +1,20 @@
 #pragma once
 // Costumes: every fighter's own two costumes and their other colours as the game has them (A, START, LT with either for
-// the other colours, colours.h; but Bo' Rai Cho's LT with START, his Rust / Burgundy / Charcoal after 2.0.17), and new
-// looks on two buttons of their own, SQUARE (the pad's X) and TRIANGLE (the pad's Y); a fighter with one new look has
-// it on SQUARE, and Shang Tsung, with looks on both costumes, gives his second costume's on the plain buttons and his
-// first's with LT held (2.0.2), and Bo' Rai Cho has a third, LT with TRIANGLE, after 2.0.17 (costumes.cpp, g_fighters,
-// has each one's detail):
+// the other colours, colours.h), and new looks on two buttons of their own, SQUARE (the pad's X) and TRIANGLE (the
+// pad's Y); a fighter with one new look has it on SQUARE, and Shang Tsung, with looks on both costumes, gives his
+// second costume's on the plain buttons and his first's with LT held (2.0.2), and Bo' Rai Cho has a third, LT with
+// SQUARE, after 2.0.17 (costumes.cpp, g_fighters, has each one's detail):
 //   RAIDEN       on his first costume: SQUARE a deeper blue, TRIANGLE red
 //   SCORPION     on his first costume: SQUARE black with its own gold, TRIANGLE black and orange
-//   BO' RAI CHO  on his second costume after 2.0.17: LT with START Rust / Burgundy / Charcoal (the owner's concept, a
-//                look for everyone in the other colours' row, in place of the game's navy vest and purple trousers, on
+//   BO' RAI CHO  on his second costume after 2.0.17: START and LT with START the game's own; SQUARE Crimson / Black as
+//                in 2.0.17 (on its other colours); LT with SQUARE Rust / Burgundy / Charcoal (the owner's concept, on
 //                START's colours as the game has them: a rust red vest and gourd, the gourd's designs and outline gold;
 //                charcoal black trousers and hip panels with their lines in the fur's grey; the sash deep burgundy; the
-//                game's own boots, their brown a touch darker; a jet black bracer); START the game's own; SQUARE
-//                Crimson / Black as in 2.0.17 (on its other colours); TRIANGLE Hot Pink / Black (on START's colours: a
-//                hot pink vest and trousers; the gourd black, its designs and outline hot pink; the band round his hips
-//                black with its inner designs pink; the hip medallion and the whole sash black; jet black boots with
-//                hot pink laces and a silver buckle and studs; a jet black bracer); LT with TRIANGLE Black / Hot Pink
-//                (on START's colours, Hot Pink / Black's the other way round: a black vest and trousers; the gourd hot
-//                pink, its designs and outline black; the band round his hips hot pink with its inner designs and
-//                outline black; the hip medallion black; the whole sash hot pink; its boots and bracer). Until 2.0.17
-//                LT with START was the game's own and TRIANGLE Navy / Desert
+//                game's own boots, their brown a touch darker; a jet black bracer); TRIANGLE Hot Pink / Black (on
+//                START's colours: a hot pink vest and trousers; the gourd black, its designs and outline hot pink; the
+//                band round his hips black with its inner designs pink; the hip medallion and the whole sash black; jet
+//                black boots with hot pink laces and a silver buckle and studs; a jet black bracer). Until 2.0.17
+//                TRIANGLE was Navy / Desert
 //   JAX          on his first costume's other colours (the camouflage): SQUARE Crimson / Charcoal, TRIANGLE Desert /
 //                Bronze (a yellow jacket and his red jacket with dark red gloves, on his second costume, until 2.0.8)
 //   DRAHMIN      on his second costume: SQUARE Bronze (its other colours, a white mask with black markings), TRIANGLE
@@ -84,8 +79,8 @@ namespace mkda::costumes {
 // the costume word's bits beside the game's own (bits 0 to 15): the pick held LT (asked for the other colours,
 // colours.cpp), a fighter's mirror look (none since 1.0.19), a Triangle look (kThird), a Square look (kFourth; for both
 // bit 0 the costume it is made on, bit 1 the row it takes), with kLtLook a look picked with LT held (Bo' Rai Cho's
-// Black / Hot Pink, LT with TRIANGLE, after 2.0.17: any other LT pick is the fighter's plain look, or Shang Tsung's
-// other costume's, without it); all agreed online with the pick
+// Rust / Burgundy / Charcoal, LT with SQUARE, after 2.0.17: any other LT pick is the fighter's plain look, or Shang
+// Tsung's other costume's, without it); all agreed online with the pick
 constexpr uint32_t kAltPick = 0x01000000, kMirrorLook = 0x02000000, kThird = 0x04000000, kFourth = 0x08000000,
                    kLtLook = 0x10000000;
 

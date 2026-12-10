@@ -6816,10 +6816,9 @@ constexpr uint16_t kBo2GourdRuns[][2] = {
     {0, 23}, {3, 2}, {0, 9}, {255, 76}, {0, 52}, {255, 40}};
 constexpr ClassMap kBo2Gourd{kBo2GourdRuns, sizeof(kBo2GourdRuns) / sizeof(kBo2GourdRuns[0]), 128, 128};
 
-// Bo' Rai Cho's second costume, AltBRC_pants, for Rust / Burgundy / Charcoal (kBo2PantsBand, Hot Pink / Black's and
-// Black / Hot Pink's, is made from it): kBo2Pants with the 173 kept texels round the band's gold lines and the
-// medallion on the hip (gold, or beside the gold class) in the gold class 3, so the lines in a colour of their own have
-// no fringe of the gold
+// Bo' Rai Cho's second costume, AltBRC_pants, for Rust / Burgundy / Charcoal (kBo2PantsBand, Hot Pink / Black's, is
+// made from it): kBo2Pants with the 173 kept texels round the band's gold lines and the medallion on the hip (gold, or
+// beside the gold class) in the gold class 3, so the lines in a colour of their own have no fringe of the gold
 constexpr uint16_t kBo2PantsLinesRuns[][2] = {
     {255, 91}, {0, 31}, {255, 89}, {0, 40}, {255, 87}, {0, 42}, {255, 85}, {0, 43}, {255, 84}, {0, 44}, {255, 83},
     {0, 45}, {255, 83}, {0, 45}, {255, 82}, {0, 46}, {255, 81}, {0, 47}, {255, 81}, {0, 47}, {255, 80}, {0, 48},
@@ -6893,11 +6892,11 @@ constexpr uint16_t kBo2PantsLinesRuns[][2] = {
 constexpr ClassMap kBo2PantsLines{kBo2PantsLinesRuns, sizeof(kBo2PantsLinesRuns) / sizeof(kBo2PantsLinesRuns[0]), 128,
                                   128};
 
-// Bo' Rai Cho's second costume, AltBRC_vest, for his Rust / Burgundy / Charcoal (after 2.0.17; Hot Pink / Black's and
-// Black / Hot Pink's too): kBo2Vest with the tongue hanging from the ring (the arch-shaped piece inside the fur's
-// ground ring, 255 there: the cloth hanging from the band round his waist at the front, the game's brown wood on his
-// other looks) in class 1 with the strap down the front of the vest, so the look makes it burgundy with the band
-// ("diagonal sash, hanging sash, and waist belt: deep burgundy")
+// Bo' Rai Cho's second costume, AltBRC_vest, for his Rust / Burgundy / Charcoal (after 2.0.17): kBo2Vest with the
+// tongue hanging from the ring (the arch-shaped piece inside the fur's ground ring, 255 there: the cloth hanging from
+// the band round his waist at the front, the game's brown wood on his other looks) in class 1 with the strap down the
+// front of the vest, so the look makes it burgundy with the band ("diagonal sash, hanging sash, and waist belt: deep
+// burgundy")
 constexpr uint16_t kBo2VestTongueRuns[][2] = {
     {255, 19}, {2, 5}, {255, 245}, {2, 21}, {255, 235}, {2, 30}, {255, 225}, {2, 37}, {255, 218}, {2, 38}, {255, 218},
     {2, 44}, {255, 34}, {4, 2}, {255, 3}, {4, 1}, {255, 172}, {2, 47}, {255, 27}, {4, 22}, {255, 159}, {2, 49},
@@ -7129,14 +7128,13 @@ constexpr uint16_t kBo2VestTongueRuns[][2] = {
 constexpr ClassMap kBo2VestTongue{kBo2VestTongueRuns, sizeof(kBo2VestTongueRuns) / sizeof(kBo2VestTongueRuns[0]), 256,
                                   256};
 
-// Bo' Rai Cho's second costume, AltBRC_leather, for the jug of his Rust / Burgundy / Charcoal, Hot Pink / Black and
-// Black / Hot Pink (the owner, 2026-12-08: "do the jug changes for the other costume, add in the gold design like how
-// we currently have for costume three"): kBo2Gourd with 3 the jug's designs and outline, the gourd's gold (its bands,
-// the ring round its base, the lines round it) with the darker specks its gold closes in and the ornament band's
-// designs (its circles and spine: the band's class-0 texels of value 0.50 or more, x 55-75 from y 23); 0 the jug, its
-// body, the band's dark ground, its base, its neck and the ring of its mouth; 255 also his hair tie, the strap's buckle
-// and the stopper, the small disc left of the grey ring (the plug filling the jug's mouth); 1, 2 and the rest as
-// kBo2Gourd
+// Bo' Rai Cho's second costume, AltBRC_leather, for the jug of his Rust / Burgundy / Charcoal and Hot Pink / Black (the
+// owner, 2026-12-08: "do the jug changes for the other costume, add in the gold design like how we currently have for
+// costume three"): kBo2Gourd with 3 the jug's designs and outline, the gourd's gold (its bands, the ring round its
+// base, the lines round it) with the darker specks its gold closes in and the ornament band's designs (its circles and
+// spine: the band's class-0 texels of value 0.50 or more, x 55-75 from y 23); 0 the jug, its body, the band's dark
+// ground, its base, its neck and the ring of its mouth; 255 also his hair tie, the strap's buckle and the stopper, the
+// small disc left of the grey ring (the plug filling the jug's mouth); 1, 2 and the rest as kBo2Gourd
 constexpr uint16_t kBo2GourdJugRuns[][2] = {
     {255, 18}, {0, 11}, {255, 13}, {0, 3}, {255, 98}, {0, 17}, {255, 10}, {0, 3}, {255, 96}, {0, 21}, {255, 8}, {0, 3},
     {255, 95}, {0, 23}, {255, 7}, {0, 3}, {255, 93}, {0, 27}, {255, 5}, {0, 3}, {255, 92}, {0, 9}, {3, 12}, {0, 8},
@@ -7283,10 +7281,10 @@ constexpr uint16_t kBo2GourdJugRuns[][2] = {
     {0, 23}, {3, 2}, {0, 9}, {255, 76}, {0, 52}, {255, 40}};
 constexpr ClassMap kBo2GourdJug{kBo2GourdJugRuns, sizeof(kBo2GourdJugRuns) / sizeof(kBo2GourdJugRuns[0]), 128, 128};
 
-// Bo' Rai Cho's second costume, AltBRC_boot, for his Hot Pink / Black and Black / Hot Pink (their laces hot pink):
-// kBo2Boot with its class 1 split: 1 the laces, the straps wrapped round the boots (the crossed straps, the strap the
-// buckle fastens and the band); 2 the fittings, the strap's square buckle (its plate and frame, x 11-18, y 105-112) and
-// the two studs on the boots' flaps; 0 the boots' leather and 255 the rest (the soles) as kBo2Boot
+// Bo' Rai Cho's second costume, AltBRC_boot, for his Hot Pink / Black (its laces hot pink): kBo2Boot with its class 1
+// split: 1 the laces, the straps wrapped round the boots (the crossed straps, the strap the buckle fastens and the
+// band); 2 the fittings, the strap's square buckle (its plate and frame, x 11-18, y 105-112) and the two studs on the
+// boots' flaps; 0 the boots' leather and 255 the rest (the soles) as kBo2Boot
 constexpr uint16_t kBo2BootLacesRuns[][2] = {
     {255, 12}, {0, 8}, {255, 78}, {0, 16}, {255, 22}, {0, 14}, {255, 75}, {0, 19}, {255, 16}, {0, 21}, {255, 25},
     {0, 3}, {255, 43}, {0, 23}, {255, 12}, {0, 24}, {255, 21}, {0, 16}, {255, 12}, {0, 4}, {255, 14}, {0, 26},
@@ -7337,13 +7335,12 @@ constexpr uint16_t kBo2BootLacesRuns[][2] = {
 constexpr ClassMap kBo2BootLaces{kBo2BootLacesRuns, sizeof(kBo2BootLacesRuns) / sizeof(kBo2BootLacesRuns[0]), 128, 128};
 
 // Bo' Rai Cho's second costume, AltBRC_pants, for his Hot Pink / Black (the owner's tenth round, 2026-12-09: "make the
-// outline of his embroidery black but the inner designs make it pink") and Black / Hot Pink (the eleventh, the same
-// colours the other way round: the field hot pink, the designs and outline black): kBo2PantsLines with the band's inner
-// designs, 98 texels of its gold class 3, in a class of their own, 4: the ornament at the band's front with its knob
-// (in the gold islands that touch the woven field, the texels more than 4.5 texels, in a straight line, from the cloth,
-// classes 0 and 2, and the kept ground, 255) and the gold specks in its weave (the islands that touch only the field).
-// The band's outline, its gold lines with their dim inner fringe, and the medallion on his hip stay in class 3, the
-// woven field in class 1, as in kBo2PantsLines (in the ninth round the designs and the fringe, 195 texels, were in the
+// outline of his embroidery black but the inner designs make it pink"): kBo2PantsLines with the band's inner designs,
+// 98 texels of its gold class 3, in a class of their own, 4: the ornament at the band's front with its knob (in the
+// gold islands that touch the woven field, the texels more than 4.5 texels, in a straight line, from the cloth, classes
+// 0 and 2, and the kept ground, 255) and the gold specks in its weave (the islands that touch only the field). The
+// band's outline, its gold lines with their dim inner fringe, and the medallion on his hip stay in class 3, the woven
+// field in class 1, as in kBo2PantsLines (in the ninth round the designs and the fringe, 195 texels, were in the
 // field's class 1, pink with it)
 constexpr uint16_t kBo2PantsBandRuns[][2] = {
     {255, 91}, {0, 31}, {255, 89}, {0, 40}, {255, 87}, {0, 42}, {255, 85}, {0, 43}, {255, 84}, {0, 44}, {255, 83},
