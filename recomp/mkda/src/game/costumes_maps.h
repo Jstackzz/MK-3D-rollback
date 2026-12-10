@@ -6816,9 +6816,9 @@ constexpr uint16_t kBo2GourdRuns[][2] = {
     {0, 23}, {3, 2}, {0, 9}, {255, 76}, {0, 52}, {255, 40}};
 constexpr ClassMap kBo2Gourd{kBo2GourdRuns, sizeof(kBo2GourdRuns) / sizeof(kBo2GourdRuns[0]), 128, 128};
 
-// Bo' Rai Cho's second costume, AltBRC_pants, for Orange Red / Denim Blue: kBo2Pants with the 173 kept texels round the
-// band's gold lines and the medallion on the hip (gold, or beside the gold class) in the gold class 3, so the lines in
-// a colour of their own have no fringe of the gold
+// Bo' Rai Cho's second costume, AltBRC_pants, for Rust / Burgundy / Charcoal (kBo2PantsBand, Hot Pink / Black's, is
+// made from it): kBo2Pants with the 173 kept texels round the band's gold lines and the medallion on the hip (gold, or
+// beside the gold class) in the gold class 3, so the lines in a colour of their own have no fringe of the gold
 constexpr uint16_t kBo2PantsLinesRuns[][2] = {
     {255, 91}, {0, 31}, {255, 89}, {0, 40}, {255, 87}, {0, 42}, {255, 85}, {0, 43}, {255, 84}, {0, 44}, {255, 83},
     {0, 45}, {255, 83}, {0, 45}, {255, 82}, {0, 46}, {255, 81}, {0, 47}, {255, 81}, {0, 47}, {255, 80}, {0, 48},
@@ -7128,15 +7128,13 @@ constexpr uint16_t kBo2VestTongueRuns[][2] = {
 constexpr ClassMap kBo2VestTongue{kBo2VestTongueRuns, sizeof(kBo2VestTongueRuns) / sizeof(kBo2VestTongueRuns[0]), 256,
                                   256};
 
-// Bo' Rai Cho's second costume, AltBRC_leather, for the jug of his Orange Red / Denim Blue and Rust / Burgundy /
-// Charcoal (the owner, 2026-12-08: "Keep the jug, the color of the shirt, but make the designs and outline of the jug
-// the same color as the fur", then in gold on both: "do the jug changes for the other costume, add in the gold design
-// like how we currently have for costume three"): kBo2Gourd with 3 the jug's designs and outline, the gourd's gold (its
-// bands, the ring round its base, the lines round it) with the darker specks its gold closes in and the ornament band's
-// designs (its circles and spine: the band's class-0 texels of value 0.50 or more, x 55-75 from y 23); 0 the jug, its
-// body, the band's dark ground, its base, its neck and the ring of its mouth; 255 also his hair tie, the strap's buckle
-// and the stopper, the small disc left of the grey ring (the plug filling the jug's mouth); 1, 2 and the rest as
-// kBo2Gourd
+// Bo' Rai Cho's second costume, AltBRC_leather, for the jug of his Rust / Burgundy / Charcoal and Hot Pink / Black (the
+// owner, 2026-12-08: "do the jug changes for the other costume, add in the gold design like how we currently have for
+// costume three"): kBo2Gourd with 3 the jug's designs and outline, the gourd's gold (its bands, the ring round its
+// base, the lines round it) with the darker specks its gold closes in and the ornament band's designs (its circles and
+// spine: the band's class-0 texels of value 0.50 or more, x 55-75 from y 23); 0 the jug, its body, the band's dark
+// ground, its base, its neck and the ring of its mouth; 255 also his hair tie, the strap's buckle and the stopper, the
+// small disc left of the grey ring (the plug filling the jug's mouth); 1, 2 and the rest as kBo2Gourd
 constexpr uint16_t kBo2GourdJugRuns[][2] = {
     {255, 18}, {0, 11}, {255, 13}, {0, 3}, {255, 98}, {0, 17}, {255, 10}, {0, 3}, {255, 96}, {0, 21}, {255, 8}, {0, 3},
     {255, 95}, {0, 23}, {255, 7}, {0, 3}, {255, 93}, {0, 27}, {255, 5}, {0, 3}, {255, 92}, {0, 9}, {3, 12}, {0, 8},
@@ -7283,10 +7281,10 @@ constexpr uint16_t kBo2GourdJugRuns[][2] = {
     {0, 23}, {3, 2}, {0, 9}, {255, 76}, {0, 52}, {255, 40}};
 constexpr ClassMap kBo2GourdJug{kBo2GourdJugRuns, sizeof(kBo2GourdJugRuns) / sizeof(kBo2GourdJugRuns[0]), 128, 128};
 
-// Bo' Rai Cho's second costume, AltBRC_boot, for his Orange Red / Denim Blue (the owner, 2026-12-09: "ok make the laces
-// black"): kBo2Boot with its class 1 split: 1 the laces, the straps wrapped round the boots (the crossed straps, the
-// strap the buckle fastens and the band); 2 the fittings, the strap's square buckle (its plate and frame, x 11-18, y
-// 105-112) and the two studs on the boots' flaps; 0 the boots' leather and 255 the rest (the soles) as kBo2Boot
+// Bo' Rai Cho's second costume, AltBRC_boot, for his Hot Pink / Black (its laces hot pink): kBo2Boot with its class 1
+// split: 1 the laces, the straps wrapped round the boots (the crossed straps, the strap the buckle fastens and the
+// band); 2 the fittings, the strap's square buckle (its plate and frame, x 11-18, y 105-112) and the two studs on the
+// boots' flaps; 0 the boots' leather and 255 the rest (the soles) as kBo2Boot
 constexpr uint16_t kBo2BootLacesRuns[][2] = {
     {255, 12}, {0, 8}, {255, 78}, {0, 16}, {255, 22}, {0, 14}, {255, 75}, {0, 19}, {255, 16}, {0, 21}, {255, 25},
     {0, 3}, {255, 43}, {0, 23}, {255, 12}, {0, 24}, {255, 21}, {0, 16}, {255, 12}, {0, 4}, {255, 14}, {0, 26},

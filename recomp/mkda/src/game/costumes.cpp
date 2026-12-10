@@ -50,8 +50,8 @@ constexpr uint32_t kButtonA = 0x40, kButtonStart = 0x800, kButtonSquare = 0x80, 
 // the select screen: each player's cursor slot (P1, P2), the grid of slots (a character index each, 0x18 its end)
 constexpr uint32_t kSelectCursor[2] = {0x2EA660, 0x2EA65C};
 constexpr uint32_t kGrid = 0x273E38, kGridStride = 0x2C, kGridSlots = 32;
-// a player's own look of a costume: a Triangle or a Square look, with kLtLook one picked with LT held (kLookBits)
-constexpr uint32_t kLooks = kThird | kFourth, kLookBits = kLooks | kLtLook;
+// a player's own look of a costume: a Triangle or a Square look
+constexpr uint32_t kLooks = kThird | kFourth;
 
 // --- the looks: palette colours near a hue (and saturated enough) become another hue, saturation and value ---
 
@@ -215,45 +215,12 @@ constexpr Ramp kRampBoCrimson{{9, 10, 32}, {76, 90, 214}}, kRampBoNavy{{13, 7, 6
 //   its median a little lighter
 constexpr Ramp kRampBoBeltBrown{{7, 10, 52}, {75, 113, 176}}, kRampBoSashBrown{{6, 10, 47}, {69, 112, 156}},
                kRampBoFurBrown{{4, 9, 16}, {44, 70, 103}};
-// Bo' Rai Cho's Orange Red / Denim Blue (his second costume's other colours, LT with START, after 2.0.17; START itself
-// in the owner's sixth round, its SQUARE look from the second round to the fifth), the owner's concept with its
-// swatches R G B 168 34 7, 54 68 92 and 102 53 32. A rebuild spreads each class's own brightness over its ramp, so each
-// is matched in the game to the concept's figure, with the game's own grey fur the measure of the light (the game shows
-// the fur at 0.41 of the concept's brightness side on as P1, 0.52 facing left as P2):
-// - red (for his vest, the jug's body and the band's lines; the owner's third round, 2026-12-08: "make the jug and his
-//   shirt an overall brighter red"; the fourth, 2026-12-09: "make the red a few shades lighter and change the jug color
-//   along with it"; the sixth, the same day: "make the red a shade darker"): a truer red than the concept's orange-red.
-//   In Mi Zong as P1, from the front, his vest reads hue 3.2 to 3.3, saturation 0.83 to 0.84 and 1.42 to 1.48 of the
-//   fur, against hue 3.1, 0.81 and 1.53 to 1.60 for the fourth round's {{24, 34, 185}, {58, 71, 255}} in the same
-//   frames (side on in Drunken Fist that one read hue 2.7 to 3.8, saturation 0.82 and 1.62 of the fur; the third
-//   round's red, {{9, 15, 120}, {28, 42, 255}}, 2.6 to 4.1, 0.90 and 1.17; the concept's orange-red, kRampBoOrangeRed
-//   {{1, 10, 62}, {21, 70, 235}} until the third round, 10 to 14, 0.94 and 0.70). The ramp's dark end high, so the
-//   cloth stays even, not speckled with dark
-// - denim blue: his trousers read hue 212 to 214, saturation 0.43 to 0.45 (the concept's: 219, 0.42); in the owner's
-//   fifth round the strap over his shoulder on it too, hue 212 to 215 and 0.42 beside the trousers' 213 to 215 and 0.43
-//   to 0.44, in Mi Zong as P1 from the front
-// - the fur's grey: the fur's own texels (their 98th percentile at 0.87, a neutral dark end), so the band's lines read
-//   as the fur beside them (Rust / Burgundy / Charcoal's; Orange Red / Denim Blue's until the third round, and its
-//   jug's designs and outline in the second)
-// - the fur's grey for the whole sash (the owner's sixth round, 2026-12-09: "make the sash the same color as his fur";
-//   in the fifth its top, the strap over his shoulder, was denim and its bottom, the band round his waist, brown): a
-//   ramp for each part, each part's own texels first given the fur's texels' middle shade and hue (their medians
-//   alike), then lightened, as the game lights the fur round his neck and shoulders and the sash under his arm and
-//   belly: the strap and the band by half, the cloth hanging from the band and the vest's front strap by two fifths
-//   (the most the ramp's red takes), a shade redder than grey, as the fur reads. In Mi Zong as P1 from the front the
-//   band reads 0.86 to 0.96 of the fur's brightness and the strap 0.87 to 0.89, at the fur's hue and saturation (0,
-//   0.07 to 0.08), against 0.55 to 0.61 and 0.56 to 0.58 before the lightening; the cloth hanging from the band and the
-//   vest's front strap, in his belly's shadow, 0.60 to 0.62.
-// - silver: the bracer's studs' own texels (their 2nd and 98th percentiles), for his boots' buckle and studs (and their
-//   wraps on Rust / Burgundy / Charcoal; on this look until the owner's fifth round)
-constexpr Ramp kRampBoRed{{19, 28, 163}, {48, 61, 255}}, kRampBoDenim{{14, 11, 9}, {184, 151, 123}},
-               kRampBoFurGrey{{20, 20, 22}, {116, 123, 141}}, kRampBoSilver{{76, 76, 77}, {209, 210, 211}};
-constexpr Ramp kRampBoStrapGrey{{25, 26, 28}, {141, 153, 181}}, kRampBoBandGrey{{26, 27, 31}, {153, 167, 198}},
-               kRampBoVestGrey{{34, 35, 40}, {197, 216, 254}};
-// Bo' Rai Cho's Rust / Burgundy / Charcoal (his second costume's TRIANGLE look after 2.0.17), the owner's concept with
-// its swatches R G B 109 35 14, 71 14 20 and 39 35 32, matched in the game the same way: each part the concept's
-// figure scaled by what Orange Red / Denim Blue's same part reads in the game over its concept's (the rust concept's
-// fur, the light's measure, at 0.89 of the orange one's brightness), side on as P1:
+// Bo' Rai Cho's Rust / Burgundy / Charcoal (his second costume's other colours, LT with START, after 2.0.17; its
+// TRIANGLE look from the owner's second round to the tenth), the owner's concept with its swatches R G B 109 35 14,
+// 71 14 20 and 39 35 32. A rebuild spreads each class's own brightness over its ramp, so each is matched in the game to
+// the concept's figure, with the game's own grey fur the measure of the light: each part the concept's figure scaled by
+// what the same part of Orange Red / Denim Blue (the owner's concept of 2026-12-08, a look deleted in the tenth round)
+// read in the game over its concept's (the rust concept's fur at 0.89 of the orange one's brightness), side on as P1:
 // - rust red: his vest reads R G B 39 13 6 (hue 13, saturation 0.85, value 0.15; the target 38 13 7)
 // - deep burgundy: the band round his waist reads 37 9 11 (hue 356, 0.76, 0.15; the target 36 9 10). The strap over
 //   his shoulder's ramp is to the band's as kRampBoStrap is to kRampBoSashBrown (two ramps that read one brown in the
@@ -261,17 +228,20 @@ constexpr Ramp kRampBoStrapGrey{{25, 26, 28}, {141, 153, 181}}, kRampBoBandGrey{
 //   the tongue's texels are the vest's darkest, so on the band's ramp it read 0.56 of the band beside it; on this one
 //   0.96 (34 9 9 beside 35 9 10, hue 0, saturation 0.74)
 // - charcoal black: his trousers read 16 15 13 (hue 40, 0.19, 0.06; the target 16 15 13)
+// - the fur's grey: the fur's own texels (their 98th percentile at 0.87, a neutral dark end), for the band's lines and
+//   the medallion on his hip, so they read as the fur beside them
 constexpr Ramp kRampBoRust{{2, 9, 42}, {37, 61, 160}}, kRampBoBurgundy{{3, 3, 27}, {30, 29, 89}},
                kRampBoBurgundyStrap{{2, 2, 21}, {19, 18, 69}}, kRampBoBurgundyVest{{11, 12, 52}, {32, 32, 110}},
-               kRampBoCharcoalBlack{{6, 7, 8}, {73, 91, 109}};
-// Bo' Rai Cho's Hot Pink / Black (his second costume's LT with SQUARE look after 2.0.17, the owner's eighth round,
-// 2026-12-09): the hot pink and black of his looks in 2.0.14 (the owner's concepts of 2026-12-07, Black / Hot Pink and
-// Hot Pink / Black, made from the other colours): the concept's hot pink (its swatch: hue 341, saturation 0.73, value
-// 0.75) at hue 341 all along the ramp, bright, as the game's light darkens it; the vest's a little lighter (its cloth's
-// usual texels sit low on its ramp); and a deep, near neutral black whose light end keeps the folds, the weave and the
-// jug's shape
+               kRampBoCharcoalBlack{{6, 7, 8}, {73, 91, 109}}, kRampBoFurGrey{{20, 20, 22}, {116, 123, 141}};
+// Bo' Rai Cho's Hot Pink / Black (his second costume's TRIANGLE look after 2.0.17, the owner's eighth round,
+// 2026-12-09; LT with SQUARE until the tenth): the hot pink and black of his looks in 2.0.14 (the owner's concepts of
+// 2026-12-07, Black / Hot Pink and Hot Pink / Black, made from the other colours): the concept's hot pink (its swatch:
+// hue 341, saturation 0.73, value 0.75) at hue 341 all along the ramp, bright, as the game's light darkens it; the
+// vest's a little lighter (its cloth's usual texels sit low on its ramp); a deep, near neutral black whose light end
+// keeps the folds, the weave and the jug's shape; and silver for his boots' buckle and studs, the bracer's studs' own
+// texels (their 2nd and 98th percentiles)
 constexpr Ramp kRampBoHotPink{{44, 14, 110}, {129, 70, 255}}, kRampBoHotPinkVest{{55, 20, 130}, {142, 90, 255}},
-               kRampBoPinkBlack{{5, 5, 6}, {58, 60, 62}};
+               kRampBoPinkBlack{{5, 5, 6}, {58, 60, 62}}, kRampBoSilver{{76, 76, 77}, {209, 210, 211}};
 // Shang Tsung's gold, for Bo' Rai Cho's Crimson / Black (the owner, 2026-12-07: "on bo rai cho's red and black ...
 // make it so that everything yellow is gold ... the same color as shang tsung's gold"): his first costume's own gold
 // (ShangTsungTexture2's trims, Texture1's belt buckle and chest ornament: 10955 texels of hue 30 to 62, saturation
@@ -279,8 +249,8 @@ constexpr Ramp kRampBoHotPink{{44, 14, 110}, {129, 70, 255}}, kRampBoHotPinkVest
 // percentile, as a rebuild spreads a class: hue 40, saturation 0.68, value 0.60 at its middle (his texels there 40,
 // 0.70, 0.61; their median 40, 0.75, 0.65), within 0.02 of his texels at a quarter and three quarters
 constexpr Ramp kRampShangTsungGold{{6, 38, 71}, {91, 201, 235}};
-// Bo' Rai Cho's jugs' gold, the designs and outline of the jug on his second costume's two looks (the owner,
-// 2026-12-08: "the designs and the outline make it that same color that's on the costume three right now, that
+// Bo' Rai Cho's jugs' gold, the designs and outline of the jug on his second costume's Rust / Burgundy / Charcoal (the
+// owner, 2026-12-08: "the designs and the outline make it that same color that's on the costume three right now, that
 // yellow", Crimson / Black's): Shang Tsung's gold from a quarter of its way up, its colour at 0.255 the dark end. A
 // rebuild spreads a class's own brightness over its ramp: START's gourd's gold and the band's designs in kBo2GourdJug's
 // class 3 sat lower on kRampShangTsungGold than the other colours' gold of Crimson / Black's gourd (the bands' median
@@ -729,41 +699,10 @@ struct InPlace {
     std::vector<Recolouring> recolour;
 };
 
-// a look made from one of the costume's sections, put at the end of a copy of its file under the section id of the row
-// that shows it (that row's models look for that id): for everyone in that row, or only for a player of the fighter
-// there with kMirrorLook, kThird (a Triangle look) or kFourth (a Square look, costumes.h), with kLtLook too for a look
-// picked with LT held (LtTriangle, LtSquare: Bo' Rai Cho's Hot Pink / Black is one). A look moves to another button by
-// its Shown alone
-enum class Shown { Always, Mirror, Triangle, Square, LtTriangle, LtSquare };
-// the costume word's bits a look is shown with (none: Always)
-constexpr uint32_t Bits(Shown s) {
-    switch (s) {
-        case Shown::Mirror: return kMirrorLook;
-        case Shown::Triangle: return kThird;
-        case Shown::Square: return kFourth;
-        case Shown::LtTriangle: return kThird | kLtLook;
-        case Shown::LtSquare: return kFourth | kLtLook;
-        default: return 0;
-    }
-}
-// a costume word wears a look shown so: Always, or its player picked it (kLookBits all as the look has them)
-bool Wears(uint32_t w, Shown s) {
-    if (s == Shown::Always) return true;
-    return s == Shown::Mirror ? (w & kMirrorLook) != 0 : (w & kLookBits) == Bits(s);
-}
-// for the log: the button that picks a look with these bits, and the look's name
-const char* Button(uint32_t bits) {
-    const bool lt = (bits & kLtLook) != 0;
-    if ((bits & kLooks) == kThird) return lt ? "LT+TRIANGLE" : "TRIANGLE";
-    if ((bits & kLooks) == kFourth) return lt ? "LT+SQUARE" : "SQUARE";
-    return "no button";
-}
-const char* LookName(uint32_t bits) {
-    const bool lt = (bits & kLtLook) != 0;
-    if ((bits & kLooks) == kThird) return lt ? "LT+Triangle" : "Triangle";
-    if ((bits & kLooks) == kFourth) return lt ? "LT+Square" : "Square";
-    return "no";
-}
+// a look made from one of the costume's sections, put at the end of a copy of its file under the section id of the
+// row that shows it (that row's models look for that id): for everyone in that row, or only for a player of the
+// fighter there with kMirrorLook, kThird (a Triangle look) or kFourth (a Square look, costumes.h)
+enum class Shown { Always, Mirror, Triangle, Square };
 struct Look {
     bool from_colours;       // the section it starts from: the other colours' (true), else the costume's own
     bool to_colours;         // the row that shows it: the other colours' (true), else the costume's own
@@ -797,9 +736,11 @@ struct Fighter {
     bool HasShared() const {
         return std::any_of(looks.begin(), looks.end(), [](const Look& l) { return !l.shared.empty(); });
     }
-    // a look picked with these bits (kThird or kFourth, with kLtLook or not)
-    bool Has(uint32_t bits) const {
-        return bits && std::any_of(looks.begin(), looks.end(), [&](const Look& l) { return Bits(l.shown) == bits; });
+    bool HasTriangle() const {
+        return std::any_of(looks.begin(), looks.end(), [](const Look& l) { return l.shown == Shown::Triangle; });
+    }
+    bool HasSquare() const {
+        return std::any_of(looks.begin(), looks.end(), [](const Look& l) { return l.shown == Shown::Square; });
     }
     uint32_t RowAt(bool colours) const {
         return row + (second ? (colours ? kSecondColours : kSecond) : (colours ? kFirstColours : kFirst));
@@ -818,63 +759,15 @@ const std::vector<Rebuild> kScorpionBlackOrange = {
     {"sc_gold", "s4_gold", &kScorpionGold, {&kRampBlack, &kRampOrange}, 2}};
 const std::vector<Recolouring> kScorpionGearToOrange = {{"sc_armor", &kScorpionGearOrange, "s4_armor"},
                                                         {"sc_pads", &kScorpionGearOrange, "s4_pads"}};
-// Bo' Rai Cho's Orange Red / Denim Blue, the owner's concept (2026-12-08: "this is for costume two"): his second
-// costume's other colours after 2.0.17, LT with START, a look shown to everyone in that row (Shown::Always), in place
-// of the game's navy vest and purple trousers (the owner's sixth round, 2026-12-09: "make this red and denum one his
-// alternate cotume two", which first made START itself Orange Red / Denim Blue, its section changed in the file; the
-// seventh, the same day: "I thought the orange / denum color taking LT+start", START the game's own green vest and
-// crimson trousers again, Crimson / Black on SQUARE and Rust / Burgundy / Charcoal on TRIANGLE). From the owner's
-// second round to the fifth it was the SQUARE look, in Crimson / Black's place (the owner, 2026-12-08, first on
-// LT+SQUARE: "if I like how these come out these will replace the old square and triangle outfits"; then: "replace the
-// square and triangle outfits with the new one"). Made from START's own colours as the game has them (its green vest
-// and crimson trousers, their gourd copper with orange-gold bands), the costume's pieces and shapes as they are, the
-// same colours front and back:
-// - red (the concept's orange-red, "inspired by Bob's shirt", until the owner's third round, 2026-12-08: "make the jug
-//   and his shirt an overall brighter red"; a few shades lighter in the fourth, 2026-12-09, "the jug color along with
-//   it"; a shade darker in the sixth, the same day): his vest; the jug on his back (the owner's first change,
-//   2026-12-08: "Make his jugg the same color as the shirt"): its body, the ornament band's dark ground, its base, its
-//   neck and the ring of its mouth (the leather's class 0 in kBo2GourdJug), its pattern the ramp's lighter and darker
-//   shades; and the band's lines and the medallion on his hip (the trousers' gold class, with the kept gold texels
-//   round them: kBo2PantsLines; the fur's grey, "gray to match the vest's fur", until the third round: "make his pants
-//   the logo outline instead of the same color as his fur, make it red")
-// - denim blue: his trousers, the cloth above the band and the band's woven field (the hip panels and their point); and
-//   in the owner's fifth round (2026-12-09: "I meant that strap around his chest") the strap over his shoulder,
-//   kRampBoStrap's brown until then
-// - the jugs' gold (kRampBoJugGold, Crimson / Black's gold; the owner's third round: "the designs and the outline make
-//   it that same color that's on the costume three right now, that yellow"; the fur's grey in the second: "Keep the
-//   jug, the color of the shirt, but make the designs and outline of the jug the same color as the fur"): the jug's
-//   designs and outline, what was gold on it, its bands, the ring round its base and the lines round it, and the
-//   ornament band's circles and spine (the leather's class 3 in kBo2GourdJug)
-// - the fur's grey (the owner's sixth round, 2026-12-09: "make the sash the same color as his fur and make sure that
-//   the whole sash get's changed"): the whole sash, the strap over his shoulder and across his back and chest to the
-//   jug (the leather's class 2 in kBo2GourdJug, kRampBoStrapGrey; denim in the fifth round), the band round his waist
-//   (its class 1, kRampBoBandGrey; until then Crimson / Black's and Navy / Desert's brown, "diagonal sash and waist
-//   belt: brown"), the cloth hanging from the band at the front and the vest's front strap, beside the buckles across
-//   his chest and round his waist under the band (the vest's tongue hanging from the ring, the game's darker brown wood
-//   until then, and that strap, kRampBoSashBrown's brown: kBo2VestTongue's class 1, kRampBoVestGrey)
-// - jet black: his boots and the laces wrapped round them (their own class in kBo2BootLaces; the owner's fifth round,
-//   2026-12-09: "ok make the laces black"; silver until then), the studded bracer and the straps round his wrists
-// - silver ("jet black with silver studs and fittings"): his boots' buckle and the studs on their flaps (the bracer's
-//   studs are the game's silver)
-// - as they are ("chest buckles, badge, and hanging gourd: retain their gold finish", the gourd's until the owner's
-//   changes): the vest's gold (the buckles across his chest, the medallion), the stopper in the jug's mouth and the
-//   grey ring at its neck, the strap's buckle and his hair tie (kept, the leather's 255), the fur round his neck and
-//   shoulders, the straps across his chest, the plate on the front of his belt, his hair, face and skin
-const std::vector<Rebuild> kBoRaiChoOrangeDenim = {
-    {.texture = "AltBRC_vest", .rename = "OrgBRC_vest", .map = &kBo2VestTongue,
-     .ramps = {&kRampBoRed, &kRampBoVestGrey}, .ramp_count = 2, .fill = 1u << 4, .fill_from = 0},
-    {"AltBRC_pants", "OrgBRC_pants", &kBo2PantsLines, {&kRampBoDenim, &kRampBoDenim, &kRampBoDenim, &kRampBoRed}, 4},
-    {"AltBRC_leather", "OrgBRC_leather", &kBo2GourdJug,
-     {&kRampBoRed, &kRampBoBandGrey, &kRampBoStrapGrey, &kRampBoJugGold}, 4},
-    {"AltBRC_boot", "OrgBRC_boot", &kBo2BootLaces, {&kRampJet, &kRampJet, &kRampBoSilver}, 3},
-    {"AltBRC_belly", "OrgBRC_belly", &kBo2Bracer, {&kRampJet}, 1}};
 // Bo' Rai Cho's Rust / Burgundy / Charcoal, the owner's concept (2026-12-08, the second "for costume two"): his second
-// costume's TRIANGLE look after 2.0.17, in Navy / Desert's place (first on LT+TRIANGLE), made like Orange Red / Denim
-// Blue from START's own colours as the game has them, the costume's construction as it is ("keep the original costume
-// construction and assets unchanged"):
+// costume's other colours after 2.0.17, LT with START, a look shown to everyone in that row (Shown::Always), in place
+// of the game's navy vest and purple trousers (the owner's tenth round, 2026-12-09: "rust goes on LT+start"; from the
+// second round to the tenth his TRIANGLE look, in Navy / Desert's place, first on LT+TRIANGLE), made from START's own
+// colours as the game has them (its green vest and crimson trousers, their gourd copper with orange-gold bands), the
+// costume's construction as it is ("keep the original costume construction and assets unchanged"):
 // - rust red ("keeping the existing fabric pattern"): his vest, and the jug on his back (the owner's third round,
-//   2026-12-08, Orange Red / Denim Blue's jug on this look too: "do the jug changes for the other costume, add in the
-//   gold design like how we currently have for costume three"): its body (the leather's class 0 in kBo2GourdJug)
+//   2026-12-08: "do the jug changes for the other costume, add in the gold design like how we currently have for
+//   costume three"): its body (the leather's class 0 in kBo2GourdJug)
 // - the jugs' gold (kRampBoJugGold, Crimson / Black's gold): the jug's designs and outline, its bands, the ring round
 //   its base, the lines round it and the ornament band's circles and spine (the leather's class 3 in kBo2GourdJug)
 // - charcoal black ("preserving the existing pattern"): his trousers, the cloth above the band and the band's woven
@@ -921,8 +814,9 @@ const std::vector<Recolouring> kBoRaiChoRustBoots = {{"AltBRC_boot", &kBoBootSha
 // hips on the game's own trousers: "for the pink one make the design on the pants, make the outline black and the
 // inside of the logo make it pink ... just have a black outline with a pink inside", then "and also make his jug black
 // with the outline pink"; the tenth, after the ninth's pictures: "make the outline of his embroidery black but the
-// inner designs make it pink"): his second costume's LT with SQUARE look after 2.0.17, made like Orange Red / Denim
-// Blue from START's own colours as the game has them, the costume's construction as it is:
+// inner designs make it pink"): his second costume's TRIANGLE look after 2.0.17 (LT with SQUARE until the tenth round's
+// second part, the same day: "make the pink one costume four"), made from START's own colours as the game has them, the
+// costume's construction as it is:
 // - hot pink: his vest (kRampBoHotPinkVest), his trousers and the cloth above the band (kBo2PantsBand's classes 2 and
 //   0), the laces wrapped round his boots (kBo2BootLaces' class 1), since the tenth round the inner designs of the band
 //   round his hips: the ornament at its front with its knob and the specks in its weave (kBo2PantsBand's class 4, its
@@ -930,11 +824,11 @@ const std::vector<Recolouring> kBoRaiChoRustBoots = {{"AltBRC_boot", &kBoBootSha
 //   ninth the jug's designs and outline: its bands, the ring round its base, the lines round it and the ornament band's
 //   circles and spine (the leather's class 3 in kBo2GourdJug; jet black in the eighth round)
 // - black (kRampBoPinkBlack): the band's woven field (kBo2PantsBand's class 1, as in the eighth round; hot pink in the
-//   ninth), the whole sash as on Orange Red / Denim Blue: the strap over his shoulder and across his back and chest
-//   (the leather's class 2), the band round his waist, the black belt (its class 1), the cloth hanging from it and the
-//   vest's front strap (kBo2VestTongue's class 1); and since the ninth round the jug on his back, its body, base, neck
-//   and the ring of its mouth with the ornament band's ground (the leather's class 0, its shading kept so its shape
-//   reads; hot pink in the eighth round)
+//   ninth), the whole sash: the strap over his shoulder and across his back and chest (the leather's class 2), the band
+//   round his waist, the black belt (its class 1), the cloth hanging from it and the vest's front strap
+//   (kBo2VestTongue's class 1); and since the ninth round the jug on his back, its body, base, neck and the ring of its
+//   mouth with the ornament band's ground (the leather's class 0, its shading kept so its shape reads; hot pink in the
+//   eighth round)
 // - jet black: the band's outline, its gold lines on the game's trousers with their dim inner fringe, and the medallion
 //   on his hip (kBo2PantsBand's class 3: the medallion is in the lines' class, so black with them), his boots, the
 //   studded bracer and the straps round his wrists
@@ -954,8 +848,8 @@ const std::vector<Rebuild> kBoRaiChoHotPink = {
 // Bo' Rai Cho's Crimson / Black, the owner's concept, on his second costume, made from its other colours (the game's
 // navy vest and purple trousers: their gourd's bands and rings are a yellow gold, the START section's orange; the wraps
 // round the boots a greyer tan; the plate on the belt brown, not black). His SQUARE look, as released in 2.0.17 (the
-// owner's sixth round, 2026-12-09: "keep teh costuem three that is in the game currently"; Orange Red / Denim Blue in
-// its place from the second round to the fifth):
+// owner's sixth round, 2026-12-09: "keep teh costuem three that is in the game currently"; Orange Red / Denim Blue, a
+// look deleted in the tenth round, in its place from the second round to the fifth):
 // - deep crimson: his vest and the gourd on his back (and until 2.0.16 the band's woven field round his hips)
 // - the brown of the strap over his shoulder (after 2.0.16, the owner's picture): the band round his waist (the sash,
 //   kRampBoSashBrown; jet black from 2026-12-05 until 2.0.16) and the band's woven field round his hips (under its
@@ -988,7 +882,8 @@ const std::vector<Rebuild> kBoRaiChoCrimsonBlack = {
     {"APAltBRC_belly", "APCrmBRC_belly", &kBo2Bracer, {&kRampBlack}, 1}};
 // Bo' Rai Cho's Navy / Ivory, the owner's concept, on his second costume, made from its other colours (its trousers
 // desert tan after 2.0.10, so it showed as Navy / Desert; its names here stay Navy / Ivory). His TRIANGLE look until
-// 2.0.17; made but not shown after it, Rust / Burgundy / Charcoal in its place:
+// 2.0.17; made but not shown after it (Hot Pink / Black in its place; Rust / Burgundy / Charcoal until the owner's
+// tenth round):
 // - deep navy: his vest and the gourd (and until 2.0.16 the band's woven field round his hips)
 // - desert tan (ivory until 2.0.10): the top of his trousers (the cloth above the band: navy in the concept, ivory at
 //   the owner's word, 2026-12-05: "the top of his pants is ivory not the part with the blue and gold") and the trousers
@@ -1535,32 +1430,31 @@ std::vector<Fighter> g_fighters = {
       {false, false, Shown::Triangle, "SCORPION_BLACK_ORANGE.SEC", kScorpionBlackOrange, kScorpionGearToOrange},
       {false, true, Shown::Triangle, "SCORPION_BLACK_ORANGE_IN_COLOURS.SEC", kScorpionBlackOrange,
        kScorpionGearToOrange}}},
-    // on his second costume after 2.0.17 (the owner's seventh to tenth rounds, 2026-12-09): LT with START Orange Red /
-    // Denim Blue, the owner's concept, a look shown to everyone in the other colours' row (Shown::Always, first: a
-    // player's own look in that row, P2's SQUARE, TRIANGLE or LT with SQUARE, comes after it and shows instead), in
-    // place of the game's navy vest and purple trousers; START the game's own green vest and crimson trousers; SQUARE
-    // Crimson / Black as in 2.0.17 (the owner's pick of the concept's three, made from its other colours); TRIANGLE
-    // Rust / Burgundy / Charcoal (the owner's concept, made from START's own colours as the game has them; since the
-    // eighth round with the game's own boots, since the ninth their brown a touch darker); and LT with SQUARE Hot Pink
-    // / Black (the eighth round, made from START's own colours; since the ninth the jug black with its outline pink,
-    // since the tenth the band round his hips black with its inner designs pink; kLtLook). The game's mirror rule gives
-    // a second Bo' Rai Cho on START Orange Red / Denim Blue and a second on LT with START the green; Share gives a
-    // plain one beside P1's look Orange Red / Denim Blue and one beside P2's look the green (the rows the looks leave),
-    // whichever he asked for; two on LT with SQUARE both wear Hot Pink / Black (he has no LT with TRIANGLE look for the
-    // second). In the owner's sixth round (2026-12-09) START itself was Orange Red / Denim Blue, its section changed in
-    // the file; from the second round to the fifth (2026-12-08/09) it was the SQUARE look; until 2.0.17 TRIANGLE was
-    // Navy / Desert, made from the other colours (black pants and Scorpion's yellow pants until 2.0.8, Navy / Desert's
-    // trousers ivory until 2.0.10, named Navy / Ivory here): kBoRaiChoNavyIvory and Jade / Charcoal,
-    // kBoRaiChoJadeCharcoal, made but not shown
+    // on his second costume after 2.0.17 (the owner's seventh to tenth rounds, 2026-12-09): LT with START Rust /
+    // Burgundy / Charcoal, the owner's concept, made from START's own colours as the game has them (since the eighth
+    // round with the game's own boots, since the ninth their brown a touch darker), a look shown to everyone in the
+    // other colours' row (Shown::Always, first: a player's own look in that row, P2's SQUARE or TRIANGLE, comes after
+    // it and shows instead), in place of the game's navy vest and purple trousers; START the game's own green vest and
+    // crimson trousers; SQUARE Crimson / Black as in 2.0.17 (the owner's pick of the concept's three, made from its
+    // other colours); and TRIANGLE Hot Pink / Black (the eighth round, made from START's own colours; since the ninth
+    // the jug black with its outline pink, since the tenth the band round his hips black with its inner designs pink).
+    // The game's mirror rule gives a second Bo' Rai Cho on START Rust / Burgundy / Charcoal and a second on LT with
+    // START the green; Share gives a plain one beside P1's look Rust / Burgundy / Charcoal and one beside P2's look the
+    // green (the rows the looks leave), whichever he asked for. In the tenth round's second part (2026-12-09: "make the
+    // red and gold one ... his alternate costume two ... and then make the pink one costume four", then "orange should
+    // be deleted and also rust goes on LT+start") Rust / Burgundy / Charcoal moved from TRIANGLE to LT with START and
+    // Hot Pink / Black from LT with SQUARE to TRIANGLE, and Orange Red / Denim Blue was deleted: LT with START from the
+    // seventh round, START itself in the sixth (its section changed in the file), the SQUARE look from the second round
+    // to the fifth (2026-12-08/09). Until 2.0.17 TRIANGLE was Navy / Desert, made from the other colours (black pants
+    // and Scorpion's yellow pants until 2.0.8, Navy / Desert's trousers ivory until 2.0.10, named Navy / Ivory here):
+    // kBoRaiChoNavyIvory and Jade / Charcoal, kBoRaiChoJadeCharcoal, made but not shown
     {kBoRaiCho, "BO' RAI CHO", true, "alt_drunkenfighter.ssf", {}, "x_drunkenfighter2.ssf",
-     {{false, true, Shown::Always, "BO_RAI_CHO_ORANGE_DENIM_IN_COLOURS.SEC", kBoRaiChoOrangeDenim, {}},
+     {{false, true, Shown::Always, "BO_RAI_CHO_RUST_BURGUNDY_IN_COLOURS.SEC", kBoRaiChoRustBurgundy,
+       kBoRaiChoRustBoots},
       {true, false, Shown::Square, "BO_RAI_CHO_CRIMSON_BLACK.SEC", kBoRaiChoCrimsonBlack, {}},
       {true, true, Shown::Square, "BO_RAI_CHO_CRIMSON_BLACK_IN_COLOURS.SEC", kBoRaiChoCrimsonBlack, {}},
-      {false, false, Shown::Triangle, "BO_RAI_CHO_RUST_BURGUNDY.SEC", kBoRaiChoRustBurgundy, kBoRaiChoRustBoots},
-      {false, true, Shown::Triangle, "BO_RAI_CHO_RUST_BURGUNDY_IN_COLOURS.SEC", kBoRaiChoRustBurgundy,
-       kBoRaiChoRustBoots},
-      {false, false, Shown::LtSquare, "BO_RAI_CHO_HOT_PINK.SEC", kBoRaiChoHotPink, {}},
-      {false, true, Shown::LtSquare, "BO_RAI_CHO_HOT_PINK_IN_COLOURS.SEC", kBoRaiChoHotPink, {}}}},
+      {false, false, Shown::Triangle, "BO_RAI_CHO_HOT_PINK.SEC", kBoRaiChoHotPink, {}},
+      {false, true, Shown::Triangle, "BO_RAI_CHO_HOT_PINK_IN_COLOURS.SEC", kBoRaiChoHotPink, {}}}},
     // on his first costume's other colours (the grey-blue camouflage): SQUARE Crimson / Charcoal, TRIANGLE Desert /
     // Bronze (the owner's picks of the concept's three; Navy / Steel, kJaxNavySteel, made but not shown). Until 2.0.8
     // his looks were on his second costume's other colours: SQUARE a yellow jacket with gold gloves, TRIANGLE his red
@@ -1974,11 +1868,10 @@ void Make(uint64_t) {
 
 // a fighter's looks are made on one costume, each on a costume of its own (Hsu Hao), or two on each costume (Shang
 // Tsung; an entry of g_fighters per costume): the fighter's entry made on costume `second` (bit 0 of a costume word),
-// or the one with a look shown on `bit` (kThird: Triangle, kFourth: Square, with kLtLook an LT look: Bo' Rai Cho's Hot
-// Pink / Black), with that look on both costumes the second's when `lt` (LT held with the press), else the first's;
-// null when it has none. Shang Tsung the other way round (2.0.2, the owner: his Gold Vest and Yellow Pants are THE
-// Square and Triangle looks): plain SQUARE/TRIANGLE gives his second costume's, LT held his first costume's (black and
-// gold, white and gold)
+// or the one with a look shown on `bit` (kThird: Triangle, kFourth: Square), with that look on both costumes the
+// second's when `lt` (LT held with the press), else the first's; null when it has none. Shang Tsung the other way
+// round (2.0.2, the owner: his Gold Vest and Yellow Pants are THE Square and Triangle looks): plain SQUARE/TRIANGLE
+// gives his second costume's, LT held his first costume's (black and gold, white and gold)
 const Fighter* Find(uint32_t character, bool second) {
     if (!g_ready.load(std::memory_order_acquire)) return nullptr;
     for (const Fighter& f : g_fighters)
@@ -1990,7 +1883,7 @@ const Fighter* WithLook(uint32_t character, uint32_t bit, bool lt = false) {
     const bool second = lt != (character == kShangTsung);
     const Fighter* other = nullptr;
     for (const Fighter& f : g_fighters) {
-        if (f.character != character || !f.ready || !f.Has(bit)) continue;
+        if (f.character != character || !f.ready || !(bit == kFourth ? f.HasSquare() : f.HasTriangle())) continue;
         if (f.second == second) return &f;
         if (!other) other = &f;
     }
@@ -2009,11 +1902,12 @@ void Apply(uint32_t character, uint32_t colours, uint32_t costume) {
         for (size_t k = 0; k < f.looks.size(); k++) {
             const Look& l = f.looks[k];
             bool shown = l.shown == Shown::Always;
+            const uint32_t bit = l.shown == Shown::Mirror ? kMirrorLook : l.shown == Shown::Square ? kFourth : kThird;
             for (uint32_t p = 0; p < 2 && !shown; p++) {
                 const uint32_t va = kernel::R32(kCostume[p]);
                 if (!va || kernel::R32(kCharacter[p]) != f.character) continue;
                 const uint32_t w = kernel::R32(va);
-                shown = Wears(w, l.shown) && bool(w & 1) == f.second && bool(w & 2) == l.to_colours;
+                shown = (w & bit) && bool(w & 1) == f.second && bool(w & 2) == l.to_colours;
             }
             if (shown) want[l.to_colours] = f.look_entry[k];
         }
@@ -2065,15 +1959,14 @@ bool Share(uint32_t word[2]) {
 }
 
 // SQUARE (the pad's X) picks a fighter's Square look, TRIANGLE (the pad's Y) its Triangle look; held with LT, a
-// fighter's LT looks (LtSquare, LtTriangle: Bo' Rai Cho's Hot Pink / Black), else a fighter with looks on both costumes
-// gives its other costume's (Shang Tsung: his first's, WithLook) and any other its plain ones (LT alone picks nothing;
-// with A or START it asks for the other colours, colours.cpp, which a look does not take). The game picks with A and
-// START only: a player choosing (state 2) on such a fighter who presses one of them gets, that frame, the press that
-// picks the costume the look is made on (A for the first costume, START for the second), right after the pad update and
-// before the select screen reads the buttons, and the pick that follows (Picked) takes the look. Neither does anything
-// else on the select screen, online too (WHITE, L1, which picked costume 3 in 1.0.17 and 1.0.18, opens the handicap
-// there outside practice, and nobody picks while it is open). Practice picks both fighters with P1's controller
-uint64_t g_square_until[2] = {}, g_triangle_until[2] = {}, g_lt_until[2] = {};
+// fighter with looks on both costumes gives its other costume's (Shang Tsung: his first's, WithLook) (LT alone picks nothing; with A or START
+// it asks for the other colours, colours.cpp, which a look does not take). The game picks with A and START only: a
+// player choosing (state 2) on such a fighter who presses one of them gets, that frame, the press that picks the
+// costume the look is made on (A for the first costume, START for the second), right after the pad update and before
+// the select screen reads the buttons, and the pick that follows (Picked) takes the look. Neither does anything else
+// on the select screen, online too (WHITE, L1, which picked costume 3 in 1.0.17 and 1.0.18, opens the handicap there
+// outside practice, and nobody picks while it is open). Practice picks both fighters with P1's controller
+uint64_t g_square_until[2] = {}, g_triangle_until[2] = {};
 uint32_t OtherLook(uint32_t player, const Fighter& f);
 void LookPicks(uint64_t) {
     if (!g_ready.load(std::memory_order_acquire)) return;
@@ -2089,33 +1982,27 @@ void LookPicks(uint64_t) {
         const bool lt = (kernel::R32(block + kPlayerCurrent) & kButtonLT) != 0;
         const Fighter* f = nullptr;
         uint32_t bit = 0;
-        for (const uint32_t b : {kFourth, kThird}) {
-            if (!(pressed & (b == kFourth ? kButtonSquare : kButtonTriangle))) continue;
-            if (lt && (f = WithLook(character, b | kLtLook))) bit = b | kLtLook;
-            else if ((f = WithLook(character, b, lt))) bit = b;
-            if (f) break;
-        }
+        if ((pressed & kButtonSquare) && (f = WithLook(character, kFourth, lt))) bit = kFourth;
+        else if ((pressed & kButtonTriangle) && (f = WithLook(character, kThird, lt))) bit = kThird;
         if (!f) continue;
         // a fighter with each look on a costume of its own: the other player wears the pressed one already, so this
         // player gets the other, and its costume (one costume's two looks turn in Picked)
         if (const Fighter* o = WithLook(character, bit ^ kLooks);
-            o && o != f && !(f->Has(bit) && f->Has(bit ^ kLooks)) && OtherLook(p, *f) == bit) {
+            o && o != f && !(f->HasSquare() && f->HasTriangle()) && OtherLook(p, *f) == bit) {
             f = o;
             bit ^= kLooks;
             LOGR("costumes: P%u asked for %s's %s look, the other player's: its %s look", p + 1, f->name,
-                 LookName(bit ^ kLooks), LookName(bit));
+                 bit == kThird ? "Square" : "Triangle", bit == kThird ? "Triangle" : "Square");
         }
-        uint64_t* until = (bit & kFourth) ? &g_square_until[p] : &g_triangle_until[p];
+        uint64_t* until = bit == kFourth ? &g_square_until[p] : &g_triangle_until[p];
         const uint32_t pick = f->second ? kButtonStart : kButtonA;
         kernel::W32(block + kPlayerCurrent, kernel::R32(block + kPlayerCurrent) | pick);
         kernel::W32(block + kPlayerPressed, kernel::R32(block + kPlayerPressed) | pick);
         *until = Frame() + 1;
-        g_lt_until[p] = (bit & kLtLook) ? *until : 0;
         // practice: P1's controller picks the opponent too, a pick the game may take as P2's
         if (practice) {
             uint64_t* both = until == &g_square_until[p] ? g_square_until : g_triangle_until;
             both[1 - p] = *until;
-            g_lt_until[1 - p] = g_lt_until[p];
         }
     }
 }
@@ -2128,18 +2015,18 @@ bool HasPicked(uint32_t other) {
            (kernel::R32(kGameMode) == kModePractice && kernel::R32(kCharacter[other]) != kNoCharacter);
 }
 
-// the look (kThird or kFourth, with kLtLook or not; 0 none) the other player picked fighter f in: online their pick as
-// it came from their game (before this game's stand-in pick takes it), else their pick in this game
+// the look (kThird or kFourth, 0 none) the other player picked fighter f in: online their pick as it came from their
+// game (before this game's stand-in pick takes it), else their pick in this game
 uint32_t OtherLook(uint32_t player, const Fighter& f) {
     const uint32_t other = 1 - player;
     int character = -1, arena = -1;
     uint32_t costume = 0;
     if (autopilot::AgreedPick(int(other), character, costume, arena))
-        return uint32_t(character) == f.character && bool(costume & 1) == f.second ? costume & kLookBits : 0;
+        return uint32_t(character) == f.character && bool(costume & 1) == f.second ? costume & kLooks : 0;
     const uint32_t ova = kernel::R32(kCostume[other]);
     if (!ova || !HasPicked(other) || kernel::R32(kCharacter[other]) != f.character) return 0;
     const uint32_t ow = kernel::R32(ova);
-    return bool(ow & 1) == f.second ? ow & kLookBits : 0;
+    return bool(ow & 1) == f.second ? ow & kLooks : 0;
 }
 
 }  // namespace
@@ -2148,29 +2035,25 @@ void Picked(uint32_t player) {
     if (player > 1) return;
     const uint32_t va = kernel::R32(kCostume[player]);
     if (!va) return;
-    uint32_t w = kernel::R32(va) & ~kLookBits;
+    uint32_t w = kernel::R32(va) & ~kLooks;
     const Fighter* f = Find(kernel::R32(kCharacter[player]), (w & 1) != 0);
     const bool square = g_square_until[player] && Frame() <= g_square_until[player];
     const bool triangle = g_triangle_until[player] && Frame() <= g_triangle_until[player];
-    const uint32_t lt = g_lt_until[player] && Frame() <= g_lt_until[player] ? kLtLook : 0;
-    g_square_until[player] = g_triangle_until[player] = g_lt_until[player] = 0;
+    g_square_until[player] = g_triangle_until[player] = 0;
     // a look of the costume the button picked (LookPicks), in its side's row (LookRow; not the other colours, should
-    // LT be held too): SQUARE its Square look, TRIANGLE its Triangle look, with LT held its LT ones when it has them;
-    // any other pick the game's own costume
+    // LT be held too): SQUARE its Square look, TRIANGLE its Triangle look; any other pick the game's own costume
     const bool on_looks = f != nullptr;
-    uint32_t look = 0;
-    if (on_looks && square && f->Has(kFourth | lt)) look = kFourth | lt;
-    else if (on_looks && triangle && f->Has(kThird | lt)) look = kThird | lt;
+    uint32_t look = on_looks && square && f->HasSquare() ? kFourth : on_looks && triangle && f->HasTriangle() ? kThird : 0;
     // the other player picked this fighter in that look already: the second to pick wears its other look (a fighter
-    // with both: Square and Triangle, LT+Square and LT+Triangle). Online the word this game sends has it; both picks
-    // made before either reached the other game are settled at the select screen's end (Settle)
-    const bool second = look && f->Has(look ^ kLooks) && OtherLook(player, *f) == look;
-    const uint32_t asked = look;
+    // with both). Online the word this game sends has it; both picks made before either reached the other game are
+    // settled at the select screen's end (Settle)
+    const bool second = look && f->HasSquare() && f->HasTriangle() && OtherLook(player, *f) == look;
     if (second) look ^= kLooks;
     if (look) {
         w = (w & ~(kAltPick | 2u)) | LookRow(player) | look;
-        LOGR("costumes: P%u picked %s with %s: its %s look%s (costume word %X)", player + 1, f->name, Button(asked),
-             LookName(look), second ? ", the other player wearing the one picked" : "", w);
+        LOGR("costumes: P%u picked %s with %s: its %s look%s (costume word %X)", player + 1, f->name,
+             square ? "SQUARE" : "TRIANGLE", look == kFourth ? "Square" : "Triangle",
+             second ? ", the other player wearing the one picked" : "", w);
     } else if (on_looks) {
         LOGR("costumes: P%u picked %s's %s costume, the game's (costume word %X)", player + 1, f->name,
              f->second ? "second" : "first", w);
@@ -2193,24 +2076,23 @@ void Picked(uint32_t player) {
 int Settle(uint32_t word[2]) {
     for (int k = 0; k < 2; k++) {
         const Fighter* f = Find(kernel::R32(kCharacter[k]), (word[k] & 1) != 0);
-        // only a look the fighter has in that costume (Square or Triangle, LT or not)
-        if (!f || !f->Has(word[k] & kLookBits)) word[k] &= ~kLookBits;
+        if (!f) word[k] &= ~kLooks;
+        if (!f || !f->HasTriangle()) word[k] &= ~kThird;
+        if (!f || !f->HasSquare()) word[k] &= ~kFourth;
         // a look in its side's row: Picked put it there (a word from anywhere else as well)
         if (word[k] & kLooks) word[k] = (word[k] & ~2u) | LookRow(uint32_t(k));
     }
     const uint32_t character = kernel::R32(kCharacter[0]);
     // both in one fighter's same look (both picked before either pick reached the other's game; Picked turns the
-    // second's otherwise): P2 wears its other look (Square and Triangle, LT+Square and LT+Triangle), in its row, the
-    // same in both games
+    // second's otherwise): P2 wears its other look, in its row, the same in both games
     // (a fighter with each look on a costume of its own: LookPicks gave the second to pick the other; picked at once,
     // both wear the same look, each in its side's row)
     if (const Fighter* f = Find(character, (word[0] & 1) != 0);
-        f && character == kernel::R32(kCharacter[1]) && (word[0] & kLooks) &&
-        (word[0] & kLookBits) == (word[1] & kLookBits) && (word[0] & 1) == (word[1] & 1) &&
-        f->Has((word[0] & kLookBits) ^ kLooks)) {
+        f && f->HasSquare() && f->HasTriangle() && character == kernel::R32(kCharacter[1]) && (word[0] & kLooks) &&
+        (word[0] & kLooks) == (word[1] & kLooks) && (word[0] & 1) == (word[1] & 1)) {
         word[1] ^= kLooks;
-        LOGR("costumes: both players in %s's %s look: P2 its %s look", f->name, LookName(word[0]),
-             LookName(word[1]));
+        LOGR("costumes: both players in %s's %s look: P2 its %s look", f->name,
+             word[0] & kFourth ? "Square" : "Triangle", word[1] & kFourth ? "Square" : "Triangle");
     }
     const uint32_t a = word[0] & kLooks, b = word[1] & kLooks;
     if (character == kernel::R32(kCharacter[1]) && Share(word))

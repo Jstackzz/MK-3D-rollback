@@ -1,26 +1,21 @@
 #pragma once
 // Costumes: every fighter's own two costumes and their other colours as the game has them (A, START, LT with either for
-// the other colours, colours.h; but Bo' Rai Cho's LT with START, his Orange Red / Denim Blue after 2.0.17), and new
+// the other colours, colours.h; but Bo' Rai Cho's LT with START, his Rust / Burgundy / Charcoal after 2.0.17), and new
 // looks on two buttons of their own, SQUARE (the pad's X) and TRIANGLE (the pad's Y); a fighter with one new look has
 // it on SQUARE, and Shang Tsung, with looks on both costumes, gives his second costume's on the plain buttons and his
-// first's with LT held (2.0.2), and Bo' Rai Cho has a third, LT with SQUARE, after 2.0.17 (costumes.cpp, g_fighters,
-// has each one's detail):
+// first's with LT held (2.0.2; costumes.cpp, g_fighters, has each one's detail):
 //   RAIDEN       on his first costume: SQUARE a deeper blue, TRIANGLE red
 //   SCORPION     on his first costume: SQUARE black with its own gold, TRIANGLE black and orange
-//   BO' RAI CHO  on his second costume after 2.0.17: LT with START Orange Red / Denim Blue (the owner's concept, a look
-//                for everyone in the other colours' row, in place of the game's navy vest and purple trousers: a red
-//                vest and gourd, the gourd's designs and outline in Crimson / Black's gold; denim blue trousers and hip
-//                panels with their lines and hip medallion in the vest's red; the strap over his shoulder, the band
-//                round his waist, the cloth hanging from it and the vest's front strap in the fur's grey; jet black
-//                boots, their wraps black with a silver buckle and studs; a jet black bracer); START the game's own;
-//                SQUARE Crimson / Black as in 2.0.17 (on its other colours); TRIANGLE Rust / Burgundy / Charcoal (the
-//                owner's concept, on START's colours as the game has them: a rust red vest and gourd, the gourd's
-//                designs and outline gold; charcoal black trousers and hip panels with their lines in the fur's grey;
-//                the sash deep burgundy; the game's own boots, their brown a touch darker; a jet black bracer); LT with
-//                SQUARE Hot Pink / Black (on START's colours: a hot pink vest and trousers; the gourd black, its
-//                designs and outline hot pink; the band round his hips black with its inner designs pink; the hip
-//                medallion and the whole sash black; jet black boots with hot pink laces and a silver buckle and studs;
-//                a jet black bracer). Until 2.0.17 LT with START was the game's own and TRIANGLE Navy / Desert
+//   BO' RAI CHO  on his second costume after 2.0.17: LT with START Rust / Burgundy / Charcoal (the owner's concept, a
+//                look for everyone in the other colours' row, in place of the game's navy vest and purple trousers, on
+//                START's colours as the game has them: a rust red vest and gourd, the gourd's designs and outline gold;
+//                charcoal black trousers and hip panels with their lines in the fur's grey; the sash deep burgundy; the
+//                game's own boots, their brown a touch darker; a jet black bracer); START the game's own; SQUARE
+//                Crimson / Black as in 2.0.17 (on its other colours); TRIANGLE Hot Pink / Black (on START's colours: a
+//                hot pink vest and trousers; the gourd black, its designs and outline hot pink; the band round his hips
+//                black with its inner designs pink; the hip medallion and the whole sash black; jet black boots with
+//                hot pink laces and a silver buckle and studs; a jet black bracer). Until 2.0.17 LT with START was the
+//                game's own and TRIANGLE Navy / Desert
 //   JAX          on his first costume's other colours (the camouflage): SQUARE Crimson / Charcoal, TRIANGLE Desert /
 //                Bronze (a yellow jacket and his red jacket with dark red gloves, on his second costume, until 2.0.8)
 //   DRAHMIN      on his second costume: SQUARE Bronze (its other colours, a white mask with black markings), TRIANGLE
@@ -84,10 +79,8 @@ namespace mkda::costumes {
 
 // the costume word's bits beside the game's own (bits 0 to 15): the pick held LT (asked for the other colours,
 // colours.cpp), a fighter's mirror look (none since 1.0.19), a Triangle look (kThird), a Square look (kFourth; for both
-// bit 0 the costume it is made on, bit 1 the row it takes), with kLtLook a look picked with LT held (none yet: every
-// fighter's LT pick is its plain look, or Shang Tsung's other costume's, without it); all agreed online with the pick
-constexpr uint32_t kAltPick = 0x01000000, kMirrorLook = 0x02000000, kThird = 0x04000000, kFourth = 0x08000000,
-                   kLtLook = 0x10000000;
+// bit 0 the costume it is made on, bit 1 the row it takes); all agreed online with the pick
+constexpr uint32_t kAltPick = 0x01000000, kMirrorLook = 0x02000000, kThird = 0x04000000, kFourth = 0x08000000;
 
 // a player's pick has just been taken (colours.cpp, after the other colours): Square gives a fighter's Square look,
 // Triangle its Triangle look, any other pick neither; with the other player in that fighter, a plain costume takes the

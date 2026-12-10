@@ -522,43 +522,36 @@ whether to trust it: compare it with your host's.
   - Raiden: Square, a deeper blue; Triangle, red.
   - Scorpion: Square, black with his own costume's gold; Triangle, black and
     orange.
-  - Bo' Rai Cho, on his second costume: LT and START, Orange Red / Denim
-    Blue (after 2.0.17), in place of the game's navy vest and purple
-    trousers (a red vest and gourd, the gourd's designs and outline gold;
-    denim blue trousers and hip panels, their outlines and the medallion on
-    his hip in the same red; the strap over his shoulder, the band round his
-    waist with the cloth hanging from it and the strip down the front of his
-    vest in the grey of his fur; jet black boots with black wraps and a
-    silver buckle and studs); START, the game's own green vest and crimson
-    trousers; Square, Crimson / Black (a crimson vest and gourd, the game's
-    light grey fur round his neck and shoulders, black trousers, bracer and
-    boots, the band round his waist and the one round his hips the brown of
-    the strap over his shoulder, the brown straps across his back and chest
-    kept, and every yellow part in Shang Tsung's gold: the trim, buckles and
-    medallion, the gourd's bands, the wraps round his boots and his hair
-    tie); Triangle, Rust / Burgundy / Charcoal (after 2.0.17: a rust red
-    vest and gourd, the gourd's designs and outline gold; charcoal black
-    trousers and hip panels with grey outlines and medallion; the band round
-    his waist with the cloth hanging from it, the strap over his shoulder
-    and the strip down his vest a deep burgundy; the game's own brown boots
-    a touch darker, with their tan laces and yellow buckle); LT and Square,
+  - Bo' Rai Cho, on his second costume: LT and START, Rust / Burgundy /
+    Charcoal (after 2.0.17), in place of the game's navy vest and purple
+    trousers (a rust red vest and gourd, the gourd's designs and outline
+    gold; charcoal black trousers and hip panels with grey outlines and
+    medallion; the band round his waist with the cloth hanging from it, the
+    strap over his shoulder and the strip down his vest a deep burgundy; the
+    game's own brown boots a touch darker, with their tan laces and yellow
+    buckle); START, the game's own green vest and crimson trousers; Square,
+    Crimson / Black (a crimson vest and gourd, the game's light grey fur
+    round his neck and shoulders, black trousers, bracer and boots, the band
+    round his waist and the one round his hips the brown of the strap over
+    his shoulder, the brown straps across his back and chest kept, and every
+    yellow part in Shang Tsung's gold: the trim, buckles and medallion, the
+    gourd's bands, the wraps round his boots and his hair tie); Triangle,
     Hot Pink / Black (after 2.0.17: a hot pink vest and trousers; a black
     gourd, its designs and outline hot pink; a black band round his hips
     with pink designs inside; the medallion on his hip, the band round his
     waist with the cloth hanging from it, the strap over his shoulder and
     the strip down his vest black; jet black boots with hot pink laces and a
-    silver buckle and studs). Orange Red / Denim Blue, Triangle and Hot Pink
-    / Black have a jet black studded bracer and wrist straps, and the game's
+    silver buckle and studs). Rust / Burgundy / Charcoal and Hot Pink /
+    Black have a jet black studded bracer and wrist straps, and the game's
     grey fur and the gold buckles and medallion on his chest. A second Bo'
-    Rai Cho on START gets Orange Red / Denim Blue and a second on LT and
+    Rai Cho on START gets Rust / Burgundy / Charcoal and a second on LT and
     START the green; a Bo' Rai Cho on either beside a look of player 1's
-    (Square, Triangle, or LT and Square) gets Orange Red / Denim Blue, and
-    beside player 2's the green (below); two on LT and Square both get Hot
-    Pink / Black. Until 2.0.17 LT and START gave the game's own navy vest
-    and purple trousers and Triangle was Navy / Desert (until 2.0.8 Square
-    was black pants; until 2.0.12 it kept the game's yellow gold; until
-    2.0.16 it had a black band round his waist, and the band round his hips
-    was the vest's colour).
+    (Square or Triangle) gets Rust / Burgundy / Charcoal, and beside player
+    2's the green (below). Until 2.0.17 LT and START gave the game's own
+    navy vest and purple trousers and Triangle was Navy / Desert (until
+    2.0.8 Square was black pants; until 2.0.12 it kept the game's yellow
+    gold; until 2.0.16 it had a black band round his waist, and the band
+    round his hips was the vest's colour).
   - Jax, on his first costume's camouflage: Square, Crimson / Charcoal
     (black, burgundy and charcoal camouflage, a deep red beret, dark gunmetal
     arms with their silver joints, a dark charcoal belt, black knee pads and
