@@ -514,11 +514,12 @@ whether to trust it: compare it with your host's.
   Alliance from 1.0.20).
 - Deadly Alliance's new looks, picked on the select screen with a button of
   their own: **Square** or **Triangle** on the fighter (on an Xbox
-  controller X and Y). X, START and L2 with either pick the game's own two
-  costumes and their other colours as ever, but for Bo' Rai Cho's L2 with
-  START after 2.0.17, below (from 1.0.19; before, some looks took the place
-  of the game's own colours, and L1 held with the pick, which opens the
-  game's HANDICAP outside practice, gave costume 3).
+  controller X and Y; Bo' Rai Cho has one more on L2 and Triangle after
+  2.0.17). X, START and L2 with either pick the game's own two costumes and
+  their other colours as ever, but for Bo' Rai Cho's L2 with START after
+  2.0.17, below (from 1.0.19; before, some looks took the place of the
+  game's own colours, and L1 held with the pick, which opens the game's
+  HANDICAP outside practice, gave costume 3).
   - Raiden: Square, a deeper blue; Triangle, red.
   - Scorpion: Square, black with his own costume's gold; Triangle, black and
     orange.
@@ -541,17 +542,25 @@ whether to trust it: compare it with your host's.
     with pink designs inside; the medallion on his hip, the band round his
     waist with the cloth hanging from it, the strap over his shoulder and
     the strip down his vest black; jet black boots with hot pink laces and a
-    silver buckle and studs). Rust / Burgundy / Charcoal and Hot Pink /
-    Black have a jet black studded bracer and wrist straps, and the game's
-    grey fur and the gold buckles and medallion on his chest. A second Bo'
-    Rai Cho on START gets Rust / Burgundy / Charcoal and a second on LT and
-    START the green; a Bo' Rai Cho on either beside a look of player 1's
-    (Square or Triangle) gets Rust / Burgundy / Charcoal, and beside player
-    2's the green (below). Until 2.0.17 LT and START gave the game's own
-    navy vest and purple trousers and Triangle was Navy / Desert (until
-    2.0.8 Square was black pants; until 2.0.12 it kept the game's yellow
-    gold; until 2.0.16 it had a black band round his waist, and the band
-    round his hips was the vest's colour).
+    silver buckle and studs); LT and Triangle, Black / Hot Pink (after
+    2.0.17: Hot Pink / Black the other way round, a black vest and trousers;
+    a hot pink gourd, its designs and outline black; a hot pink band round
+    his hips with black designs and a black outline, and the medallion on it
+    black; the band round his waist with the cloth hanging from it, the
+    strap over his shoulder and the strip down his vest hot pink; the same
+    jet black boots with hot pink laces and a silver buckle and studs).
+    Rust / Burgundy / Charcoal, Hot Pink / Black and Black / Hot Pink have a
+    jet black studded bracer and wrist straps, and the game's grey fur and
+    the gold buckles and medallion on his chest. A second Bo' Rai Cho on
+    START gets Rust / Burgundy / Charcoal and a second on LT and START the
+    green; a Bo' Rai Cho on either beside a look of player 1's (Square,
+    Triangle, or LT and Triangle) gets Rust / Burgundy / Charcoal, and
+    beside player 2's the green (below). Two on LT and Triangle both wear
+    Black / Hot Pink. Until 2.0.17 LT and START gave the game's own navy
+    vest and purple trousers and Triangle was Navy / Desert (until 2.0.8
+    Square was black pants; until 2.0.12 it kept the game's yellow gold;
+    until 2.0.16 it had a black band round his waist, and the band round his
+    hips was the vest's colour).
   - Jax, on his first costume's camouflage: Square, Crimson / Charcoal
     (black, burgundy and charcoal camouflage, a deep red beret, dark gunmetal
     arms with their silver joints, a dark charcoal belt, black knee pads and
