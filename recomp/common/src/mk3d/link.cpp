@@ -72,6 +72,11 @@ bool g_reported = false;      // result / desync / disconnected written for this
 uint64_t g_started_base = 0;  // matches started before this one (offline)
 int g_wins_needed = 2;
 std::atomic<bool> g_park{false};
+std::atomic<bool> g_open_menu{false};  // WantOnlineMenu: the online menu once the game is at its main menu
+// LeaveForLobby: a lobby invite accepted in a fight (the player's own practice, arcade, versus): out of it to the main
+// menu once it can be left (its fight up a moment, not paused), its online menu there
+std::atomic<bool> g_leave_for_lobby{false};
+std::chrono::steady_clock::time_point g_leave_since, g_leave_fight_since;
 bool g_park_after_end = false;  // asked to park while the match's end still plays in sync
 std::chrono::steady_clock::time_point g_park_deadline;
 std::chrono::steady_clock::time_point g_park_left_at;  // when netplay was first seen out of the match (none: {})
@@ -559,6 +564,26 @@ void WatchBoot() {
 
 // the match's state, written when it changes
 void Update() {
+    if (g_leave_for_lobby.load()) {
+        const auto now = std::chrono::steady_clock::now();
+        if (g_in_match || g_park.load() || game::AtHoldPoint()) {
+            g_leave_for_lobby = false;  // a match has the game, or it is at its main menu already
+        } else if (!record::GamePaused() && framedata::FightOnScreen()) {
+            // (not while the fight loads: a state switch then left Armageddon hung, practice's handover above)
+            if (g_leave_fight_since == std::chrono::steady_clock::time_point{}) g_leave_fight_since = now;
+            if (now - g_leave_fight_since > std::chrono::milliseconds(1200)) {
+                LOGR("link: out of the fight for the lobby invite: the main menu, its online menu there");
+                g_leave_for_lobby = false;
+                Park();
+            }
+        } else {
+            g_leave_fight_since = {};
+            if (now - g_leave_since > std::chrono::seconds(15)) {
+                LOGR("link: the fight could not be left for the lobby invite: its online menu once at the main menu");
+                g_leave_for_lobby = false;
+            }
+        }
+    }
     if (g_curtain_in) {
         // up until the match's select screen has faded in (a side mode has another screen: until its match runs)
         const auto now = std::chrono::steady_clock::now();
@@ -621,6 +646,11 @@ void Update() {
                 static bool open_once = std::getenv("MK3D_ONLINE_OPEN") != nullptr;
                 if (open_once) {
                     open_once = false;
+                    online::Enter();
+                }
+                // a lobby invite accepted elsewhere in the game (WantOnlineMenu): its lobby's room
+                if (!g_park.load() && g_open_menu.exchange(false)) {
+                    LOGR("link: at the main menu for the lobby invite: the online menu");
                     online::Enter();
                 }
                 WriteStatus(online::Open() ? ReadyLine(false) : "away");
@@ -875,6 +905,39 @@ void LeaveSearchPractice() {
     online::LeftPractice(false);
     Park();
 }
+
+void WantOnlineMenu(bool on) {
+    std::lock_guard<std::mutex> lock(g_lock);
+    if (on && (!g_on || (!g_in_match && game::AtHoldPoint() && !g_park.load()))) {
+        g_open_menu = false;
+        online::Enter();
+        return;
+    }
+    if (on && !g_open_menu.load()) LOGR("link: a lobby invite accepted away from the main menu: the online menu there");
+    g_open_menu = on;
+}
+
+bool OnlineMenuWanted() { return g_open_menu.load(); }
+
+void LeaveForLobby() {
+    std::lock_guard<std::mutex> lock(g_lock);
+    if (g_in_match && !g_search_practice) return;
+    g_open_menu = true;
+    if (g_search_practice) {  // practice kept after its search ended: left as LAUNCHER OPTIONS leaves it
+        LOGR("link: a lobby invite accepted in practice (a search's): the main menu, its online menu there");
+        g_search_practice = false;
+        online::SetPractice(false);
+        online::LeftPractice(false);
+        Park();
+        return;
+    }
+    LOGR("link: a lobby invite accepted in a fight: the main menu once the fight can be left, its online menu there");
+    g_leave_since = std::chrono::steady_clock::now();
+    g_leave_fight_since = {};
+    g_leave_for_lobby = true;
+}
+
+bool LeavingForLobby() { return g_leave_for_lobby.load(); }
 
 bool BeginSearchPractice() {
     std::lock_guard<std::mutex> lock(g_lock);

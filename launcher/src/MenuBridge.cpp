@@ -117,6 +117,7 @@ MenuBridge::MenuBridge(ServerClient* server, MatchController* controller, QObjec
     });
 
     setupTournaments();
+    setupInvites();
     connect(server_, &ServerClient::message, this, &MenuBridge::onServerMessage);
     connect(server_, &ServerClient::stateChanged, this, [this](ServerClient::State st) {
         if (st == ServerClient::State::LoggedIn) {
@@ -579,6 +580,9 @@ QJsonArray MenuBridge::lobbyActions() const {
             out.append(action(QStringLiteral("watch"), tr("Watch"), !inMatch));
         }
     }
+    // the host's INVITE (2.0.18): players in this game who are free (askInvite)
+    if (s(lobby_, "host") == server_->accountName() && server_->serverHas(QStringLiteral("invite")))
+        out.append(action(QStringLiteral("invite"), tr("Invite")));
     // the host's lobby settings: death traps in a mode whose arenas have them
     const Game* g = GameData::instance().game(s(lobby_, "game"));
     const GameMode* m = g ? g->mode(s(lobby_, "mode")) : nullptr;
@@ -711,7 +715,8 @@ QJsonObject MenuBridge::state() const {
             {QStringLiteral("message"), message_},
             {QStringLiteral("update"), update_},
             {QStringLiteral("launcher_pad"), launcherPad && launcherPad()},
-            {QStringLiteral("lobby_popups"), lobbyPopUps && lobbyPopUps()}};
+            {QStringLiteral("lobby_popups"), lobbyPopUps && lobbyPopUps()},
+            {QStringLiteral("invite"), inviteJson()}};
     // tournaments, with a server that has them: the game's TOURNAMENT entry shows only then
     if (server_->serverHas(QStringLiteral("tournament"))) {
         out.insert(QStringLiteral("tournaments"), tournamentsJson());
@@ -803,6 +808,7 @@ void MenuBridge::ask(const QString& line) {
     const bool chat = verb == QLatin1String("lobby_chat") || verb == QLatin1String("tour_chat");
     applog::write(QStringLiteral("bridge: %1").arg(chat ? verb : line.left(200)));
     if (askTournament(verb, keys)) {}
+    else if (askInvite(verb, keys)) {}
     else if (verb == QLatin1String("queue")) askQueue(keys);
     else if (verb == QLatin1String("cancel")) askCancel();
     else if (verb == QLatin1String("accept")) askAccept(true);
@@ -1094,6 +1100,8 @@ void MenuBridge::askLobbyAct(const QString& what, const QString& value) {
         ratedMatch_ = s(lobby_.value(QStringLiteral("rating")).toObject(), "match");
         server_->send({{QStringLiteral("type"), QStringLiteral("lobby_rate")}, {QStringLiteral("match"), ratedMatch_},
                        {QStringLiteral("score"), score}});
+    } else if (what == QLatin1String("invite")) {
+        askInvite(QStringLiteral("invite_list"), {});  // a game that asks for the list itself: the same
     } else if (what == QLatin1String("death_traps")) {
         server_->send({{QStringLiteral("type"), QStringLiteral("lobby_settings")}, {QStringLiteral("death_traps"), on(value)}});
     } else if (what == QLatin1String("leave")) {
@@ -1125,6 +1133,8 @@ void MenuBridge::leftLobby() {
     ratedMatch_.clear();
     startsAtMs_ = rateEndsMs_ = readyByMs_ = 0;
     watchingHere_ = false;
+    invitable_ = {};
+    invitableAt_ = 0;
 }
 
 // The player's game closed (by the player, a crash): nothing online can go on without it. The controller has taken the
@@ -1162,6 +1172,7 @@ void MenuBridge::onGameEnded() {
 void MenuBridge::onServerMessage(const QJsonObject& msg) {
     const QString type = s(msg, "type");
     if (onTournamentMessage(msg)) return;
+    if (onInviteMessage(msg)) return;
     if (watchInstead(msg)) return;
     // a release the server offers (the launcher's own window offers it too): the game's menu says so
     const QJsonValue offered = type == QLatin1String("update") ? QJsonValue(msg)

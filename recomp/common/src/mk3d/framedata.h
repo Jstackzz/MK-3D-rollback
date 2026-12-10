@@ -61,6 +61,10 @@ struct Adapter {
     // player 1's attack on its way is a low one (blocked crouching), as the game's own computer player reads it to
     // block: a dummy that blocks standing crouches for it (DummyHolds); null: only at the hit (LowScope)
     bool (*low_coming)() = nullptr;
+    // a fight is on screen, in any of the game's modes (arcade, versus, practice...), read without changing anything:
+    // a lobby invite over it is a line under the fight, the controls left to the player (online.cpp, 2.0.18); null:
+    // never
+    bool (*fighting)() = nullptr;
 };
 
 // the tracker reads later in the frame than its top (Online Practice: at the pad update), after every frame-top hook
@@ -78,6 +82,8 @@ bool Following();
 // panel is shown (the practice record, record.h): the fighters as the adapter read them then, and their names.
 bool PracticeFight();
 bool TopFighter(int side, Fighter& out);
+// a fight is on screen in any mode (Adapter::fighting; render path too)
+bool FightOnScreen();
 const char* FighterName(int side);
 // the overlay's font (null: the runtime's default) and the size it was loaded at, for the other practice overlays
 ImFont* OverlayFont();

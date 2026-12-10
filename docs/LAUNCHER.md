@@ -261,6 +261,13 @@ two looks around the same pages:
     comes up after a match without F1, as in 2.0.10, and LB / RB do not change
     the game while it is up. F1 just as a match begins brings the Lobby page
     up once that match is over.
+  - **Lobby invites** (2.0.18) are the game's alone: the host's INVITE in the
+    game's lobby room and the invited player's pop-up (docs/PLAYING.md,
+    PROTOCOL.md 1.10.3 and 3.6). The launcher's part is `MenuBridgeInvite.cpp`
+    (the server's list and invites kept for ui.json's `invite`, the game's
+    asks sent on) and its `hello` feature `invite`; its own Lobby page has no
+    INVITE. What it says of the game open on the PC (`presence` `playing`)
+    is what makes a player invitable.
   - Text is typed on an **on-screen keyboard** (`launcher-signin-keyboard.png`):
     the d-pad moves over the keys, A types, Y deletes, START is done, B
     cancels; a real keyboard types into it directly (Ctrl+V pastes). A value

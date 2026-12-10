@@ -872,6 +872,61 @@ S: {"type":"lobby_rated","match":"5f2c9a01d4e3","score":8,"winner":"Fujin"}
   creating one, joining it to play and `lobby_role` `player` get
   `update_needed`.
 
+### 1.10.3 Invites (2.0.18)
+
+```json
+C: {"type":"lobby_invitable","id":4}
+S: {"type":"lobby_invitable","id":4,"lobby":"Q7K2M",
+    "players":[{"name":"Kenshi","title":"Expert","invited":false}]}
+C: {"type":"lobby_invite","name":"Kenshi","id":5}
+S: {"type":"lobby_invite_sent","id":5,"invite":"3f9a01c2d4","name":"Kenshi","seconds":45}
+S: {"type":"lobby_invited","invite":"3f9a01c2d4","from":"Raiden","title":"Master","lobby":"Q7K2M",
+    "name":"Raiden's lobby","game":"mkd","mode":"kombat","koth":false,"seconds":45}       (to Kenshi)
+C: {"type":"lobby_invite_answer","invite":"3f9a01c2d4","accept":true,"character":"","link":"ethernet",
+    "server_rtt":38,"id":2}                                                              (Kenshi)
+S: {"type":"lobby","id":2,"lobby":{...}}                                                 (as lobby_join's)
+S: {"type":"lobby_invite_result","invite":"3f9a01c2d4","name":"Kenshi","result":"accepted"}  (to the host)
+S: {"type":"lobby_invite_gone","invite":"3f9a01c2d4","reason":"expired"}               (to the invited)
+```
+
+A lobby's host invites a player who is free in the lobby's game. All four need
+a login; the server announces `invite` in `welcome.features` and invites only
+launchers whose `hello` has it (a 2.0.17 launcher is never listed, never sent
+`lobby_invited`).
+
+- `lobby_invitable` (the host only, else `not_host`; outside a lobby
+  `not_in_lobby`): the players who can be invited now, by name, each with
+  their Kombat rank in the lobby's game (`title`, as PLAYERS ONLINE has it)
+  and whether this lobby's invite to them is open (`invited`). A player can be
+  invited when signed in to the same app with a launcher that has `invite`,
+  their PLAYERS ONLINE status (1.14) is `game` and its game is the lobby's:
+  their game is open (`presence` `playing`; the launcher alone does not
+  count), and they are in no lobby or tournament, no match or set between two
+  matches, no search.
+- `lobby_invite` `name` (any case): `lobby_invited` goes to that player and
+  `lobby_invite_sent` answers the host. Refused: `not_host`,
+  `no_such_player` (not signed in), `not_invitable` (its message says why:
+  in a lobby, in a match, searching, their game not open, another game, an
+  older launcher), `invite_open` (an invite to them is open already, from
+  this lobby or another: one at a time), `slow_down` (the lobby has
+  `invites_open` (4) unanswered, or this host's last invite to them was
+  declined or ran out less than `invite_again_after` (30 s) ago).
+- An invite is open for `seconds` (`invite_seconds`, 45). It is over when
+  answered, when it runs out, when the player is no longer free (a search, a
+  lobby, a match, their game closed, signed out), and when the lobby is gone
+  or has another host: the player's launcher gets `lobby_invite_gone`
+  (`reason` `expired`, `busy`, `lobby_gone`) unless they answered it
+  themselves, and the host `lobby_invite_result` (`result` `accepted`,
+  `declined`, `expired`, `busy`, `full`) while they are still its host.
+- `lobby_invite_answer` `invite`, `accept`: false answers
+  `lobby_invite_closed`; true joins the lobby as `lobby_join` does (its
+  `character`, `link`, `server_rtt`; the reply is the lobby's state) without
+  its password: a place to play when one is free, in King of the Hill the line
+  when both are taken, and a plain lobby whose two places are taken is watched.
+  Refused: `no_such_invite` (over), `no_such_lobby` (gone), `busy` (no longer
+  free), `lobby_full` (no room even to watch, an Online Practice lobby with its
+  two: "<host>'s lobby is full now.").
+
 ### 1.11 Leaderboard
 
 ```json
@@ -1601,6 +1656,33 @@ and takes back a Ready in a lobby; `message` says so. A match found or a
 series' next match that comes while the game is `away` is called off the same
 way, and a series' ready waits until the game is back at its menu.
 
+**A lobby invite (2.0.18, 1.10.3).** The host's lobby room has INVITE (the
+`invite` action): its screen asks `invite_list` and shows `invite.list` in a
+grid (PLAYER, RANK, INVITE: "Invited" for an open one), A `invite_send` the one
+under the cursor, B back to the room (`invite_list stop=1`); none listed: "Nobody
+can be invited now" and who could be. `invite.got` is shown by the game wherever
+the player is (`online.cpp` `Invited`, `invite.inc`): a pop-up (LOBBY INVITE,
+the name, the rank, HAS INVITED YOU TO THEIR LOBBY, KING OF THE HILL for one,
+ACCEPT, DECLINE, the seconds left) takes the controllers until answered
+(`invite_answer`; B declines). It is drawn in the game's own lettering (as
+OPPONENT FOUND) in the online menu in place of its screen and on the game's
+other screens over a veil (`g_invite_over`); over practice or any fight
+(`framedata::FightOnScreen`, each game's `fighting`) or a pause menu it is drawn
+over all of it as LAUNCHER OPTIONS is, since the game's pause menu would cover
+the game's lettering. A fight that runs is paused by the game's own pause
+(START pressed for the player, `g_invite_pause`) while it is up, so neither the
+CPU, a second player nor practice's dummy hits anyone; after DECLINE, or when
+the invite is over, it is resumed as a paused match found is
+(`g_invite_resume`). It comes with GET OVER HERE! as a match found does
+(`match_sound` On; off, the confirm sound), and no control counts for it until
+that is over (`kFoundQuiet`). Nothing while a match has the game (`link::PlayerFree`).
+ACCEPT in a fight (`link::LeaveForLobby`): out of a pause, the fight left once
+it is up a moment (the park), and the online menu opens at the main menu;
+practice kept after a search is left as LAUNCHER OPTIONS leaves it. ACCEPT on
+another screen: the online menu opens as soon as the game is at its main menu
+(`link::WantOnlineMenu`); a line says `YOU ARE IN <HOST>'S LOBBY   GO TO THE
+MAIN MENU FOR IT` until then.
+
 **ui.json (launcher -> game).** In the session folder, UTF-8, replaced whole
 (written to a temporary file, then moved over it) within 50 ms of any change
 and at least once a second with a new `t`; the game calls the launcher silent
@@ -1636,7 +1718,9 @@ characters, a sentence about 60.
   "message": { "id": 0, "kind": "info" | "error", "text": "" },
   "update":  { "version": "", "text": "" },
   "launcher_pad": false,
-  "lobby_popups": false }
+  "lobby_popups": false,
+  "invite": { "list": { "at": 0, "players": [ { "name": "", "rank": "Expert", "badge": "expert", "invited": false } ] },
+              "got": null | { "id": "", "from": "", "rank": "", "badge": "", "lobby": "", "koth": false, "left": 45 } } }
 ```
 
 - `account`: the records of the chosen `mode` in this game, each apart: in a
@@ -1735,6 +1819,12 @@ characters, a sentence about 60.
   (2.0.18; in 2.0.15 to 2.0.17 `lobby_front` was a switch: on, off, on). The
   game's lobby hint line ends `F1  LAUNCHER LOBBY: ON` or `: OFF` by it.
   False outside a lobby, and again in each new one.
+- `invite` (2.0.18, 1.10.3): `list` the players the lobby's host can invite
+  (`at` 0 until the server answered the first `invite_list`), kept current
+  every 3 s for a minute after the ask; `got` the invite this player has open,
+  `left` its seconds, null once it is answered or over. The host's
+  `lobby.actions` has `invite` (INVITE, before the host's settings and LEAVE
+  LOBBY) with a server that has invites.
 
 **ask.txt (game -> launcher).** One line, `ask n=<count> <verb> key=value
 ...`, values percent-encoded (bytes other than `[A-Za-z0-9_.-]` as `%XX`). The
@@ -1756,6 +1846,9 @@ first), then does it. There is no reply: an ask refused sets `message` (kind
 | `lobby_join code=<code> [password=<text>] [watch=1]` | `lobby_join`; a listed lobby whose two places are taken is joined as a spectator, as the Lobby page's double click does |
 | `lobby_act what=<key> [value=<v>]` | one of `lobby.actions`: `ready`/`unready` `lobby_ready`, `watch`/`leave_line` `lobby_role spectator`, `play`/`line` `lobby_role player`, `respect` `lobby_rate`, `death_traps` `lobby_settings`, `leave` `lobby_leave` (1.10, 1.10.1, 1.10.2) |
 | `lobby_front` | F1 in the game's lobby room (2.0.12): the launcher's Lobby screen in front of the game (`launcher_pad`), at once or once a match watched in the game is over, every time (2.0.18; a switch in 2.0.15 to 2.0.17), and again after every match of that lobby (Online Practice's excepted, `lobby_popups` on) until it is left or F1 on the Lobby screen puts it away. Refused outside a lobby |
+| `invite_list [stop=1]` | the host's INVITE screen (2.0.18): `lobby_invitable` now and every 3 s for a minute (`invite.list`); `stop=1` its screen left. `lobby_act what=invite` does the same |
+| `invite_send name=<name>` | `lobby_invite`: "Invite sent to NAME." or the server's refusal in `message`; the answer later ("NAME declined your invite.", "did not answer", "is busy now: your invite is withdrawn", "could not join: your lobby is full", "accepted") in `message` too |
+| `invite_answer id=<id> accept=1\|0` | the pop-up's ACCEPT or DECLINE: `lobby_invite_answer` (ACCEPT with the join's `link` and `server_rtt`); refused when that invite is over, or (ACCEPT) the player is in a lobby |
 | `lobby_chat text=<text>` | `lobby_chat` with the line (spaces collapsed, at most 200 characters), typed in the game's lobby after SQUARE or T (2.0.7); the server sends it back to everyone in the lobby, the sender too, and it shows in `lobby.chat`. Neither the game's log nor the launcher's holds the text |
 | `tournaments` | `tournament_list` for the game; the list is kept current for a minute after (1.15) |
 | `tour_create [size=8\|16] [format=<Single\|Double ...>] [rounds=<n>] [private=On]` | `tournament_create`; a private one gets a 4-digit password the launcher makes up (`tournament.password`, for its creator) |

@@ -31,6 +31,7 @@ from . import auth, elo
 from . import protocol as P
 from . import upnp
 from .db import Database, NameTaken
+from .invites import InviteMixin
 from .tournaments import TournamentMixin
 from .matchmaking import UNREACHABLE, MatchmakingConfig, PingCache, QueueEntry, find_pairs, max_ping_now, pair_key
 
@@ -46,6 +47,7 @@ NEEDS_LOGIN = {
     "players_open", "players_close", "players_chat",
     "tournament_create", "tournament_list", "tournament_join", "tournament_quick", "tournament_leave",
     "tournament_start", "tournament_shuffle", "tournament_ready", "tournament_chat", "tournament_watch",
+    "lobby_invitable", "lobby_invite", "lobby_invite_answer",
 }
 CRASH_REPORTS_PER_SESSION = 20  # a game crashing over and over says so this many times, then no more
 DESYNC_REPORTS_PER_SESSION = 10  # matches out of step a session reports, then no more
@@ -108,6 +110,12 @@ class ServerConfig:
     players_chat_burst: int = 5
     players_chat_window: float = 10.0
     players_max: int = 200  # the players one list shows at most
+    # a lobby host's invites (docs/PROTOCOL.md 1.10.3): one is answered within invite_seconds or runs out; a player who
+    # declined it or let it run out is not invited again by that host for invite_again_after; a lobby has at most
+    # invites_open unanswered at a time
+    invite_seconds: float = 45.0
+    invite_again_after: float = 30.0
+    invites_open: int = 4
     default_rounds: int = 3
     set_wins: int = 3             # a ranked set goes to the first to win this many matches (2 before 0.1.21)
     # casual: both choose a rematch within this, or the series ends; it starts with the result, and the launcher asks
@@ -571,7 +579,7 @@ class Rendezvous(asyncio.DatagramProtocol):
         log.debug("udp: %s", exc)
 
 
-class Server(TournamentMixin):
+class Server(TournamentMixin, InviteMixin):
     def __init__(self, cfg: ServerConfig | None = None) -> None:
         self.cfg = cfg or ServerConfig()
         self.db: Database | None = None
@@ -656,6 +664,7 @@ class Server(TournamentMixin):
             "players_chat": self.on_players_chat,
         }
         self._tour_setup()
+        self._invite_setup()
 
     # --- lifecycle --------------------------------------------------------------------------------
 
@@ -796,6 +805,7 @@ class Server(TournamentMixin):
             if lobby.ready_by is not None and lobby.ready_by <= now and self.lobbies.get(lobby.id) is lobby:
                 self._koth_ready_due(lobby)
         self._tick_tournaments(now)
+        self._tick_invites(now)
         self._run_matchmaking(now)
         self._push_online(now)
         self._push_players(now)
@@ -2778,7 +2788,14 @@ class Server(TournamentMixin):
         lobby = self.lobbies.get(code)
         if lobby is None or lobby.game not in P.PRODUCTS.get(s.product, ()):  # another app's lobby: not for it
             raise P.ProtocolError("no_such_lobby", "No lobby with that code.")
+        self._join_lobby(s, lobby, msg)
+
+    def _join_lobby(self, s: Session, lobby: Lobby, msg: dict[str, Any], invited: bool = False) -> None:
+        """s joins the lobby, as lobby_join asks (its reply the lobby's state). invited: the host's invite accepted
+        (invites.py): no password asked, and a plain lobby whose two places are taken is watched."""
         spectate = P.get_bool(msg, "spectate", default=False)
+        if invited and not lobby.koth and lobby.mode not in P.LOBBY_ONLY_MODES:
+            spectate = lobby.match is not None or len(lobby.players()) >= 2
         if lobby.mode in P.LOBBY_ONLY_MODES and (spectate or len(lobby.players()) >= 2):
             raise P.ProtocolError("lobby_full", "Online Practice is for two players, and this one has both.")
         if lobby.koth and not spectate and "koth" not in s.features:
@@ -2794,7 +2811,7 @@ class Server(TournamentMixin):
         if not spectate and not lobby.koth and (lobby.match is not None or len(lobby.players()) >= 2):
             raise P.ProtocolError("lobby_full", "Both places to play are taken: join it to watch instead.")
         password = P.get_str(msg, "password", default="", max_len=64)
-        if lobby.password and not hmac.compare_digest(lobby.password.encode(), password.encode()):
+        if lobby.password and not invited and not hmac.compare_digest(lobby.password.encode(), password.encode()):
             raise P.ProtocolError("bad_lobby_password", "Wrong lobby password.")
         self._quit_series(s)
         # Online Practice, Puzzle Kombat: picked in the game
