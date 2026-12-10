@@ -887,8 +887,8 @@ const std::vector<Rebuild> kBoRaiChoOrangeDenim = {
 //   round his waist under the sash
 // - jet black with silver ("boots and wristbands: jet black with silver studs, spikes, and fasteners"): the studded
 //   bracer (its studs the game's silver) and the straps round his wrists; his boots too, their wraps and buckles
-//   silver, until the owner's eighth round (2026-12-09): since then the game's own boots, their brown a shade darker
-//   (kBoRaiChoRustBoots, below)
+//   silver, until the owner's eighth round (2026-12-09): since then the game's own boots, since the ninth (the same
+//   day) their brown a touch darker (kBoRaiChoRustBoots, below)
 // - as they are: the fur ("fur trim: gray": the game's), the gold ("chest badge, buckles, and hanging gourd: gold":
 //   the buckles across his chest, the medallion; the gourd on his back the game's, copper with its gold bands and
 //   rings, until the third round), the stopper in the jug's mouth and the grey ring at its neck, the strap's buckle
@@ -903,14 +903,16 @@ const std::vector<Rebuild> kBoRaiChoRustBurgundy = {
      {&kRampBoRust, &kRampBoBurgundy, &kRampBoBurgundyStrap, &kRampBoJugGold}, 4},
     {"AltBRC_belly", "RstBRC_belly", &kBo2Bracer, {&kRampJet}, 1}};
 // Bo' Rai Cho's Rust / Burgundy / Charcoal's boots (the owner's eighth round, 2026-12-09, with a picture of the game's
-// own costume-two boots: "make the boots on this skin the same as these boots and just make the brown a shade darker"):
-// START's own boot texture, its palette's browns (hue 4 to 40, fading out by 352 and 52; saturation from 0.55, fading
-// in from 0.45; value up to 0.6, fading out by 0.75) a shade darker, value * 0.85, each keeping its own hue and
-// saturation (a Rule whose hue is -1). The red-brown seam down their front stays, and the light tan of the laces
-// wrapped round them, the yellow buckle and studs and the soles; the laces' brown shading, in the leather's colours,
-// darkens with it. The leather's texels read 0.87 of their brightness, the laces' 0.89, the buckle's and studs' 0.97,
-// the soles' 1.00 (a rebuild of the leather on a ramp would lose the seam's red)
-constexpr Rule kBoBootShadeDarker{22, 18, 30, 0.45, -1, 1.0, 0.85, 0.0, 0.6};
+// own costume-two boots: "make the boots on this skin the same as these boots and just make the brown a shade darker";
+// the ninth, the same day: "for the red and gold one make the boots one shade lighter brown"): START's own boot
+// texture, its palette's browns (hue 4 to 40, fading out by 352 and 52; saturation from 0.55, fading in from 0.45;
+// value up to 0.6, fading out by 0.75) a touch darker, value * 0.95 (one shade lighter than the eighth round's 0.85, a
+// shade being 0.1 of value), each keeping its own hue and saturation (a Rule whose hue is -1). The red-brown seam down
+// their front stays, and the light tan of the laces wrapped round them, the yellow buckle and studs and the soles; the
+// laces' brown shading, in the leather's colours, darkens with it. The leather's texels read 0.96 of their brightness,
+// the laces' 0.96, the buckle's and studs' 0.99, the soles' 1.00 (a rebuild of the leather on a ramp would lose the
+// seam's red)
+constexpr Rule kBoBootShadeDarker{22, 18, 30, 0.45, -1, 1.0, 0.95, 0.0, 0.6};
 const std::vector<Recolouring> kBoRaiChoRustBoots = {{"AltBRC_boot", &kBoBootShadeDarker, "RstBRC_boot"}};
 // Bo' Rai Cho's Hot Pink / Black (the owner's eighth round, 2026-12-09: "also make another skin with a hot pink pants
 // and shirt with a hot pink jug with black outline and make the embroidery on his pants black and make the boots black
@@ -1523,21 +1525,22 @@ std::vector<Fighter> g_fighters = {
       {false, false, Shown::Triangle, "SCORPION_BLACK_ORANGE.SEC", kScorpionBlackOrange, kScorpionGearToOrange},
       {false, true, Shown::Triangle, "SCORPION_BLACK_ORANGE_IN_COLOURS.SEC", kScorpionBlackOrange,
        kScorpionGearToOrange}}},
-    // on his second costume after 2.0.17 (the owner's seventh and eighth rounds, 2026-12-09): LT with START Orange Red
-    // / Denim Blue, the owner's concept, a look shown to everyone in the other colours' row (Shown::Always, first: a
+    // on his second costume after 2.0.17 (the owner's seventh to ninth rounds, 2026-12-09): LT with START Orange Red /
+    // Denim Blue, the owner's concept, a look shown to everyone in the other colours' row (Shown::Always, first: a
     // player's own look in that row, P2's SQUARE, TRIANGLE or LT with SQUARE, comes after it and shows instead), in
     // place of the game's navy vest and purple trousers; START the game's own green vest and crimson trousers; SQUARE
     // Crimson / Black as in 2.0.17 (the owner's pick of the concept's three, made from its other colours); TRIANGLE
     // Rust / Burgundy / Charcoal (the owner's concept, made from START's own colours as the game has them; since the
-    // eighth round with the game's own boots a shade darker); and LT with SQUARE Hot Pink / Black (the eighth round,
-    // made from START's own colours; kLtLook). The game's mirror rule gives a second Bo' Rai Cho on START Orange Red /
-    // Denim Blue and a second on LT with START the green; Share gives a plain one beside P1's look Orange Red / Denim
-    // Blue and one beside P2's look the green (the rows the looks leave), whichever he asked for; two on LT with SQUARE
-    // both wear Hot Pink / Black (he has no LT with TRIANGLE look for the second). In the owner's sixth round
-    // (2026-12-09) START itself was Orange Red / Denim Blue, its section changed in the file; from the second round to
-    // the fifth (2026-12-08/09) it was the SQUARE look; until 2.0.17 TRIANGLE was Navy / Desert, made from the other
-    // colours (black pants and Scorpion's yellow pants until 2.0.8, Navy / Desert's trousers ivory until 2.0.10, named
-    // Navy / Ivory here): kBoRaiChoNavyIvory and Jade / Charcoal, kBoRaiChoJadeCharcoal, made but not shown
+    // eighth round with the game's own boots, since the ninth their brown a touch darker); and LT with SQUARE Hot Pink
+    // / Black (the eighth round, made from START's own colours; kLtLook). The game's mirror rule gives a second Bo' Rai
+    // Cho on START Orange Red / Denim Blue and a second on LT with START the green; Share gives a plain one beside P1's
+    // look Orange Red / Denim Blue and one beside P2's look the green (the rows the looks leave), whichever he asked
+    // for; two on LT with SQUARE both wear Hot Pink / Black (he has no LT with TRIANGLE look for the second). In the
+    // owner's sixth round (2026-12-09) START itself was Orange Red / Denim Blue, its section changed in the file; from
+    // the second round to the fifth (2026-12-08/09) it was the SQUARE look; until 2.0.17 TRIANGLE was Navy / Desert,
+    // made from the other colours (black pants and Scorpion's yellow pants until 2.0.8, Navy / Desert's trousers ivory
+    // until 2.0.10, named Navy / Ivory here): kBoRaiChoNavyIvory and Jade / Charcoal, kBoRaiChoJadeCharcoal, made but
+    // not shown
     {kBoRaiCho, "BO' RAI CHO", true, "alt_drunkenfighter.ssf", {}, "x_drunkenfighter2.ssf",
      {{false, true, Shown::Always, "BO_RAI_CHO_ORANGE_DENIM_IN_COLOURS.SEC", kBoRaiChoOrangeDenim, {}},
       {true, false, Shown::Square, "BO_RAI_CHO_CRIMSON_BLACK.SEC", kBoRaiChoCrimsonBlack, {}},

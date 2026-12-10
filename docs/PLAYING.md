@@ -541,7 +541,7 @@ whether to trust it: compare it with your host's.
     trousers and hip panels with grey outlines and medallion; the band round
     his waist with the cloth hanging from it, the strap over his shoulder
     and the strip down his vest a deep burgundy; the game's own brown boots
-    a shade darker, with their tan laces and yellow buckle); LT and Square,
+    a touch darker, with their tan laces and yellow buckle); LT and Square,
     Hot Pink / Black (after 2.0.17: a hot pink vest, trousers and gourd, the
     gourd's designs and outline black; a black band round his hips, the
     trousers' lines and the medallion on his hip black; the band round his

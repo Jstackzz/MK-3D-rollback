@@ -16,7 +16,7 @@
 //                SQUARE Crimson / Black as in 2.0.17 (on its other colours); TRIANGLE Rust / Burgundy / Charcoal (the
 //                owner's concept, on START's colours as the game has them: a rust red vest and gourd, the gourd's
 //                designs and outline gold; charcoal black trousers and hip panels with their lines in the fur's grey;
-//                the sash deep burgundy; the game's own boots, their brown a shade darker; a jet black bracer); LT with
+//                the sash deep burgundy; the game's own boots, their brown a touch darker; a jet black bracer); LT with
 //                SQUARE Hot Pink / Black (on START's colours: a hot pink vest, trousers and gourd, the gourd's designs
 //                and outline black; the band round his hips, the trousers' lines and hip medallion and the whole sash
 //                black; jet black boots with hot pink laces and a silver buckle and studs; a jet black bracer). Until
