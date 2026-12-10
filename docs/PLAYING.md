@@ -549,29 +549,40 @@ whether to trust it: compare it with your host's.
   apart. In practice the dummy's pick takes them the same way (in Deadly
   Alliance from 1.0.20).
 - Deadly Alliance's new looks, picked on the select screen with a button of
-  their own: **Square** or **Triangle** on the fighter (on an Xbox controller
-  X and Y). X, START and L2 with either pick the game's own two costumes and
-  their other colours as ever (from 1.0.19; before, some looks took the place
-  of the game's own colours, and L1 held with the pick, which opens the
-  game's HANDICAP outside practice, gave costume 3).
+  their own: **Square** or **Triangle** on the fighter (on an Xbox
+  controller X and Y; Bo' Rai Cho has one more on L2 and Square after
+  2.0.17). X, START and L2 with either pick the game's own two costumes and
+  their other colours as ever (from 1.0.19; before, some looks took the
+  place of the game's own colours, and L1 held with the pick, which opens
+  the game's HANDICAP outside practice, gave costume 3).
   - Raiden: Square, a deeper blue; Triangle, red.
   - Scorpion: Square, black with his own costume's gold; Triangle, black and
     orange.
   - Bo' Rai Cho, on his second costume: Square, Crimson / Black (a crimson
     vest and gourd, the game's light grey fur round his neck and shoulders,
-    black trousers, bracer and boots, and every yellow part in Shang Tsung's
-    gold: the trim, buckles and medallion, the gourd's bands, the wraps
-    round his boots and his hair tie); Triangle, Navy / Desert (a navy vest
-    and gourd, fur round his neck and shoulders in the brown of his boots,
-    trousers in the desert tan of Jax's Desert / Bronze, a dark brown
-    bracer, darker brown boots, the game's yellow gold). On both the band
-    round his waist and the one round his hips are the brown of the strap
-    over his shoulder, and the brown straps across his back and chest are
-    kept (until 2.0.8 Square was black pants and Triangle Scorpion's yellow
-    pants; until 2.0.10 Triangle was Navy / Ivory, with ivory trousers;
-    until 2.0.12 Square kept the game's yellow gold; until 2.0.16 Triangle
-    had the grey fur too, Square a black band round his waist and Triangle
-    a darker brown one, and the band round his hips was the vest's colour).
+    black trousers, bracer and boots, the band round his waist and the one
+    round his hips the brown of the strap over his shoulder, the brown
+    straps across his back and chest kept, and every yellow part in Shang
+    Tsung's gold: the trim, buckles and medallion, the gourd's bands, the
+    wraps round his boots and his hair tie); LT and Square, Rust /
+    Burgundy / Charcoal (after 2.0.17: a rust red vest and gourd, the
+    gourd's designs and outline gold; charcoal black trousers and hip panels
+    with grey outlines and medallion; the band round his waist with the
+    cloth hanging from it, the strap over his shoulder and the strip down
+    his vest a deep burgundy; the game's own brown boots a touch darker,
+    with their tan laces and yellow buckle); Triangle, Hot Pink / Black
+    (after 2.0.17: a hot pink vest and trousers; a black gourd, its designs
+    and outline hot pink; a black band round his hips with pink designs
+    inside; the medallion on his hip, the band round his waist with the
+    cloth hanging from it, the strap over his shoulder and the strip down
+    his vest black; jet black boots with hot pink laces and a silver buckle
+    and studs). Rust / Burgundy / Charcoal and Hot Pink / Black have a jet
+    black studded bracer and wrist straps, and the game's grey fur and the
+    gold buckles and medallion on his chest. Two on LT and Square both wear
+    Rust / Burgundy / Charcoal. Until 2.0.17 Triangle was Navy / Desert
+    (until 2.0.8 Square was black pants; until 2.0.12 it kept the game's
+    yellow gold; until 2.0.16 it had a black band round his waist, and the
+    band round his hips was the vest's colour).
   - Jax, on his first costume's camouflage: Square, Crimson / Charcoal
     (black, burgundy and charcoal camouflage, a deep red beret, dark gunmetal
     arms with their silver joints, a dark charcoal belt, black knee pads and
@@ -622,7 +633,7 @@ whether to trust it: compare it with your host's.
     and boots black, the dark red lining); Triangle, Deep Red (a deep red
     coat with a black emblem on its back and a black lining, his trousers,
     long glove, chest strap, shoulder armour and boots black); both on his
-    first costume.
+    first costume, with black grips on his Hookswords.
   - Kung Lao: Square, Blue (deep blue trousers, sash and hat band, a black
     shirt, front panel and boots); Triangle, Dark Yellow (the same in dark
     yellow, the front panel too); both on his second costume.
