@@ -59,7 +59,7 @@ namespace {
 constexpr uint32_t kSelf = 0x320A18, kOpponent = 0x320A0C;  // the fighter whose task runs, the other one
 constexpr uint32_t kCharacterId = 0x144, kState = 0x194, kComboHits = 0x1A0;
 constexpr uint32_t kBlock = 0x9F0, kCommand = 0x9F8;  // its move's script block, the command it is at
-constexpr uint32_t kBoRaiCho = 0x14, kJax = 0x01, kFrost = 0x0B, kKitana = 0x0F, kKenshi = 0x05;
+constexpr uint32_t kBoRaiCho = 0x14, kJax = 0x01, kFrost = 0x0B, kKitana = 0x0F, kKenshi = 0x05, kMavado = 0x0D;
 constexpr uint32_t kPuddleSlip = 0x4207;  // slipping in Bo' Rai Cho's puddle
 
 struct Hit {
@@ -127,6 +127,7 @@ bool BlockIs(uint32_t block, const char* name) {
 // strike blocked there too, so the larger spheres never reach a crouching fighter a standing-only strike passes over).
 // All game state: a rollback restores it and both games of a match decide the same.
 struct FollowUp {
+    uint32_t character;    // whose
     const char* block;     // the block's first name
     uint32_t strike;       // the strike's command
     uint32_t after;        // the command after it (+0x9F8 through the strike)
@@ -136,8 +137,9 @@ struct FollowUp {
     float grow;            // its last test's spheres, times
 };
 constexpr FollowUp kFollowUps[] = {
-    {"jojutsu_2", 0x548, 0x568, 0x0602, 1, true, 7.5f},
-    {"jojutsu_2", 0x7F0, 0x810, 0x0602, 2, false, 9.0f},
+    {kBoRaiCho, "jojutsu_2", 0x548, 0x568, 0x0602, 1, true, 7.5f},
+    {kBoRaiCho, "jojutsu_2", 0x7F0, 0x810, 0x0602, 2, false, 9.0f},
+    {kMavado, "hooksword_3", 0x5B4, 0x5D4, 0x0600, 1, false, 7.5f},
 };
 constexpr uint32_t kStrikeCommand = 0x0107008A;  // 0x8A: top byte 1, 7 argument words, the first its end frame
 constexpr uint32_t kAnimation = 0x3209FC, kAnimationFrame = 0x34;  // the running fighter's animation, its frame
@@ -158,12 +160,13 @@ constexpr uint32_t kInStrike = 0x10;
 // attacking from a block that has one
 const FollowUp* InFollowUp(uint32_t fighter, bool& in_block) {
     in_block = false;
-    if (kernel::R32(fighter + kCharacterId) != kBoRaiCho) return nullptr;
+    const uint32_t character = kernel::R32(fighter + kCharacterId);
+    if (character != kBoRaiCho && character != kMavado) return nullptr;
     const uint32_t kind = kernel::R32(fighter + kState) & 0xFF00;
     if (kind != 0x1200 && kind != 0x1300) return nullptr;
     const uint32_t block = kernel::R32(fighter + kBlock), at = kernel::R32(fighter + kCommand) - block;
     for (const FollowUp& f : kFollowUps) {
-        if (!BlockIs(block, f.block)) continue;
+        if (f.character != character || !BlockIs(block, f.block)) continue;
         in_block = true;
         if (at == f.after) return &f;
     }
