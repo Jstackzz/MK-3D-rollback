@@ -167,6 +167,8 @@ Clock::time_point g_screen_since;  // when this screen came up
 Clock::time_point g_left_at;       // when the player last left a search or a lobby: the launcher's state lags a moment
 std::map<Screen, int> g_cursor;
 std::string g_room_row;            // the key of the lobby room's row under the cursor (Room: it stays on it)
+std::string g_tour_row;            // the same for a tournament's room (TourRoom)
+bool g_tour_had_ready = false;     // its list had READY (or NOT READY) last time
 int g_scroll = 0;                  // a list's first row shown
 std::string g_mode;                // the mode to search and to list ("" until the launcher said)
 std::map<std::string, std::pair<std::string, Clock::time_point>> g_chosen;  // a setting just changed here, until it echoes
@@ -222,6 +224,10 @@ void Go(Screen s) {
         s == Screen::Practice)
         g_cursor[s] = 0;
     if (s == Screen::Tour || s == Screen::TourCreate || s == Screen::TourRoom) g_cursor[s] = 0;
+    if (s == Screen::TourRoom) {
+        g_tour_row.clear();
+        g_tour_had_ready = false;
+    }
     if (s == Screen::Room) {  // a lobby's room from its top row (READY for a player), not the last lobby's place
         g_cursor[s] = 0;
         g_room_row.clear();
