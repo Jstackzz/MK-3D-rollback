@@ -215,24 +215,41 @@ constexpr Ramp kRampBoCrimson{{9, 10, 32}, {76, 90, 214}}, kRampBoNavy{{13, 7, 6
 //   its median a little lighter
 constexpr Ramp kRampBoBeltBrown{{7, 10, 52}, {75, 113, 176}}, kRampBoSashBrown{{6, 10, 47}, {69, 112, 156}},
                kRampBoFurBrown{{4, 9, 16}, {44, 70, 103}};
-// Bo' Rai Cho's Rust / Burgundy / Charcoal (his second costume's other colours, LT with START, after 2.0.17; its
-// TRIANGLE look from the owner's second round to the tenth), the owner's concept with its swatches R G B 109 35 14,
-// 71 14 20 and 39 35 32. A rebuild spreads each class's own brightness over its ramp, so each is matched in the game to
-// the concept's figure, with the game's own grey fur the measure of the light: each part the concept's figure scaled by
-// what the same part of Orange Red / Denim Blue (the owner's concept of 2026-12-08, a look deleted in the tenth round)
-// read in the game over its concept's (the rust concept's fur at 0.89 of the orange one's brightness), side on as P1:
+// Bo' Rai Cho's Rust / Burgundy / Charcoal (his second costume's LT with SQUARE look after 2.0.17; LT with START in the
+// tenth round's second part, its TRIANGLE look from the owner's second round to the tenth), the owner's concept with
+// its swatches R G B 109 35 14, 71 14 20 and 39 35 32. A rebuild spreads each class's own brightness over its ramp, so
+// each is matched in the game to the concept's figure, with the game's own grey fur the measure of the light: each part
+// the concept's figure scaled by what the same part of Orange Red / Denim Blue (the owner's concept of 2026-12-08, a
+// look deleted in the tenth round) read in the game over its concept's (the rust concept's fur at 0.89 of the orange
+// one's brightness), side on as P1:
 // - rust red: his vest reads R G B 39 13 6 (hue 13, saturation 0.85, value 0.15; the target 38 13 7)
 // - deep burgundy: the band round his waist reads 37 9 11 (hue 356, 0.76, 0.15; the target 36 9 10). The strap over
 //   his shoulder's ramp is to the band's as kRampBoStrap is to kRampBoSashBrown (two ramps that read one brown in the
 //   game). The vest's (its front strap and the tongue hanging from the band, kBo2VestTongue) has a lighter dark end:
 //   the tongue's texels are the vest's darkest, so on the band's ramp it read 0.56 of the band beside it; on this one
 //   0.96 (34 9 9 beside 35 9 10, hue 0, saturation 0.74)
-// - charcoal black: his trousers read 16 15 13 (hue 40, 0.19, 0.06; the target 16 15 13)
-// - the fur's grey: the fur's own texels (their 98th percentile at 0.87, a neutral dark end), for the band's lines and
-//   the medallion on his hip, so they read as the fur beside them
+// Its trousers and boots since 2026-12-14 in Bo' Rai Cho's colours in Deception (until then charcoal black trousers,
+// R G B 16 15 13 in the game, with the band's lines and the medallion on his hip in the fur's grey, and the game's own
+// boots a touch darker): his main costume there, the red vest with gold designs, in its own colours (boraicho.ssf),
+// matched in the game. Each ramp was first fitted to Deception's texels (a least-squares line through their colours,
+// each 2% of them by brightness, against the made texels' ramp positions at the same ranks), but Deception's light on
+// him is warmer than DA's: the cloth round his legs, texels 97 82 65, reads 72 46 35 on its screen, and boots of the
+// same texels read 77 70 59 in DA (hue 37, saturation 0.23, a grey beige). So each ramp's ends were then scaled per
+// channel until the part's median colour on DA's screen is the same part's on Deception's, each the mean of the medians
+// of a practice run's shots (in DA Player 1 in Mi Zong side on, from behind and fighting; in Deception Player 1 facing
+// the camera, from the side and from behind): the boots within 4%, the trousers within 2 of 255 in each channel, the
+// laces 15% lighter (thin, they are the least sure to measure). On Deception's screen:
+// - his trousers (BRC_thigh, a dark check weave, its texels' median 27 25 20, hue 43, saturation 0.26, value 0.11): on
+//   Deception's screen 17 9 6 (hue 17, 0.63, 0.07), a very dark brown; the made texels' median 32 15 9
+// - the cloth wrapped round his legs from the knee to the ankle (BRC_legbtm, 97 82 65, hue 32, 0.33, 0.38): 72 46 35
+//   (hue 17, 0.51, 0.28), a mid brown; made 89 52 39
+// - the leather straps that bind it at the knee and the ankle (76 39 20, hue 20, 0.74, 0.30): 71 28 18 (hue 11, 0.75,
+//   0.28, the band at his knee facing the camera), a red brown; made 111 40 22
 constexpr Ramp kRampBoRust{{2, 9, 42}, {37, 61, 160}}, kRampBoBurgundy{{3, 3, 27}, {30, 29, 89}},
                kRampBoBurgundyStrap{{2, 2, 21}, {19, 18, 69}}, kRampBoBurgundyVest{{11, 12, 52}, {32, 32, 110}},
-               kRampBoCharcoalBlack{{6, 7, 8}, {73, 91, 109}}, kRampBoFurGrey{{20, 20, 22}, {116, 123, 141}};
+               kRampBoDeceptionTrousers{{5, 9, 19}, {17, 28, 56}},
+               kRampBoDeceptionWraps{{21, 31, 59}, {79, 98, 154}},
+               kRampBoDeceptionStraps{{2, 16, 61}, {60, 86, 204}};
 // Bo' Rai Cho's Hot Pink / Black (his second costume's TRIANGLE look after 2.0.17, the owner's eighth round,
 // 2026-12-09; LT with SQUARE until the tenth): the hot pink and black of his looks in 2.0.14 (the owner's concepts of
 // 2026-12-07, Black / Hot Pink and Hot Pink / Black, made from the other colours): the concept's hot pink (its swatch:
@@ -800,10 +817,11 @@ const std::vector<Recolouring> kScorpionGearToOrange = {{"sc_armor", &kScorpionG
 //   costume three"): its body (the leather's class 0 in kBo2GourdJug)
 // - the jugs' gold (kRampBoJugGold, Crimson / Black's gold): the jug's designs and outline, its bands, the ring round
 //   its base, the lines round it and the ornament band's circles and spine (the leather's class 3 in kBo2GourdJug)
-// - charcoal black ("preserving the existing pattern"): his trousers, the cloth above the band and the band's woven
-//   field (the hip panels' interiors)
-// - the fur's grey ("pants outlines and round ornaments: gray to match the fur"): the band's lines and the medallion on
-//   his hip (kBo2PantsLines)
+// - his trousers' colour in Deception, a very dark brown (the owner, 2026-12-14: "make the pants and boots the same
+//   color as he has it i deecption"; his trousers there have no lines or designs): his trousers, the cloth above the
+//   band, the band's woven field and its lines, and the medallion on his hip (kBo2PantsLines, its four classes on one
+//   ramp); until then charcoal black ("preserving the existing pattern"), the band's lines and the medallion in the
+//   fur's grey ("pants outlines and round ornaments: gray to match the fur")
 // - deep burgundy ("diagonal sash, hanging sash, and waist belt ... matching front and back"): the band round his waist
 //   (the sash), the strap over his shoulder and across his back and chest, the cloth hanging from the band at the front
 //   (the vest's tongue hanging from the ring, the game's brown wood on his other looks: kBo2VestTongue puts it in the
@@ -811,8 +829,12 @@ const std::vector<Recolouring> kScorpionGearToOrange = {{"sc_armor", &kScorpionG
 //   round his waist under the sash
 // - jet black with silver ("boots and wristbands: jet black with silver studs, spikes, and fasteners"): the studded
 //   bracer (its studs the game's silver) and the straps round his wrists; his boots too, their wraps and buckles
-//   silver, until the owner's eighth round (2026-12-09): since then the game's own boots, since the ninth (the same
-//   day) their brown a touch darker (kBoRaiChoRustBoots, below)
+//   silver, until the owner's eighth round (2026-12-09), then the game's own boots, from the ninth (the same day) to
+//   2026-12-14 their brown a touch darker
+// - the colours of his lower legs in Deception (2026-12-14), where cloth wrapped from the knee to the ankle and bound
+//   with leather straps leaves his feet bare: his boots' leather (the shafts from the knee down and the feet) the
+//   cloth's mid brown, the laces wrapped round them (the crossed straps, the strap the buckle fastens and the band) the
+//   straps' red brown (kBo2BootLaces); their buckle, the studs on their flaps and their soles as the game has them
 // - as they are: the fur ("fur trim: gray": the game's), the gold ("chest badge, buckles, and hanging gourd: gold":
 //   the buckles across his chest, the medallion; the gourd on his back the game's, copper with its gold bands and
 //   rings, until the third round), the stopper in the jug's mouth and the grey ring at its neck, the strap's buckle
@@ -822,22 +844,11 @@ const std::vector<Rebuild> kBoRaiChoRustBurgundy = {
     {.texture = "AltBRC_vest", .rename = "RstBRC_vest", .map = &kBo2VestTongue,
      .ramps = {&kRampBoRust, &kRampBoBurgundyVest}, .ramp_count = 2, .fill = 1u << 4, .fill_from = 0},
     {"AltBRC_pants", "RstBRC_pants", &kBo2PantsLines,
-     {&kRampBoCharcoalBlack, &kRampBoCharcoalBlack, &kRampBoCharcoalBlack, &kRampBoFurGrey}, 4},
+     {&kRampBoDeceptionTrousers, &kRampBoDeceptionTrousers, &kRampBoDeceptionTrousers, &kRampBoDeceptionTrousers}, 4},
     {"AltBRC_leather", "RstBRC_leather", &kBo2GourdJug,
      {&kRampBoRust, &kRampBoBurgundy, &kRampBoBurgundyStrap, &kRampBoJugGold}, 4},
-    {"AltBRC_belly", "RstBRC_belly", &kBo2Bracer, {&kRampJet}, 1}};
-// Bo' Rai Cho's Rust / Burgundy / Charcoal's boots (the owner's eighth round, 2026-12-09, with a picture of the game's
-// own costume-two boots: "make the boots on this skin the same as these boots and just make the brown a shade darker";
-// the ninth, the same day: "for the red and gold one make the boots one shade lighter brown"): START's own boot
-// texture, its palette's browns (hue 4 to 40, fading out by 352 and 52; saturation from 0.55, fading in from 0.45;
-// value up to 0.6, fading out by 0.75) a touch darker, value * 0.95 (one shade lighter than the eighth round's 0.85, a
-// shade being 0.1 of value), each keeping its own hue and saturation (a Rule whose hue is -1). The red-brown seam down
-// their front stays, and the light tan of the laces wrapped round them, the yellow buckle and studs and the soles; the
-// laces' brown shading, in the leather's colours, darkens with it. The leather's texels read 0.96 of their brightness,
-// the laces' 0.96, the buckle's and studs' 0.99, the soles' 1.00 (a rebuild of the leather on a ramp would lose the
-// seam's red)
-constexpr Rule kBoBootShadeDarker{22, 18, 30, 0.45, -1, 1.0, 0.95, 0.0, 0.6};
-const std::vector<Recolouring> kBoRaiChoRustBoots = {{"AltBRC_boot", &kBoBootShadeDarker, "RstBRC_boot"}};
+    {"AltBRC_belly", "RstBRC_belly", &kBo2Bracer, {&kRampJet}, 1},
+    {"AltBRC_boot", "RstBRC_boot", &kBo2BootLaces, {&kRampBoDeceptionWraps, &kRampBoDeceptionStraps}, 2}};
 // Bo' Rai Cho's Hot Pink / Black (the owner's eighth round, 2026-12-09: "also make another skin with a hot pink pants
 // and shirt with a hot pink jug with black outline and make the embroidery on his pants black and make the boots black
 // with pink laces and a black belt and a black sash"; the ninth, the same day, with a close-up of the band round his
@@ -1465,29 +1476,29 @@ std::vector<Fighter> g_fighters = {
     // vest and purple trousers); SQUARE Crimson / Black as in 2.0.17 (the owner's pick of the concept's three, made
     // from its other colours); LT with SQUARE Rust / Burgundy / Charcoal, the owner's concept, made from START's own
     // colours as the game has them (since the eighth round with the game's own boots, since the ninth their brown a
-    // touch darker; kLtLook); TRIANGLE Hot Pink / Black (the eighth round, made from START's own colours; since the
-    // ninth the jug black with its outline pink, since the tenth the band round his hips black with its inner designs
-    // pink). Two on LT with SQUARE both wear Rust / Burgundy / Charcoal, each in his side's row (he has no LT with
-    // TRIANGLE look to give the second another, as SQUARE and TRIANGLE do). The last word (2026-12-10: "release the
-    // update with rust as LT+square, keep costume three the way it is, and make the old hot pink one costume four ...
-    // the new hot pink one that we just made throw it away") moved Rust / Burgundy / Charcoal from LT with START, where
-    // the tenth round's second part had made it a look shown to everyone in the other colours' row in place of the
-    // game's navy vest and purple trousers, to LT with SQUARE, and deleted Black / Hot Pink (LT with TRIANGLE, the
-    // eleventh round: Hot Pink / Black's colours the other way round). In the tenth round's second part (2026-12-09:
-    // "make the red and gold one ... his alternate costume two ... and then make the pink one costume four", then
-    // "orange should be deleted and also rust goes on LT+start") Rust / Burgundy / Charcoal left TRIANGLE, its place
-    // from the second round to the tenth, Hot Pink / Black moved from LT with SQUARE to TRIANGLE, and Orange Red /
-    // Denim Blue was deleted: LT with START from the seventh round, START itself in the sixth (its section changed in
-    // the file), the SQUARE look from the second round to the fifth (2026-12-08/09). Until 2.0.17 TRIANGLE was Navy /
-    // Desert, made from the other colours (black pants and Scorpion's yellow pants until 2.0.8, Navy / Desert's
-    // trousers ivory until 2.0.10, named Navy / Ivory here): kBoRaiChoNavyIvory and Jade / Charcoal,
-    // kBoRaiChoJadeCharcoal, made but not shown
+    // touch darker; since 2026-12-14 its trousers and boots in his colours in Deception: the very dark brown of his
+    // trousers there, the mid brown of the cloth wrapped round his lower legs and the red brown of its straps;
+    // kLtLook); TRIANGLE Hot Pink / Black (the eighth round, made from START's own colours; since the ninth the jug
+    // black with its outline pink, since the tenth the band round his hips black with its inner designs pink). Two on
+    // LT with SQUARE both wear Rust / Burgundy / Charcoal, each in his side's row (he has no LT with TRIANGLE look to
+    // give the second another, as SQUARE and TRIANGLE do). The last word (2026-12-10: "release the update with rust as
+    // LT+square, keep costume three the way it is, and make the old hot pink one costume four ... the new hot pink one
+    // that we just made throw it away") moved Rust / Burgundy / Charcoal from LT with START, where the tenth round's
+    // second part had made it a look shown to everyone in the other colours' row in place of the game's navy vest and
+    // purple trousers, to LT with SQUARE, and deleted Black / Hot Pink (LT with TRIANGLE, the eleventh round: Hot
+    // Pink / Black's colours the other way round). In the tenth round's second part (2026-12-09: "make the red and gold
+    // one ... his alternate costume two ... and then make the pink one costume four", then "orange should be deleted
+    // and also rust goes on LT+start") Rust / Burgundy / Charcoal left TRIANGLE, its place from the second round to the
+    // tenth, Hot Pink / Black moved from LT with SQUARE to TRIANGLE, and Orange Red / Denim Blue was deleted: LT with
+    // START from the seventh round, START itself in the sixth (its section changed in the file), the SQUARE look from
+    // the second round to the fifth (2026-12-08/09). Until 2.0.17 TRIANGLE was Navy / Desert, made from the other
+    // colours (black pants and Scorpion's yellow pants until 2.0.8, Navy / Desert's trousers ivory until 2.0.10, named
+    // Navy / Ivory here): kBoRaiChoNavyIvory and Jade / Charcoal, kBoRaiChoJadeCharcoal, made but not shown
     {kBoRaiCho, "BO' RAI CHO", true, "alt_drunkenfighter.ssf", {}, "x_drunkenfighter2.ssf",
      {{true, false, Shown::Square, "BO_RAI_CHO_CRIMSON_BLACK.SEC", kBoRaiChoCrimsonBlack, {}},
       {true, true, Shown::Square, "BO_RAI_CHO_CRIMSON_BLACK_IN_COLOURS.SEC", kBoRaiChoCrimsonBlack, {}},
-      {false, false, Shown::LtSquare, "BO_RAI_CHO_RUST_BURGUNDY.SEC", kBoRaiChoRustBurgundy, kBoRaiChoRustBoots},
-      {false, true, Shown::LtSquare, "BO_RAI_CHO_RUST_BURGUNDY_IN_COLOURS.SEC", kBoRaiChoRustBurgundy,
-       kBoRaiChoRustBoots},
+      {false, false, Shown::LtSquare, "BO_RAI_CHO_RUST_BURGUNDY.SEC", kBoRaiChoRustBurgundy, {}},
+      {false, true, Shown::LtSquare, "BO_RAI_CHO_RUST_BURGUNDY_IN_COLOURS.SEC", kBoRaiChoRustBurgundy, {}},
       {false, false, Shown::Triangle, "BO_RAI_CHO_HOT_PINK.SEC", kBoRaiChoHotPink, {}},
       {false, true, Shown::Triangle, "BO_RAI_CHO_HOT_PINK_IN_COLOURS.SEC", kBoRaiChoHotPink, {}}}},
     // on his first costume's other colours (the grey-blue camouflage): SQUARE Crimson / Charcoal, TRIANGLE Desert /

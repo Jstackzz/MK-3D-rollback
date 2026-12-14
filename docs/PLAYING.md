@@ -566,11 +566,12 @@ whether to trust it: compare it with your host's.
     Tsung's gold: the trim, buckles and medallion, the gourd's bands, the
     wraps round his boots and his hair tie); LT and Square, Rust /
     Burgundy / Charcoal (after 2.0.17: a rust red vest and gourd, the
-    gourd's designs and outline gold; charcoal black trousers and hip panels
-    with grey outlines and medallion; the band round his waist with the
+    gourd's designs and outline gold; trousers and hip panels the very dark
+    brown of his trousers in Deception; the band round his waist with the
     cloth hanging from it, the strap over his shoulder and the strip down
-    his vest a deep burgundy; the game's own brown boots a touch darker,
-    with their tan laces and yellow buckle); Triangle, Hot Pink / Black
+    his vest a deep burgundy; boots the mid brown of the cloth wrapped round
+    his lower legs in Deception, their laces the red brown of its leather
+    straps, with their yellow buckle and studs); Triangle, Hot Pink / Black
     (after 2.0.17: a hot pink vest and trousers; a black gourd, its designs
     and outline hot pink; a black band round his hips with pink designs
     inside; the medallion on his hip, the band round his waist with the
@@ -582,7 +583,9 @@ whether to trust it: compare it with your host's.
     Rust / Burgundy / Charcoal. Until 2.0.17 Triangle was Navy / Desert
     (until 2.0.8 Square was black pants; until 2.0.12 it kept the game's
     yellow gold; until 2.0.16 it had a black band round his waist, and the
-    band round his hips was the vest's colour).
+    band round his hips was the vest's colour). Until 2.0.20 Rust /
+    Burgundy / Charcoal had charcoal black trousers with grey outlines and
+    medallion, and the game's own brown boots a touch darker.
   - Jax, on his first costume's camouflage: Square, Crimson / Charcoal
     (black, burgundy and charcoal camouflage, a deep red beret, dark gunmetal
     arms with their silver joints, a dark charcoal belt, black knee pads and
