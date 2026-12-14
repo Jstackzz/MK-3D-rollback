@@ -62,7 +62,8 @@ void MatchBegins(const std::string& mode);
 // what an agreed frame shows, read now (offline: no netplay to agree with)
 void SettleNow(net::Settled& s);
 // the match's result from what both games agree on: true with the winner (1 or 2) and the rounds each won (what a
-// mode counts as rounds) once it is decided
+// mode counts as rounds) once it is decided; true with winner 0 for a match nobody won (a Kombat match online whose
+// deciding round was drawn, mk3d/draws.h)
 bool Outcome(const std::string& mode, const net::Settled& s, int wins_needed, int& winner, uint32_t& p1_rounds,
              uint32_t& p2_rounds);
 // the fighters of a fight mode's match (the game's character indices, which a start's picks take as numbers, so a

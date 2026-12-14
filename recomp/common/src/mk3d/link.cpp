@@ -5,7 +5,8 @@
 //
 //   start    the autopilot drives the front end to the mode and both players' picks (linkgame.h Begin); for an online
 //            match netplay meets the other game at the match's first frame (netplay.cpp) and the status turns in_match
-//   result   once the game names a winner from what both games agree on (linkgame.h Outcome)
+//   result   once the game names a winner from what both games agree on (linkgame.h Outcome), or that nobody won the
+//            match (draw=1, winner=0: its deciding round drawn online, draws.h)
 //   park     back to the main menu through the game's own state switch, run on the main thread at the top of a frame
 //   hold     as park, but on the character select screen the match returns to by itself, where the next start is
 //            taken too ("ready at=select"); a game or a mode without it parks (link.h SelectHold)
@@ -754,15 +755,17 @@ void Update() {
     }
     int winner = 0;
     uint32_t r1 = 0, r2 = 0;
-    if (game::Outcome(g_start.mode, s, g_wins_needed, winner, r1, r2) && (winner == 1 || winner == 2)) {
+    if (game::Outcome(g_start.mode, s, g_wins_needed, winner, r1, r2) && winner >= 0 && winner <= 2) {
         std::string fighters;
         int chars[2] = {-1, -1};
         int64_t costumes[2] = {-1, -1};
         if (game::Fighters(g_start.mode, chars, costumes) && chars[0] >= 0 && chars[1] >= 0)
             fighters = " p1_char=" + FighterWord(chars[0], costumes[0]) +
                        " p2_char=" + FighterWord(chars[1], costumes[1]);
-        WriteStatus("result winner=" + std::to_string(winner) + " p1_rounds=" + std::to_string(r1) +
-                    " p2_rounds=" + std::to_string(r2) + fighters + " match=" + g_match);
+        // winner 0: nobody won the match, a draw (draws.h); the launcher reports it as the outcome "draw"
+        WriteStatus("result winner=" + std::to_string(winner) + (winner == 0 ? " draw=1" : "") +
+                    " p1_rounds=" + std::to_string(r1) + " p2_rounds=" + std::to_string(r2) + fighters +
+                    " match=" + g_match);
         g_reported = true;
         g_result_out = true;
     }

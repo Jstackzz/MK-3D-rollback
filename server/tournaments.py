@@ -541,17 +541,19 @@ class TournamentMixin:
         log.info("tournament %s: %s, match %s: %s vs %s", t.id, node.id, m.id, players[0].name, players[1].name)
         self._broadcast_tour(t)
 
-    def _tour_again(self, t: Tournament, node_id: str, blamed: list[int], what: str) -> None:
+    def _tour_again(self, t: Tournament, node_id: str, blamed: list[int], what: str, tries: bool = True) -> None:
         """A bracket match that came to nothing (never connected, the games parted): its players ready again and it
-        is played again, a few times; then whoever it failed on forfeits, or both when that is nobody or both."""
+        is played again, a few times; then whoever it failed on forfeits, or both when that is nobody or both. A match
+        nobody won (a draw, `tries` False) is played again as often as it takes."""
         b = t.bracket
         assert b is not None
         node = b.nodes[node_id]
         b.stop(node_id)
         self._tour_node_closed(t, node_id)
         names = " and ".join(mem.name for who in node.slots if (mem := t.member(who)) is not None)
-        t.tries[node_id] = t.tries.get(node_id, 0) + 1
-        if t.tries[node_id] > self.cfg.tournament_retries:  # type: ignore[attr-defined]
+        if tries:
+            t.tries[node_id] = t.tries.get(node_id, 0) + 1
+        if t.tries.get(node_id, 0) > self.cfg.tournament_retries:  # type: ignore[attr-defined]
             if len(blamed) == 1:
                 b.forfeit(node_id, blamed[0])
             else:
@@ -577,7 +579,7 @@ class TournamentMixin:
 
     def _tour_match_over(self, m: Match, status: str, winner: int | None, fault: MatchPlayer | None) -> None:
         """A tournament match is done (app._finalize): its winner goes on; one who left it forfeits; one that did not
-        count (the games parted, they do not agree) is played again."""
+        count (the games parted, they do not agree) is played again, and so is one nobody won (a draw)."""
         t: Tournament = m.tournament
         if t.id not in self.tournaments or t.matches.get(m.node) is not m or t.bracket is None:
             return
@@ -588,6 +590,9 @@ class TournamentMixin:
                              (int(result.get("p1_rounds", 0)), int(result.get("p2_rounds", 0))))
         elif fault is not None:
             t.bracket.forfeit(m.node, fault.account_id)
+        elif status == "draw":
+            self._tour_again(t, m.node, [], "a draw, nobody won the match", tries=False)
+            return
         else:
             self._tour_again(t, m.node, [], "the match did not count")
             return

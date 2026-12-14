@@ -364,6 +364,8 @@ QueuePage::QueuePage(bool ranked, ServerClient* server, MatchController* control
             text = r.value(QStringLiteral("you_won")).toBool()
                        ? tr("You beat %1 %2 (confirmed by both players)").arg(opp, r.value(QStringLiteral("score")).toString())
                        : tr("You lost to %1 %2 (confirmed by both players)").arg(opp, r.value(QStringLiteral("score")).toString());
+        else if (status == QLatin1String("draw"))  // its deciding round drawn: nobody won (PROTOCOL.md 1.9)
+            text = tr("Draw with %1 %2: nobody won the match").arg(opp, r.value(QStringLiteral("score")).toString());
         else if (status == QLatin1String("disputed"))
             text = tr("The two reports differ; the match does not count.");
         else if (status == QLatin1String("abandoned") && ranked_)
