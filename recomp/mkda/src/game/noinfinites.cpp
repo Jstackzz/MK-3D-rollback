@@ -65,7 +65,7 @@ constexpr uint32_t kFighter[2] = {0x2EA540, 0x2EA544};
 constexpr uint32_t kCharacterId = 0x144;
 constexpr uint32_t kState = 0x194;      // 0 stance, 0x12xx 0x13xx attacks, 0x0Axx blocks, others reactions
 constexpr uint32_t kComboHits = 0x1A0;  // the hits of the combo it is in
-constexpr uint32_t kSonya = 0x09, kFrost = 0x0B, kDrahmin = 0x12, kBoRaiCho = 0x14;
+constexpr uint32_t kSonya = 0x09, kFrost = 0x0B, kDrahmin = 0x12, kBoRaiCho = 0x14, kMokap = 0x17;
 constexpr uint32_t kPuddleSlip = 0x4207;  // slipping in Bo' Rai Cho's puddle
 constexpr uint32_t kPuddleTable = 0x2712AC;  // his button 2's special moves: back, forward
 
@@ -114,6 +114,7 @@ struct OpensAfter {
 constexpr OpensAfter kOpensAfter[] = {
     {kSonya, "taekwondo_attack3", 0x950, 0x958, 0x974, 12},
     {kBoRaiCho, "drunken_4", 0xEE8, 0xEF4, 0xF10, 12},
+    {kMokap, "taekwondo_attack3", 0x950, 0x958, 0x974, 12},
 };
 
 // the block lock, see the hook of sub_000537B0
