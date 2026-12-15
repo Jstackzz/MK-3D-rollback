@@ -12,6 +12,7 @@
 #include "core/log.h"
 #include "cpu/x86_ops.h"
 #include "game/aio.h"
+#include "game/draws.h"
 #include "game/events.h"
 #include "game/frame.h"
 #include "game/netgame.h"
@@ -432,7 +433,8 @@ void MatchBegins() { g_match_mode = GameMode(); }
 // of a match, and a chess battle, stay in sync.
 bool MatchOver() { return !SameMatch(g_match_mode, GameMode()) || InFrontEnd(); }
 
-// the fighters' health, round wins and characters, the game mode, both fighter objects, a side mode match's board
+// the fighters' health, round wins and characters, the game mode, both fighter objects, a side mode match's board, the
+// match's draw state
 uint32_t StateHash() {
     uint32_t h = 2166136261u;
     h = Fnv(h, kernel::R32(kP1Health));
@@ -445,6 +447,7 @@ uint32_t StateHash() {
     h = Fnv(h, FighterHash(kP1Record));
     h = Fnv(h, FighterHash(kP2Record));
     h = Fnv(h, SideModeHash());
+    h = Fnv(h, mkd::draws::State());
     return h;
 }
 
@@ -455,6 +458,7 @@ void Settle(Settled& s) {
     s.v[kSettledChessWinner] = kernel::R32(kChessWinner);
     s.v[kSettledPuzzleMatches] = kernel::R32(kPuzzleMatches);
     s.v[kSettledPuzzleWinner] = kernel::R32(kPuzzleWinner);
+    s.v[kSettledDraws] = mkd::draws::State();
 }
 
 uint32_t StateSwitches() { return mkd::StateSwitches(); }
@@ -467,12 +471,13 @@ void RngEnd() { rng::End(); }
 void LogState(FILE* f) {
     std::fprintf(f,
                  "health %g %g counters %u %u fighters %08X %08X mt %u %08X wins %u %u task %08X side %08X puzzle %u %u "
-                 "%u %u",
+                 "%u %u draws %X",
                  GuestFloat(kP1Health), GuestFloat(kP2Health), kernel::R32(kFrameCounter), kernel::R32(kGameFrameCounter),
                  FighterHash(kP1Record), FighterHash(kP2Record), kernel::R32(0x5FE9F4),
                  kernel::R32(0x5FEA00 + (kernel::R32(0x5FE9F4) % 624) * 4), kernel::R32(kRoundWins[0]),
                  kernel::R32(kRoundWins[1]), kernel::R32(kMainTask), SideModeHash(), kernel::R32(kPuzzleMatches),
-                 kernel::R32(kPuzzleWinner), kernel::R32(kPuzzleStreak[0]), kernel::R32(kPuzzleStreak[1]));
+                 kernel::R32(kPuzzleWinner), kernel::R32(kPuzzleStreak[0]), kernel::R32(kPuzzleStreak[1]),
+                 mkd::draws::State());
 }
 
 // the two fighter objects, the game state block 0x620000..0x622000 and a side mode match's board
@@ -542,8 +547,10 @@ X86_FUNC(sub_0029B8AC) {
 // sequence's first frame plays a movie to its end inside the frame, which never comes under rollback (aio.cpp): both
 // games stood still for good at the round's end. In a match in sync (the players' games and a spectator's) such a round
 // gets the coin flip, as this function gives it in a chess battle. The draw is keyed by the match (rng.cpp), so every
-// game in the match picks the same winner.
+// game in the match picks the same winner. A Kombat match online settles its drawn rounds by the draw rule instead,
+// before the game's own coin flips (draws.cpp).
 X86_FUNC(sub_00086370) {
+    if (mkd::draws::RoundResult(ctx)) return;
     __imp__sub_00086370(ctx, base);
     if (ctx.eax != 3) return;
     const mk3d::net::Status st = mk3d::net::GetStatus();

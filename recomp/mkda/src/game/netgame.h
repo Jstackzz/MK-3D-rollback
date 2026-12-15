@@ -10,6 +10,7 @@ enum SettledValue {
     kSettledMode,    // the game mode
     kSettledWinner,  // 0x42C758: 0 P1, 1 P2, -1 while nobody has won the match
     kSettledTask,    // the state task (0x2D4BF8)
+    kSettledDraws,   // the match's draw state (draws.h: kDrawn, nobody won it)
 };
 
 }  // namespace mkda

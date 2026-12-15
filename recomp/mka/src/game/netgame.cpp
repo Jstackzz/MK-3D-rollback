@@ -11,6 +11,7 @@
 #include "core/log.h"
 #include "cpu/x86_ops.h"
 #include "game/aio.h"
+#include "game/draws.h"
 #include "game/events.h"
 #include "game/frame.h"
 #include "game/netgame.h"
@@ -354,7 +355,8 @@ void MatchBegins() { g_match_mode = GameMode(); }
 // fight stays in sync.
 bool MatchOver() { return !SameMatch(g_match_mode, GameMode()) || InFrontEnd(); }
 
-// the fighters' health, round wins and characters, the game mode, both fighter objects, a race and its karts
+// the fighters' health, round wins and characters, the game mode, both fighter objects, a race and its karts, the
+// match's draw state
 uint32_t StateHash() {
     uint32_t h = 2166136261u;
     h = Fnv(h, kernel::R32(kP1Health));
@@ -367,6 +369,7 @@ uint32_t StateHash() {
     h = Fnv(h, FighterHash(kP1Record));
     h = Fnv(h, FighterHash(kP2Record));
     h = Fnv(h, RaceHash());
+    h = Fnv(h, mka::draws::State());
     return h;
 }
 
@@ -379,6 +382,7 @@ void Settle(Settled& s) {
     s.v[kSettledRaceOver] = race && (kernel::R32(race) & 0x20000) ? 1 : 0;
     s.v[kSettledKartPlace1] = KartPlace(race, 0);
     s.v[kSettledKartPlace2] = KartPlace(race, 1);
+    s.v[kSettledDraws] = mka::draws::State();
 }
 
 uint32_t StateSwitches() { return mka::StateSwitches(); }
@@ -390,11 +394,13 @@ void RngEnd() { rng::End(); }
 
 void LogState(FILE* f) {
     uint32_t index = kernel::R32(kRandomIndex);
-    std::fprintf(f, "health %g %g counters %u %u fighters %08X %08X mt %u %08X wins %u %u task %08X race %08X %u %u",
+    std::fprintf(f,
+                 "health %g %g counters %u %u fighters %08X %08X mt %u %08X wins %u %u task %08X race %08X %u %u "
+                 "draws %X",
                  GuestFloat(kP1Health), GuestFloat(kP2Health), kernel::R32(kFrameCounter), kernel::R32(kGameCounter),
                  FighterHash(kP1Record), FighterHash(kP2Record), index, kernel::R32(kRandomState + (index % 624) * 4),
                  kernel::R32(kRoundWins[0]), kernel::R32(kRoundWins[1]), kernel::R32(kMainTask), RaceHash(),
-                 KartPlace(Race(), 0), KartPlace(Race(), 1));
+                 KartPlace(Race(), 0), KartPlace(Race(), 1), mka::draws::State());
     if (uint32_t race = Race()) {
         std::fprintf(f, " karts");
         for (uint32_t slot = 0; slot < kKartSlots; slot++) std::fprintf(f, " %08X", KartHash(race, slot));
@@ -467,8 +473,10 @@ X86_FUNC(sub_0007B650) {
 // MatchOver then ended the match for both players with no winner (where Deception's two games stood still for good).
 // In a match in sync (the players' games and a spectator's) such a round gets the coin flip the game gives any other
 // drawn time-out, and the match goes on. The draw is keyed by the match (rng.cpp), so every game in the match picks
-// the same winner.
+// the same winner. A Kombat match online settles its drawn rounds by the draw rule instead, before the game's own coin
+// flips (draws.cpp).
 X86_FUNC(sub_0009C230) {
+    if (mka::draws::RoundResult(ctx)) return;
     __imp__sub_0009C230(ctx, base);
     if (ctx.eax != 3) return;
     const mk3d::net::Status st = mk3d::net::GetStatus();

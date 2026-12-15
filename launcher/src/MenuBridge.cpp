@@ -180,6 +180,8 @@ MenuBridge::MenuBridge(ServerClient* server, MatchController* controller, QObjec
         if (status == QLatin1String("agreed") && r.contains(QStringLiteral("you_won")))
             text = r.value(QStringLiteral("you_won")).toBool() ? tr("You beat %1, %2.").arg(opp, s(r, "score"))
                                                                 : tr("You lost to %1, %2.").arg(opp, s(r, "score"));
+        else if (status == QLatin1String("draw"))  // its deciding round drawn: nobody won (PROTOCOL.md 1.9)
+            text = tr("Draw with %1, %2: nobody won.").arg(opp, s(r, "score"));
         else if (status == QLatin1String("abandoned"))
             text = r.value(QStringLiteral("left_side")).toInt() == r.value(QStringLiteral("side")).toInt()
                        ? tr("You left the match against %1.").arg(opp)

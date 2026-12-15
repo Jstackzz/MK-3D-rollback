@@ -67,8 +67,10 @@ REPORT_FILE = re.compile(r"[A-Za-z0-9_-]{1,40}\.(jpg|png|txt|log)")
 FEED_MAGIC = b"MKDR"
 FEED_TYPES = (5, 6, 7, 8, 9)  # the spectator feed's packet types (recomp/common/src/mk3d/netplay.cpp)
 # a match without a result: the games parted (desync), lost each other (disconnected), the game failed (error), or
-# the reporting player's game closed while the match ran (left: they ended it)
-RESULT_OUTCOMES = ("desync", "disconnected", "error", "left", "sparring")  # sparring: an Online Practice match ended
+# the reporting player's game closed while the match ran (left: they ended it); and a Kombat match played to its end
+# that nobody won (draw: its deciding round drawn, docs/PROTOCOL.md 1.9)
+RESULT_OUTCOMES = ("desync", "disconnected", "error", "left", "sparring",  # sparring: an Online Practice match ended
+                   "draw")
 BROKEN_OUTCOMES = ("disconnected", "error", "left")  # the two games are no longer together: no next match
 
 
@@ -1880,10 +1882,20 @@ class Server(TournamentMixin, InviteMixin):
         outcome = msg.get("outcome")
         if outcome is not None:
             if outcome not in RESULT_OUTCOMES or (outcome == "sparring" and m.mode not in P.LOBBY_ONLY_MODES):
-                raise P.ProtocolError("bad_request", "outcome must be desync, disconnected, error or left.")
+                raise P.ProtocolError("bad_request", "outcome must be desync, disconnected, error, left or draw.")
             frame = msg.get("frame")
             report: dict[str, Any] = {"outcome": outcome,
                                       "frame": frame if isinstance(frame, int) and not isinstance(frame, bool) else None}
+            if outcome == "draw":
+                # nobody won the match: its deciding round was drawn too, both games played it to its end (the
+                # rounds each won, as a result's; the fighters for a rematch with the same two)
+                report = {"outcome": outcome,
+                          "p1_rounds": P.get_int(msg, "p1_rounds", lo=0, hi=99),
+                          "p2_rounds": P.get_int(msg, "p2_rounds", lo=0, hi=99)}
+                with suppress(P.ProtocolError):  # optional, never a reason to refuse a result
+                    fighters = (P.get_character(msg, "p1_char"), P.get_character(msg, "p2_char"))
+                    if all(fighters):
+                        report["fighters"] = fighters
             if outcome == "left":
                 # how the reporter's game ended (its launcher reads it from the game's log): a game that left by itself
                 # (asked to leave, crashed) apart from one its player closed; optional, never a reason to refuse
@@ -1955,6 +1967,18 @@ class Server(TournamentMixin, InviteMixin):
             status = "unconfirmed"
         elif r1.get("outcome") == "sparring" and r2.get("outcome") == "sparring":
             status = "practice"  # an Online Practice match a player ended by going back to the select screen
+        elif r1.get("outcome") == "draw" or r2.get("outcome") == "draw":
+            # nobody won it (its deciding round drawn): both games say so with the same rounds, or it is disputed;
+            # against a lost connection or a desync it did not count
+            other = r2 if r1.get("outcome") == "draw" else r1
+            if other.get("outcome") not in (None, "draw"):
+                status = "no_contest"
+            elif ((r1.get("outcome"), r1["p1_rounds"], r1["p2_rounds"]) ==
+                  (r2.get("outcome"), r2["p1_rounds"], r2["p2_rounds"])):
+                status = "draw"
+                p1_rounds, p2_rounds = r1["p1_rounds"], r1["p2_rounds"]
+            else:
+                status = "disputed"
         elif "outcome" in r1 or "outcome" in r2:
             status = "no_contest"
         elif (r1["winner"], r1["p1_rounds"], r1["p2_rounds"]) == (r2["winner"], r2["p1_rounds"], r2["p2_rounds"]):
@@ -1976,6 +2000,12 @@ class Server(TournamentMixin, InviteMixin):
                 self.db.record_casual(w.account_id, lose.account_id, m.game, m.mode, now)
             fields.update(winner=winner, p1_rounds=p1_rounds, p2_rounds=p2_rounds)
             log.info("RESULT match=%s %s beat %s %s-%s (%s)", m.id, w.name, lose.name, p1_rounds, p2_rounds,
+                     "ranked" if m.ranked else "casual")
+        elif status == "draw":
+            # a match nobody won counts for nobody: no record, no Elo, no set; the two go on to their rematch or
+            # character select as after any match (series, lobby, tournament below)
+            fields.update(p1_rounds=p1_rounds, p2_rounds=p2_rounds)
+            log.info("DRAW match=%s %s and %s %s-%s (%s): nobody won it", m.id, p1.name, p2.name, p1_rounds, p2_rounds,
                      "ranked" if m.ranked else "casual")
         elif status == "disputed":
             log.warning("DISPUTE match=%s %s reported %s, %s reported %s; no rating change",
@@ -2015,7 +2045,7 @@ class Server(TournamentMixin, InviteMixin):
             self._tour_match_over(m, status, winner, fault)
         elif m.from_queue or m.series is not None:
             fighters = None
-            if status == "agreed" and r1.get("fighters") == r2.get("fighters"):
+            if status in ("agreed", "draw") and r1.get("fighters") == r2.get("fighters"):
                 fighters = r1.get("fighters")
             self._series_after_match(m, status, winner, now, fighters, fault=fault, broken=broken)
         self._mark_online()
@@ -2027,11 +2057,12 @@ class Server(TournamentMixin, InviteMixin):
         for a next match that starts from there: an agreed Kombat match's two players, when they are likely to play
         again at once. A queue match or a series' match: both (a series that ends there sends them to the menu after
         all, as leaving does). A lobby's: both, but in King of the Hill with someone waiting in line the loser, who
-        watches the next match."""
-        if status != "agreed" or winner not in (1, 2) or m.mode not in P.HOLD_SELECT_MODES:
+        watches the next match. A draw (nobody won it): both, in King of the Hill too, where nobody leaves the hill."""
+        draw = status == "draw"
+        if not (draw or (status == "agreed" and winner in (1, 2))) or m.mode not in P.HOLD_SELECT_MODES:
             return set()
         if m.lobby is not None:
-            if m.lobby.koth and m.lobby.line:
+            if m.lobby.koth and m.lobby.line and not draw:
                 return {m.players[winner - 1].account_id}
             return {p.account_id for p in m.players}
         if m.from_queue or m.series is not None:
@@ -2177,6 +2208,12 @@ class Server(TournamentMixin, InviteMixin):
             if series.ranked:  # the winner keeps the fighter they won with; a match that did not count changes nothing
                 series.winner_keeps = (sp, fighters[winner - 1]) if sp is not None and fighters else None
             series.last_loser = series.other(sp) if sp is not None else None
+        elif status == "draw":
+            # nobody won it: played to its end, so not one that did not count (no_contests), and nobody lost it, so
+            # both have a say on the after-match menu and both pick on the select screen (no winner keeps a fighter)
+            series.no_contests = 0
+            series.winner_keeps = None
+            series.last_loser = None
         else:
             series.no_contests += 1
             series.last_loser = None

@@ -13,6 +13,7 @@
 #include "game/events.h"
 #include "game/netgame.h"
 #include "kernel/kernel.h"
+#include "mk3d/draws.h"
 #include "mk3d/game.h"
 #include "mk3d/netgame.h"
 #include "mk3d/netplay.h"
@@ -296,9 +297,9 @@ void MatchBegins(const std::string&) { g_puzzle_base = kernel::R32(kPuzzleMatche
 
 void SettleNow(net::Settled& s) { net::game::Settle(s); }
 
-// Fights: a player has won the rounds the match needs (player record + 0x40, zeroed by the fight setup). Chess
-// Kombat's game over screen (mode 12) and Puzzle Kombat's match end (its matches counter moved) name their winner,
-// reported as 1-0.
+// Fights: a player has won the rounds the match needs (player record + 0x40, zeroed by the fight setup), or nobody won
+// it (winner 0: its deciding round drawn online, mk3d/draws.h). Chess Kombat's game over screen (mode 12) and Puzzle
+// Kombat's match end (its matches counter moved) name their winner, reported as 1-0.
 bool Outcome(const std::string& mode, const net::Settled& s, int wins_needed, int& winner, uint32_t& r1, uint32_t& r2) {
     winner = 0;
     if (mode == "chess") {
@@ -309,6 +310,7 @@ bool Outcome(const std::string& mode, const net::Settled& s, int wins_needed, in
     } else {
         r1 = s.v[kSettledWins1];
         r2 = s.v[kSettledWins2];
+        if ((s.v[kSettledDraws] & mk3d::draws::kStateMask) == mk3d::draws::kDrawn) return true;
         if (int(r1) >= wins_needed || int(r2) >= wins_needed) winner = int(r1) >= wins_needed ? 1 : 2;
         return winner != 0;
     }

@@ -12,6 +12,7 @@
 #include "core/log.h"
 #include "cpu/x86_ops.h"
 #include "game/aio.h"
+#include "game/draws.h"
 #include "game/events.h"
 #include "game/frame.h"
 #include "game/netgame.h"
@@ -436,7 +437,8 @@ bool MatchOver() {
     return GameMode() != g_match_mode || InFrontEnd() || kernel::R32(kMainTask) == kAttractTask;
 }
 
-// the fighters' health, round wins and characters, the game mode, the round and its time, both fighter objects
+// the fighters' health, round wins and characters, the game mode, the round and its time, both fighter objects, the
+// match's draw state
 uint32_t StateHash() {
     uint32_t h = 2166136261u;
     for (int p = 0; p < 2; p++) {
@@ -449,6 +451,7 @@ uint32_t StateHash() {
     h = Fnv(h, kernel::R32(kRound));
     h = Fnv(h, kernel::R32(kRoundTime));
     h = Fnv(h, kernel::R32(kMatchWinner));
+    h = Fnv(h, draws::State());
     return h;
 }
 
@@ -458,6 +461,7 @@ void Settle(Settled& s) {
     s.v[kSettledMode] = GameMode();
     s.v[kSettledWinner] = kernel::R32(kMatchWinner);
     s.v[kSettledTask] = kernel::R32(kMainTask);
+    s.v[kSettledDraws] = draws::State();
 }
 
 uint32_t StateSwitches() { return mkda::StateSwitches(); }
@@ -474,7 +478,7 @@ void LogState(FILE* f) {
                  FighterHash(0), FighterHash(1), index, kernel::R32(kRandomTable + (index % 624) * 4),
                  kernel::R32(kRoundWins[0]), kernel::R32(kRoundWins[1]), kernel::R32(kRound), kernel::R32(kRoundTime),
                  kernel::R32(kMainTask), kernel::R32(kMatchOver));
-    std::fprintf(f, " states %X %X", FighterState(0), FighterState(1));
+    std::fprintf(f, " states %X %X draws %X", FighterState(0), FighterState(1), draws::State());
 }
 
 // the two fighter objects, the fight's globals (health, wins, round, timer: 0x42C700..0x42C800) and the players'
