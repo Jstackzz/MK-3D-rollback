@@ -46,6 +46,8 @@ bool inFront(QWidget* window);
 // The game's window in front again (the largest visible window of that process or of one it started), so the player
 // is back in it without switching to it; false when it has none or did not get the foreground.
 bool bringProcessToFront(qint64 pid);
+// the foreground window is the game's (that process's or of one it started)
+bool processInFront(qint64 pid);
 // the game has a visible window of its own (it or a process it started), minimized or not
 bool processHasWindow(qint64 pid);
 // development (cfg::devBackground, tests on a PC someone uses): the two above never take the foreground

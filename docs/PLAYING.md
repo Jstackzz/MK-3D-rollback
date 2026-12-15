@@ -328,10 +328,15 @@ whether to trust it: compare it with your host's.
   controller, the mouse or the keyboard; B, Esc or L (the keyboard's B in the
   games, or the key you gave B in CONTROLS) just minimizes the launcher: you
   are back in the game and still in the lobby, and it still comes up after
-  the next match (F1 on the Lobby screen is what turns that off). When a match starts the
-  launcher steps aside by itself and the game is in front. In the game's
-  lobby room B (L) leaves the lobby, as before, and the launcher stays
-  minimized. The launcher comes back when you close the game.
+  the next match (F1 on the Lobby screen is what turns that off). When a match
+  starts the game comes to the front by itself. While the line says ON the
+  launcher does not minimize by itself (2.0.22): it stays open behind your
+  game, or beside it, during matches too, and your controller is the game's
+  alone then. You can minimize it whenever you like, in a match too (its
+  minimize button, the taskbar, or B, Esc or L on the Lobby screen): it stays
+  down until a match is over. With the line OFF, or once you leave the lobby,
+  it is minimized as before. In the game's lobby room B (L) leaves the lobby,
+  as before. The launcher comes back when you close the game.
   If your connection drops, sign back in within a minute (the launcher does it
   by itself) and you are put back in your lobby. Leave closes the game the
   lobby started at once, even in the middle of a match (which then counts as

@@ -181,6 +181,15 @@ bool bringProcessToFront(qint64 pid) {
     return !windows.empty() && forceForeground(windows.front());
 }
 
+bool processInFront(qint64 pid) {
+    const HWND fg = pid > 0 ? GetForegroundWindow() : nullptr;
+    DWORD owner = 0;
+    if (fg) GetWindowThreadProcessId(fg, &owner);
+    if (!owner) return false;
+    const std::vector<DWORD> pids = processTree(pid);
+    return std::find(pids.begin(), pids.end(), owner) != pids.end();
+}
+
 bool processHasWindow(qint64 pid) { return pid > 0 && !topWindows(processTree(pid)).empty(); }
 
 // ntdll's whole-process suspend and resume (every thread's suspend count up or down by one)

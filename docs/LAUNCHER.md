@@ -240,8 +240,9 @@ two looks around the same pages:
     `: OFF` (set closer where it would not fit; Deadly Alliance's wide
     lettering leaves out `A  SELECT`, which 2.0.12's line already lost off the
     screen's edge), and the Lobby page has a line on it while the player's game runs
-    (`updateLobbyKeys`: "This page after every match: ON. B, Esc or L puts it
-    away until the next match is over; F1 puts it away and turns it off.";
+    (`updateLobbyKeys`: "This page after every match: ON, the launcher stays
+    open. B, Esc or L minimizes it until the next match is over; F1 minimizes
+    it and turns it off.";
     off: "... OFF. B, Esc or L or F1 puts it away; F1 in the game brings it up
     and turns it on."). The controller steers it
     there: `GamepadNav` is not paused on that page, and ui.json's
@@ -252,7 +253,24 @@ two looks around the same pages:
     the home is underneath then), and on B, Esc or the keyboard's B of the
     games' controls, L unless changed in CONTROLS (back to the game, still in
     the lobby, and the pop-ups stay on; the owner: "if you press L ... it just
-    minimizes it"). L is
+    minimizes it"). While `lobbyPopUps_` is on it never minimizes by itself
+    (2.0.22, the owner: "it actually never minimizes ... always stays on even
+    when a match starts"; `staysOpen`): a match that begins puts the game in
+    front and leaves the launcher's window open behind or beside it
+    (`lobbyAside_`), with no controller (`lobbyHasPad` is false, so
+    `launcher_pad` is too); it keeps the mouse and the keyboard only. The player
+    can still minimize it (the owner: "the person could still minimize the
+    launcher if they wanted to"): B, Esc or L on the page, or the window's
+    button, the taskbar and Win+Down at any time, in a match too. It then stays
+    down, through the next match's start as well, until a match is over, and
+    the setting stays on. Going to it between matches (a click, Alt+Tab,
+    restored) makes it the lobby up over the game again (`changeEvent`).
+    A side mode's match can start the game again: the old window's closing
+    gives Windows' foreground to the launcher left open, so for each game of a
+    match `keepGameFront` takes it back once, from the launcher's window alone.
+    F1 on the page, leaving the lobby and Online Practice's lobby (no page
+    after every match) minimize it as before. The backdrop holds still while a
+    game runs (`Backdrop::quiet`). L is
     taken before the widget with the focus (`MainWindow::eventFilter`), never
     from typing (an overlay up, a text box) nor when the keyboard does not
     play in the games; the game reads its keys only while its own window is in
