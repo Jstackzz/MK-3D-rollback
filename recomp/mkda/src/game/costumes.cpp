@@ -1988,7 +1988,13 @@ bool Share(uint32_t word[2]) {
 // pad update and before the select screen reads the buttons, and the pick that follows (Picked) takes the look. Neither
 // does anything else on the select screen, online too (WHITE, L1, which picked costume 3 in 1.0.17 and 1.0.18, opens
 // the handicap there outside practice, and nobody picks while it is open). Practice picks both fighters with P1's
-// controller
+// controller.
+// Online only this PC's player picks a look by a press: the other player's comes with their pick from their game (the
+// costume word, autopilot.cpp ExchangePicks), and in a spectator's game both players' do. All that presses there is the
+// autopilot, which joins player 2 with X, SQUARE here, for 50 ms of every 100. Their cursor starts on QUAN CHI, who has
+// a Square look: without PicksElsewhere a join once the screen is up picks him at once, on player 1's PC (and a
+// spectator's) alone, and the games part at the fight's start. On a PC that draws every frame on time the join comes
+// while the screen still loads and picks nobody; a few frames lost after VERSUS was taken are enough to bring it later
 uint64_t g_square_until[2] = {}, g_triangle_until[2] = {}, g_lt_until[2] = {};
 uint32_t OtherLook(uint32_t player, const Fighter& f);
 void LookPicks(uint64_t) {
@@ -1999,6 +2005,7 @@ void LookPicks(uint64_t) {
         const uint32_t block = kPlayerBlock + (practice ? 0 : p) * kPlayerStride;
         const uint32_t pressed = kernel::R32(block + kPlayerPressed);
         if (!(pressed & (kButtonSquare | kButtonTriangle))) continue;
+        if (autopilot::PicksElsewhere(int(p))) continue;
         const uint32_t slot = kernel::R32(kSelectCursor[p]);
         if (slot >= kGridSlots) continue;
         const uint32_t character = kernel::R32(kGrid + slot * kGridStride);
