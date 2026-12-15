@@ -1,8 +1,64 @@
 # Toolchain setup (Windows 11)
 
-State of this machine on 2026-10-24 and what each piece is for.
+## Building from a fresh copy
 
-## Present
+You need Windows 10 or 11, about 30 GB of free space and your own legally owned disc images of the games you want to
+build. Server fixes need only Python (step 4).
+
+### 1. Install the tools
+
+- [Git for Windows](https://git-scm.com/download/win)
+- [Python 3.13](https://www.python.org/downloads/)
+- [Visual Studio Build Tools 2026](https://visualstudio.microsoft.com/downloads/) with **Desktop development with
+  C++**, in its default folder: `tools/vsenv.cmd` looks for it there.
+
+### 2. Get the code and the toolkit
+
+In **Git Bash**:
+
+```
+git clone https://github.com/<your name>/MK-3D-rollback.git
+cd MK-3D-rollback
+git clone https://github.com/TGP482/XboxXBERecomp.git external/XboxXBERecomp
+git -C external/XboxXBERecomp checkout e0de3e44d10443c1c9aad512f36baf133cdd4a60
+for p in recomp/patches/xboxxberecomp-*.patch; do git -C external/XboxXBERecomp apply "../../$p"; done
+```
+
+That toolkit version is the one the patches are made for. Then, in a **Command Prompt** in the same folder:
+
+```
+powershell -ExecutionPolicy Bypass -File tools\setup-windows.ps1 -Llvm
+for %g in (mkda mkd mka) do mklink /J recomp\%g\sdk external\XboxXBERecomp
+```
+
+The first line downloads the compiler (860 MB).
+
+### 3. Build a game
+
+In the **Command Prompt**. `mkda` is Deadly Alliance, `mkd` Deception and `mka` Armageddon:
+
+```
+python tools\py\xiso.py "<your disc image>" --extract-all --out recomp\mkda\assets
+cd recomp\mkda
+..\..\tools\llvmenv.cmd cmake --preset release
+..\..\tools\llvmenv.cmd cmake --build out\build\release
+```
+
+The first build translates the whole game and can take 30 to 90 minutes; later ones only build what changed. The game is
+then `recomp\mkda\out\build\release\MKDA.exe`. Its disc files in `assets` are git-ignored: never commit them.
+
+### 4. Launcher and server
+
+[LAUNCHER.md](LAUNCHER.md) covers both: *Launcher > Build*, *Server > Run it locally* and *Server > Tests*. Test online
+play against your own local server, not the official one.
+
+The rest of this page is the project's own notes.
+
+## The development PC
+
+State of that machine on 2026-10-24 and what each piece is for.
+
+### Present
 
 | Tool | Where | Used for |
 |---|---|---|

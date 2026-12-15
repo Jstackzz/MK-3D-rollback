@@ -51,6 +51,13 @@ launcher's *Build game* page. [docs/HOSTING.md](docs/HOSTING.md) covers running
 the server and making the package, [docs/PLAYING.md](docs/PLAYING.md) (the
 package's `READ ME FIRST.txt`) what a player does with it.
 
+## Want to help?
+
+Pull requests are open to everyone, for **bug fixes and performance fixes only**.
+Gameplay, balance and feature changes are not accepted. Read
+[CONTRIBUTING.md](CONTRIBUTING.md) first; [docs/SETUP.md](docs/SETUP.md) has the
+steps to build the project.
+
 ## Layout
 
 ```
