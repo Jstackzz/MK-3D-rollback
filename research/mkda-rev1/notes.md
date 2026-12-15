@@ -512,6 +512,15 @@ Players who pick on the select screen (the launcher's `p1=- p2=-`), brought in l
   (sub_00111F60) stores table 0x274398[index * 3] in 0x42C754 (sub_001121F0) and clears +0x800. There is no backing
   out: B and a second BLACK leave it open. Nobody picks while a choice is open (sub_00110F90 returns). The setup sets
   0x42C754 to -1; the fight's arena pick sub_0006F570 takes 0 to 24 from it and sets -1.
+- That join with X can come before or after the screen is up (0x2EA83C). The select task starts 152 frames after the
+  main menu took VERSUS, 2.534 s on a PC that loses no frame, and the screen is up 15 to 40 ms later; the autopilot
+  presses X for 50 ms of every 100 from 1.5 s on, so P2 joins while the screen loads, where nobody can pick. Frames
+  lost on the way move the task's start, and the X may come once the screen is up: there it is SQUARE, a look's pick
+  (costumes.cpp LookPicks), and P2's cursor starts on slot 2, Quan Chi, who has a Square look. P1's game, and a
+  spectator's, then had P2 as Quan Chi until the link put the real pick in, and the games parted at frame 90. Held up
+  half a second before the screen it did so every time for 45 to 85 ms, one time in two for 35 and 40 ms, never for
+  0 to 30, 90 and 95 ms. LookPicks leaves out a side whose player picks on another PC since (autopilot.cpp
+  PicksElsewhere).
 - sub_0010D2B0 resets the screen's state: at the setup (sub_0010CB00) and at the select task's end, before the
   switch to the ladder, Konquest or the fight (calls 0x10CAAE, 0x10CAC4, 0x10CAD8). There the link puts the agreed
   characters in 0x271F00 / 0x271F04 and the arena the two choices give (pick words [character, costume, arena or

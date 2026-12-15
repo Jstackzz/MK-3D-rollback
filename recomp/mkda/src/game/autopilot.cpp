@@ -243,8 +243,9 @@ void UnlockForPractice() {
 // through the arenas (0x2EA658, of the table 0x274398), START takes the one shown (sub_00111F60, sub_001121F0:
 // 0x42C754, the engine's chosen arena, which the screen's setup sets to -1) and closes it. Nobody picks while one is
 // open (B and a second BLACK do not close it), and the autopilot presses nothing for the other side then; it has P2
-// join at once (X, which moves nothing), as the choice needs both players in. What 0x42C754 holds when a player picks
-// goes with the pick, and both games fight on the arena the two choices give (linkgame.cpp).
+// join at once (X, which moves nothing and on that side picks no look: PicksElsewhere), as the choice needs both
+// players in. What 0x42C754 holds when a player picks goes with the pick, and both games fight on the arena the two
+// choices give (linkgame.cpp).
 constexpr int kWaitPick = -2;            // characters[]: the other player has not picked yet
 // A cursor in the pick words: before the pick, a player's game sends where its player's cursor is as one word, the
 // slot tagged so that no character id can be taken for it (as Armageddon's)
@@ -594,6 +595,11 @@ bool OtherPlayersPort(int port) {
     const int me = g_req.local_side;
     return g_phase == Phase::Select && me >= 0 && !g_req.watch && (port == 0 || port == 1) && port != me &&
            kernel::R32(kMainTask) == kSelectTask;
+}
+
+bool PicksElsewhere(int side) {
+    std::lock_guard<std::mutex> lock(g_lock);
+    return g_phase == Phase::Select && (g_req.watch || (g_req.local_side >= 0 && side != g_req.local_side));
 }
 
 bool AgreedPick(int side, int& character, uint32_t& costume, int& arena) {
