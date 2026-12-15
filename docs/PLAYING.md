@@ -168,6 +168,19 @@ it under ONLINE SETTINGS.
   practice while a search runs opens LAUNCHER OPTIONS: CANCEL SEARCH, ONLINE
   MENU, CHANGE GAME, CLOSE GAME, RESUME.
 - Every online fight in Deadly Alliance has rounds of 60 seconds.
+- Draws, in every online Kombat match of all three games (Kasual, Ranked,
+  lobbies, King of the Hill, tournaments; spectators see the same): a round
+  that ends in a double KO, or with the time out and both fighters on the same
+  health (nobody hurt included), is a draw, and a draw counts as a round won by
+  both players. If one of you was one round from winning, that wins you the
+  match (from 1-0 a draw ends it 2-1). If both of you were (1-1), nobody gets
+  the round and one more round decides the match. If that round is a draw too,
+  both fighters fall and nobody wins: the match counts for nobody (no win or
+  loss, no Elo, no set won, no King of the Hill crown), and you both go back
+  to character select and both pick again, as after any match (a Kasual
+  rematch, a Ranked set's next match); King of the Hill plays the same two
+  again, a tournament plays the match again. Single player (arcade, versus,
+  practice) and Online Practice keep the game's own draws.
 
 The launcher connects to the server this package was made for. The first time, it
 opens a window to create your account: a name and a password, kept on that

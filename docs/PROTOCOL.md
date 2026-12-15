@@ -475,6 +475,7 @@ C: {"type":"result","match":"5f2c9a01d4e3","outcome":"desync","frame":1234}
 C: {"type":"result","match":"5f2c9a01d4e3","outcome":"disconnected"}
 C: {"type":"result","match":"5f2c9a01d4e3","outcome":"left","exit":"window closed","exit_code":0}
 C: {"type":"result","match":"5f2c9a01d4e3","outcome":"sparring"}
+C: {"type":"result","match":"5f2c9a01d4e3","outcome":"draw","p1_rounds":1,"p2_rounds":1,"p1_char":"12.1","p2_char":"7.0"}
 S: {"type":"result_ack","match":"5f2c9a01d4e3"}
 S: {"type":"match_result","match":"5f2c9a01d4e3","status":"agreed","winner":1,
     "p1_rounds":2,"p2_rounds":1,"ranked":true,"left":null,"left_side":null}
@@ -495,6 +496,23 @@ S: {"type":"match_result","match":"5f2c9a01d4e3","status":"agreed","winner":1,
   database and the server logs a `DISPUTE` line.
 - **Desync or disconnect** reports: status `no_contest`; nothing changes;
   logged.
+- **Draw**: a Kombat match online played to its end that nobody won. A drawn
+  round (a double KO, or the time out with both fighters on the same health,
+  untouched too) counts as a round won by both players; when both were one
+  round from winning nobody gets it and one more round decides the match, and
+  when that round is drawn too nobody wins the match (docs/PLAYING.md). The
+  game's line says `draw=1` (`winner=0`, 3.4); the launcher reports the outcome
+  `draw` with the rounds each player won and, optionally, the fighters
+  (`p1_char`/`p2_char`, as in a result). Both reports `draw` with the same
+  rounds: status `draw`, whose `match_result` has `p1_rounds`/`p2_rounds` and
+  no `winner`. It counts for nobody: no casual or ranked record, no Elo, no
+  set won, no King of the Hill crown and no Respect Points rating, no
+  tournament winner; and it is not a match that did not count (1.9.1). Both
+  players' games wait on the select screen as after an agreed match (`hold`,
+  for both, in King of the Hill too), both choose on the after-match menu and
+  both pick again. The server logs a `DRAW` line. Different rounds, or a
+  result with a winner against it: `disputed`; a desync or a lost connection
+  against it: `no_contest`.
 - **Online Practice** (1.0.7, mode `sparring`): the game reports
   `sparring_over` once a player went back to the select screen (BACK), the
   launcher the outcome `sparring` (refused, `bad_request`, for any other
@@ -594,7 +612,8 @@ S: {"type":"series","series":"8d01c3e2a9f4", ...,"state":"over","outcome":"won",
   game waits on its character select screen for its next match (3.3 `hold`)
   rather than at its main menu. True for both players of an agreed `kombat`
   queue, series or lobby match; in King of the Hill with someone in line only
-  for the winner (the loser watches next).
+  for the winner (the loser watches next). After a draw (1.9): true for both,
+  in King of the Hill too.
 - `state`: `between` (the server waits for both players' `series_ready`),
   `playing` (a match of it runs), `over`. `you`/`them` count each player's
   agreed match wins in the series; `seconds_left` is the time left between
@@ -615,8 +634,10 @@ S: {"type":"series","series":"8d01c3e2a9f4", ...,"state":"over","outcome":"won",
   `match_go` gives their side (`"p1":"12.1","p2":"-"`) and the autopilot picks
   in both games; `keeps` names that player (`null`: both pick, as after a win
   without fighters both reports agreed on). A match that did not count (a
-  desync) is played again the same way. `opponent_elo` and `opponent_title`:
-  the other player's rating as they searched, in ranked (`null` in casual).
+  desync) is played again the same way. After a draw (1.9) both pick again
+  (`keeps` null) and neither player's agreed match wins move. `opponent_elo`
+  and `opponent_title`: the other player's rating as they searched, in ranked
+  (`null` in casual).
 - `choice` (casual, other modes; default `rematch`): `rematch` plays the last
   match's fighters again when both choose it (`match_go` `p1`/`p2` are the
   game's character ids from both results, the autopilot picks them); `select`
@@ -647,7 +668,8 @@ S: {"type":"series","series":"8d01c3e2a9f4", ...,"state":"over","outcome":"won",
     lose the set (Elo as for `won`, the other player winning), whatever the
     score: one match won and gone gains nothing.
   - `void`: a set where nothing counted yet was left, its two games lost each
-    other, or 3 matches in a row did not count; no rating change.
+    other, or 3 matches in a row did not count (a draw is not one of them: it
+    was played to its end); no rating change.
   - `left` (casual: a player declined or went) and `timeout` (casual: no
     rematch in time; ranked: neither came back).
 - A launcher that drops between two matches has 20 s to log in again before
@@ -847,7 +869,7 @@ S: {"type":"lobby_rated","match":"5f2c9a01d4e3","score":8,"winner":"Fujin"}
   spectator at its end and the first in line plays; with nobody waiting the
   two play again. A match one player's game left (`abandoned`) is lost by that
   player and rated by nobody; one nobody won (a desync, a lost connection, a
-  dispute) has the same two play again. The lobby says what happened in its
+  dispute, a draw) has the same two play again. The lobby says what happened in its
   chat, in lines with an empty `from`: who is king, who is next. Nothing about
   Respect Points goes in the chat (2.0.12; before, the king's line asked the
   spectators to rate, and a line gave the rating's sum when it closed).
@@ -1189,7 +1211,8 @@ S: {"type":"tournament_left","tournament":"K7WQ2","reason":"left"}     (or "clos
   have met the winner walks over. A match that did not count (the games
   parted, they do not agree, it never connected) is played again, at most
   twice more (`tournament_retries`); after that the player it failed on
-  forfeits, or both are out when that is nobody or both.
+  forfeits, or both are out when that is nobody or both. A draw (1.9, nobody
+  won the match) is played again as often as it takes, with no try used.
 - **Leaving and dropped connections.** `tournament_leave` takes a player out
   for good: out of an open tournament's draw; in a running one their match
   goes to the other player and they are a bye wherever they come up later
@@ -1573,6 +1596,7 @@ first line.
 | `starting match=<id>` | took a `start`: off the hold point, setting the match up (picks, loading), until `in_match` (0.1.11) |
 | `in_match match=<id>` | a match (or practice: `match=practice`) is running |
 | `result winner=1 p1_rounds=2 p2_rounds=1 p1_char=12.1 p2_char=7.0 match=<id>` | the match ended normally (`winner` is 1 or 2; `p1_char`/`p2_char`, the fighters as the game's character ids with the costume each fought in after a dot (0.1.21: Deception's costume flags, Armageddon's alternate 0 or 1, Deadly Alliance's costume word; none when the game did not see the fight set up online), which `start` takes as `p1`/`p2`, only in modes with fighters); the game stays on its result screen until `park`, `rematch` or `quit` |
+| `result winner=0 draw=1 p1_rounds=1 p2_rounds=1 p1_char=12.1 p2_char=7.0 match=<id>` | a Kombat match online that nobody won: its deciding round was drawn too (1.9 Draw; `p1_rounds`/`p2_rounds` the rounds each won, the fighters as above); the launcher reports the outcome `draw`, and the game stays on its result screen as after any result |
 | `sparring_over match=<id>` | Online Practice (1.0.7): the match in sync is over, a player pressed BACK (the launcher reports the outcome `sparring`) |
 | `desync frame=N match=<id>` | the two simulations diverged at frame N; the match is aborted |
 | `disconnected match=<id>` | the peer stopped answering |
