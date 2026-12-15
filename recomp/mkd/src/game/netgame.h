@@ -11,6 +11,7 @@ enum SettledValue {
     kSettledChessWinner,    // 0x600518: 0 P1, 1 P2
     kSettledPuzzleMatches,  // 0x620324: Puzzle Kombat matches finished
     kSettledPuzzleWinner,   // 0x620320: 1 P1, 2 P2
+    kSettledDraws,          // the match's draw state (draws.h: kDrawn, nobody won it)
 };
 
 }  // namespace mkd
