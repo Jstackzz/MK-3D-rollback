@@ -100,6 +100,7 @@ protected:
     void showEvent(QShowEvent* event) override;
     void keyPressEvent(QKeyEvent* event) override;
     void resizeEvent(QResizeEvent* event) override;
+    void changeEvent(QEvent* event) override;  // the player goes to the launcher, F1's setting on
     // the keyboard's B of the games' controls (L unless changed) on the lobby up over the player's game: B there too
     bool eventFilter(QObject* watched, QEvent* event) override;
 
@@ -157,6 +158,7 @@ private:
     // the game in front and the launcher minimized as 2.0.10 keeps it, when a match begins (played or watched), when
     // the lobby is left, and on B, Esc or the keyboard's B, L ("if you press L ... it just minimizes it": back to the
     // game, still in the lobby).
+    // (2.0.22: while it is on a match leaves it open behind the game, not minimized: stepAsideToGame.)
     // F1 again (2.0.15) turns the after-every-match off, and the page up over the game steps aside; F1 then turns it
     // on again, and so on. F1 on the launcher's lobby up over the game does the same (eventFilter). Leaving the lobby
     // turns it off. The game's lobby hint says which (ui.json lobby_popups), and so does the page (updateLobbyKeys).
@@ -164,8 +166,19 @@ private:
     void lobbyF1(bool onPage);            // F1: in the player's game (ask lobby_front), or on the launcher's lobby
     void setLobbyPopUps(bool on);         // lobbyPopUps_, and ui.json and the page's line with it
     void updateLobbyKeys();               // the launcher's lobby's line on its keys, while the player's game runs
-    void stepAsideToGame(const QString& why);
-    bool lobbyHasPad() const;  // the launcher's lobby is up (not minimized) while the player's game runs
+    // While that is on the launcher never minimizes by itself (2.0.22, the owner's "it actually never minimizes ...
+    // always stays on even when a match starts"): a match begins with the game in front and the launcher's window left
+    // open where it is, behind the game or beside it, with no controller (lobbyAside_). The player still minimizes it
+    // ("the person could still minimize the launcher if they wanted to"): B, Esc or L (asked), or the window's own
+    // ways, in a match too, and it stays down until the next match is over. F1 on the page, the setting off or the
+    // lobby left: minimized, as before. Not Online Practice's lobby, which has no page after every match.
+    void stepAsideToGame(const QString& why, bool asked = false);
+    bool staysOpen() const;        // stepping aside leaves the window open, unless the player asked
+    void putAway(bool asked = false);  // minimized, or with staysOpen() left open and aside
+    void keepGameFront();     // gameFrontTimer_'s: the match's game in front of the launcher left open, once
+    bool lobbyShown() const;  // the launcher's lobby is open (not minimized) while the player's game runs
+    bool lobbyHasPad() const;  // ... and up over the game, not aside: the controller is the launcher's
+    bool lobbyAside_ = false;         // the launcher stepped aside and stayed open: the game has the controller
     bool lobbyEnterPending_ = false;  // F1, or a match over after it: the lobby comes up once nothing is played
     bool lobbyPopUps_ = false;        // F1 turned on in this lobby: its lobby in front after every match
     bool lobbyOverGame_ = false;      // the launcher came up over the game with the lobby, and has not stepped aside
@@ -241,6 +254,9 @@ private:
     QString updateDismissed_;              // the version LATER was chosen for this run
     bool installPending_ = false;          // downloaded, waiting for the match or the game to be over
     QList<std::function<void()>> afterGame_;  // afterGame's, in order
+    QTimer gameFrontTimer_;       // a match on with the launcher left open: its game in front once (keepGameFront)
+    int gameFrontTries_ = 0;
+    qint64 gameFrontPid_ = 0;     // ... the game that was: a player who goes to the launcher after that stays there
     QTimer stepAsideTimer_;                   // the player's game just started: the launcher minimized once it has a window
     int stepAsideTries_ = 0;
     bool offerPending_ = false;            // offered during a match or a game: its window comes once that is over

@@ -345,9 +345,12 @@ MainWindow::MainWindow(const LaunchOptions& opts, QWidget* parent)
         }
         if (!winutil::processHasWindow(g->pid())) return;  // no window yet: the launcher stays where the player saw it
         stepAsideTimer_.stop();
-        if (!isMinimized()) showMinimized();
-        applog::write(QStringLiteral("popup: the game is up, the launcher minimized behind it"));
+        putAway();
+        applog::write(QStringLiteral("popup: the game is up, the launcher %1 behind it")
+                          .arg(lobbyAside_ ? QStringLiteral("open") : QStringLiteral("minimized")));
     });
+    gameFrontTimer_.setInterval(250);
+    connect(&gameFrontTimer_, &QTimer::timeout, this, &MainWindow::keepGameFront);
     connect(controller_, &MatchController::playerGameChanged, this, [this, whenFree](bool running) {
         if (running) {
             stepAsideTries_ = 0;
@@ -355,7 +358,7 @@ MainWindow::MainWindow(const LaunchOptions& opts, QWidget* parent)
             updateLobbyKeys();
             return;
         }
-        lobbyOverGame_ = lobbyEnterPending_ = false;  // no game to step aside for (its lobby is left)
+        lobbyOverGame_ = lobbyEnterPending_ = lobbyAside_ = false;  // no game to step aside for (its lobby is left)
         setLobbyPopUps(false);
         QTimer::singleShot(0, this, [this] {
             if (behindGame()) return;
@@ -380,9 +383,15 @@ MainWindow::MainWindow(const LaunchOptions& opts, QWidget* parent)
             lobbyEnterPending_ = false;  // a new lobby: no pop-ups until F1 again
             setLobbyPopUps(false);
             const bool over = std::exchange(lobbyOverGame_, false);
+            const bool aside = std::exchange(lobbyAside_, false);  // left open behind the game: minimized now
             if (!std::exchange(lobbyForGame_, false)) return;
             if (stack_->currentIndex() == kLobby && !setupMode_ && !cfg::devOnlinePages()) selectPage(kHome);
-            if (over) stepAsideToGame(QStringLiteral("the lobby left"));
+            if (over || (aside && winutil::inFront(this))) {
+                stepAsideToGame(QStringLiteral("the lobby left"));
+            } else if (aside && controller_->playerGameRunning() && !isMinimized()) {
+                showMinimized();  // whatever the player has in front stays there
+                applog::write(QStringLiteral("popup: the lobby left: the launcher minimized behind the game"));
+            }
         });
     // the keyboard's B on that lobby (eventFilter): before the widget with the focus, which may want the letter
     qApp->installEventFilter(this);
@@ -469,7 +478,11 @@ MainWindow::MainWindow(const LaunchOptions& opts, QWidget* parent)
         // the launcher's lobby up over the player's game: a match begins (played, or watched), in the game, and the
         // launcher steps aside for it. After F1 its lobby comes back in front after every match, as 2.0.9 did for the
         // matches of a lobby (Online Practice's not: its next one starts by itself, the game in front)
-        if (controller_->inMatch() && !wasInMatch_ && lobbyOverGame_) stepAsideToGame(QStringLiteral("a match begins"));
+        if (controller_->inMatch() && !wasInMatch_) {
+            if (lobbyOverGame_) stepAsideToGame(QStringLiteral("a match begins"));
+            gameFrontPid_ = gameFrontTries_ = 0;
+            if (lobbyAside_) gameFrontTimer_.start();
+        }
         if (p == MatchController::Phase::Idle && wasInMatch_ && lobbyPopUps_) {
             const auto* lobby = qobject_cast<LobbyPage*>(pages_[kLobby]);
             if (lobby && lobby->inLobby() && !lobby->lobbyOnly()) lobbyEnterPending_ = true;
@@ -1014,7 +1027,7 @@ void MainWindow::goBack() {
     }
     // the lobby made or joined in the player's game: back to the game, still in the lobby (Leave leaves it)
     if (cur == kLobby && lobbyForGame_ && controller_->playerGameRunning()) {
-        stepAsideToGame(QStringLiteral("back to the game"));
+        stepAsideToGame(QStringLiteral("back to the game"), true);
         return;
     }
     if (setupMode_ || cur == kHome) return;
@@ -1033,7 +1046,7 @@ void MainWindow::openPage(int index) {
 
 // LB / RB, Page Up / Page Down: the game before or after (the classic launcher: its tabs)
 void MainWindow::stepGame(int step) {
-    if (lobbyHasPad()) return;  // the lobby's game is open under it: no other game is chosen meanwhile
+    if (lobbyShown()) return;  // the lobby's game is open under it: no other game is chosen meanwhile
     if (setupMode_) {
         const int n = int(kHome);
         selectPage((stack_->currentIndex() + step + n) % n);
@@ -1511,13 +1524,13 @@ void MainWindow::showLobbyOverGame() {
         return;
     }
     if (controller_->inMatch()) return;  // a match on, watched in the game: the lobby once it is over (phaseChanged)
-    lobbyEnterPending_ = false;
+    lobbyEnterPending_ = lobbyAside_ = false;
+    lobbyOverGame_ = lobbyForGame_ = true;  // before it has the front (changeEvent)
     selectPage(kLobby);
     // restored as it was before it was minimized (maximized stays maximized)
     if (isMinimized()) setWindowState((windowState() & ~Qt::WindowMinimized) | Qt::WindowActive);
     const bool front = winutil::bringToFront(this);
     lobby->focusReady();
-    lobbyOverGame_ = lobbyForGame_ = true;
     applog::write(QStringLiteral("popup: the lobby in front of the game%1")
                       .arg(front ? QString() : QStringLiteral(" (the foreground not given)")));
 }
@@ -1559,8 +1572,8 @@ void MainWindow::updateLobbyKeys() {
         if (lobby->lobbyOnly())
             text = tr("%1 puts this page away: back to the game, still in the lobby.").arg(back);
         else if (lobbyPopUps_)
-            text = tr("This page after every match: ON. %1 puts it away until the next match is over; F1 puts it away "
-                      "and turns it off.")
+            text = tr("This page after every match: ON, the launcher stays open. %1 minimizes it until the next match is "
+                      "over; F1 minimizes it and turns it off.")
                        .arg(back);
         else
             text = tr("This page after every match: OFF. %1 or F1 puts it away; F1 in the game brings it up and turns "
@@ -1570,16 +1583,63 @@ void MainWindow::updateLobbyKeys() {
     lobby->setGameKeys(text);
 }
 
-// the game in front first (the launcher has the foreground to hand over), then the launcher minimized behind it
-void MainWindow::stepAsideToGame(const QString& why) {
+// the game in front first (the launcher has the foreground to hand over), then the launcher minimized behind it, or
+// left open there (staysOpen) unless the player asked
+void MainWindow::stepAsideToGame(const QString& why, bool asked) {
     lobbyOverGame_ = false;
     if (!controller_->playerGameRunning() || isMinimized()) return;
     focusGame();
-    showMinimized();
-    applog::write(QStringLiteral("popup: %1: the launcher minimized behind the game").arg(why));
+    putAway(asked);
+    applog::write(QStringLiteral("popup: %1: the launcher %2 behind the game")
+                      .arg(why, lobbyAside_ ? QStringLiteral("open") : QStringLiteral("minimized")));
 }
 
-bool MainWindow::lobbyHasPad() const {
+bool MainWindow::staysOpen() const {
+    const auto* lobby = qobject_cast<LobbyPage*>(pages_[kLobby]);
+    return lobbyPopUps_ && lobby && lobby->inLobby() && !lobby->lobbyOnly();
+}
+
+void MainWindow::putAway(bool asked) {
+    lobbyAside_ = !asked && staysOpen() && !isMinimized();
+    if (!lobbyAside_ && !isMinimized()) showMinimized();
+}
+
+// A match on, the launcher left open: the window Windows goes to when the game's closes, as it does when the game
+// starts again for a match (a side mode's, MatchController::matchGame), and the new one may come up without the front.
+// Only ever taken from the launcher's own window, and once for each game: a player who goes to the launcher, or to
+// another program, during the match is left there.
+void MainWindow::keepGameFront() {
+    if (!controller_->inMatch() || !lobbyAside_) {
+        gameFrontTimer_.stop();
+        return;
+    }
+    const GameProcess* g = controller_->playerGameRunning() ? controller_->game() : nullptr;
+    const qint64 pid = g ? g->pid() : 0;
+    if (!pid || pid == gameFrontPid_) return;
+    if (winutil::processInFront(pid)) {
+        gameFrontPid_ = pid;
+    } else if (winutil::inFront(this) && winutil::processHasWindow(pid)) {
+        if (++gameFrontTries_ > 40) gameFrontTimer_.stop();  // Windows will not have it
+        else focusGame();
+    }
+}
+
+// F1's setting on, and the player goes to the launcher with no match on (a click on it left open behind the game, or
+// restored after they minimized it): its lobby is up over the game as F1 brings it, the controller's too, and the next
+// match puts the game in front of it. In a match it stays aside, and the controller the game's.
+void MainWindow::changeEvent(QEvent* event) {
+    QMainWindow::changeEvent(event);
+    if (event->type() != QEvent::ActivationChange && event->type() != QEvent::WindowStateChange) return;
+    if (!lobbyPopUps_ || lobbyOverGame_ || !isActiveWindow() || controller_->inMatch() || !staysOpen() || !lobbyShown())
+        return;
+    lobbyAside_ = false;
+    lobbyOverGame_ = lobbyForGame_ = true;
+    applog::write(QStringLiteral("popup: the player went to the launcher's lobby"));
+}
+
+bool MainWindow::lobbyHasPad() const { return lobbyShown() && !lobbyAside_; }
+
+bool MainWindow::lobbyShown() const {
     if (!stack_ || stack_->currentIndex() != kLobby || isMinimized() || !controller_->playerGameRunning()) return false;
     const auto* lobby = qobject_cast<LobbyPage*>(pages_[kLobby]);
     return lobby && lobby->inLobby();
@@ -1605,7 +1665,7 @@ bool TakesText(const QObject* o) {
 // the launcher's alone.
 // F1 there puts it away, and it comes up no more after every match (F1 in the game brings it up again: lobbyF1).
 bool MainWindow::eventFilter(QObject* watched, QEvent* event) {
-    if (event->type() == QEvent::KeyPress && lobbyHasPad()) {
+    if (event->type() == QEvent::KeyPress && lobbyShown()) {
         const auto* key = static_cast<const QKeyEvent*>(event);
         const auto* w = qobject_cast<const QWidget*>(watched);
         if (key->key() == Qt::Key_F1 && w && w->window() == this && !key->isAutoRepeat() && !GamepadNav::scopeIn(this)) {
@@ -1613,7 +1673,7 @@ bool MainWindow::eventFilter(QObject* watched, QEvent* event) {
             return true;
         }
     }
-    if (event->type() == QEvent::KeyPress && lobbyForGame_ && lobbyHasPad()) {
+    if (event->type() == QEvent::KeyPress && lobbyForGame_ && lobbyShown()) {
         const auto* key = static_cast<const QKeyEvent*>(event);
         const auto* w = qobject_cast<const QWidget*>(watched);
         if (w && w->window() == this && !key->isAutoRepeat() && !GamepadNav::scopeIn(this) && !TakesText(w)) {

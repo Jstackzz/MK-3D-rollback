@@ -1835,7 +1835,8 @@ characters, a sentence about 60.
   is true its menu takes none of their presses (A would ready up behind the
   launcher, B leave the lobby) and BACK opens no LAUNCHER OPTIONS. False again
   once the launcher steps aside (a match begins, the lobby is left, B, Esc or L
-  there) or the player goes back to the game themselves. A game that does not
+  there; minimized, or left open behind the game while `lobby_popups` is on,
+  2.0.22) or the player goes back to the game themselves. A game that does not
   know it acts on both.
 - `lobby_popups` (2.0.15): the launcher's Lobby screen comes up in front of
   the game after every match of this lobby: on since F1 in the game
