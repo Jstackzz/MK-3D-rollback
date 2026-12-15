@@ -223,11 +223,9 @@ constexpr Ramp kRampBoBeltBrown{{7, 10, 52}, {75, 113, 176}}, kRampBoSashBrown{{
 // look deleted in the tenth round) read in the game over its concept's (the rust concept's fur at 0.89 of the orange
 // one's brightness), side on as P1:
 // - rust red: his vest reads R G B 39 13 6 (hue 13, saturation 0.85, value 0.15; the target 38 13 7)
-// - deep burgundy: the band round his waist reads 37 9 11 (hue 356, 0.76, 0.15; the target 36 9 10). The strap over
-//   his shoulder's ramp is to the band's as kRampBoStrap is to kRampBoSashBrown (two ramps that read one brown in the
-//   game). The vest's (its front strap and the tongue hanging from the band, kBo2VestTongue) has a lighter dark end:
-//   the tongue's texels are the vest's darkest, so on the band's ramp it read 0.56 of the band beside it; on this one
-//   0.96 (34 9 9 beside 35 9 10, hue 0, saturation 0.74)
+// - deep burgundy, the sash's until the second round of 2026-12-14: the band round his waist read 37 9 11 (hue 356,
+//   0.76, 0.15; the target 36 9 10) on {{3, 3, 27}, {30, 29, 89}}, the strap over his shoulder on
+//   {{2, 2, 21}, {19, 18, 69}} and the vest's class 1 on {{11, 12, 52}, {32, 32, 110}}
 // Its trousers and boots since 2026-12-14 in Bo' Rai Cho's colours in Deception (until then charcoal black trousers,
 // R G B 16 15 13 in the game, with the band's lines and the medallion on his hip in the fur's grey, and the game's own
 // boots a touch darker): his main costume there, the red vest with gold designs, in its own colours (boraicho.ssf),
@@ -245,11 +243,27 @@ constexpr Ramp kRampBoBeltBrown{{7, 10, 52}, {75, 113, 176}}, kRampBoSashBrown{{
 //   (hue 17, 0.51, 0.28), a mid brown; made 89 52 39
 // - the leather straps that bind it at the knee and the ankle (76 39 20, hue 20, 0.74, 0.30): 71 28 18 (hue 11, 0.75,
 //   0.28, the band at his knee facing the camera), a red brown; made 111 40 22
-constexpr Ramp kRampBoRust{{2, 9, 42}, {37, 61, 160}}, kRampBoBurgundy{{3, 3, 27}, {30, 29, 89}},
-               kRampBoBurgundyStrap{{2, 2, 21}, {19, 18, 69}}, kRampBoBurgundyVest{{11, 12, 52}, {32, 32, 110}},
-               kRampBoDeceptionTrousers{{5, 9, 19}, {17, 28, 56}},
+// Since that day's second round (the owner: "take the gold color that's around his jug and make the outline on his
+// pants the same color as well as the embroidery on the inside. But keep the inside color brown. Also make his sash the
+// same color as his boots") the band round his hips has the jug's gold on its outline, its inner designs and the
+// medallion at each hip, which sits on its woven field (kBo2PantsLines' class 3), the field itself staying the
+// trousers' brown, and the whole sash has the boots' mid brown: the band round his waist and the strap over his
+// shoulder (the leather's classes 1 and 2 in kBo2GourdJug), the cloth hanging from the band at the front and the strip
+// down his vest (kBo2VestTongue's class 1). Each ramp is fitted in the game, part over target in the same shots (Player
+// 1 in Mi Zong, side on and close, from behind and fighting), the mean of the shots' per-channel ratios:
+// - the band's gold: on kRampBoJugGold it read 1.04 to 1.13 of the jug's gold from behind (its lines and designs sit a
+//   little higher on their class than the jug's, their median at 0.52 of the ramp against 0.49), so kRampBoBandGold is
+//   that ramp scaled down: now 1.00 to 1.03 (R G B 93 76 35 beside the jug's 93 76 34)
+// - the sash: on kRampBoDeceptionWraps, the boots' ramp, the strap read 1.42 to 1.59 of the boots' leather, the band
+//   1.06 to 1.42 and the hanging cloth 0.78 to 0.90 (its texels are among the vest's darkest, at 0.16 of the class, the
+//   strip's at 0.36, so kRampBoWrapsVest has a raised dark end); on these each reads 0.95 to 1.05 of the boots (the
+//   band 53 32 26, the strap 52 32 26 and the cloth 52 32 27 beside the boots' 53 31 25), the strip a little lighter
+//   (1.03 to 1.14 while fighting)
+constexpr Ramp kRampBoRust{{2, 9, 42}, {37, 61, 160}}, kRampBoDeceptionTrousers{{5, 9, 19}, {17, 28, 56}},
                kRampBoDeceptionWraps{{21, 31, 59}, {79, 98, 154}},
-               kRampBoDeceptionStraps{{2, 16, 61}, {60, 86, 204}};
+               kRampBoDeceptionStraps{{2, 16, 61}, {60, 86, 204}},
+               kRampBoWrapsSash{{17, 25, 50}, {62, 79, 131}}, kRampBoWrapsStrap{{14, 20, 40}, {51, 64, 105}},
+               kRampBoWrapsVest{{31, 40, 72}, {70, 94, 151}};
 // Bo' Rai Cho's Hot Pink / Black (his second costume's TRIANGLE look after 2.0.17, the owner's eighth round,
 // 2026-12-09; LT with SQUARE until the tenth): the hot pink and black of his looks in 2.0.14 (the owner's concepts of
 // 2026-12-07, Black / Hot Pink and Hot Pink / Black, made from the other colours): the concept's hot pink (its swatch:
@@ -272,7 +286,9 @@ constexpr Ramp kRampShangTsungGold{{6, 38, 71}, {91, 201, 235}};
 // rebuild spreads a class's own brightness over its ramp: START's gourd's gold and the band's designs in kBo2GourdJug's
 // class 3 sat lower on kRampShangTsungGold than the other colours' gold of Crimson / Black's gourd (the bands' median
 // at 0.49 of it against 0.62: R G B 151 118 48 against 172 139 58), so the same gold reads 173 139 59 on this ramp
-constexpr Ramp kRampBoJugGold{{28, 80, 113}, {91, 201, 235}};
+// Rust / Burgundy / Charcoal's band round his hips has it too since 2026-12-14, on its own ramp (kRampBoBandGold, this
+// one scaled so both golds read the same in the game)
+constexpr Ramp kRampBoJugGold{{28, 80, 113}, {91, 201, 235}}, kRampBoBandGold{{25, 72, 107}, {83, 181, 222}};
 // Johnny Cage: a suit's red
 constexpr Ramp kRampSuitRed{{8, 8, 72}, {44, 44, 225}};
 // Reptile: his gi's deep forest green, his black scales; Nitara: crimson, dark purple (Kazuya's)
@@ -816,17 +832,23 @@ const std::vector<Recolouring> kScorpionGearToOrange = {{"sc_armor", &kScorpionG
 //   2026-12-08: "do the jug changes for the other costume, add in the gold design like how we currently have for
 //   costume three"): its body (the leather's class 0 in kBo2GourdJug)
 // - the jugs' gold (kRampBoJugGold, Crimson / Black's gold): the jug's designs and outline, its bands, the ring round
-//   its base, the lines round it and the ornament band's circles and spine (the leather's class 3 in kBo2GourdJug)
+//   its base, the lines round it and the ornament band's circles and spine (the leather's class 3 in kBo2GourdJug);
+//   and, since the second round of 2026-12-14 ("take the gold color that's around his jug and make the outline on his
+//   pants the same color as well as the embroidery on the inside"), the band round his hips: its outline, its inner
+//   designs and the medallion at each hip, which sits on it (kBo2PantsLines' class 3, kRampBoBandGold; the lit weave
+//   beside the lines, its class 4, takes the field's brown)
 // - his trousers' colour in Deception, a very dark brown (the owner, 2026-12-14: "make the pants and boots the same
 //   color as he has it i deecption"; his trousers there have no lines or designs): his trousers, the cloth above the
-//   band, the band's woven field and its lines, and the medallion on his hip (kBo2PantsLines, its four classes on one
-//   ramp); until then charcoal black ("preserving the existing pattern"), the band's lines and the medallion in the
-//   fur's grey ("pants outlines and round ornaments: gray to match the fur")
-// - deep burgundy ("diagonal sash, hanging sash, and waist belt ... matching front and back"): the band round his waist
-//   (the sash), the strap over his shoulder and across his back and chest, the cloth hanging from the band at the front
-//   (the vest's tongue hanging from the ring, the game's brown wood on his other looks: kBo2VestTongue puts it in the
-//   class of the vest's front strap, kRampBoBurgundyVest) and that front strap, beside the buckles across his chest and
-//   round his waist under the sash
+//   band and the band's woven field ("keep the inside color brown"; kBo2PantsLines' classes 0 to 2), and until the
+//   second round its lines and the medallion; until 2026-12-14 charcoal black ("preserving the existing pattern"), the
+//   band's lines and the medallion in the fur's grey ("pants outlines and round ornaments: gray to match the fur")
+// - the boots' mid brown (the owner, 2026-12-14's second round: "make his sash the same color as his boots"), the whole
+//   sash, as the owner asked in the sixth round ("make sure that the whole sash get's changed"): the band round his
+//   waist, the strap over his shoulder and across his back and chest, the cloth hanging from the band at the front (the
+//   vest's tongue hanging from the ring, the game's brown wood on his other looks: kBo2VestTongue puts it in the class
+//   of the vest's front strap, kRampBoWrapsVest) and that front strap, beside the buckles across his chest and round
+//   his waist under the sash; deep burgundy until then ("diagonal sash, hanging sash, and waist belt ... matching front
+//   and back")
 // - jet black with silver ("boots and wristbands: jet black with silver studs, spikes, and fasteners"): the studded
 //   bracer (its studs the game's silver) and the straps round his wrists; his boots too, their wraps and buckles
 //   silver, until the owner's eighth round (2026-12-09), then the game's own boots, from the ninth (the same day) to
@@ -842,11 +864,12 @@ const std::vector<Recolouring> kScorpionGearToOrange = {{"sc_armor", &kScorpionG
 //   face and skin
 const std::vector<Rebuild> kBoRaiChoRustBurgundy = {
     {.texture = "AltBRC_vest", .rename = "RstBRC_vest", .map = &kBo2VestTongue,
-     .ramps = {&kRampBoRust, &kRampBoBurgundyVest}, .ramp_count = 2, .fill = 1u << 4, .fill_from = 0},
-    {"AltBRC_pants", "RstBRC_pants", &kBo2PantsLines,
-     {&kRampBoDeceptionTrousers, &kRampBoDeceptionTrousers, &kRampBoDeceptionTrousers, &kRampBoDeceptionTrousers}, 4},
+     .ramps = {&kRampBoRust, &kRampBoWrapsVest}, .ramp_count = 2, .fill = 1u << 4, .fill_from = 0},
+    {.texture = "AltBRC_pants", .rename = "RstBRC_pants", .map = &kBo2PantsLines,
+     .ramps = {&kRampBoDeceptionTrousers, &kRampBoDeceptionTrousers, &kRampBoDeceptionTrousers, &kRampBoBandGold},
+     .ramp_count = 4, .fill = 1u << 4, .fill_from = 1},
     {"AltBRC_leather", "RstBRC_leather", &kBo2GourdJug,
-     {&kRampBoRust, &kRampBoBurgundy, &kRampBoBurgundyStrap, &kRampBoJugGold}, 4},
+     {&kRampBoRust, &kRampBoWrapsSash, &kRampBoWrapsStrap, &kRampBoJugGold}, 4},
     {"AltBRC_belly", "RstBRC_belly", &kBo2Bracer, {&kRampJet}, 1},
     {"AltBRC_boot", "RstBRC_boot", &kBo2BootLaces, {&kRampBoDeceptionWraps, &kRampBoDeceptionStraps}, 2}};
 // Bo' Rai Cho's Hot Pink / Black (the owner's eighth round, 2026-12-09: "also make another skin with a hot pink pants
@@ -1477,23 +1500,25 @@ std::vector<Fighter> g_fighters = {
     // from its other colours); LT with SQUARE Rust / Burgundy / Charcoal, the owner's concept, made from START's own
     // colours as the game has them (since the eighth round with the game's own boots, since the ninth their brown a
     // touch darker; since 2026-12-14 its trousers and boots in his colours in Deception: the very dark brown of his
-    // trousers there, the mid brown of the cloth wrapped round his lower legs and the red brown of its straps;
-    // kLtLook); TRIANGLE Hot Pink / Black (the eighth round, made from START's own colours; since the ninth the jug
-    // black with its outline pink, since the tenth the band round his hips black with its inner designs pink). Two on
-    // LT with SQUARE both wear Rust / Burgundy / Charcoal, each in his side's row (he has no LT with TRIANGLE look to
-    // give the second another, as SQUARE and TRIANGLE do). The last word (2026-12-10: "release the update with rust as
-    // LT+square, keep costume three the way it is, and make the old hot pink one costume four ... the new hot pink one
-    // that we just made throw it away") moved Rust / Burgundy / Charcoal from LT with START, where the tenth round's
-    // second part had made it a look shown to everyone in the other colours' row in place of the game's navy vest and
-    // purple trousers, to LT with SQUARE, and deleted Black / Hot Pink (LT with TRIANGLE, the eleventh round: Hot
-    // Pink / Black's colours the other way round). In the tenth round's second part (2026-12-09: "make the red and gold
-    // one ... his alternate costume two ... and then make the pink one costume four", then "orange should be deleted
-    // and also rust goes on LT+start") Rust / Burgundy / Charcoal left TRIANGLE, its place from the second round to the
-    // tenth, Hot Pink / Black moved from LT with SQUARE to TRIANGLE, and Orange Red / Denim Blue was deleted: LT with
-    // START from the seventh round, START itself in the sixth (its section changed in the file), the SQUARE look from
-    // the second round to the fifth (2026-12-08/09). Until 2.0.17 TRIANGLE was Navy / Desert, made from the other
-    // colours (black pants and Scorpion's yellow pants until 2.0.8, Navy / Desert's trousers ivory until 2.0.10, named
-    // Navy / Ivory here): kBoRaiChoNavyIvory and Jade / Charcoal, kBoRaiChoJadeCharcoal, made but not shown
+    // trousers there, the mid brown of the cloth wrapped round his lower legs and the red brown of its straps, and
+    // since that day's second round the outline, inner designs and medallion of the band round his hips in the jug's
+    // gold and the whole sash in the boots' brown; kLtLook); TRIANGLE Hot Pink / Black (the eighth round, made from
+    // START's own colours; since the ninth the jug black with its outline pink, since the tenth the band round his hips
+    // black with its inner designs pink). Two on LT with SQUARE both wear Rust / Burgundy / Charcoal, each in his
+    // side's row (he has no LT with TRIANGLE look to give the second another, as SQUARE and TRIANGLE do). The last word
+    // (2026-12-10: "release the update with rust as LT+square, keep costume three the way it is, and make the old hot
+    // pink one costume four ... the new hot pink one that we just made throw it away") moved Rust / Burgundy / Charcoal
+    // from LT with START, where the tenth round's second part had made it a look shown to everyone in the other
+    // colours' row in place of the game's navy vest and purple trousers, to LT with SQUARE, and deleted Black / Hot
+    // Pink (LT with TRIANGLE, the eleventh round: Hot Pink / Black's colours the other way round). In the tenth round's
+    // second part (2026-12-09: "make the red and gold one ... his alternate costume two ... and then make the pink one
+    // costume four", then "orange should be deleted and also rust goes on LT+start") Rust / Burgundy / Charcoal left
+    // TRIANGLE, its place from the second round to the tenth, Hot Pink / Black moved from LT with SQUARE to TRIANGLE,
+    // and Orange Red / Denim Blue was deleted: LT with START from the seventh round, START itself in the sixth (its
+    // section changed in the file), the SQUARE look from the second round to the fifth (2026-12-08/09). Until 2.0.17
+    // TRIANGLE was Navy / Desert, made from the other colours (black pants and Scorpion's yellow pants until 2.0.8,
+    // Navy / Desert's trousers ivory until 2.0.10, named Navy / Ivory here): kBoRaiChoNavyIvory and Jade / Charcoal,
+    // kBoRaiChoJadeCharcoal, made but not shown
     {kBoRaiCho, "BO' RAI CHO", true, "alt_drunkenfighter.ssf", {}, "x_drunkenfighter2.ssf",
      {{true, false, Shown::Square, "BO_RAI_CHO_CRIMSON_BLACK.SEC", kBoRaiChoCrimsonBlack, {}},
       {true, true, Shown::Square, "BO_RAI_CHO_CRIMSON_BLACK_IN_COLOURS.SEC", kBoRaiChoCrimsonBlack, {}},
