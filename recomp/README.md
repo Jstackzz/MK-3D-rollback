@@ -355,6 +355,9 @@ for p in recomp/patches/xboxxberecomp-*.patch; do git -C external/XboxXBERecomp 
   (WIC decodes it from a stream at its first draw, as `SetPicture`'s file), so a game can draw pictures built into
   its executable: the rank badges (`recomp/common/data/ranks.cmake`, a ranks folder no player can swap pictures in
   any more), the online menu's veil and its grids' colours. The log says `d3d12: picture N: WxH from memory`.
+- `0053-raphnet-playstation-adapters`: raphnet-technologies' PS1/PS2-to-USB adapters (USB vendor 0x289B) are plain
+  joysticks SDL has no mapping for, so they never showed as gamepads: each gets its layout by its own GUID. The
+  launcher does the same (`launcher/src/Controls.cpp`). `XBE_TEST_RAPHNET=1` tests it with a virtual adapter.
 
 `tools/py/lib_audit.py <game dir> <xbsdb symbols>` lists the XDK library
 functions the game calls that still run console code against host objects,

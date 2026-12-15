@@ -1,0 +1,105 @@
+diff --git a/runtime/core/input.cpp b/runtime/core/input.cpp
+--- a/runtime/core/input.cpp
++++ b/runtime/core/input.cpp
+@@ -347,6 +347,35 @@ int PortFor(SDL_Gamepad* pad) {
+     return g_pads[1] || !g_controls.player2.empty() ? -1 : 1;
+ }
+ 
++// raphnet-technologies' PS1/PS2-to-USB adapters (USB vendor 0x289B) are plain HID joysticks SDL has no mapping for, so
++// they never showed as gamepads. Their layout (SDL_GameControllerDB's "Raphnet PlayStation Adapter"): Square 0, Cross
++// 1, Circle 2, Triangle 3, Start 4, Select 5, L1 6, R1 7, L2 8, R2 9, L3 10, R3 11, d-pad 12-15, sticks on axes 0/1
++// and 3/4. Mapped by the device's own GUID (its driver's mark in it), so whichever Windows driver SDL reads it with.
++// The launcher has the same (launcher/src/Controls.cpp).
++constexpr const char* kRaphnetPsxLayout =
++    "a:b1,b:b2,x:b0,y:b3,back:b5,start:b4,leftshoulder:b6,rightshoulder:b7,lefttrigger:b8,righttrigger:b9,"
++    "leftstick:b10,rightstick:b11,dpup:b12,dpdown:b13,dpleft:b14,dpright:b15,leftx:a0,lefty:a1,rightx:a3,righty:a4";
++
++bool IsRaphnetPsx(SDL_JoystickID id) {
++    if (SDL_GetJoystickVendorForID(id) != 0x289B) return false;
++    if (SDL_GetJoystickProductForID(id) == 0x0044) return true;
++    std::string name = SDL_GetJoystickNameForID(id) ? SDL_GetJoystickNameForID(id) : "";
++    for (char& c : name) c = char(std::tolower(static_cast<unsigned char>(c)));
++    for (const char* w : {"psx", "ps1", "ps2", "playstation"})
++        if (name.find(w) != std::string::npos) return true;
++    return false;
++}
++
++// a raphnet PlayStation adapter that is no gamepad yet gets the mapping; SDL then sends its SDL_EVENT_GAMEPAD_ADDED
++void MapRaphnetPad(SDL_JoystickID id) {
++    if (SDL_IsGamepad(id) || !IsRaphnetPsx(id)) return;
++    char guid[64];
++    SDL_GUIDToString(SDL_GetJoystickGUIDForID(id), guid, sizeof(guid));
++    const std::string mapping = std::string(guid) + ",Raphnet PlayStation Adapter," + kRaphnetPsxLayout;
++    if (SDL_AddGamepadMapping(mapping.c_str()) < 0) LOGR("input: raphnet adapter mapping refused: %s", SDL_GetError());
++    else LOGR("input: raphnet adapter %04x mapped as a gamepad", SDL_GetJoystickProductForID(id));
++}
++
+ void AddPad(SDL_JoystickID id) {
+     for (SDL_Gamepad* pad : g_pads)
+         if (pad && SDL_GetGamepadID(pad) == id) return;
+@@ -405,6 +434,7 @@ void UpdatePads() {
+     SDL_Event e;
+     while (SDL_PeepEvents(&e, 1, SDL_GETEVENT, SDL_EVENT_FIRST, SDL_EVENT_LAST) == 1) {
+         if (e.type == SDL_EVENT_GAMEPAD_ADDED) AddPad(e.gdevice.which);
++        else if (e.type == SDL_EVENT_JOYSTICK_ADDED) MapRaphnetPad(e.jdevice.which);
+         else if (e.type == SDL_EVENT_GAMEPAD_REMOVED) RemovePad(e.gdevice.which);
+     }
+ }
+@@ -463,10 +493,57 @@ void Init() {
+     std::lock_guard lock(g_lock);
+     g_sdl = true;
+     int count = 0;
++    // test switch XBE_TEST_RAPHNET=1: a virtual raphnet PS1/PS2 adapter (no real one needed), checked in the log
++    SDL_Joystick* test_raphnet = nullptr;
++    if (std::getenv("XBE_TEST_RAPHNET")) {
++        SDL_VirtualJoystickDesc d;
++        SDL_INIT_INTERFACE(&d);
++        d.type = SDL_JOYSTICK_TYPE_UNKNOWN;  // a plain joystick, as the real adapter
++        d.vendor_id = 0x289B;
++        d.product_id = 0x0044;
++        d.naxes = 6;
++        d.nbuttons = 16;
++        d.name = "PSX/PS2 to USB adapter";
++        test_raphnet = SDL_OpenJoystick(SDL_AttachVirtualJoystick(&d));
++    }
++    if (SDL_JoystickID* ids = SDL_GetJoysticks(&count)) {
++        for (int i = 0; i < count; i++) MapRaphnetPad(ids[i]);
++        SDL_free(ids);
++    }
+     if (SDL_JoystickID* ids = SDL_GetGamepads(&count)) {
+         for (int i = 0; i < count; i++) AddPad(ids[i]);
+         SDL_free(ids);
+     }
++    if (test_raphnet) {
++        // each PlayStation button in turn: what the game's controller reads for it
++        SDL_Gamepad* pad = nullptr;
++        for (SDL_Gamepad* p : g_pads)
++            if (p && SDL_GetGamepadID(p) == SDL_GetJoystickID(test_raphnet)) pad = p;
++        LOGR("input: test raphnet: %s, %s", SDL_GetJoystickGUIDForID(SDL_GetJoystickID(test_raphnet)).data[14] ? "guid has a driver mark" : "guid", pad ? "a gamepad" : "NOT a gamepad");
++        constexpr std::pair<int, const char*> kPs[] = {{1, "cross"}, {2, "circle"}, {0, "square"}, {3, "triangle"}, {6, "L1"},
++                                                       {7, "R1"}, {8, "L2"}, {9, "R2"}, {5, "select"}, {4, "start"},
++                                                       {10, "L3"}, {11, "R3"}, {12, "up"}, {13, "down"}, {14, "left"}, {15, "right"}};
++        for (auto [b, ps] : kPs) {
++            SDL_SetJoystickVirtualButton(test_raphnet, b, true);
++            SDL_UpdateJoysticks();
++            std::string got;
++            for (const Source& s : kSources)
++                if (pad && (s.axis != kNoAxis ? SDL_GetGamepadAxis(pad, s.axis) > 16000 : SDL_GetGamepadButton(pad, s.button)))
++                    got += std::string(got.empty() ? "" : " ") + s.name;
++            LOGR("input: test raphnet: %s -> %s", ps, got.empty() ? "(nothing)" : got.c_str());
++            SDL_SetJoystickVirtualButton(test_raphnet, b, false);
++        }
++        constexpr std::pair<int, const char*> kAxes[] = {{0, "leftx"}, {1, "lefty"}, {3, "rightx"}, {4, "righty"}};
++        for (auto [a, ps] : kAxes) {
++            SDL_SetJoystickVirtualAxis(test_raphnet, a, 32767);
++            SDL_UpdateJoysticks();
++            LOGR("input: test raphnet: axis %d -> lx %d ly %d rx %d ry %d (%s)", a,
++                 pad ? SDL_GetGamepadAxis(pad, SDL_GAMEPAD_AXIS_LEFTX) : 0, pad ? SDL_GetGamepadAxis(pad, SDL_GAMEPAD_AXIS_LEFTY) : 0,
++                 pad ? SDL_GetGamepadAxis(pad, SDL_GAMEPAD_AXIS_RIGHTX) : 0, pad ? SDL_GetGamepadAxis(pad, SDL_GAMEPAD_AXIS_RIGHTY) : 0, ps);
++            SDL_SetJoystickVirtualAxis(test_raphnet, a, 0);
++        }
++        SDL_UpdateJoysticks();
++    }
+ }
+ 
+ Pad Poll(int port) {

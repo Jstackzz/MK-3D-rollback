@@ -33,19 +33,55 @@ for %g in (mkda mkd mka) do mklink /J recomp\%g\sdk external\XboxXBERecomp
 
 The first line downloads the compiler (860 MB).
 
-### 3. Build a game
+### 3. Build the games
 
-In the **Command Prompt**. `mkda` is Deadly Alliance, `mkd` Deception and `mka` Armageddon:
+Set up every game you own. Much of the code is shared, so a fix for one can break another.
+
+| Game | Folder | Disc it needs |
+|---|---|---|
+| Mortal Kombat: Deadly Alliance | `mkda` | USA, Rev 1 |
+| Mortal Kombat: Deception | `mkd` | USA |
+| Mortal Kombat: Armageddon | `mka` | USA |
+
+In the **Command Prompt**, still in the project's main folder, copy each disc's files into place:
 
 ```
-python tools\py\xiso.py "<your disc image>" --extract-all --out recomp\mkda\assets
-cd recomp\mkda
-..\..\tools\llvmenv.cmd cmake --preset release
-..\..\tools\llvmenv.cmd cmake --build out\build\release
+python tools\py\xiso.py "<your Deadly Alliance disc image>" --extract-all --out recomp\mkda\assets
+python tools\py\xiso.py "<your Deception disc image>" --extract-all --out recomp\mkd\assets
+python tools\py\xiso.py "<your Armageddon disc image>" --extract-all --out recomp\mka\assets
 ```
 
-The first build translates the whole game: about a minute on a fast 16-thread PC, longer on a slower one. Later builds
-only redo what changed. The game is then `recomp\mkda\out\build\release\MKDA.exe`. Its disc files in `assets` are git-ignored: never commit them.
+Then build them. Skip the lines of a game you don't have.
+
+Deadly Alliance:
+
+```
+tools\llvmenv.cmd cmake -S recomp\mkda --preset release
+tools\llvmenv.cmd cmake --build recomp\mkda\out\build\release
+```
+
+Deception:
+
+```
+tools\llvmenv.cmd cmake -S recomp\mkd --preset release
+tools\llvmenv.cmd cmake --build recomp\mkd\out\build\release
+```
+
+Armageddon:
+
+```
+tools\llvmenv.cmd cmake -S recomp\mka --preset release
+tools\llvmenv.cmd cmake --build recomp\mka\out\build\release
+```
+
+Each first build takes a few minutes on a fast PC, longer on a slower one. Later builds only redo what changed. The games
+are then:
+
+- `recomp\mkda\out\build\release\MKDA.exe`
+- `recomp\mkd\out\build\release\MKD.exe`
+- `recomp\mka\out\build\release\MKA.exe`
+
+The disc files in `assets` are git-ignored: never commit them.
 
 ### 4. Launcher and server
 
