@@ -44,8 +44,8 @@ cd recomp\mkda
 ..\..\tools\llvmenv.cmd cmake --build out\build\release
 ```
 
-The first build translates the whole game and can take 30 to 90 minutes; later ones only build what changed. The game is
-then `recomp\mkda\out\build\release\MKDA.exe`. Its disc files in `assets` are git-ignored: never commit them.
+The first build translates the whole game: about a minute on a fast 16-thread PC, longer on a slower one. Later builds
+only redo what changed. The game is then `recomp\mkda\out\build\release\MKDA.exe`. Its disc files in `assets` are git-ignored: never commit them.
 
 ### 4. Launcher and server
 
