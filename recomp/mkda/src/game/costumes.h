@@ -12,10 +12,11 @@
 //                the trousers and the band round his hips the very dark brown of his trousers in Deception, the band's
 //                outline, inner designs and medallion the gourd's gold; the boots and the whole sash the mid brown of
 //                the cloth wrapped round his lower legs in Deception, the boots' laces the red brown of its straps; a
-//                jet black bracer); TRIANGLE Hot Pink / Black (on START's colours: a hot pink vest and trousers; the
-//                gourd black, its designs and outline hot pink; the band round his hips black with its inner designs
-//                pink; the hip medallion and the whole sash black; jet black boots with hot pink laces and a silver
-//                buckle and studs; a jet black bracer). Until 2.0.17 TRIANGLE was Navy / Desert
+//                jet black bracer); TRIANGLE Hot Pink / Black (on START's colours: a hot pink vest; jet black trousers;
+//                the band round his hips black, its outline and the embroidery at its front hot pink; the gourd black,
+//                its designs and rims hot pink and its lower body plain; the hip medallion and the whole sash black;
+//                jet black boots with hot pink laces and a silver buckle and studs; a jet black bracer). Until 2.0.17
+//                TRIANGLE was Navy / Desert
 //   JAX          on his first costume's other colours (the camouflage): SQUARE Crimson / Charcoal, TRIANGLE Desert /
 //                Bronze (a yellow jacket and his red jacket with dark red gloves, on his second costume, until 2.0.8)
 //   DRAHMIN      on his second costume: SQUARE Bronze (its other colours, a white mask with black markings), TRIANGLE

@@ -878,24 +878,30 @@ const std::vector<Rebuild> kBoRaiChoRustBurgundy = {
 // hips on the game's own trousers: "for the pink one make the design on the pants, make the outline black and the
 // inside of the logo make it pink ... just have a black outline with a pink inside", then "and also make his jug black
 // with the outline pink"; the tenth, after the ninth's pictures: "make the outline of his embroidery black but the
-// inner designs make it pink"): his second costume's TRIANGLE look after 2.0.17 (LT with SQUARE until the tenth round's
-// second part, the same day: "make the pink one costume four"), made from START's own colours as the game has them, the
-// costume's construction as it is:
-// - hot pink: his vest (kRampBoHotPinkVest), his trousers and the cloth above the band (kBo2PantsBand's classes 2 and
-//   0), the laces wrapped round his boots (kBo2BootLaces' class 1), since the tenth round the inner designs of the band
-//   round his hips: the ornament at its front with its knob and the specks in its weave (kBo2PantsBand's class 4, its
-//   shading kept; jet black with the band's lines in the eighth round, pink with its field in the ninth), and since the
-//   ninth the jug's designs and outline: its bands, the ring round its base, the lines round it and the ornament band's
-//   circles and spine (the leather's class 3 in kBo2GourdJug; jet black in the eighth round)
-// - black (kRampBoPinkBlack): the band's woven field (kBo2PantsBand's class 1, as in the eighth round; hot pink in the
-//   ninth), the whole sash: the strap over his shoulder and across his back and chest (the leather's class 2), the band
-//   round his waist, the black belt (its class 1), the cloth hanging from it and the vest's front strap
-//   (kBo2VestTongue's class 1); and since the ninth round the jug on his back, its body, base, neck and the ring of its
+// inner designs make it pink"; and on 2026-12-14, with a close-up of the jug: "make his pants black and the outline of
+// his pockets pink and the emboridery is pink instead of the things on teh side and make the bottom of the jug black
+// see how it's kinda burgendey"): his second costume's TRIANGLE look after 2.0.17 (LT with SQUARE until the tenth
+// round's second part, the same day: "make the pink one costume four"), made from START's own colours as the game has
+// them, the costume's construction as it is:
+// - hot pink: his vest (kRampBoHotPinkVest), the laces wrapped round his boots (kBo2BootLaces' class 1), since
+//   2026-12-14 the outline of the band round his hips, whose lines curve at each hip as a pocket's opening does
+//   (kBo2PantsPockets' class 2; jet black until then), the embroidery at the band's front, its ornament with the knob
+//   and the specks under it (class 3, its shading kept; pink since the tenth round, with the band's field in the ninth,
+//   jet black with its lines in the eighth), and since the ninth the jug's designs and outline: both its rims, the
+//   ornament band's circles and spine, the ring round its neck and its base's line and ring (the leather's class 3 in
+//   kBo2GourdPlainBody; jet black in the eighth round)
+// - black (kRampBoPinkBlack): the band's woven field (kBo2PantsPockets' class 1, as in the eighth round; hot pink in
+//   the ninth) and, since 2026-12-14, the specks in its weave at his hips and behind (class 5, filled from it; hot pink
+//   in the tenth round), the whole sash: the strap over his shoulder and across his back and chest (the leather's class
+//   2), the band round his waist, the black belt (its class 1), the cloth hanging from it and the vest's front strap
+//   (kBo2VestTongue's class 1); since the ninth round the jug on his back, its body, base, neck and the ring of its
 //   mouth with the ornament band's ground (the leather's class 0, its shading kept so its shape reads; hot pink in the
-//   eighth round)
-// - jet black: the band's outline, its gold lines on the game's trousers with their dim inner fringe, and the medallion
-//   on his hip (kBo2PantsBand's class 3: the medallion is in the lines' class, so black with them), his boots, the
-//   studded bracer and the straps round his wrists
+//   eighth round); and since 2026-12-14 the designs on the jug's lower body, its rod with the knob and the shadow
+//   painted round it and the thin line round the jug (class 4, filled from the body: in the shadow there their hot pink
+//   read burgundy, the rod R G B 53 14 30, beside a neutral body)
+// - jet black: since 2026-12-14 his trousers and the cloth above the band, in his boots' black (kBo2PantsPockets' class
+//   0; hot pink until then), the medallion at each hip (its class 4; in the outline's class, black with it, until
+//   then), his boots, the studded bracer and the straps round his wrists
 // - silver: his boots' buckle and the studs on their flaps
 // - as they are: the vest's gold (the buckles across his chest, the medallion), the stopper in the jug's mouth and the
 //   grey ring at its neck, the strap's buckle and his hair tie, the fur round his neck and shoulders, the straps across
@@ -903,10 +909,12 @@ const std::vector<Rebuild> kBoRaiChoRustBurgundy = {
 const std::vector<Rebuild> kBoRaiChoHotPink = {
     {.texture = "AltBRC_vest", .rename = "PnkBRC_vest", .map = &kBo2VestTongue,
      .ramps = {&kRampBoHotPinkVest, &kRampBoPinkBlack}, .ramp_count = 2, .fill = 1u << 4, .fill_from = 0},
-    {"AltBRC_pants", "PnkBRC_pants", &kBo2PantsBand,
-     {&kRampBoHotPink, &kRampBoPinkBlack, &kRampBoHotPink, &kRampJet, &kRampBoHotPink}, 5},
-    {"AltBRC_leather", "PnkBRC_leather", &kBo2GourdJug,
-     {&kRampBoPinkBlack, &kRampBoPinkBlack, &kRampBoPinkBlack, &kRampBoHotPink}, 4},
+    {.texture = "AltBRC_pants", .rename = "PnkBRC_pants", .map = &kBo2PantsPockets,
+     .ramps = {&kRampJet, &kRampBoPinkBlack, &kRampBoHotPink, &kRampBoHotPink, &kRampJet}, .ramp_count = 5,
+     .fill = 1u << 5, .fill_from = 1},
+    {.texture = "AltBRC_leather", .rename = "PnkBRC_leather", .map = &kBo2GourdPlainBody,
+     .ramps = {&kRampBoPinkBlack, &kRampBoPinkBlack, &kRampBoPinkBlack, &kRampBoHotPink}, .ramp_count = 4,
+     .fill = 1u << 4, .fill_from = 0},
     {"AltBRC_boot", "PnkBRC_boot", &kBo2BootLaces, {&kRampJet, &kRampBoHotPink, &kRampBoSilver}, 3},
     {"AltBRC_belly", "PnkBRC_belly", &kBo2Bracer, {&kRampJet}, 1}};
 // Bo' Rai Cho's Crimson / Black, the owner's concept, on his second costume, made from its other colours (the game's
@@ -1504,21 +1512,22 @@ std::vector<Fighter> g_fighters = {
     // since that day's second round the outline, inner designs and medallion of the band round his hips in the jug's
     // gold and the whole sash in the boots' brown; kLtLook); TRIANGLE Hot Pink / Black (the eighth round, made from
     // START's own colours; since the ninth the jug black with its outline pink, since the tenth the band round his hips
-    // black with its inner designs pink). Two on LT with SQUARE both wear Rust / Burgundy / Charcoal, each in his
-    // side's row (he has no LT with TRIANGLE look to give the second another, as SQUARE and TRIANGLE do). The last word
-    // (2026-12-10: "release the update with rust as LT+square, keep costume three the way it is, and make the old hot
-    // pink one costume four ... the new hot pink one that we just made throw it away") moved Rust / Burgundy / Charcoal
-    // from LT with START, where the tenth round's second part had made it a look shown to everyone in the other
-    // colours' row in place of the game's navy vest and purple trousers, to LT with SQUARE, and deleted Black / Hot
-    // Pink (LT with TRIANGLE, the eleventh round: Hot Pink / Black's colours the other way round). In the tenth round's
-    // second part (2026-12-09: "make the red and gold one ... his alternate costume two ... and then make the pink one
-    // costume four", then "orange should be deleted and also rust goes on LT+start") Rust / Burgundy / Charcoal left
-    // TRIANGLE, its place from the second round to the tenth, Hot Pink / Black moved from LT with SQUARE to TRIANGLE,
-    // and Orange Red / Denim Blue was deleted: LT with START from the seventh round, START itself in the sixth (its
-    // section changed in the file), the SQUARE look from the second round to the fifth (2026-12-08/09). Until 2.0.17
-    // TRIANGLE was Navy / Desert, made from the other colours (black pants and Scorpion's yellow pants until 2.0.8,
-    // Navy / Desert's trousers ivory until 2.0.10, named Navy / Ivory here): kBoRaiChoNavyIvory and Jade / Charcoal,
-    // kBoRaiChoJadeCharcoal, made but not shown
+    // black with its inner designs pink; since 2026-12-14 his trousers jet black, the band's outline pink with the
+    // embroidery at its front, the rest at his hips black and the jug's lower body plain black). Two on LT with SQUARE
+    // both wear Rust / Burgundy / Charcoal, each in his side's row (he has no LT with TRIANGLE look to give the second
+    // another, as SQUARE and TRIANGLE do). The last word (2026-12-10: "release the update with rust as LT+square, keep
+    // costume three the way it is, and make the old hot pink one costume four ... the new hot pink one that we just
+    // made throw it away") moved Rust / Burgundy / Charcoal from LT with START, where the tenth round's second part had
+    // made it a look shown to everyone in the other colours' row in place of the game's navy vest and purple trousers,
+    // to LT with SQUARE, and deleted Black / Hot Pink (LT with TRIANGLE, the eleventh round: Hot Pink / Black's colours
+    // the other way round). In the tenth round's second part (2026-12-09: "make the red and gold one ... his alternate
+    // costume two ... and then make the pink one costume four", then "orange should be deleted and also rust goes on
+    // LT+start") Rust / Burgundy / Charcoal left TRIANGLE, its place from the second round to the tenth, Hot Pink /
+    // Black moved from LT with SQUARE to TRIANGLE, and Orange Red / Denim Blue was deleted: LT with START from the
+    // seventh round, START itself in the sixth (its section changed in the file), the SQUARE look from the second round
+    // to the fifth (2026-12-08/09). Until 2.0.17 TRIANGLE was Navy / Desert, made from the other colours (black pants
+    // and Scorpion's yellow pants until 2.0.8, Navy / Desert's trousers ivory until 2.0.10, named Navy / Ivory here):
+    // kBoRaiChoNavyIvory and Jade / Charcoal, kBoRaiChoJadeCharcoal, made but not shown
     {kBoRaiCho, "BO' RAI CHO", true, "alt_drunkenfighter.ssf", {}, "x_drunkenfighter2.ssf",
      {{true, false, Shown::Square, "BO_RAI_CHO_CRIMSON_BLACK.SEC", kBoRaiChoCrimsonBlack, {}},
       {true, true, Shown::Square, "BO_RAI_CHO_CRIMSON_BLACK_IN_COLOURS.SEC", kBoRaiChoCrimsonBlack, {}},

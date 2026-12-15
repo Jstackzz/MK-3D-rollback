@@ -574,22 +574,25 @@ whether to trust it: compare it with your host's.
     the cloth hanging from it, the strap over his shoulder and the strip
     down his vest; the boots' laces the red brown of its leather straps,
     with their yellow buckle and studs); Triangle, Hot Pink / Black (after
-    2.0.17: a hot pink vest and trousers; a black gourd, its designs and
-    outline hot pink; a black band round his hips with pink designs inside;
-    the medallion on his hip, the band round his waist with the cloth
-    hanging from it, the strap over his shoulder and the strip down his vest
-    black; jet black boots with hot pink laces and a silver buckle and
-    studs). Rust / Burgundy / Charcoal and Hot Pink / Black have a jet black
-    studded bracer and wrist straps, and the game's grey fur and the gold
-    buckles and medallion on his chest. Two on LT and Square both wear
-    Rust / Burgundy / Charcoal. Until 2.0.17 Triangle was Navy / Desert
-    (until 2.0.8 Square was black pants; until 2.0.12 it kept the game's
-    yellow gold; until 2.0.16 it had a black band round his waist, and the
-    band round his hips was the vest's colour). Until 2.0.20 Rust /
-    Burgundy / Charcoal had charcoal black trousers with grey outlines and
-    medallion, a deep burgundy sash (the band round his waist with the cloth
-    hanging from it, the strap over his shoulder and the strip down his
-    vest), and the game's own brown boots a touch darker.
+    2.0.17: a hot pink vest; jet black trousers; a black band round his
+    hips, its outline and the embroidery at its front hot pink; a black
+    gourd, its designs and rims hot pink and its lower body plain; the
+    medallion on his hip, the band round his waist with the cloth hanging
+    from it, the strap over his shoulder and the strip down his vest black;
+    jet black boots with hot pink laces and a silver buckle and studs).
+    Rust / Burgundy / Charcoal and Hot Pink / Black have a jet black studded
+    bracer and wrist straps, and the game's grey fur and the gold buckles
+    and medallion on his chest. Two on LT and Square both wear Rust /
+    Burgundy / Charcoal. Until 2.0.17 Triangle was Navy / Desert (until
+    2.0.8 Square was black pants; until 2.0.12 it kept the game's yellow
+    gold; until 2.0.16 it had a black band round his waist, and the band
+    round his hips was the vest's colour). Until 2.0.20 Rust / Burgundy /
+    Charcoal had charcoal black trousers with grey outlines and medallion, a
+    deep burgundy sash (the band round his waist with the cloth hanging from
+    it, the strap over his shoulder and the strip down his vest), and the
+    game's own brown boots a touch darker. Until 2.0.20 Hot Pink / Black had
+    hot pink trousers, the outline of the band round his hips black, and
+    pink designs on the gourd's lower body too.
   - Jax, on his first costume's camouflage: Square, Crimson / Charcoal
     (black, burgundy and charcoal camouflage, a deep red beret, dark gunmetal
     arms with their silver joints, a dark charcoal belt, black knee pads and
