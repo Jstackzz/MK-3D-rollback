@@ -13,6 +13,7 @@
 #include "game/frame.h"
 #include "game/netgame.h"
 #include "kernel/kernel.h"
+#include "mk3d/draws.h"
 #include "mk3d/game.h"
 #include "mk3d/link.h"
 #include "mk3d/netgame.h"
@@ -300,9 +301,9 @@ void MatchBegins(const std::string&) {}
 
 void SettleNow(net::Settled& s) { net::game::Settle(s); }
 
-// Fights: a player has won the rounds the match needs (player record + 0x1C, zeroed by the fight setup). Motor
-// Kombat: the race is over and the finish order names both players' places; the better placed player wins, reported
-// as 1-0.
+// Fights: a player has won the rounds the match needs (player record + 0x1C, zeroed by the fight setup), or nobody won
+// it (winner 0: its deciding round drawn online, mk3d/draws.h). Motor Kombat: the race is over and the finish order
+// names both players' places; the better placed player wins, reported as 1-0.
 bool Outcome(const std::string& mode, const net::Settled& s, int wins_needed, int& winner, uint32_t& r1, uint32_t& r2) {
     winner = 0;
     if (mode == "motor") {
@@ -314,6 +315,7 @@ bool Outcome(const std::string& mode, const net::Settled& s, int wins_needed, in
     }
     r1 = s.v[kSettledWins1];
     r2 = s.v[kSettledWins2];
+    if ((s.v[kSettledDraws] & mk3d::draws::kStateMask) == mk3d::draws::kDrawn) return true;
     if (int(r1) >= wins_needed || int(r2) >= wins_needed) winner = int(r1) >= wins_needed ? 1 : 2;
     return winner != 0;
 }

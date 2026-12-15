@@ -13,6 +13,7 @@ enum SettledValue {
     kSettledRaceOver,     // Motor Kombat: the race object's bit 17 (a kart finished, the results follow)
     kSettledKartPlace1,   // Motor Kombat: player 1's place in the finish order (1..8), 0 while unknown
     kSettledKartPlace2,   // player 2's
+    kSettledDraws,        // the match's draw state (draws.h: kDrawn, nobody won it)
 };
 
 // The logical bits of the pad update's START and BACK (0x900 here, as in Deception): kept out of what a player sends
