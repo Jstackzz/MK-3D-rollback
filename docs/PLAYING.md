@@ -231,6 +231,10 @@ whether to trust it: compare it with your host's.
   Kasual rematches never run out: the series goes on until one of you presses
   LEAVE (or Find match), or lets the 60 seconds pass. The Kasual page shows the
   same choice.
+- Ranked looks for an opponent near your Elo first, and further away the
+  longer you wait. When only two players search Ranked in a game, they are
+  matched at once, whatever their ranks (a player with Strict ranked queue on
+  still meets nobody more than 600 Elo away, and your max ping still holds).
 - Ranked is played in sets against one opponent: the first to win 3 matches
   takes the set, and your Elo changes once, when it ends: winning a set gains
   twice the Elo that losing it costs. The set's next match starts by itself
@@ -586,8 +590,11 @@ whether to trust it: compare it with your host's.
   opens the game's HANDICAP outside practice, gave costume 3).
   - Raiden: Square, a deeper blue; Triangle, red.
   - Scorpion: Square, black with his own costume's gold; Triangle, black and
-    orange; and LT with START, his second costume with a black gi, its
-    outline and studs yellow (a yellow gi and teal trousers until 2.0.22).
+    orange; and L1 with START (hold L1, LB on an Xbox controller, as you
+    press START), his second costume with a black gi, its outline and studs
+    yellow. LT with START is the game's yellow gi and teal trousers again
+    (the black gi was there in 2.0.23). On Scorpion the HANDICAP, which L1
+    opens, comes as you let go of L1.
   - Bo' Rai Cho, on his second costume: Square, Crimson / Black (a crimson
     vest and gourd, the game's light grey fur round his neck and shoulders,
     black trousers, bracer and boots, the band round his waist and the one
@@ -648,10 +655,11 @@ whether to trust it: compare it with your host's.
     Square: her own costume with a black gi, leg strap and mask and black
     embroidery on her boots and gloves, the designs on the gi and the mask's
     top edge along the cheeks blue.
-  - Sonya: Square, Forest (a deep green jacket with a white collar and inside,
-    green until 2.0.22, a black top, grey cuffs, her brass belt); Triangle,
-    Black (a black jacket, a light grey top and cuffs, silver belt pieces);
-    both on her first costume (from 1.0.21).
+  - Sonya: Square, Blue (a jacket in the blue of Nightwolf's trousers in
+    Mortal Kombat 3, with a white collar and inside, her own white top, grey
+    cuffs, her brass belt; a deep green jacket and a black top until 2.0.23);
+    Triangle, Black (a black jacket, a light grey top and cuffs, silver belt
+    pieces); both on her first costume (from 1.0.21).
   - Reptile: Square, dark green and black on his first costume, with its
     gold (a deep green gi, black scales, his tan throat; from 1.0.22);
     Triangle, the same on its other colours, with grey metal (on Square in

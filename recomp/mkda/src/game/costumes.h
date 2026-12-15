@@ -5,9 +5,9 @@
 // second costume's on the plain buttons and his first's with LT held (2.0.2); Frost has a third, LT with SQUARE, as Bo'
 // Rai Cho had in 2.0.18 to 2.0.20 (costumes.cpp, g_fighters, has each one's detail):
 //   RAIDEN       on his first costume: SQUARE a deeper blue, TRIANGLE red
-//   SCORPION     on his first costume: SQUARE black with its own gold, TRIANGLE black and orange; LT with START, in the
-//                place of his second costume's other colours (a yellow gi and teal trousers until 2.0.22), his second
-//                costume's own with a black gi, its outline and studs yellow
+//   SCORPION     on his first costume: SQUARE black with its own gold, TRIANGLE black and orange; L1 with START his
+//                second costume's own with a black gi, its outline and studs yellow (in 2.0.23 on LT with START, in the
+//                place of that costume's other colours, a yellow gi and teal trousers, the game's again since)
 //   BO' RAI CHO  on his second costume: START and LT with START the game's own; SQUARE Crimson / Black (on its other
 //                colours); TRIANGLE Rust / Burgundy / Charcoal (the owner's concept, on START's colours as the game has
 //                them: a rust red vest and gourd, the gourd's designs and outline gold; the trousers and the band round
@@ -24,7 +24,9 @@
 //                TRIANGLE Yellow Pants (black above, the trousers and ropes in Gold Vest's gold); LT held, on his
 //                first costume: SQUARE black and gold, TRIANGLE white and gold
 //   JOHNNY CAGE  on his second costume's other colours: SQUARE White, TRIANGLE Red/Black (a red bow tie)
-//   SONYA        on her first costume: SQUARE Forest, TRIANGLE Black
+//   SONYA        on her first costume: SQUARE Blue (her jacket in the blue of Nightwolf's trousers in Mortal Kombat 3,
+//                white inside, her own white top; Forest, a deep green jacket and a black top, until 2.0.23), TRIANGLE
+//                Black
 //   FROST        on her first costume: SQUARE All Black, TRIANGLE Sky Blue (Sub-Zero's sky blue), LT with SQUARE its
 //                own colours with a black gi, leg belt, mask and embroidery on her boots and gloves, the gi's designs
 //                and the mask's top edge blue
@@ -43,10 +45,11 @@
 //   QUAN CHI     on his second costume: SQUARE Purple/Black, TRIANGLE Blue/Black
 //   KANO         on his second costume's other colours: SQUARE Red/Black, TRIANGLE Blue/Black (bald, shaven)
 // SQUARE or TRIANGLE stands for the press that picks the costume the look is made on (A for the first, START for the
-// second). In 1.0.16 to 1.0.18 some looks took the place of the game's own costume or other colours and costume 3 was
-// WHITE (L1) held with the pick; outside practice WHITE opens the select screen's HANDICAP, which takes no pick while it
-// is open, so held before START or A it never picked online. The game's mirror rule stays: two players with one
-// fighter in the same costume and colours, P2 the other colours. A player's own look of a costume is in their side's
+// second). L1 is WHITE, which opens the select screen's HANDICAP outside practice: over a fighter with an L1 look its
+// press waits until L1 is let go of, unless START picks first (costumes.cpp, L1Picks). In 1.0.16 to 1.0.18 some looks
+// took the place of the game's own costume or other colours and costume 3 was L1 held with the pick, which never picked
+// online: nobody picks while the HANDICAP is up. The game's mirror rule stays: two players with one fighter in the same
+// costume and colours, P2 the other colours. A player's own look of a costume is in their side's
 // row of that costume from the pick on, P1 its own, P2 its other colours (each look is under both rows' section ids,
 // the same look either way), and never moves: a look that moved after its player's game had shown it on the select
 // screen parted the two games of a match (1.0.17 and 1.0.18 moved it to the row the other player of that fighter
@@ -83,7 +86,8 @@ namespace mkda::costumes {
 // colours.cpp), a fighter's mirror look (none since 1.0.19), a Triangle look (kThird), a Square look (kFourth; for both
 // bit 0 the costume it is made on, bit 1 the row it takes), with kLtLook a look picked with LT held (none now, Bo' Rai
 // Cho's Rust / Burgundy / Charcoal in 2.0.18 to 2.0.20: any other LT pick is the fighter's plain look, or Shang
-// Tsung's other costume's, without it); all agreed online with the pick
+// Tsung's other costume's, without it); kThird and kFourth both, the look picked with L1 and START (Scorpion's black
+// gi); all agreed online with the pick
 constexpr uint32_t kAltPick = 0x01000000, kMirrorLook = 0x02000000, kThird = 0x04000000, kFourth = 0x08000000,
                    kLtLook = 0x10000000;
 

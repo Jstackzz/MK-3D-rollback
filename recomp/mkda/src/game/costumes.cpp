@@ -44,14 +44,16 @@ constexpr uint32_t kShared = 0x80;
 constexpr uint32_t kScorpion = 0, kJax = 1, kShangTsung = 2, kKungLao = 3, kLiMei = 4, kKenshi = 5, kCyrax = 6,
                    kHsuHao = 7, kSonya = 9, kRaiden = 10, kFrost = 11, kQuanChi = 12, kMavado = 13, kJohnnyCage = 14,
                    kKitana = 15, kReptile = 16, kNitara = 17, kDrahmin = 18, kSubZero = 19, kBoRaiCho = 20, kKano = 21;
-// the game's logical buttons (frame.h): A and START (the picks), X and Y (square and triangle), LT
+// the game's logical buttons (frame.h): A and START (the picks), X and Y (square and triangle), LT, WHITE (L1)
 constexpr uint32_t kButtonA = 0x40, kButtonStart = 0x800, kButtonSquare = 0x80, kButtonTriangle = 0x10,
-                   kButtonLT = 0x4;
+                   kButtonLT = 0x4, kButtonL1 = 0x1;
+constexpr uint32_t kHandicapOpen = 0x10;  // the costume word: this player's HANDICAP is up (sub_00110BA0, WHITE's)
 // the select screen: each player's cursor slot (P1, P2), the grid of slots (a character index each, 0x18 its end)
 constexpr uint32_t kSelectCursor[2] = {0x2EA660, 0x2EA65C};
 constexpr uint32_t kGrid = 0x273E38, kGridStride = 0x2C, kGridSlots = 32;
-// a player's own look of a costume: a Triangle or a Square look, with kLtLook one picked with LT held (kLookBits)
-constexpr uint32_t kLooks = kThird | kFourth, kLookBits = kLooks | kLtLook;
+// a player's own look of a costume: a Triangle or a Square look, with kLtLook one picked with LT held (kLookBits); both
+// bits together the L1 look (L1 with START), which has no other look beside it (Fighter::Other)
+constexpr uint32_t kLooks = kThird | kFourth, kLookBits = kLooks | kLtLook, kL1Look = kThird | kFourth;
 
 // --- the looks: palette colours near a hue (and saturated enough) become another hue, saturation and value ---
 
@@ -125,12 +127,9 @@ constexpr Except kWhiteMaskBase{0, 180, 180, 0.42, 0.0, 0, 0.0, 1.25};
 constexpr Except kKeepGoldWide{44, 26, 34, 0.15, 0.12, 0, 0.0, 0.0};
 // Reptile's bronze kept, the grey of his shoulder guards and the clasps beside it near black
 constexpr Except kKeepBronze{35, 15, 25, 0.3, 0.1, 0, 0.0, 0.3};
-// Sonya's first costume: her olive jacket (hue 73 to 100, saturation about 0.23) a deep green or black (its patches,
-// other colours, kept); her crop top (light grey, unsaturated) black or a cool light grey, her skin (hue about 31,
-// saturated) kept
-constexpr Rule kOliveToForest{88, 20, 30, 0.05, 118, 1.0, 1.0, 0.45};
+// Sonya's Black: her first costume's olive jacket (hue 73 to 100, saturation about 0.23) black (its patches, other
+// colours, kept), her crop top (light grey, unsaturated) a cool light grey, her skin (hue about 31, saturated) kept
 constexpr Rule kOliveToBlack{88, 20, 30, 0.05, 0, 0.0, 0.38, 0.0};
-constexpr Except kSonyaTopBlack{30, 15, 25, 0.28, 0.0, 0, 0.0, 0.22};
 constexpr Except kSonyaTopGrey{30, 15, 25, 0.28, 0.0, 220, 0.05, 0.85};
 // Shang Tsung's robe, sashes, belt, boots (and hair) black, his gold (hue 23 to 69, saturated, not too dark) kept
 constexpr Except kBlackButGold{46, 23, 26, 0.45, 0.2, 0, 0.0, 0.22};
@@ -301,7 +300,11 @@ constexpr Ramp kRampRobeWhite{{112, 114, 118}, {242, 244, 246}};
 constexpr Ramp kRampShangBeltGold{{8, 48, 100}, {112, 204, 242}}, kRampShangHair{{4, 4, 5}, {78, 76, 74}},
                kRampShangBlackMetal{{4, 4, 4}, {96, 94, 92}}, kRampShangBlack{{4, 4, 4}, {60, 58, 56}},
                kRampShangGoldLine{{40, 110, 160}, {112, 204, 242}}, kRampShangGoldSoft{{34, 88, 136}, {81, 158, 200}};
-// Sonya: her jacket's lining's and cuffs' light grey, silver
+// Sonya: her jacket in the blue of Nightwolf's trousers in Mortal Kombat 3 (the owner's picture: their median R G B 2 90
+// 170, hue 208, saturation 0.99; in the game's light, which takes a third on her shaded side and a tenth on her lit one,
+// the cloth's lands on either side of it), the body's a little deeper, as its texels sit higher in their range than the
+// sleeves'; its lining's and cuffs' light grey, silver
+constexpr Ramp kRampSonyaVestBlue{{170, 94, 0}, {255, 144, 4}}, kRampSonyaSleeveBlue{{182, 102, 0}, {255, 150, 6}};
 constexpr Ramp kRampCuffGrey{{88, 88, 90}, {212, 212, 216}}, kRampSilver{{70, 70, 72}, {236, 236, 240}};
 // Kung Lao: his trousers' and sash's matte deep blue and matte dark yellow (the concept's: a royal blue, a golden
 // yellow)
@@ -726,8 +729,9 @@ struct InPlace {
 // that shows it (that row's models look for that id): for everyone in that row, or only for a player of the fighter
 // there with kMirrorLook, kThird (a Triangle look) or kFourth (a Square look, costumes.h), with kLtLook too for a look
 // picked with LT held (LtSquare: Frost's black gi, Bo' Rai Cho's Rust / Burgundy / Charcoal in 2.0.18 to 2.0.20;
-// LtTriangle: none now). A look moves to another button by its Shown alone
-enum class Shown { Always, Mirror, Triangle, Square, LtTriangle, LtSquare };
+// LtTriangle: none now), or both bits for one picked with L1 and START (L1Start: Scorpion's black gi, on a second
+// costume, START's). A look moves to another button by its Shown alone
+enum class Shown { Always, Mirror, Triangle, Square, LtTriangle, LtSquare, L1Start };
 // the costume word's bits a look is shown with (none: Always)
 constexpr uint32_t Bits(Shown s) {
     switch (s) {
@@ -736,6 +740,7 @@ constexpr uint32_t Bits(Shown s) {
         case Shown::Square: return kFourth;
         case Shown::LtTriangle: return kThird | kLtLook;
         case Shown::LtSquare: return kFourth | kLtLook;
+        case Shown::L1Start: return kL1Look;
         default: return 0;
     }
 }
@@ -749,12 +754,14 @@ const char* Button(uint32_t bits) {
     const bool lt = (bits & kLtLook) != 0;
     if ((bits & kLooks) == kThird) return lt ? "LT+TRIANGLE" : "TRIANGLE";
     if ((bits & kLooks) == kFourth) return lt ? "LT+SQUARE" : "SQUARE";
+    if (bits == kL1Look) return "L1+START";
     return "no button";
 }
 const char* LookName(uint32_t bits) {
     const bool lt = (bits & kLtLook) != 0;
     if ((bits & kLooks) == kThird) return lt ? "LT+Triangle" : "Triangle";
     if ((bits & kLooks) == kFourth) return lt ? "LT+Square" : "Square";
+    if (bits == kL1Look) return "L1+START";
     return "no";
 }
 struct Look {
@@ -816,12 +823,12 @@ const std::vector<Recolouring> kRaidenRed = {
 const std::vector<Rebuild> kScorpionBlackGold = {{"sc_gold", "s3_gold", &kScorpionGold, {&kRampBlack}, 1}};
 const std::vector<Rebuild> kScorpionBlackOrange = {
     {"sc_gold", "s4_gold", &kScorpionGold, {&kRampBlack, &kRampOrange}, 2}};
-// Scorpion's LT and START (the owner, 2026-12-15: "make the gi black but keep the embroideries yellow and the outline
-// yellow ... the same yellow that Scorpion already has", on his second costume's own colours, then that one as "the new
-// alternate costume two", the old one out of the game): his second costume's own (START: black trousers) with the gi
-// (the vest and the apron) black, its studs as they are, its outline in that gi's own gold: the line through its cloth's
-// colours, with the cloth's mean (R G B 150 117 50) where the outline's own weave has its mean. The rest as the game has
-// it
+// Scorpion's L1 and START (the owner, 2026-12-15: "make the gi black but keep the embroideries yellow and the outline
+// yellow ... the same yellow that Scorpion already has", on his second costume's own colours; on LT and START in
+// 2.0.23, in the place of the game's other colours, back there since): his second costume's own (START: black trousers)
+// with the gi (the vest and the apron) black, its studs as they are, its outline in that gi's own gold: the line
+// through its cloth's colours, with the cloth's mean (R G B 150 117 50) where the outline's own weave has its mean. The
+// rest as the game has it
 constexpr Ramp kRampScorpionGiGold{{25, 80, 119}, {91, 179, 201}};
 const std::vector<Rebuild> kScorpionBlackGi = {
     {"ap_alt_skull", "ap_abg_skull", &kScorpion2Gi, {&kRampBlack, &kRampScorpionGiGold}, 2}};
@@ -1030,16 +1037,16 @@ const std::vector<Rebuild> kShangBlackGoldRebuild = {
 const std::vector<Recolouring> kShangBlackGold = {{"ShangTsungTexture2", nullptr, "ShangTsungTexturY2", &kBlackButGold}};
 // Shang Tsung's white and gold (TRIANGLE): his Square look with its black white: his robe, sashes, sleeves, armour,
 // pants, gloves, boots and greaves white (kShangHands, kShangRobe), every gold kept; his hair and face untouched
-// Sonya's Forest (SQUARE) and Black (TRIANGLE), the concept's, on her first costume: Forest a deep green jacket, a
-// black crop top, light grey cuffs and lining (the lining deep green until 2.0.22), her brass belt as it is; Black a
-// black jacket, a light grey crop top, cuffs and lining, the metal of her belt, pouches and gloves silver. Both keep her
+// Sonya's Blue (SQUARE) and Black (TRIANGLE), on her first costume: Blue a jacket in the blue of her Mortal Kombat 3
+// top, light grey cuffs and lining, her white crop top and her brass belt as the game has them (the owner, 2026-12-15;
+// until 2.0.23 this look was the concept's Forest, a deep green jacket and a black top); Black, the concept's, a black
+// jacket, a light grey crop top, cuffs and lining, the metal of her belt, pouches and gloves silver. Both keep her
 // patches, black pants, fingerless gloves, choker and boots
-const std::vector<Rebuild> kSonyaForestRebuild = {
-    {"inner_vest", "sfner_vest", &kSonyaInnerVest, {&kRampCuffGrey, &kRampCuffGrey}, 2}};
-const std::vector<Recolouring> kSonyaForest = {{"vest", &kOliveToForest, "sfst"},
-                                               {"vest_2", &kOliveToForest, "sfst_2"},
-                                               {"sleeve", &kOliveToForest, "sfeeve"},
-                                               {"torso", nullptr, "sfrso", &kSonyaTopBlack}};
+const std::vector<Rebuild> kSonyaBlue = {
+    {"inner_vest", "sbner_vest", &kSonyaInnerVest, {&kRampCuffGrey, &kRampCuffGrey}, 2},
+    {"vest", "sbst", &kSonyaVest, {&kRampSonyaVestBlue}, 1},
+    {"vest_2", "sbst_2", &kSonyaVest, {&kRampSonyaVestBlue}, 1},
+    {"sleeve", "sbeeve", &kSonyaSleeve, {&kRampSonyaSleeveBlue}, 1}};
 const std::vector<Rebuild> kSonyaBlackRebuild = {
     {"inner_vest", "skner_vest", &kSonyaInnerVest, {&kRampCuffGrey, &kRampCuffGrey}, 2},
     {"hair", "skir", &kSonyaMetal, {&kRampSilver}, 1}};
@@ -1476,10 +1483,11 @@ std::vector<Fighter> g_fighters = {
       {false, false, Shown::Triangle, "SCORPION_BLACK_ORANGE.SEC", kScorpionBlackOrange, kScorpionGearToOrange},
       {false, true, Shown::Triangle, "SCORPION_BLACK_ORANGE_IN_COLOURS.SEC", kScorpionBlackOrange,
        kScorpionGearToOrange}}},
-    // LT and START, the place of his second costume's other colours (the game's yellow gi with teal trousers, out of the
-    // game since 2.0.23): START's with the gi black, its outline and studs yellow; START the game's own
+    // START and LT with START the game's own (its yellow gi with black or teal trousers); L1 with START START's with the
+    // gi black, its outline and studs yellow
     {kScorpion, "SCORPION", true, "alt_scorpion.ssf", {}, "x_scorpion2.ssf",
-     {{false, true, Shown::Always, "SCORPION_BLACK_GI.SEC", kScorpionBlackGi, {}}}},
+     {{false, false, Shown::L1Start, "SCORPION_BLACK_GI.SEC", kScorpionBlackGi, {}},
+      {false, true, Shown::L1Start, "SCORPION_BLACK_GI_IN_COLOURS.SEC", kScorpionBlackGi, {}}}},
     // on his second costume after 2.0.17 (the owner's rounds of 2026-12-08 to 2026-12-14): START and LT with START the
     // game's own, as in 2.0.17 (its green vest and crimson trousers, its navy vest and purple trousers); SQUARE Crimson
     // / Black as in 2.0.17 (the owner's pick of the concept's three, made from its other colours); TRIANGLE Rust /
@@ -1546,8 +1554,8 @@ std::vector<Fighter> g_fighters = {
       {true, true, Shown::Triangle, "JOHNNY_CAGE_RED_BLACK_IN_COLOURS.SEC", kCageRedBlack, {}}}},
     // on her first costume: SQUARE Forest, TRIANGLE Black
     {kSonya, "SONYA", false, "sonya.ssf", {}, "x_sonya.ssf",
-     {{false, false, Shown::Square, "SONYA_FOREST.SEC", kSonyaForestRebuild, kSonyaForest},
-      {false, true, Shown::Square, "SONYA_FOREST_IN_COLOURS.SEC", kSonyaForestRebuild, kSonyaForest},
+     {{false, false, Shown::Square, "SONYA_BLUE.SEC", kSonyaBlue, {}},
+      {false, true, Shown::Square, "SONYA_BLUE_IN_COLOURS.SEC", kSonyaBlue, {}},
       {false, false, Shown::Triangle, "SONYA_BLACK.SEC", kSonyaBlackRebuild, kSonyaBlack},
       {false, true, Shown::Triangle, "SONYA_BLACK_IN_COLOURS.SEC", kSonyaBlackRebuild, kSonyaBlack}}},
     // on her first costume: SQUARE All Black (Jet Black), TRIANGLE Sky Blue (Sub-Zero's, Deep Blue until 2.0.6), LT with
@@ -2010,14 +2018,13 @@ bool Share(uint32_t word[2]) {
 }
 
 // SQUARE (the pad's X) picks a fighter's Square look, TRIANGLE (the pad's Y) its Triangle look; held with LT, a
-// fighter's LT looks (LtSquare: Frost's; LtTriangle: none now), else a fighter with looks on
-// both costumes gives its other costume's (Shang Tsung: his first's, WithLook) and any other its plain ones (LT alone
-// picks nothing; with A or START it asks for the other colours, colours.cpp, which a look does not take). The game
-// picks with A and START only: a player choosing (state 2) on such a fighter who presses one of them gets, that frame,
-// the press that picks the costume the look is made on (A for the first costume, START for the second), right after the
-// pad update and before the select screen reads the buttons, and the pick that follows (Picked) takes the look. Neither
-// does anything else on the select screen, online too (WHITE, L1, which picked costume 3 in 1.0.17 and 1.0.18, opens
-// the handicap there outside practice, and nobody picks while it is open). Practice picks both fighters with P1's
+// fighter's LT looks (LtSquare: Frost's; LtTriangle: none now), else a fighter with looks on both costumes gives its
+// other costume's (Shang Tsung: his first's, WithLook) and any other its plain ones (LT alone picks nothing; with A or
+// START it asks for the other colours, colours.cpp, which a look does not take). The game picks with A and START only:
+// a player choosing (state 2) on such a fighter who presses one of them gets, that frame, the press that picks the
+// costume the look is made on (A for the first costume, START for the second), right after the pad update and before
+// the select screen reads the buttons, and the pick that follows (Picked) takes the look. Neither does anything else on
+// the select screen, online too (WHITE, L1, opens the handicap there: L1Picks). Practice picks both fighters with P1's
 // controller.
 // Online only this PC's player picks a look by a press: the other player's comes with their pick from their game (the
 // costume word, autopilot.cpp ExchangePicks), and in a spectator's game both players' do. All that presses there is the
@@ -2025,14 +2032,49 @@ bool Share(uint32_t word[2]) {
 // a Square look: without PicksElsewhere a join once the screen is up picks him at once, on player 1's PC (and a
 // spectator's) alone, and the games part at the fight's start. On a PC that draws every frame on time the join comes
 // while the screen still loads and picks nobody; a few frames lost after VERSUS was taken are enough to bring it later
-uint64_t g_square_until[2] = {}, g_triangle_until[2] = {}, g_lt_until[2] = {};
+uint64_t g_square_until[2] = {}, g_triangle_until[2] = {}, g_lt_until[2] = {}, g_l1_until[2] = {};
+bool g_l1_waits[2] = {};
 uint32_t OtherLook(uint32_t player, const Fighter& f);
+
+// L1 (WHITE) with START picks a fighter's L1 look (Scorpion's black gi), on the costume START picks. Outside practice
+// WHITE opens the select screen's HANDICAP as it is pressed, and nobody picks while that is up (costume 3 of 1.0.17 and
+// 1.0.18, L1 held with the pick, never picked online for that). So over a fighter with such a look the press waits:
+// START while L1 is held picks the look, and L1 let go of with nothing picked gives the game its press then. Over
+// anybody else, and with the handicap up (the press closes it), it is the game's at once
+void L1Picks(uint32_t p, uint32_t block, bool practice) {
+    const uint32_t current = kernel::R32(block + kPlayerCurrent), pressed = kernel::R32(block + kPlayerPressed);
+    if (!g_l1_waits[p] && !(current & kButtonL1)) return;
+    const uint32_t va = kernel::R32(kCostume[p]), slot = kernel::R32(kSelectCursor[p]);
+    const bool choosing = va && !(kernel::R32(va) & kHandicapOpen) && slot < kGridSlots;
+    const bool has = choosing && WithLook(kernel::R32(kGrid + slot * kGridStride), kL1Look);
+    if (!(current & kButtonL1)) {
+        g_l1_waits[p] = false;
+        if (!has) return;
+        kernel::W32(block + kPlayerCurrent, current | kButtonL1);
+        kernel::W32(block + kPlayerPressed, pressed | kButtonL1);
+        return;
+    }
+    if (!has) return;
+    if (pressed & kButtonL1) {
+        g_l1_waits[p] = true;
+        kernel::W32(block + kPlayerPressed, pressed & ~kButtonL1);
+    }
+    if (!(pressed & kButtonStart)) return;
+    g_l1_waits[p] = false;
+    g_l1_until[p] = Frame() + 1;
+    if (practice) g_l1_until[1 - p] = g_l1_until[p];  // as below: P1's controller picks the opponent too
+}
+
 void LookPicks(uint64_t) {
     if (!g_ready.load(std::memory_order_acquire)) return;
     const bool practice = kernel::R32(kGameMode) == kModePractice;
     for (uint32_t p = 0; p < 2; p++) {
-        if (kernel::R32(kPlayerState[p]) != 2) continue;
+        if (kernel::R32(kPlayerState[p]) != 2) {
+            g_l1_waits[p] = false;
+            continue;
+        }
         const uint32_t block = kPlayerBlock + (practice ? 0 : p) * kPlayerStride;
+        if (!autopilot::PicksElsewhere(int(p))) L1Picks(p, block, practice);
         const uint32_t pressed = kernel::R32(block + kPlayerPressed);
         if (!(pressed & (kButtonSquare | kButtonTriangle))) continue;
         if (autopilot::PicksElsewhere(int(p))) continue;
@@ -2106,14 +2148,16 @@ void Picked(uint32_t player) {
     const bool square = g_square_until[player] && Frame() <= g_square_until[player];
     const bool triangle = g_triangle_until[player] && Frame() <= g_triangle_until[player];
     const uint32_t lt = g_lt_until[player] && Frame() <= g_lt_until[player] ? kLtLook : 0;
-    g_square_until[player] = g_triangle_until[player] = g_lt_until[player] = 0;
+    const bool l1 = g_l1_until[player] && Frame() <= g_l1_until[player];
+    g_square_until[player] = g_triangle_until[player] = g_lt_until[player] = g_l1_until[player] = 0;
     // a look of the costume the button picked (LookPicks), in its side's row (LookRow; not the other colours, should
-    // LT be held too): SQUARE its Square look, TRIANGLE its Triangle look, with LT held its LT ones when it has them;
-    // any other pick the game's own costume
+    // LT be held too): SQUARE its Square look, TRIANGLE its Triangle look, with LT held its LT ones when it has them,
+    // START with L1 held its L1 look; any other pick the game's own costume
     const bool on_looks = f != nullptr;
     uint32_t look = 0;
     if (on_looks && square && f->Has(kFourth | lt)) look = kFourth | lt;
     else if (on_looks && triangle && f->Has(kThird | lt)) look = kThird | lt;
+    else if (on_looks && l1 && f->Has(kL1Look)) look = kL1Look;
     // the other player picked this fighter in that look already: the second to pick wears its other look (a fighter
     // with two, but for a look both may wear: Fighter::Other). Online the word this game sends has it; both picks made
     // before either reached the other game are settled at the select screen's end (Settle)
