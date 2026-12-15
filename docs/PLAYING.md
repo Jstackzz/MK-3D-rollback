@@ -634,7 +634,8 @@ whether to trust it: compare it with your host's.
   - Frost: Square, All Black; Triangle, Sky Blue (Sub-Zero's sky blue, Deep
     Blue before); neither has the medallion on her strap any more. LT and
     Square: her own costume with a black gi, leg strap and mask and black
-    embroidery on her boots and gloves, the designs on the gi blue.
+    embroidery on her boots and gloves, the designs on the gi and the top
+    edge of the mask blue.
   - Sonya: Square, Forest (a deep green jacket with a white collar and inside,
     green until 2.0.22, a black top, grey cuffs, her brass belt); Triangle,
     Black (a black jacket, a light grey top and cuffs, silver belt pieces);

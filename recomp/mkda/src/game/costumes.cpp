@@ -1086,12 +1086,14 @@ const std::vector<Rebuild> kShangYellowPants = {
 
 // Frost's black gi (LT with SQUARE; the owner, 2026-12-15: "make the gi black and make the leg strap black and the
 // embroidery on her boots black, that's it, don't change the colour of the designs on her gi", "make the embroidery on
-// her gloves black", then "make her mask all black and make this LT + square"), on her first costume's own colours: the
-// gi (the straps and the front panel), the belt round her leg with its tie, her mask, the lines on her boots and gloves
-// and the light panel on each forearm black; the designs on the gi and the rest as the game has them
-constexpr Ramp kRampFrostLine{{2, 2, 2}, {14, 15, 16}};
+// her gloves black", "make her mask all black and make this LT + square", then "take the same colour blue as her
+// embroidery and have it on the top outline of her mask"), on her first costume's own colours: the gi (the straps and
+// the front panel), the belt round her leg with its tie, her mask, the lines on her boots and gloves and the light panel
+// on each forearm black; a line along the mask's top edge in the blue of the gi's designs (kRampFrostDesign: the middle
+// half of their texels, by brightness); those designs and the rest as the game has them
+constexpr Ramp kRampFrostLine{{2, 2, 2}, {14, 15, 16}}, kRampFrostDesign{{144, 94, 61}, {198, 120, 93}};
 const std::vector<Rebuild> kFrostBlackGi = {
-    {"FR_belt", "FB_belt", &kFrostBlackBelt, {&kRampBlack, &kRampJet, &kRampDeepBlack}, 3},
+    {"FR_belt", "FB_belt", &kFrostBlackBelt, {&kRampBlack, &kRampJet, &kRampDeepBlack, &kRampFrostDesign}, 4},
     {"FR_chest", "FB_chest", &kFrostBlackPanel, {&kRampBlack}, 1},
     {"FR_boot", "FB_boot", &kFrostBlackBoot, {&kRampFrostLine}, 1},
     {"FR_arms", "FB_arms", &kFrostBlackGloves, {&kRampFrostLine, &kRampDeepBlack}, 2}};
