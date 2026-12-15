@@ -631,9 +631,10 @@ whether to trust it: compare it with your host's.
     Square or Triangle: Square, black and gold; Triangle, white and gold.
   - Frost: Square, All Black; Triangle, Sky Blue (Sub-Zero's sky blue, Deep
     Blue before); neither has the medallion on her strap any more.
-  - Sonya: Square, Forest (a deep green jacket, a black top, grey cuffs, her
-    brass belt); Triangle, Black (a black jacket, a light grey top and cuffs,
-    silver belt pieces); both on her first costume (from 1.0.21).
+  - Sonya: Square, Forest (a deep green jacket with a white collar and inside,
+    green until 2.0.22, a black top, grey cuffs, her brass belt); Triangle,
+    Black (a black jacket, a light grey top and cuffs, silver belt pieces);
+    both on her first costume (from 1.0.21).
   - Reptile: Square, dark green and black on his first costume, with its
     gold (a deep green gi, black scales, his tan throat; from 1.0.22);
     Triangle, the same on its other colours, with grey metal (on Square in

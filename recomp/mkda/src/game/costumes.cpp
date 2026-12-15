@@ -300,9 +300,8 @@ constexpr Ramp kRampRobeWhite{{112, 114, 118}, {242, 244, 246}};
 constexpr Ramp kRampShangBeltGold{{8, 48, 100}, {112, 204, 242}}, kRampShangHair{{4, 4, 5}, {78, 76, 74}},
                kRampShangBlackMetal{{4, 4, 4}, {96, 94, 92}}, kRampShangBlack{{4, 4, 4}, {60, 58, 56}},
                kRampShangGoldLine{{40, 110, 160}, {112, 204, 242}}, kRampShangGoldSoft{{34, 88, 136}, {81, 158, 200}};
-// Sonya: her jacket's lining in deep green, the cuffs' light grey, silver
-constexpr Ramp kRampSonyaGreen{{10, 22, 10}, {58, 118, 54}}, kRampCuffGrey{{88, 88, 90}, {212, 212, 216}},
-               kRampSilver{{70, 70, 72}, {236, 236, 240}};
+// Sonya: her jacket's lining's and cuffs' light grey, silver
+constexpr Ramp kRampCuffGrey{{88, 88, 90}, {212, 212, 216}}, kRampSilver{{70, 70, 72}, {236, 236, 240}};
 // Kung Lao: his trousers' and sash's matte deep blue and matte dark yellow (the concept's: a royal blue, a golden
 // yellow)
 constexpr Ramp kRampKungLaoBlue{{38, 7, 4}, {240, 62, 32}}, kRampKungLaoYellow{{0, 62, 118}, {12, 164, 255}};
@@ -1021,12 +1020,12 @@ const std::vector<Rebuild> kShangBlackGoldRebuild = {
 const std::vector<Recolouring> kShangBlackGold = {{"ShangTsungTexture2", nullptr, "ShangTsungTexturY2", &kBlackButGold}};
 // Shang Tsung's white and gold (TRIANGLE): his Square look with its black white: his robe, sashes, sleeves, armour,
 // pants, gloves, boots and greaves white (kShangHands, kShangRobe), every gold kept; his hair and face untouched
-// Sonya's Forest (SQUARE) and Black (TRIANGLE), the concept's, on her first costume: Forest a deep green jacket (its
-// lining too), a black crop top, grey cuffs, her brass belt as it is; Black a black jacket, a light grey crop top,
-// cuffs and lining, the metal of her belt, pouches and gloves silver. Both keep her patches, black pants, fingerless
-// gloves, choker and boots
+// Sonya's Forest (SQUARE) and Black (TRIANGLE), the concept's, on her first costume: Forest a deep green jacket, a
+// black crop top, light grey cuffs and lining (the lining deep green until 2.0.22), her brass belt as it is; Black a
+// black jacket, a light grey crop top, cuffs and lining, the metal of her belt, pouches and gloves silver. Both keep her
+// patches, black pants, fingerless gloves, choker and boots
 const std::vector<Rebuild> kSonyaForestRebuild = {
-    {"inner_vest", "sfner_vest", &kSonyaInnerVest, {&kRampSonyaGreen, &kRampCuffGrey}, 2}};
+    {"inner_vest", "sfner_vest", &kSonyaInnerVest, {&kRampCuffGrey, &kRampCuffGrey}, 2}};
 const std::vector<Recolouring> kSonyaForest = {{"vest", &kOliveToForest, "sfst"},
                                                {"vest_2", &kOliveToForest, "sfst_2"},
                                                {"sleeve", &kOliveToForest, "sfeeve"},
