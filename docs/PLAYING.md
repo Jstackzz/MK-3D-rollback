@@ -574,8 +574,8 @@ whether to trust it: compare it with your host's.
   opens the game's HANDICAP outside practice, gave costume 3).
   - Raiden: Square, a deeper blue; Triangle, red.
   - Scorpion: Square, black with his own costume's gold; Triangle, black and
-    orange; and his second costume, START and LT with START, with a black
-    gi, its outline and studs yellow (a yellow gi until 2.0.22).
+    orange; and LT with START, his second costume with a black gi, its
+    outline and studs yellow (a yellow gi and teal trousers until 2.0.22).
   - Bo' Rai Cho, on his second costume: Square, Crimson / Black (a crimson
     vest and gourd, the game's light grey fur round his neck and shoulders,
     black trousers, bracer and boots, the band round his waist and the one
@@ -632,9 +632,9 @@ whether to trust it: compare it with your host's.
     from 1.0.21 are on his first costume with LT (L2) held as you press
     Square or Triangle: Square, black and gold; Triangle, white and gold.
   - Frost: Square, All Black; Triangle, Sky Blue (Sub-Zero's sky blue, Deep
-    Blue before); neither has the medallion on her strap any more. Her first
-    costume has a black gi and leg strap and black embroidery on her boots and
-    gloves, the designs on the gi as they were (all blue until 2.0.22).
+    Blue before); neither has the medallion on her strap any more. LT and
+    Square: her own costume with a black gi, leg strap and mask and black
+    embroidery on her boots and gloves, the designs on the gi blue.
   - Sonya: Square, Forest (a deep green jacket with a white collar and inside,
     green until 2.0.22, a black top, grey cuffs, her brass belt); Triangle,
     Black (a black jacket, a light grey top and cuffs, silver belt pieces);
@@ -690,8 +690,9 @@ whether to trust it: compare it with your host's.
   not use. When both pick the same look of a fighter that has two, the
   second to pick wears the other one (Square for Triangle, Triangle for
   Square; when both picks cross online, player 2 does), but for Bo' Rai
-  Cho's Triangle, which both wear; a fighter with a Square look only wears
-  it on both (from 1.0.21; before, both wore the same look). Hsu Hao's two
+  Cho's Triangle and Frost's LT and Square, which both wear; a fighter with
+  a Square look only wears it on both (from 1.0.21; before, both wore the
+  same look). Hsu Hao's two
   looks are on his two costumes: the second to pick his look gets the other
   one and its costume (picks that cross online keep the same look). In
   practice the dummy gets a look the same way: Square or Triangle as you

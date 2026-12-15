@@ -2,12 +2,12 @@
 // Costumes: every fighter's own two costumes and their other colours as the game has them (A, START, LT with either for
 // the other colours, colours.h), and new looks on two buttons of their own, SQUARE (the pad's X) and TRIANGLE (the
 // pad's Y); a fighter with one new look has it on SQUARE, and Shang Tsung, with looks on both costumes, gives his
-// second costume's on the plain buttons and his first's with LT held (2.0.2); Bo' Rai Cho had a third, LT with SQUARE,
-// in 2.0.18 to 2.0.20 (costumes.cpp, g_fighters, has each one's detail):
+// second costume's on the plain buttons and his first's with LT held (2.0.2); Frost has a third, LT with SQUARE, as Bo'
+// Rai Cho had in 2.0.18 to 2.0.20 (costumes.cpp, g_fighters, has each one's detail):
 //   RAIDEN       on his first costume: SQUARE a deeper blue, TRIANGLE red
-//   SCORPION     on his first costume: SQUARE black with its own gold, TRIANGLE black and orange; his second costume,
-//                START and LT with START, has a black gi with a yellow outline and studs (the gi yellow in the game and
-//                until 2.0.22)
+//   SCORPION     on his first costume: SQUARE black with its own gold, TRIANGLE black and orange; LT with START, in the
+//                place of his second costume's other colours (a yellow gi and teal trousers until 2.0.22), his second
+//                costume's own with a black gi, its outline and studs yellow
 //   BO' RAI CHO  on his second costume: START and LT with START the game's own; SQUARE Crimson / Black (on its other
 //                colours); TRIANGLE Rust / Burgundy / Charcoal (the owner's concept, on START's colours as the game has
 //                them: a rust red vest and gourd, the gourd's designs and outline gold; the trousers and the band round
@@ -25,9 +25,9 @@
 //                first costume: SQUARE black and gold, TRIANGLE white and gold
 //   JOHNNY CAGE  on his second costume's other colours: SQUARE White, TRIANGLE Red/Black (a red bow tie)
 //   SONYA        on her first costume: SQUARE Forest, TRIANGLE Black
-//   FROST        on her first costume: A with a black gi and leg belt and black lines on her boots and gloves, the gi's
-//                designs and her mask blue as ever (all blue in the game and until 2.0.22), SQUARE All Black, TRIANGLE
-//                Sky Blue (Sub-Zero's sky blue)
+//   FROST        on her first costume: SQUARE All Black, TRIANGLE Sky Blue (Sub-Zero's sky blue), LT with SQUARE its
+//                own colours with a black gi, leg belt, mask and embroidery on her boots and gloves, the gi's designs
+//                blue
 //   REPTILE      on his first costume: SQUARE dark green and gold, TRIANGLE dark green (its other colours)
 //   NITARA       on her first costume: SQUARE black and red (her wings outlined black), TRIANGLE dark purple
 //   KUNG LAO     on his second costume: SQUARE Blue, TRIANGLE Dark Yellow (each with its own hat band)
