@@ -200,7 +200,10 @@ autopilot::Request RequestFor(const Start& start) {
 void Prepare(const Start& start) {
     g_seed = start.seed;
     g_fight_costumes[0] = g_fight_costumes[1] = -1;
-    PickArena(start.seed, start.stage);
+    // practice while a search runs has no match: its arenas are the player's to choose, as in the game's own practice
+    // (until 2.0.22 it took seed 0's, Lost Tomb, for every fight, whatever the player chose)
+    if (start.mode == "practice" && start.handover && start.stage.empty()) SetNextArena(-1);
+    else PickArena(start.seed, start.stage);
     SetOptions(start.wins_needed, start.mode == "sparring", start.online && start.mode == "kombat");
 }
 
@@ -236,7 +239,12 @@ void Rematch(const Start& start) {
     autopilot::Rematch();
 }
 
-void ExpectMenu() { autopilot::ExpectMenu(); }
+// on its way back to the main menu: the match's arena was its own, and the player's next fights take theirs again (here
+// and not in Park below, which runs later, on the game's thread: a new match's arena, set by its start, stays)
+void ExpectMenu() {
+    SetNextArena(-1);
+    autopilot::ExpectMenu();
+}
 
 // the game's own state switch to the main menu task (as backing out of character select does, priority 4); it leaves
 // through the engine's longjmp to the main loop. A game at the main menu already stays there (Online Practice: its
