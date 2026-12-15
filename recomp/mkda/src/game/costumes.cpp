@@ -1090,7 +1090,8 @@ const std::vector<Rebuild> kShangYellowPants = {
 // embroidery and have it on the top outline of her mask"), on her first costume's own colours: the gi (the straps and
 // the front panel), the belt round her leg with its tie, her mask, the lines on her boots and gloves and the light panel
 // on each forearm black; a line along the mask's top edge in the blue of the gi's designs (kRampFrostDesign: the middle
-// half of their texels, by brightness); those designs and the rest as the game has them
+// half of their texels, by brightness), the cheeks' only ("get rid of the outline on the nose piece"); those designs and
+// the rest as the game has them
 constexpr Ramp kRampFrostLine{{2, 2, 2}, {14, 15, 16}}, kRampFrostDesign{{144, 94, 61}, {198, 120, 93}};
 const std::vector<Rebuild> kFrostBlackGi = {
     {"FR_belt", "FB_belt", &kFrostBlackBelt, {&kRampBlack, &kRampJet, &kRampDeepBlack, &kRampFrostDesign}, 4},
