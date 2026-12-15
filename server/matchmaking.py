@@ -3,13 +3,17 @@
 Casual: first come, first served within region and ping limits; the death traps keep no one
 apart (a match has them when both searches asked for them).
 Ranked: additionally an Elo window that widens with waiting time (not in the side modes, which few
-search: any two meet); the longest-waiting player gets the closest-rated compatible partner. A strict search (the
-STRICT RANKED QUEUE option) never widens past MatchmakingConfig.elo_strict_max; a pair keeps the tighter of its two
-windows, so a strict player's limit holds whoever of the two has it on.
+search: any two meet); the longest-waiting player gets the closest-rated compatible partner. Two players who are the
+only ones searching a game's ranked queue meet at once, whatever their Elo and regions (2026-12-15, the owner's rule):
+there is nobody else to wait for. A strict search (the STRICT RANKED QUEUE option) never goes past
+MatchmakingConfig.elo_strict_max, then either; a pair keeps the tighter of its two windows, so a strict player's limit
+holds whoever of the two has it on.
 """
 
 from __future__ import annotations
 
+import math
+from collections import Counter
 from dataclasses import dataclass, field
 from typing import Collection
 
@@ -114,8 +118,11 @@ class PingCache:
         return len(self._data)
 
 
-def elo_window(entry: QueueEntry, now: float, cfg: MatchmakingConfig) -> int:
-    """How far from its Elo a ranked search meets others by now: widening while it waits, capped (lower when strict)."""
+def elo_window(entry: QueueEntry, now: float, cfg: MatchmakingConfig, only_two: bool = False) -> float:
+    """How far from its Elo a ranked search meets others by now: widening while it waits, capped (lower when strict);
+    with only two searching, any distance at once, a strict search its cap."""
+    if only_two:
+        return cfg.elo_strict_max if entry.strict else math.inf
     steps = int(max(0.0, now - entry.since) // cfg.elo_step_seconds)
     cap = min(cfg.elo_max, cfg.elo_strict_max) if entry.strict else cfg.elo_max
     return min(cap, cfg.elo_base + cfg.elo_step * steps)
@@ -150,14 +157,17 @@ def pair_key(a: int, b: int) -> tuple[int, int]:
 
 
 def compatible(a: QueueEntry, b: QueueEntry, now: float, cfg: MatchmakingConfig, cache: PingCache,
-               relayed: bool = False, apart: Collection[tuple[int, int]] = ()) -> bool:
+               relayed: bool = False, apart: Collection[tuple[int, int]] = (), only_two: bool = False) -> bool:
+    """Whether the two may meet now. `only_two`: they are the only two in their ranked queue, so neither the Elo window
+    nor the region keeps them waiting; what a player set (strict, the max ping) and what a match cannot have (no way
+    between them, the same address, a match one of them just declined) still does."""
     if a.account_id == b.account_id or a.key != b.key:
         return False
     if pair_key(a.account_id, b.account_id) in apart:  # one of them just declined the other (App._keep_apart)
         return False
     if a.ranked and not cfg.allow_same_ip and a.public_ip and a.public_ip == b.public_ip:
         return False
-    if a.region != b.region:
+    if a.region != b.region and not only_two:
         if now - a.since < cfg.region_widen_after or now - b.since < cfg.region_widen_after:
             return False
     measured = cache.get(a.account_id, b.account_id, now)
@@ -173,7 +183,7 @@ def compatible(a: QueueEntry, b: QueueEntry, now: float, cfg: MatchmakingConfig,
             return False
     # the tighter window of the two: a strict player's cap holds whichever of the two has it on
     if (a.ranked and a.mode not in cfg.any_elo_modes and
-            abs(a.elo - b.elo) > min(elo_window(a, now, cfg), elo_window(b, now, cfg))):
+            abs(a.elo - b.elo) > min(elo_window(a, now, cfg, only_two), elo_window(b, now, cfg, only_two))):
         return False
     return True
 
@@ -184,13 +194,15 @@ def find_pairs(
 ) -> list[tuple[QueueEntry, QueueEntry]]:
     """Pairs to start, longest-waiting players first. Each entry appears in at most one pair."""
     ordered = sorted(entries, key=lambda e: (e.since, e.account_id))
+    searching = Counter(e.key for e in ordered)
     taken: set[int] = set()
     pairs: list[tuple[QueueEntry, QueueEntry]] = []
     for a in ordered:
         if a.account_id in taken:
             continue
         candidates = [
-            b for b in ordered if b.account_id not in taken and compatible(a, b, now, cfg, cache, relayed, apart)
+            b for b in ordered if b.account_id not in taken and
+            compatible(a, b, now, cfg, cache, relayed, apart, only_two=a.ranked and searching[a.key] == 2)
         ]
         if not candidates:
             continue

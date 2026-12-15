@@ -338,7 +338,11 @@ S: {"type":"queue_left","reason":"left"}
   someone else. It is only about the Elo: before, it pinned the window at
   100, the region to the player's own and the max ping. In the side modes
   (`chess`, `puzzle`, `motor`, which few search) there is no window (1.0.8):
-  any two ranked searches meet at once. Among the allowed
+  any two ranked searches meet at once. So do the only two players searching
+  a game's ranked queue (2026-12-15): with nobody else to wait for, neither
+  the window nor the regions keep them apart. `strict` still caps the
+  distance at 600 and each player's `max_ping` still holds, as does the 90 s
+  two players are kept apart after one declined. Among the allowed
   partners of the longest-waiting player the server takes the smallest Elo
   difference, then the lowest estimated ping (sum of both players' UDP round
   trips to the server, a rough proxy), then the earliest join time. Ranked
