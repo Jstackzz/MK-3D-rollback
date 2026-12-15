@@ -563,36 +563,37 @@ whether to trust it: compare it with your host's.
   Alliance from 1.0.20).
 - Deadly Alliance's new looks, picked on the select screen with a button of
   their own: **Square** or **Triangle** on the fighter (on an Xbox
-  controller X and Y; Bo' Rai Cho has one more on L2 and Square after
-  2.0.17). X, START and L2 with either pick the game's own two costumes and
-  their other colours as ever (from 1.0.19; before, some looks took the
-  place of the game's own colours, and L1 held with the pick, which opens
-  the game's HANDICAP outside practice, gave costume 3).
+  controller X and Y). X, START and L2 with either pick the game's own two
+  costumes and their other colours as ever (from 1.0.19; before, some looks
+  took the place of the game's own colours, and L1 held with the pick, which
+  opens the game's HANDICAP outside practice, gave costume 3).
   - Raiden: Square, a deeper blue; Triangle, red.
   - Scorpion: Square, black with his own costume's gold; Triangle, black and
     orange.
   - Bo' Rai Cho, on his second costume: Square, Crimson / Black (a crimson
     vest and gourd, the game's light grey fur round his neck and shoulders,
     black trousers, bracer and boots, the band round his waist and the one
-    round his hips the brown of the strap over his shoulder, the brown
-    straps across his back and chest kept, and every yellow part in Shang
-    Tsung's gold: the trim, buckles and medallion, the gourd's bands, the
-    wraps round his boots and his hair tie); LT and Square, Rust /
-    Burgundy / Charcoal (after 2.0.17: a rust red vest and gourd, the
-    gourd's designs and outline gold; charcoal black trousers and hip panels
-    with grey outlines and medallion; the band round his waist with the
-    cloth hanging from it, the strap over his shoulder and the strip down
-    his vest a deep burgundy; the game's own brown boots a touch darker,
-    with their tan laces and yellow buckle); Triangle, Hot Pink / Black
-    (after 2.0.17: a hot pink vest and trousers; a black gourd, its designs
-    and outline hot pink; a black band round his hips with pink designs
-    inside; the medallion on his hip, the band round his waist with the
-    cloth hanging from it, the strap over his shoulder and the strip down
-    his vest black; jet black boots with hot pink laces and a silver buckle
-    and studs). Rust / Burgundy / Charcoal and Hot Pink / Black have a jet
-    black studded bracer and wrist straps, and the game's grey fur and the
-    gold buckles and medallion on his chest. Two on LT and Square both wear
-    Rust / Burgundy / Charcoal. Until 2.0.17 Triangle was Navy / Desert
+    round his hips the brown of the strap over his shoulder, the brown straps
+    across his back and chest kept, and every yellow part in Shang Tsung's
+    gold: the trim, buckles and medallion, the gourd's bands, the wraps round
+    his boots and his hair tie); Triangle, Rust / Burgundy / Charcoal (a rust
+    red vest and gourd, the gourd's designs and outline gold; trousers and
+    the band round his hips the very dark brown of his trousers in Deception,
+    with the band's outline, the designs inside it and the medallion on his
+    hip in the gourd's gold; boots the mid brown of the cloth wrapped round
+    his lower legs in Deception, and the same brown for the band round his
+    waist with the cloth hanging from it, the strap over his shoulder and the
+    strip down his vest; the boots' laces the red brown of its leather
+    straps, with their yellow buckle and studs; a jet black studded bracer
+    and wrist straps, and the game's grey fur and the gold buckles and
+    medallion on his chest). Two on Triangle both wear Rust / Burgundy /
+    Charcoal. From 2.0.18 to 2.0.20 it was on L2 and Square, with charcoal
+    black trousers with grey outlines and medallion, a deep burgundy sash
+    (the band round his waist with the cloth hanging from it, the strap over
+    his shoulder and the strip down his vest) and the game's own brown boots
+    a touch darker, and Triangle was Hot Pink / Black (a hot pink vest and
+    trousers, a black gourd with hot pink designs, a black sash and jet black
+    boots with hot pink laces). Until 2.0.17 Triangle was Navy / Desert
     (until 2.0.8 Square was black pants; until 2.0.12 it kept the game's
     yellow gold; until 2.0.16 it had a black band round his waist, and the
     band round his hips was the vest's colour).
@@ -678,12 +679,13 @@ whether to trust it: compare it with your host's.
   costume of that fighter takes whichever of its two colours the look does
   not use. When both pick the same look of a fighter that has two, the
   second to pick wears the other one (Square for Triangle, Triangle for
-  Square; when both picks cross online, player 2 does); a fighter with a
-  Square look only wears it on both (from 1.0.21; before, both wore the
-  same look). Hsu Hao's two looks are on his two costumes: the second to
-  pick his look gets the other one and its costume (picks that cross online
-  keep the same look). In practice the dummy gets a look the same way:
-  Square or Triangle as you pick it (from 1.0.20).
+  Square; when both picks cross online, player 2 does), but for Bo' Rai
+  Cho's Triangle, which both wear; a fighter with a Square look only wears
+  it on both (from 1.0.21; before, both wore the same look). Hsu Hao's two
+  looks are on his two costumes: the second to pick his look gets the other
+  one and its costume (picks that cross online keep the same look). In
+  practice the dummy gets a look the same way: Square or Triangle as you
+  pick it (from 1.0.20).
 - Sound: **Settings → SOUND** has a slider for the master level and for the
   music, sound effects, fighter voices, announcer and the arenas' own sounds
   (environment), each a percent of the game's own level (100 %: as the game
