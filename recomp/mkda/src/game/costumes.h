@@ -5,7 +5,9 @@
 // second costume's on the plain buttons and his first's with LT held (2.0.2); Bo' Rai Cho had a third, LT with SQUARE,
 // in 2.0.18 to 2.0.20 (costumes.cpp, g_fighters, has each one's detail):
 //   RAIDEN       on his first costume: SQUARE a deeper blue, TRIANGLE red
-//   SCORPION     on his first costume: SQUARE black with its own gold, TRIANGLE black and orange
+//   SCORPION     on his first costume: SQUARE black with its own gold, TRIANGLE black and orange; LT with START, his
+//                second costume's other colours, has a black gi with a yellow outline and studs (the gi yellow in the
+//                game and until 2.0.22)
 //   BO' RAI CHO  on his second costume: START and LT with START the game's own; SQUARE Crimson / Black (on its other
 //                colours); TRIANGLE Rust / Burgundy / Charcoal (the owner's concept, on START's colours as the game has
 //                them: a rust red vest and gourd, the gourd's designs and outline gold; the trousers and the band round

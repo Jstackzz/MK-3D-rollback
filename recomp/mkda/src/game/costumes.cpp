@@ -256,14 +256,15 @@ constexpr Ramp kRampBoBeltBrown{{7, 10, 52}, {75, 113, 176}}, kRampBoSashBrown{{
 //   that ramp scaled down: now 1.00 to 1.03 (R G B 93 76 35 beside the jug's 93 76 34)
 // - the sash: on kRampBoDeceptionWraps, the boots' ramp, the strap read 1.42 to 1.59 of the boots' leather, the band
 //   1.06 to 1.42 and the hanging cloth 0.78 to 0.90 (its texels are among the vest's darkest, at 0.16 of the class, the
-//   strip's at 0.36, so kRampBoWrapsVest has a raised dark end); on these each reads 0.95 to 1.05 of the boots (the
+//   strip's at 0.36, so kRampBoWrapsVest has a raised dark end; its light end came down from {70, 94, 151} when the
+//   belt joined the class, whose brightest 2 % is darker since); on these each reads 0.95 to 1.05 of the boots (the
 //   band 53 32 26, the strap 52 32 26 and the cloth 52 32 27 beside the boots' 53 31 25), the strip a little lighter
 //   (1.03 to 1.14 while fighting)
 constexpr Ramp kRampBoRust{{2, 9, 42}, {37, 61, 160}}, kRampBoDeceptionTrousers{{5, 9, 19}, {17, 28, 56}},
                kRampBoDeceptionWraps{{21, 31, 59}, {79, 98, 154}},
                kRampBoDeceptionStraps{{2, 16, 61}, {60, 86, 204}},
                kRampBoWrapsSash{{17, 25, 50}, {62, 79, 131}}, kRampBoWrapsStrap{{14, 20, 40}, {51, 64, 105}},
-               kRampBoWrapsVest{{31, 40, 72}, {70, 94, 151}};
+               kRampBoWrapsVest{{31, 40, 72}, {64, 86, 139}};
 // Shang Tsung's gold, for Bo' Rai Cho's Crimson / Black (the owner, 2026-12-07: "on bo rai cho's red and black ...
 // make it so that everything yellow is gold ... the same color as shang tsung's gold"): his first costume's own gold
 // (ShangTsungTexture2's trims, Texture1's belt buckle and chest ornament: 10955 texels of hue 30 to 62, saturation
@@ -815,6 +816,14 @@ const std::vector<Recolouring> kRaidenRed = {
 const std::vector<Rebuild> kScorpionBlackGold = {{"sc_gold", "s3_gold", &kScorpionGold, {&kRampBlack}, 1}};
 const std::vector<Rebuild> kScorpionBlackOrange = {
     {"sc_gold", "s4_gold", &kScorpionGold, {&kRampBlack, &kRampOrange}, 2}};
+// Scorpion's second costume's other colours (LT with START; the owner, 2026-12-15: "make the gi black but keep the
+// embroideries yellow and the outline yellow like how we did for his square outfit and make the yellow outline the same
+// shade yellow as his gi"): the gi (the vest and the apron) black, its studs as they are, its outline in the yellow the
+// gi had: the line through its cloth's colours, with the cloth's mean (R G B 181 130 13) where the outline's own weave
+// has its mean. His teal trousers, armour, bands and head as the game has them
+constexpr Ramp kRampScorpionGiYellow{{1, 90, 147}, {33, 193, 233}};
+const std::vector<Rebuild> kScorpionBlackGi = {
+    {"alt_skull", "abg_skull", &kScorpion2Gi, {&kRampBlack, &kRampScorpionGiYellow}, 2}};
 const std::vector<Recolouring> kScorpionGearToOrange = {{"sc_armor", &kScorpionGearOrange, "s4_armor"},
                                                         {"sc_pads", &kScorpionGearOrange, "s4_pads"}};
 // Bo' Rai Cho's Rust / Burgundy / Charcoal, the owner's concept (2026-12-08, the second "for costume two"): his second
@@ -843,7 +852,8 @@ const std::vector<Recolouring> kScorpionGearToOrange = {{"sc_armor", &kScorpionG
 //   vest's tongue hanging from the ring, the game's brown wood on his other looks: kBo2VestTongue puts it in the class
 //   of the vest's front strap, kRampBoWrapsVest) and that front strap, beside the buckles across his chest and round
 //   his waist under the sash; deep burgundy until then ("diagonal sash, hanging sash, and waist belt ... matching front
-//   and back")
+//   and back"); and since 2.0.23 his belt, the buckled straps across his stomach and chest with their tabs (the owner,
+//   2026-12-15: "change the belt on this skin and make it the same color as his sash"; kBo2VestTongue's class 1 too)
 // - jet black with silver ("boots and wristbands: jet black with silver studs, spikes, and fasteners"): the studded
 //   bracer (its studs the game's silver) and the straps round his wrists; his boots too, their wraps and buckles
 //   silver, until the owner's eighth round (2026-12-09), then the game's own boots, from the ninth (the same day) to
@@ -855,8 +865,7 @@ const std::vector<Recolouring> kScorpionGearToOrange = {{"sc_armor", &kScorpionG
 // - as they are: the fur ("fur trim: gray": the game's), the gold ("chest badge, buckles, and hanging gourd: gold":
 //   the buckles across his chest, the medallion; the gourd on his back the game's, copper with its gold bands and
 //   rings, until the third round), the stopper in the jug's mouth and the grey ring at its neck, the strap's buckle
-//   and his hair tie (the leather's 255), the straps across his chest, the plate on the front of his belt, his hair,
-//   face and skin
+//   and his hair tie (the leather's 255), the plate on the front of his belt, his hair, face and skin
 const std::vector<Rebuild> kBoRaiChoRustBurgundy = {
     {.texture = "AltBRC_vest", .rename = "RstBRC_vest", .map = &kBo2VestTongue,
      .ramps = {&kRampBoRust, &kRampBoWrapsVest}, .ramp_count = 2, .fill = 1u << 4, .fill_from = 0},
@@ -1452,6 +1461,9 @@ std::vector<Fighter> g_fighters = {
       {false, false, Shown::Triangle, "SCORPION_BLACK_ORANGE.SEC", kScorpionBlackOrange, kScorpionGearToOrange},
       {false, true, Shown::Triangle, "SCORPION_BLACK_ORANGE_IN_COLOURS.SEC", kScorpionBlackOrange,
        kScorpionGearToOrange}}},
+    // LT and START, his second costume's other colours: the gi black, its outline and studs yellow (the game's yellow
+    // gi until 2.0.22); START the game's own
+    {kScorpion, "SCORPION", true, "alt_scorpion.ssf", {{true, kScorpionBlackGi, {}}}, nullptr, {}},
     // on his second costume after 2.0.17 (the owner's rounds of 2026-12-08 to 2026-12-14): START and LT with START the
     // game's own, as in 2.0.17 (its green vest and crimson trousers, its navy vest and purple trousers); SQUARE Crimson
     // / Black as in 2.0.17 (the owner's pick of the concept's three, made from its other colours); TRIANGLE Rust /

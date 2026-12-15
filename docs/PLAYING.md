@@ -574,7 +574,8 @@ whether to trust it: compare it with your host's.
   opens the game's HANDICAP outside practice, gave costume 3).
   - Raiden: Square, a deeper blue; Triangle, red.
   - Scorpion: Square, black with his own costume's gold; Triangle, black and
-    orange.
+    orange; and LT with START, his second costume's other colours, with a
+    black gi, its outline and studs yellow (a yellow gi until 2.0.22).
   - Bo' Rai Cho, on his second costume: Square, Crimson / Black (a crimson
     vest and gourd, the game's light grey fur round his neck and shoulders,
     black trousers, bracer and boots, the band round his waist and the one
@@ -587,8 +588,9 @@ whether to trust it: compare it with your host's.
     with the band's outline, the designs inside it and the medallion on his
     hip in the gourd's gold; boots the mid brown of the cloth wrapped round
     his lower legs in Deception, and the same brown for the band round his
-    waist with the cloth hanging from it, the strap over his shoulder and the
-    strip down his vest; the boots' laces the red brown of its leather
+    waist with the cloth hanging from it, the strap over his shoulder, the
+    strip down his vest and (from 2.0.23) the buckled belt across his
+    stomach and chest; the boots' laces the red brown of its leather
     straps, with their yellow buckle and studs; a jet black studded bracer
     and wrist straps, and the game's grey fur and the gold buckles and
     medallion on his chest). Two on Triangle both wear Rust / Burgundy /
