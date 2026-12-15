@@ -820,10 +820,15 @@ const std::vector<Rebuild> kScorpionBlackOrange = {
 // embroideries yellow and the outline yellow like how we did for his square outfit and make the yellow outline the same
 // shade yellow as his gi"): the gi (the vest and the apron) black, its studs as they are, its outline in the yellow the
 // gi had: the line through its cloth's colours, with the cloth's mean (R G B 181 130 13) where the outline's own weave
-// has its mean. His teal trousers, armour, bands and head as the game has them
-constexpr Ramp kRampScorpionGiYellow{{1, 90, 147}, {33, 193, 233}};
+// has its mean. His teal trousers, armour, bands and head as the game has them.
+// His second costume's own colours (START) the same way, the same day ("make the regular costume two that way ... keep
+// it the same yellow that Scorpion already has"): the outline in that gi's own gold (the cloth's mean 150 117 50), his
+// black trousers and the rest as the game has them; the two sections' gi textures have the same shapes
+constexpr Ramp kRampScorpionGiYellow{{1, 90, 147}, {33, 193, 233}}, kRampScorpionGiGold{{25, 80, 119}, {91, 179, 201}};
 const std::vector<Rebuild> kScorpionBlackGi = {
     {"alt_skull", "abg_skull", &kScorpion2Gi, {&kRampBlack, &kRampScorpionGiYellow}, 2}};
+const std::vector<Rebuild> kScorpionBlackGiOwn = {
+    {"ap_alt_skull", "ap_abg_skull", &kScorpion2Gi, {&kRampBlack, &kRampScorpionGiGold}, 2}};
 const std::vector<Recolouring> kScorpionGearToOrange = {{"sc_armor", &kScorpionGearOrange, "s4_armor"},
                                                         {"sc_pads", &kScorpionGearOrange, "s4_pads"}};
 // Bo' Rai Cho's Rust / Burgundy / Charcoal, the owner's concept (2026-12-08, the second "for costume two"): his second
@@ -1083,6 +1088,17 @@ const std::vector<Rebuild> kShangYellowPants = {
     {"APAltSTlegborder", "APYelSTlegborder", &kShang2Legborder,
      {&kRampShangBeltGold, &kRampShangGoldLine, &kRampWhite}, 3}};
 
+// Frost's first costume, its own colours (A; the owner, 2026-12-15: "make the gi black and make the leg strap black and
+// the embroidery on her boots black, that's it, don't change the colour of the designs on her gi", then "make the
+// embroidery on her gloves black"): the gi (the straps and the front panel), the belt round her leg with its tie, and
+// the lines on her boots and gloves black; the designs on the gi, her mask and the rest as the game has them. Her looks
+// below are made from the game's file, not from this
+constexpr Ramp kRampFrostLine{{2, 2, 2}, {14, 15, 16}};
+const std::vector<Rebuild> kFrostBlackGi = {
+    {"FR_belt", "FB_belt", &kFrostBlackBelt, {&kRampBlack, &kRampJet}, 2},
+    {"FR_chest", "FB_chest", &kFrostBlackPanel, {&kRampBlack}, 1},
+    {"FR_boot", "FB_boot", &kFrostBlackBoot, {&kRampFrostLine}, 1},
+    {"FR_arms", "FB_arms", &kFrostBlackGloves, {&kRampFrostLine}, 1}};
 // Frost's All Black (Jet Black, SQUARE, the concept's) and Sky Blue (TRIANGLE), both made on her first costume: All
 // Black's gi (the straps, the front panel, the mask) one deep sapphire blue, its marks and the Lin Kuei medallion on
 // her strap gone (made of the nearest cloth, smoothed); her top, sleeves, gloves, pants and boots jet black; its gloves
@@ -1461,9 +1477,10 @@ std::vector<Fighter> g_fighters = {
       {false, false, Shown::Triangle, "SCORPION_BLACK_ORANGE.SEC", kScorpionBlackOrange, kScorpionGearToOrange},
       {false, true, Shown::Triangle, "SCORPION_BLACK_ORANGE_IN_COLOURS.SEC", kScorpionBlackOrange,
        kScorpionGearToOrange}}},
-    // LT and START, his second costume's other colours: the gi black, its outline and studs yellow (the game's yellow
-    // gi until 2.0.22); START the game's own
-    {kScorpion, "SCORPION", true, "alt_scorpion.ssf", {{true, kScorpionBlackGi, {}}}, nullptr, {}},
+    // his second costume, START and its other colours (LT and START): the gi black, its outline in the yellow the gi
+    // had and its studs yellow (the game's yellow gis until 2.0.22)
+    {kScorpion, "SCORPION", true, "alt_scorpion.ssf", {{false, kScorpionBlackGiOwn, {}}, {true, kScorpionBlackGi, {}}},
+     nullptr, {}},
     // on his second costume after 2.0.17 (the owner's rounds of 2026-12-08 to 2026-12-14): START and LT with START the
     // game's own, as in 2.0.17 (its green vest and crimson trousers, its navy vest and purple trousers); SQUARE Crimson
     // / Black as in 2.0.17 (the owner's pick of the concept's three, made from its other colours); TRIANGLE Rust /
@@ -1534,8 +1551,9 @@ std::vector<Fighter> g_fighters = {
       {false, true, Shown::Square, "SONYA_FOREST_IN_COLOURS.SEC", kSonyaForestRebuild, kSonyaForest},
       {false, false, Shown::Triangle, "SONYA_BLACK.SEC", kSonyaBlackRebuild, kSonyaBlack},
       {false, true, Shown::Triangle, "SONYA_BLACK_IN_COLOURS.SEC", kSonyaBlackRebuild, kSonyaBlack}}},
-    // on her first costume: SQUARE All Black (Jet Black), TRIANGLE Sky Blue (Sub-Zero's, Deep Blue until 2.0.6)
-    {kFrost, "FROST", false, "subzerette.ssf", {}, "x_subzerette.ssf",
+    // on her first costume: A its gi, leg belt and the lines on her boots and gloves black (the game's blue until
+    // 2.0.22), LT and A the game's; SQUARE All Black (Jet Black), TRIANGLE Sky Blue (Sub-Zero's, Deep Blue until 2.0.6)
+    {kFrost, "FROST", false, "subzerette.ssf", {{false, kFrostBlackGi, {}}}, "x_subzerette.ssf",
      {{false, false, Shown::Square, "FROST_JET_BLACK.SEC", kFrostJetBlack, {}},
       {false, true, Shown::Square, "FROST_JET_BLACK_IN_COLOURS.SEC", kFrostJetBlack, {}},
       {false, false, Shown::Triangle, "FROST_SKY_BLUE.SEC", kFrostSkyBlue, {}},
