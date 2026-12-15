@@ -1042,10 +1042,10 @@ const std::vector<Recolouring> kShangBlackGold = {{"ShangTsungTexture2", nullptr
 // until 2.0.23 this look was the concept's Forest, a deep green jacket and a black top); Black, the concept's, a black
 // jacket, a light grey crop top, cuffs and lining, the metal of her belt, pouches and gloves silver. Both keep her
 // patches, black pants, fingerless gloves, choker and boots
-// Her first costume's own colours (A) with the jacket's rolled cuffs white, all else the game's (the owner, 2026-12-15)
-const std::vector<Rebuild> kSonyaWhiteCuffs = {
-    {.texture = "inner_vest", .rename = "swner_vest", .map = &kSonyaInnerVest, .ramps = {&kRampWhite, &kRampWhite},
-     .ramp_count = 2, .keep = &kKeepAll, .keep_class = 0}};
+// Her first costume's own colours (A) with the jacket's inside and rolled cuffs white, all else the game's (the owner,
+// 2026-12-15)
+const std::vector<Rebuild> kSonyaWhiteInside = {
+    {"inner_vest", "swner_vest", &kSonyaInnerVest, {&kRampWhite, &kRampWhite}, 2}};
 const std::vector<Rebuild> kSonyaBlue = {
     {"inner_vest", "sbner_vest", &kSonyaInnerVest, {&kRampCuffGrey, &kRampCuffGrey}, 2},
     {"vest", "sbst", &kSonyaVest, {&kRampSonyaVestBlue}, 1},
@@ -1556,9 +1556,9 @@ std::vector<Fighter> g_fighters = {
       {true, true, Shown::Square, "JOHNNY_CAGE_WHITE_IN_COLOURS.SEC", kCageWhite, {}},
       {true, false, Shown::Triangle, "JOHNNY_CAGE_RED_BLACK.SEC", kCageRedBlack, {}},
       {true, true, Shown::Triangle, "JOHNNY_CAGE_RED_BLACK_IN_COLOURS.SEC", kCageRedBlack, {}}}},
-    // her first costume with white cuffs; on it: SQUARE Blue, TRIANGLE Black
+    // her first costume with white cuffs and a white inside to its jacket; on it: SQUARE Blue, TRIANGLE Black
     {kSonya, "SONYA", false, "sonya.ssf", {}, "x_sonya.ssf",
-     {{false, false, Shown::Always, "SONYA_WHITE_CUFFS.SEC", kSonyaWhiteCuffs, {}},  // first: a picked look wins
+     {{false, false, Shown::Always, "SONYA_WHITE_INSIDE.SEC", kSonyaWhiteInside, {}},  // first: a picked look wins
       {false, false, Shown::Square, "SONYA_BLUE.SEC", kSonyaBlue, {}},
       {false, true, Shown::Square, "SONYA_BLUE_IN_COLOURS.SEC", kSonyaBlue, {}},
       {false, false, Shown::Triangle, "SONYA_BLACK.SEC", kSonyaBlackRebuild, kSonyaBlack},
