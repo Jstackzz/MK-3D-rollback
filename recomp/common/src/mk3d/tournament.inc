@@ -193,7 +193,27 @@ void TourRoom(uint32_t pressed, std::vector<Text>& out, const Json& ui) {
     std::vector<Row> rows = Options(t["actions"]);
     if (rows.empty()) rows.push_back({"leave", "LEAVE TOURNAMENT"});
     int& cursor = g_cursor[Screen::TourRoom];
+    // The cursor stays on its row (by its key) when the launcher's list changes under it, as the lobby room's does
+    // (Room): kept by its place in the list it moved onto another row by itself, and the next A did that instead (the
+    // host's SHUFFLE DRAW became LEAVE TOURNAMENT when the tournament was started from the launcher). A row that is
+    // gone: READY (NOT READY) where there is one. And READY coming (the player's match called) takes the cursor: a
+    // player who waited on LEAVE TOURNAMENT, the only row before the start, is on READY for it, as before.
+    int ready_at = -1;
+    for (size_t i = 0; i < rows.size() && ready_at < 0; i++)
+        if (rows[i].id == "ready" || rows[i].id == "unready") ready_at = int(i);
+    if (ready_at >= 0 && !g_tour_had_ready) {
+        cursor = ready_at;
+    } else if (!g_tour_row.empty() && (size_t(cursor) >= rows.size() || rows[size_t(cursor)].id != g_tour_row)) {
+        int to = -1;
+        for (size_t i = 0; i < rows.size() && to < 0; i++)
+            if (rows[i].id == g_tour_row) to = int(i);
+        for (size_t i = 0; i < rows.size() && to < 0; i++)
+            if (rows[i].id == "ready" || rows[i].id == "unready") to = int(i);
+        cursor = std::max(to, 0);
+    }
+    g_tour_had_ready = ready_at >= 0;
     Move(cursor, rows, pressed);
+    g_tour_row = rows[size_t(cursor)].id;
     const Row& at = rows[size_t(cursor)];
     // the pages: the launcher's choice (the player's own match, the round being played, the results) whenever that
     // changes, LEFT and RIGHT from there
