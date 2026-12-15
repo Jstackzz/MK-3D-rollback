@@ -141,13 +141,13 @@ constexpr uint32_t kProjectileVictim = 0x10;  // the fighter it is against
 constexpr uint32_t kObjectPlace = 0x84;       // x, height, z
 constexpr uint32_t kSideOf = 0x148;           // a fighter's side: 0 or 1
 constexpr uint32_t kSphereCentre = 0x44, kSphereRadius = 0x50;
-constexpr float kPuddleReach = 0.51f;  // its size: a sphere's edge this near its middle
+constexpr float kPuddleReach = 0.55f;  // its size: a sphere's edge this near its middle
 constexpr uint32_t kProjectileReach = 0x38;  // where the game's own test reads it
 constexpr float kLegOver = 1.1f;      // its underside at most this high above the puddle
 constexpr float kOnFloor = 0.2f;      // and the fighter's lowest sphere this near the floor: one foot on it
 constexpr uint32_t kBodyObject = 0x28;   // a fighter's object: +0x98 how fast it goes up
 constexpr uint32_t kBodyPoint = 0xA28;   // a fighter's body point: x, height, z
-constexpr float kLandReach = 2.0f * kPuddleReach;  // a landing's body point this near the middle: a little inside where standing slips
+constexpr float kLandReach = 0.5f + kPuddleReach;  // a landing's body point this near the middle: a little inside where standing slips
 
 // Scorpion's Hellfire, see the hook of sub_00051B20
 constexpr uint32_t kScorpion = 0x00;
