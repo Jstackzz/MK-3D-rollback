@@ -413,6 +413,7 @@ CreateLobbyDialog::CreateLobbyDialog(const Game& game, const QString& defaultNam
         koth_->setVisible(!practice);  // Online Practice: two players, nobody watching, no line
     };
     showTraps();
+    if (mode_->count() < 2) mode_->hide();  // one mode to play in a lobby (Deadly Alliance's Kombat): none to choose
     connect(mode_, &QComboBox::currentIndexChanged, this, showTraps);
     auto* ok = ok_ = new QPushButton(tr("Create"));
     auto* cancel = new QPushButton(tr("Cancel"));

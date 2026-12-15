@@ -712,6 +712,7 @@ void MatchController::askInGame() {
                 .arg(series_.value(QStringLiteral("need")).toInt());
     // no say (a ranked set's winner, App._may_choose): REMATCH and CHARACTER SELECT greyed while the other chooses
     const bool choose = !series_.contains(QStringLiteral("can_choose")) || series_.value(QStringLiteral("can_choose")).toBool();
+    if (!str(series_, "lobby").isEmpty()) line += QStringLiteral(" private=1");  // a private match's: named so over it
     if (!choose) line += QStringLiteral(" choose=0");
     else if (ranked) line += QStringLiteral(" default=rematch");
     if (!askedTest_.isEmpty()) line += QStringLiteral(" test=") + askedTest_;
@@ -1427,9 +1428,11 @@ void MatchController::onServerMessage(const QJsonObject& msg) {
                 game_->command(QStringLiteral("park"));
             askedKey_.clear();
             wantNext_ = false;
-            searchAfterSeries_ = cfg::searchAgain() && searchesAgain(msg, server_->accountName());
+            // a private match's (its room's, `lobby`) came from no search: whoever stays is in the room again
+            const bool room = !str(msg, "lobby").isEmpty();
+            searchAfterSeries_ = !room && cfg::searchAgain() && searchesAgain(msg, server_->accountName());
             setSearchState(QStringLiteral("series_over"), str(msg, "outcome"));
-            if (!searchAfterSeries_ && cfg::practiceWhileWaiting()) practiceAfterSeries_ = str(msg, "game");
+            if (!room && !searchAfterSeries_ && cfg::practiceWhileWaiting()) practiceAfterSeries_ = str(msg, "game");
         }
         emit seriesChanged(msg);
         if (state == QLatin1String("between") && playerSession() && !playerGameRunning()) {

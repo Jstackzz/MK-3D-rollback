@@ -521,6 +521,7 @@ void Ask(const Command& c) {
     p.seconds = std::atoi(Key(c, "secs", "0").c_str());
     p.fallback = Key(c, "default");
     p.ranked = Key(c, "ranked") == "1";
+    p.private_match = Key(c, "private") == "1";
     p.test = Key(c, "test");
     p.can_choose = Key(c, "choose", "1") == "1";
     p.they_wait = Key(c, "waits") == "1";

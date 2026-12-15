@@ -357,6 +357,7 @@ class Series:
     # ask for character select (App._may_select)
     last_loser: SeriesPlayer | None = None
     death_traps: bool = True
+    lobby: Lobby | None = None  # a private match's room (Lobby.duel): its series, casual, until a player leaves it
 
     def player_for(self, account_id: int | None) -> SeriesPlayer | None:
         for p in self.players:
@@ -433,10 +434,20 @@ class Lobby:
     rating: Rating | None = None  # the last match's, while its spectators rate its winner
     ready_by: float | None = None  # with someone in line: the two players ready by then, or go to the back of it
     ready_pair: frozenset[int] | None = None  # the two players ready_by was set for (accounts)
+    # a private match (docs/PROTOCOL.md 1.10.4): a room for two, nobody watching, whose matches after the first are a
+    # casual series' (the score, and the after-match menu's REMATCH, CHARACTER SELECT, MAIN MENU)
+    duel: bool = False
+    private: bool = False  # a duel out of the list: by its code or an invite only
+    series: Series | None = None  # the duel's series, from its first match's end until it is over
+
+    @property
+    def for_two(self) -> bool:
+        """Its two players alone, nobody watching: Online Practice, a private match."""
+        return self.duel or self.mode in P.LOBBY_ONLY_MODES
 
     @property
     def state(self) -> str:
-        if self.match is not None:
+        if self.match is not None or self.series is not None:  # (a private match's players choose between two matches)
             return "in_match"
         return "full" if len(self.players()) >= 2 else "open"
 
@@ -458,7 +469,7 @@ class Lobby:
             "region": self.region, "players": len(self.players()), "max_players": 2,
             "spectators": len(self.spectators()), "max_spectators": self.max_spectators,
             "locked": bool(self.password), "state": self.state, "rounds": self.rounds, "death_traps": self.death_traps,
-            "koth": self.koth, "in_line": len(self.line),
+            "koth": self.koth, "in_line": len(self.line), "duel": self.duel,
         }
 
     def full_state(self, title_of: Callable[[Session], str | None] | None = None,
@@ -481,7 +492,7 @@ class Lobby:
             "death_traps": self.death_traps, "max_spectators": self.max_spectators,
             "match": self.match.id if self.match is not None else None,
             "starts_in": round(max(0.0, self.starts_at - now), 2) if self.starts_at is not None else None,
-            "koth": self.koth,
+            "koth": self.koth, "duel": self.duel, "private": self.private,
             "members": members,
             "chat": list(self.chat),
         }
@@ -1154,6 +1165,8 @@ class Server(TournamentMixin, InviteMixin):
         lobby = seat.lobby
         if self.lobbies.get(lobby.id) is not lobby:
             return
+        if lobby.duel and lobby.series is not None and lobby.series.player_for(s.account_id) is None:
+            return  # a private match goes on between two others
         # King of the Hill: one who played or waited to is back in line, at its end (their place went on meanwhile),
         # or plays at once when a place is free and nobody waits
         in_line = lobby.koth and seat.in_line and "koth" in s.features
@@ -1189,7 +1202,9 @@ class Server(TournamentMixin, InviteMixin):
                 self.lobby_seats[s.account_id] = LobbySeat(
                     s.lobby, member.character, member.spectator, time.time() + self.cfg.lobby_rejoin_grace,
                     in_line=s.lobby.koth and (member in s.lobby.line or not member.spectator))
-            self._leave_lobby(s)
+                self._leave_lobby(s, dropped=True)
+            else:
+                self._leave_lobby(s)
         if s.tournament is not None:
             self._tour_dropped(s, keep_seat)
         m = s.match
@@ -1794,6 +1809,8 @@ class Server(TournamentMixin, InviteMixin):
             delay = max(1, delay)
         p1, p2 = m.players
         titles = [self._title_of(p.account_id, m.game, m.mode) for p in (p1, p2)]
+        # spectators can come to it (a private match has none)
+        feed = m.tournament is not None or (m.lobby is not None and not m.lobby.duel)
         for p in m.players:
             assert p.session is not None and p.ping is not None
             p.session.send({
@@ -1803,9 +1820,9 @@ class Server(TournamentMixin, InviteMixin):
                 "p1_name": p1.name, "p2_name": p2.name, "p1_title": titles[0], "p2_title": titles[1],
                 # a tournament's match runs as a lobby's does in the launchers: its room's id here
                 "lobby": m.lobby.id if m.lobby else m.tournament.id if m.tournament is not None else None,
-                "death_traps": m.death_traps, "feed": m.lobby is not None or m.tournament is not None,
+                "death_traps": m.death_traps, "feed": feed,
             })
-        if m.lobby is not None or m.tournament is not None:
+        if feed:
             self._start_feed(m)
         self.db.update_match(m.id, status="playing", started=now, seed=m.seed, rtt_ms=rtt)
         tunnelled = " and ".join(p.name for p in m.players if p.tunnel)
@@ -1846,6 +1863,8 @@ class Server(TournamentMixin, InviteMixin):
         log.info("match %s cancelled: %s", m.id, reason)
         if m.lobby is not None:
             self._lobby_match_over(m.lobby, m)
+            if m.series is not None:  # a private match's: offered again
+                self._series_match_cancelled(m, blame, now)
         elif m.tournament is not None:
             self._tour_match_cancelled(m, reason, blame)
         elif m.series is not None:
@@ -2031,7 +2050,13 @@ class Server(TournamentMixin, InviteMixin):
                 # main menu (spectators get the result without it)
                 sess.send({**out, "hold": p.account_id in hold})
         self._end_feed(m, out, now)
-        if m.lobby is not None:
+        fighters = None
+        if status in ("agreed", "draw") and r1.get("fighters") == r2.get("fighters"):
+            fighters = r1.get("fighters")
+        if m.lobby is not None and m.lobby.duel:
+            # a private match: the room's next matches are a casual series', with its score and after-match menu
+            self._duel_match_over(m, status, winner, now, fighters, fault=fault, broken=broken)
+        elif m.lobby is not None:
             # King of the Hill: the winner stays on, the loser goes to the back of the line; one whose game closed
             # during it (or who vanished) lost it, and nobody rates a match won that way
             if status == "agreed":
@@ -2044,9 +2069,6 @@ class Server(TournamentMixin, InviteMixin):
         elif m.tournament is not None:
             self._tour_match_over(m, status, winner, fault)
         elif m.from_queue or m.series is not None:
-            fighters = None
-            if status in ("agreed", "draw") and r1.get("fighters") == r2.get("fighters"):
-                fighters = r1.get("fighters")
             self._series_after_match(m, status, winner, now, fighters, fault=fault, broken=broken)
         self._mark_online()
 
@@ -2139,6 +2161,7 @@ class Server(TournamentMixin, InviteMixin):
             # the other player has a say (false: a ranked winner, whose ready is only "there": the menu says they wait)
             "them_can_choose": series.state == "between" and self._may_choose(series, o),
             "opponent_elo": o.elo, "opponent_title": o.title if o.elo is not None else None,
+            "lobby": series.lobby.id if series.lobby is not None else None,  # a private match's room
         }
 
     def _send_series(self, series: Series, extra: dict[str, Any] | None = None) -> None:
@@ -2160,8 +2183,11 @@ class Server(TournamentMixin, InviteMixin):
                                   delay=p.delay, max_ping=p.max_ping, region=p.region, elo=p.elo, title=p.title,
                                   relay=p.relay, relay_always=p.relay_always)
                      for p in m.players],
+            lobby=m.lobby,
         )
         self.series[series.id] = series
+        if series.lobby is not None:
+            series.lobby.series = series
         for p in series.players:
             self.series_of[p.account_id] = series
         log.info("%s %s: %s vs %s (%s/%s)", "set" if series.ranked else "series", series.id, series.players[0].name,
@@ -2219,7 +2245,7 @@ class Server(TournamentMixin, InviteMixin):
             series.last_loser = None
         champion = next((p for p in series.players if series.need and p.wins >= series.need), None)
         # a player who searched again or went to a lobby while the other report was outstanding has left it
-        gone = next((p for p in series.players if self._moved_on(p.account_id)), None)
+        gone = next((p for p in series.players if self._moved_on(p.account_id, series.lobby)), None)
         if champion is not None:
             self._end_series(series, "won", winner=champion, now=now)
         elif gone is not None:
@@ -2229,9 +2255,28 @@ class Server(TournamentMixin, InviteMixin):
         else:
             self._series_between(series, now)
 
-    def _moved_on(self, account_id: int) -> bool:
+    def _moved_on(self, account_id: int, room: Lobby | None = None) -> bool:
+        """room: the private match's, which its players are in all along (out of it, they left)."""
         sess = self.by_account.get(account_id)
-        return sess is not None and (sess.queue is not None or sess.lobby is not None or sess.match is not None)
+        return sess is not None and (sess.queue is not None or sess.lobby is not room or sess.match is not None)
+
+    def _duel_match_over(self, m: Match, status: str, winner: int | None, now: float,
+                         fighters: tuple[str, str] | None, *, fault: MatchPlayer | None, broken: bool) -> None:
+        """A private match's match is done: the after-match menu for both, the score kept, as in Kasual. With a player
+        out of the room by then (their game closed during it, LEAVE) there is none: whoever is left is in the room."""
+        lobby = m.lobby
+        assert lobby is not None
+        if lobby.match is m:
+            lobby.match = None
+        for member in lobby.members:
+            member.ready = False
+        # (a game closed in the first match: its launcher leaves the room in a moment, there is no score to go on with)
+        here = fault is None and all(sess is None or sess.lobby is lobby
+                                     for sess in (self.by_account.get(p.account_id) for p in m.players))
+        if self.lobbies.get(lobby.id) is lobby and (m.series is not None or here):
+            self._series_after_match(m, status, winner, now, fighters, fault=fault, broken=broken)
+        if self.lobbies.get(lobby.id) is lobby:
+            self._broadcast_lobby(lobby)
 
     def _series_between(self, series: Series, now: float) -> None:
         series.state = "between"
@@ -2294,20 +2339,26 @@ class Server(TournamentMixin, InviteMixin):
             key=lambda mp: mp.side,
         )
         m = Match(id=secrets.token_hex(6), game=series.game, mode=series.mode, ranked=series.ranked, players=players,
-                  created=now, from_queue=False, series=series, rounds=self.cfg.default_rounds, state="accepted",
+                  created=now, from_queue=False, series=series, lobby=series.lobby,
+                  rounds=series.lobby.rounds if series.lobby is not None else self.cfg.default_rounds, state="accepted",
                   deadline=now + self.cfg.udp_timeout, death_traps=series.death_traps)
         series.state = "playing"
         series.match = m
+        if series.lobby is not None:
+            series.lobby.match = m
         self._register_match(m)
         for p in players:
             assert p.session is not None
             p.session.send({
                 "type": "match_found", "match": m.id, "game": m.game, "mode": m.mode, "ranked": m.ranked,
-                "side": p.side, "accept_timeout": 0, "accept_required": False, "lobby": None, "series": series.id,
+                "side": p.side, "accept_timeout": 0, "accept_required": False,
+                "lobby": series.lobby.id if series.lobby is not None else None, "series": series.id,
                 "death_traps": m.death_traps, "opponent": self._opponent(m, m.other(p)),
             })
         log.info("%s %s: match %s (%d played)", "set" if series.ranked else "series", series.id, m.id, series.played)
         self._send_series(series)
+        if series.lobby is not None:
+            self._broadcast_lobby(series.lobby)
 
     def _leave_series(self, series: Series, p: SeriesPlayer, now: float) -> None:
         """A player leaves: a ranked set with a match counted is lost, whatever its score (one match won and gone
@@ -2326,7 +2377,8 @@ class Server(TournamentMixin, InviteMixin):
         game during a match of it), left (casual: `left` left the series), timeout (casual: no rematch in time;
         ranked: neither game came back), void (a set's matches kept not counting, it was left before any of its
         matches counted, or its two games lost each other). A casual series goes on through matches that did not
-        count, as long as both want another."""
+        count, as long as both want another. A private match's: who left it leaves its room too, the other player (both,
+        when the offer ran out) is back in it and can ready up or invite someone again."""
         if series.state == "over":
             return
         assert self.db is not None
@@ -2369,9 +2421,23 @@ class Server(TournamentMixin, InviteMixin):
                      f" ({left.name} left)" if left else "")
         m = series.match
         series.match = None
+        lobby = series.lobby
+        if lobby is not None and lobby.series is series:
+            lobby.series = None
         if m is not None and m.state in PENDING_STATES:
             self._cancel_match(m, "series_over", blame={m.player_for(left.account_id).side} if left else set())
         self._send_series(series, extra)
+        if lobby is None or self.lobbies.get(lobby.id) is not lobby:
+            return
+        if left is not None and lobby.members:
+            a, b = series.players
+            self._lobby_note(lobby, f"{left.name} left. The score: {a.name} {a.wins}, {b.name} {b.wins}.")
+        sess = self.by_account.get(left.account_id) if left is not None else None
+        if sess is not None and sess.lobby is lobby:
+            self._leave_lobby(sess)  # (sends the room to the other player)
+            sess.send({"type": "lobby_left", "lobby": lobby.id})
+        elif lobby.members:
+            self._broadcast_lobby(lobby)
 
     def _quit_series(self, s: Session) -> None:
         """Searching again or going to a lobby leaves the series the player is in (losing a ranked set)."""
@@ -2399,7 +2465,7 @@ class Server(TournamentMixin, InviteMixin):
         elif choice == "select" and not self._may_select(series, p):
             choice = "rematch"  # not theirs to ask for (the menu shows it greyed out): they play again, that is all
         if series.state == "between":
-            if s.match is not None or s.lobby is not None or s.queue is not None:
+            if s.match is not None or s.lobby is not series.lobby or s.queue is not None:
                 raise P.ProtocolError("busy", "Leave the queue, lobby or match first.")
             p.ready = True
             p.choice = choice
@@ -2449,7 +2515,7 @@ class Server(TournamentMixin, InviteMixin):
         off. Run before every lobby state goes out, so the state carries it. King of the Hill: not while the last
         match's spectators rate its winner."""
         players = lobby.players()
-        both = (lobby.match is None and lobby.rating is None and len(players) == 2 and
+        both = (lobby.match is None and lobby.rating is None and lobby.series is None and len(players) == 2 and
                 all(m.ready for m in players))
         if both and lobby.starts_at is None:
             lobby.starts_at = time.time() + self.cfg.lobby_countdown
@@ -2789,22 +2855,31 @@ class Server(TournamentMixin, InviteMixin):
             character = ""  # both players pick on the game's select screen (Online Practice, Puzzle Kombat)
         if mode in P.LOBBY_ONLY_MODES:
             rounds = 1  # Online Practice: nobody is knocked out, no rounds to count; back to select whenever they like
+        duel = P.get_bool(msg, "duel", default=False)
+        private = duel and P.get_bool(msg, "private", default=False)
         koth = P.get_bool(msg, "koth", default=False)
+        if duel:
+            if "duel" not in s.features:
+                raise P.ProtocolError("update_needed", "Update your launcher to make a private match.")
+            if mode not in P.DUEL_MODES or koth:
+                raise P.ProtocolError("bad_mode", "A private match is Kombat, one on one.")
+            password = ""  # by its code or an invite, or open to anyone on the list
         if koth and mode in P.LOBBY_ONLY_MODES:  # two players, nobody watching: no line, no one to rate
             raise P.ProtocolError("bad_mode", "Online Practice is for two players: it has no King of the Hill.")
         if koth and "koth" not in s.features:
             raise P.ProtocolError("update_needed", "Update your launcher to host a King of the Hill lobby.")
         host = LobbyMember(s, character)
         self._member_connection(host, msg)
-        # Online Practice is for its two players alone: nobody watches it
-        spectators = 0 if mode in P.LOBBY_ONLY_MODES else self.cfg.max_spectators
+        # Online Practice and a private match are for their two players alone: nobody watches them
+        spectators = 0 if duel or mode in P.LOBBY_ONLY_MODES else self.cfg.max_spectators
         lobby = Lobby(id=self._new_lobby_code(), name=name, game=game, mode=mode, region=region, rounds=rounds,
                       password=password, host=s, members=[host], created=time.time(),
-                      death_traps=death_traps, max_spectators=spectators, koth=koth)
+                      death_traps=death_traps, max_spectators=spectators, koth=koth, duel=duel, private=private)
         self.lobbies[lobby.id] = lobby
         s.lobby = lobby
-        log.info("lobby %s created by %s (%s/%s%s%s)", lobby.id, s.name, game, mode, ", King of the Hill" if koth else "",
-                 ", locked" if password else "")
+        log.info("lobby %s created by %s (%s/%s%s%s%s)", lobby.id, s.name, game, mode,
+                 ", King of the Hill" if koth else "", ", one on one" if duel else "",
+                 ", private" if private else ", locked" if password else "")
         self._broadcast_lobby(lobby, reply_to=(s, msg))
 
     def on_lobby_list(self, s: Session, msg: dict[str, Any]) -> None:
@@ -2812,10 +2887,12 @@ class Server(TournamentMixin, InviteMixin):
         games = P.PRODUCTS.get(s.product, ())
         if game is not None and game not in games:
             raise P.ProtocolError("bad_game", f"Unknown game {game!r}.")
-        # an Online Practice lobby is found by its code only; another app's lobbies are not listed
+        # an Online Practice lobby and a private match made private are found by their code only (or an invite); a
+        # launcher from before private matches sees none of them; another app's lobbies are not listed
         items = [lb.summary() for lb in sorted(self.lobbies.values(), key=lambda lb: lb.created)
                  if (lb.game == game if game is not None else lb.game in games)
-                 and lb.mode not in P.LOBBY_ONLY_MODES]
+                 and lb.mode not in P.LOBBY_ONLY_MODES
+                 and not (lb.duel and (lb.private or "duel" not in s.features))]
         self._reply(s, msg, {"type": "lobbies", "lobbies": items})
 
     def on_lobby_join(self, s: Session, msg: dict[str, Any]) -> None:
@@ -2831,10 +2908,17 @@ class Server(TournamentMixin, InviteMixin):
         """s joins the lobby, as lobby_join asks (its reply the lobby's state). invited: the host's invite accepted
         (invites.py): no password asked, and a plain lobby whose two places are taken is watched."""
         spectate = P.get_bool(msg, "spectate", default=False)
-        if invited and not lobby.koth and lobby.mode not in P.LOBBY_ONLY_MODES:
+        if invited and not lobby.koth and not lobby.for_two:
             spectate = lobby.match is not None or len(lobby.players()) >= 2
         if lobby.mode in P.LOBBY_ONLY_MODES and (spectate or len(lobby.players()) >= 2):
             raise P.ProtocolError("lobby_full", "Online Practice is for two players, and this one has both.")
+        if lobby.duel:
+            if "duel" not in s.features:
+                raise P.ProtocolError("update_needed", "This is a private match: update your launcher to play in it.")
+            if len(lobby.players()) >= 2 or lobby.match is not None or lobby.series is not None:
+                raise P.ProtocolError("lobby_full", "That match has its two players.")
+            if spectate:
+                raise P.ProtocolError("bad_request", "Nobody watches a private match: join it to play.")
         if lobby.koth and not spectate and "koth" not in s.features:
             raise P.ProtocolError("update_needed", "This is a King of the Hill lobby: update your launcher to play in "
                                                    "it, or join it to watch.")
@@ -2865,7 +2949,8 @@ class Server(TournamentMixin, InviteMixin):
         if member.spectator and lobby.feed is not None and lobby.feed.end is None:
             self._watch(s, lobby.feed)  # a match under way: from its start
 
-    def _leave_lobby(self, s: Session) -> None:
+    def _leave_lobby(self, s: Session, dropped: bool = False) -> None:
+        """dropped: the connection went, the place is kept a while (LobbySeat), and so is a private match's series."""
         lobby = s.lobby
         if lobby is None:
             return
@@ -2882,14 +2967,21 @@ class Server(TournamentMixin, InviteMixin):
         self._unwatch(s, lobby)
         if not lobby.members:
             self.lobbies.pop(lobby.id, None)
+            if lobby.series is not None and dropped:  # both connections went: no room to come back to
+                self._end_series(lobby.series, "timeout")
         elif lobby.host is s:
             lobby.host = (lobby.players() or lobby.members)[0].session
-            if lobby.name == f"{s.name}'s lobby":  # named after the host who left: after the one who has it now
-                lobby.name = f"{lobby.host.name}'s lobby"
+            for what in ("lobby", "match"):  # named after the host who left: after the one who has it now
+                if lobby.name == f"{s.name}'s {what}":
+                    lobby.name = f"{lobby.host.name}'s {what}"
         if member is None or not member.spectator:
             for other in lobby.members:
                 other.ready = False
         log.info("lobby %s: %s left", lobby.id, s.name)
+        if lobby.series is not None and not dropped:  # a private match's: out of its room, out of its series
+            sp = lobby.series.player_for(s.account_id)
+            if sp is not None:
+                self._leave_series(lobby.series, sp, time.time())
         m = lobby.match
         p = m.player_for(s.account_id) if m is not None else None
         if m is not None and p is not None and m.state in PENDING_STATES:
@@ -3054,6 +3146,8 @@ class Server(TournamentMixin, InviteMixin):
         lobby = self._need_lobby(s)
         if lobby.match is not None:
             raise P.ProtocolError("busy", "A match is running.")
+        if lobby.series is not None:
+            raise P.ProtocolError("busy", "Choose on the after-match screen in the game.")
         member = lobby.member(s)
         assert member is not None
         if member.spectator:
@@ -3082,6 +3176,8 @@ class Server(TournamentMixin, InviteMixin):
             return
         if role == "spectator" and lobby.mode in P.LOBBY_ONLY_MODES:
             raise P.ProtocolError("bad_request", "Online Practice has no spectators.")
+        if role == "spectator" and lobby.duel:
+            raise P.ProtocolError("bad_request", "Nobody watches a private match.")
         if role == "player":
             if lobby.match is not None:
                 raise P.ProtocolError("busy", "A match is running: take a place once it is over.")

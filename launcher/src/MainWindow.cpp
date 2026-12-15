@@ -469,7 +469,7 @@ MainWindow::MainWindow(const LaunchOptions& opts, QWidget* parent)
             auto* lobby = qobject_cast<LobbyPage*>(pages_[kLobby]);
             // Online Practice: the players stay ready and the next match brings both to the select screen by
             // itself, so the game stays in front
-            if (lobby && lobby->inLobby() && !lobby->lobbyOnly()) {
+            if (lobby && lobby->inLobby() && !lobby->lobbyOnly() && controller_->series().isEmpty()) {
                 selectPage(kLobby);
                 popUp(this);
                 lobby->focusReady();
@@ -485,14 +485,16 @@ MainWindow::MainWindow(const LaunchOptions& opts, QWidget* parent)
         }
         if (p == MatchController::Phase::Idle && wasInMatch_ && lobbyPopUps_) {
             const auto* lobby = qobject_cast<LobbyPage*>(pages_[kLobby]);
-            if (lobby && lobby->inLobby() && !lobby->lobbyOnly()) lobbyEnterPending_ = true;
+            // (a private match's after-match menu is up in the game: nothing over it)
+            if (lobby && lobby->inLobby() && !lobby->lobbyOnly() && controller_->series().isEmpty()) lobbyEnterPending_ = true;
         }
         if (p == MatchController::Phase::Idle && lobbyEnterPending_)
             QTimer::singleShot(300, this, &MainWindow::showLobbyOverGame);
         wasInMatch_ = controller_->inMatch();
     });
     connect(controller_, &MatchController::seriesChanged, this, [this](const QJsonObject& s) {
-        if (opts_.queue.isEmpty() || s.value(QStringLiteral("ranked")).toBool() ||
+        if ((opts_.queue.isEmpty() && s.value(QStringLiteral("lobby")).toString().isEmpty()) ||
+            (opts_.queue.isEmpty() && opts_.lobby.isEmpty()) || s.value(QStringLiteral("ranked")).toBool() ||
             s.value(QStringLiteral("state")).toString() != QLatin1String("between") ||
             s.value(QStringLiteral("you_ready")).toBool())
             return;
@@ -1836,6 +1838,7 @@ void MainWindow::cliLobby() {
                            {QStringLiteral("character"), opts_.character},
                            {QStringLiteral("death_traps"), cfg::deathTraps()}};
         if (opts_.koth) create.insert(QStringLiteral("koth"), true);
+        if (opts_.duel) create.insert(QStringLiteral("duel"), true);
         server_->send(create);
         return;
     }

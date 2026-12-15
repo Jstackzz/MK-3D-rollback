@@ -143,7 +143,7 @@ void Ui() {
         m.score_right = g_prompt.their_wins;
         char note[48];
         if (g_prompt.need > 0) std::snprintf(note, sizeof note, "RANKED SET  -  FIRST TO %d", g_prompt.need);
-        else std::snprintf(note, sizeof note, "KASUAL SERIES");
+        else std::snprintf(note, sizeof note, g_prompt.private_match ? "PRIVATE MATCH" : "KASUAL SERIES");
         m.score_note = note;
     }
     m.veil = 0.72f;

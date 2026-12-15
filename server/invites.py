@@ -72,10 +72,12 @@ class InviteMixin:
             return False
         if "invite" not in sess.features or self.by_account.get(sess.account_id) is not sess:  # type: ignore[attr-defined]
             return False
+        if lobby.duel and "duel" not in sess.features:
+            return False
         return self._player_status(sess) == (lobby.game, "game")  # type: ignore[attr-defined]
 
     def _why_not(self, lobby: Lobby, sess: Session) -> str:
-        if "invite" not in sess.features:
+        if "invite" not in sess.features or (lobby.duel and "duel" not in sess.features):
             return f"{sess.name} needs the new Project 3DO to get invites."
         game, status = self._player_status(sess)  # type: ignore[attr-defined]
         if status in _BUSY:
@@ -115,6 +117,8 @@ class InviteMixin:
             raise P.ProtocolError("no_such_player", f"{name or 'That player'} is not online.")
         if target is s:
             raise P.ProtocolError("bad_request", "You are in your lobby already.")
+        if lobby.duel and len(lobby.players()) >= 2:
+            raise P.ProtocolError("lobby_full", "Your match has its two players.")
         if not self._invitable(lobby, target):
             raise P.ProtocolError("not_invitable", self._why_not(lobby, target))
         for inv in self.invites.values():
@@ -135,7 +139,8 @@ class InviteMixin:
         seconds = round(self.cfg.invite_seconds)  # type: ignore[attr-defined]
         target.send({"type": "lobby_invited", "invite": inv.id, "from": s.name,
                      "title": self._rank(s, lobby.game, now), "lobby": lobby.id, "name": lobby.name,
-                     "game": lobby.game, "mode": lobby.mode, "koth": lobby.koth, "seconds": seconds})
+                     "game": lobby.game, "mode": lobby.mode, "koth": lobby.koth, "duel": lobby.duel,
+                     "seconds": seconds})
         self._reply(s, msg, {"type": "lobby_invite_sent", "invite": inv.id,  # type: ignore[attr-defined]
                              "name": inv.to_name, "seconds": seconds})
         log.info("lobby %s: %s invited %s", lobby.id, s.name, inv.to_name)
@@ -190,6 +195,8 @@ class InviteMixin:
             lobby = inv.lobby
             if self.lobbies.get(lobby.id) is not lobby or lobby.host is not inv.host:  # type: ignore[attr-defined]
                 self._end_invite(inv, "lobby_gone")
+            elif lobby.duel and len(lobby.players()) >= 2:
+                self._end_invite(inv, "full")  # a private match found its second player
             elif inv.expires <= now:
                 self._end_invite(inv, "expired")
             elif not self._invitable(lobby, inv.to):

@@ -299,7 +299,10 @@ QJsonArray MenuBridge::lobbyOptionsJson() const {
         modes << m.id;
         traps = traps || m.deathTraps;
     }
-    out.append(row(QStringLiteral("mode"), QStringLiteral("Mode"), modes.contains(mode()) ? mode() : modes.value(0), modes));
+    // a game with one mode to play in a lobby (Deadly Alliance's Kombat) has none to choose (2.0.23, the owner: "for
+    // lobbies in da only make it so that the mode option is gone since you could only do one mode")
+    if (modes.size() > 1)
+        out.append(row(QStringLiteral("mode"), QStringLiteral("Mode"), modes.contains(mode()) ? mode() : modes.value(0), modes));
     if (server_->serverHas(QStringLiteral("koth")))
         out.append(row(QStringLiteral("koth"), QStringLiteral("King of the Hill"),
                        cfg::get(QStringLiteral("online/koth"), false).toBool() ? kOn : kOff, {kOff, kOn}));
@@ -309,6 +312,14 @@ QJsonArray MenuBridge::lobbyOptionsJson() const {
                    {QStringLiteral("Best of 1"), QStringLiteral("Best of 3"), QStringLiteral("Best of 5")}));
     out.append(row(QStringLiteral("private"), QStringLiteral("Private"), kOff, {kOff, kOn}));
     return out;
+}
+
+// PRIVATE MATCH's CREATE (2.0.23, the owner: "the only options for that are rounds, private ... and create"): one on
+// one, Kombat. Private: not on the list, its players come by an invite or the code
+QJsonArray MenuBridge::duelOptionsJson() const {
+    return {row(QStringLiteral("rounds"), QStringLiteral("Rounds"), QStringLiteral("Best of 3"),
+                {QStringLiteral("Best of 1"), QStringLiteral("Best of 3"), QStringLiteral("Best of 5")}),
+            row(QStringLiteral("private"), QStringLiteral("Private"), kOn, {kOn, kOff})};
 }
 
 // the player's records in this game's chosen mode, each apart: Ranked's in a ranked mode (its title, from the ladder
@@ -416,7 +427,9 @@ QString MenuBridge::seriesOverText(const QJsonObject& series) const {
     const bool iLeft = s(series, "left") == me;
     QString text;
     if (!series.value(QStringLiteral("ranked")).toBool()) {
-        if (outcome == QLatin1String("left"))
+        if (outcome == QLatin1String("left") && !s(series, "lobby").isEmpty())  // a private match's
+            text = iLeft ? tr("You left the match with %1, %2.").arg(opp, score) : tr("%1 left the match, %2.").arg(opp, score);
+        else if (outcome == QLatin1String("left"))
             text = iLeft ? tr("You left the series with %1, %2.").arg(opp, score) : tr("%1 left the series, %2.").arg(opp, score);
         else if (outcome == QLatin1String("disconnected"))
             text = tr("Lost the connection to %1: series over, %2.").arg(opp, score);
@@ -448,7 +461,8 @@ QString MenuBridge::seriesText() const {
     const QString score = tr("You %1, %2 %3.").arg(you).arg(opp).arg(them);
     if (s(series_, "state") != QLatin1String("between"))
         return ranked ? tr("Set against %1, first to %2. %3").arg(opp).arg(series_.value(QStringLiteral("need")).toInt()).arg(score)
-                      : tr("Kasual against %1. %2").arg(opp, score);
+                      : s(series_, "lobby").isEmpty() ? tr("Kasual against %1. %2").arg(opp, score)
+                                                      : tr("Private match against %1. %2").arg(opp, score);
     const int left = std::max(0, series_.value(QStringLiteral("seconds_left")).toInt() -
                                      int(seriesClock_.isValid() ? seriesClock_.elapsed() / 1000 : 0));
     if (ranked) return tr("%1 Next match once both games are ready.").arg(score);
@@ -494,6 +508,9 @@ QString MenuBridge::lobbyOpponent() const {
     return {};
 }
 
+// a private match's room (2.0.23): two players, the matches after its first a Kasual series'
+bool MenuBridge::duel() const { return lobby_.value(QStringLiteral("duel")).toBool(); }
+
 bool MenuBridge::lobbyOnly() const {
     const Game* g = GameData::instance().game(s(lobby_, "game"));
     const GameMode* m = g ? g->mode(s(lobby_, "mode")) : nullptr;
@@ -520,6 +537,7 @@ QString MenuBridge::lobbyText() const {
     if (mayRate()) return tr("Rate %1's win, 0 to 10 (%2 s).").arg(s(r, "winner")).arg(secondsLeft(rateEndsMs_));
     if (inMatch) {
         if (hill && line == 1) return tr("You are next: you play the winner.");
+        if (duel() && s(series_, "state") == QLatin1String("between")) return seriesText();
         return watching ? tr("A match is on: it plays in your game.") : tr("Match in progress.");
     }
     if (startsAtMs_) return tr("Both ready: starting in %1 s.").arg(secondsLeft(startsAtMs_));
@@ -529,6 +547,10 @@ QString MenuBridge::lobbyText() const {
         if (line > 1) return tr("You are number %1 in line.").arg(line);
         return hill ? tr("Watching. Get in line to play the king.") : tr("Watching: matches play in your game.");
     }
+    if (opp.isEmpty() && duel())
+        return s(lobby_, "host") == mine && server_->serverHas(QStringLiteral("invite"))
+                   ? tr("Invite a player, or give them the code %1.").arg(s(lobby_, "id"))
+                   : tr("Waiting for an opponent: code %1.").arg(s(lobby_, "id"));
     if (opp.isEmpty())
         return lobbyOnly() ? tr("Your friend joins with the code %1.").arg(s(lobby_, "id"))
                            : tr("Waiting for an opponent: code %1.").arg(s(lobby_, "id"));
@@ -571,7 +593,7 @@ QJsonArray MenuBridge::lobbyActions() const {
         if (self.value(QStringLiteral("ready")).toBool()) out.append(action(QStringLiteral("unready"), tr("Not ready"), !inMatch));
         else out.append(action(QStringLiteral("ready"), tr("Ready"), !inMatch && !controller_->inMatch()));
     }
-    if (!lobbyOnly()) {  // Online Practice: its two players alone, nobody watches
+    if (!lobbyOnly() && !duel()) {  // Online Practice, a private match: their two players alone, nobody watches
         if (hill) {
             if (!watching) out.append(action(QStringLiteral("watch"), tr("Watch"), !inMatch));
             else if (line > 0) out.append(action(QStringLiteral("leave_line"), tr("Leave line")));
@@ -582,9 +604,14 @@ QJsonArray MenuBridge::lobbyActions() const {
             out.append(action(QStringLiteral("watch"), tr("Watch"), !inMatch));
         }
     }
-    // the host's INVITE (2.0.18): players in this game who are free (askInvite)
-    if (s(lobby_, "host") == server_->accountName() && server_->serverHas(QStringLiteral("invite")))
+    // the host's INVITE (2.0.18): players in this game who are free (askInvite); a private match with its two is full
+    if (s(lobby_, "host") == server_->accountName() && server_->serverHas(QStringLiteral("invite")) &&
+        !(duel() && players >= 2))
         out.append(action(QStringLiteral("invite"), tr("Invite")));
+    if (duel()) {  // (its death traps are the host's setting for Kasual, as it was made)
+        out.append(action(QStringLiteral("leave"), tr("Leave match")));
+        return out;
+    }
     // the host's lobby settings: death traps in a mode whose arenas have them
     const Game* g = GameData::instance().game(s(lobby_, "game"));
     const GameMode* m = g ? g->mode(s(lobby_, "mode")) : nullptr;
@@ -660,6 +687,7 @@ QJsonObject MenuBridge::lobbyJson() const {
             {QStringLiteral("host"), plain(s(lobby_, "host"))},
             {QStringLiteral("mode"), mode},
             {QStringLiteral("koth"), hill},
+            {QStringLiteral("duel"), duel()},
             {QStringLiteral("state"), inMatch ? QStringLiteral("match") : startsAtMs_ ? QStringLiteral("starting")
                                                                                      : QStringLiteral("waiting")},
             {QStringLiteral("text"), plain(lobbyText())},
@@ -698,6 +726,9 @@ QJsonObject MenuBridge::state() const {
                                 {QStringLiteral("mode_name"), m && m->lobbyOnly ? tr("Practice")
                                                                                 : plain(m ? m->name : s(lb, "mode"))},
                                 {QStringLiteral("in_line"), inLine},
+                                // a private match (a public one: the others are never listed), for its own screen
+                                {QStringLiteral("duel"), lb.value(QStringLiteral("duel")).toBool()},
+                                {QStringLiteral("rounds"), lb.value(QStringLiteral("rounds")).toInt(3)},
                                 {QStringLiteral("playing"), s(lb, "state") == QLatin1String("in_match")}});
     }
     const QJsonObject lobby = lobbyJson();
@@ -719,6 +750,8 @@ QJsonObject MenuBridge::state() const {
             {QStringLiteral("launcher_pad"), launcherPad && launcherPad()},
             {QStringLiteral("lobby_popups"), lobbyPopUps && lobbyPopUps()},
             {QStringLiteral("invite"), inviteJson()}};
+    // private matches, with a server that has them: the game's PRIVATE MATCH entry shows only then
+    if (server_->serverHas(QStringLiteral("duel"))) out.insert(QStringLiteral("duel_options"), duelOptionsJson());
     // tournaments, with a server that has them: the game's TOURNAMENT entry shows only then
     if (server_->serverHas(QStringLiteral("tournament"))) {
         out.insert(QStringLiteral("tournaments"), tournamentsJson());
@@ -964,7 +997,8 @@ void MenuBridge::sendJoin(const QJsonObject& msg) {
     if (s(msg, "type") == QLatin1String("lobby_join") && !msg.value(QStringLiteral("spectate")).toBool()) {
         bool hill = false;
         for (const auto& v : lobbies_)
-            if (s(v.toObject(), "id") == s(msg, "lobby")) hill = v.toObject().value(QStringLiteral("koth")).toBool();
+            if (s(v.toObject(), "id") == s(msg, "lobby"))  // (nobody watches a private match)
+                hill = v.toObject().value(QStringLiteral("koth")).toBool() || v.toObject().value(QStringLiteral("duel")).toBool();
         if (!hill) {
             joinToPlay_ = msg;
             joinToPlayAt_ = now();
@@ -997,7 +1031,9 @@ void MenuBridge::askLobbyCreate(const QHash<QString, QString>& keys) {
     if (!tour_.isEmpty()) return refuse(QStringLiteral("lobby_create"), tr("You are in a tournament: leave it first."));
     const Game* g = GameData::instance().game(gameId());
     if (!g) return refuse(QStringLiteral("lobby_create"), tr("No game is open."));
-    QString modeId = keys.value(QStringLiteral("mode"), mode());
+    const bool duel = on(keys.value(QStringLiteral("duel")));  // PRIVATE MATCH: Kombat, whatever mode the menu is on
+    if (duel && !server_->serverHas(QStringLiteral("duel"))) return refuse(QStringLiteral("lobby_create"), tr("This server has no private matches."));
+    QString modeId = duel ? QStringLiteral("kombat") : keys.value(QStringLiteral("mode"), mode());
     GameMode m;  // the lobby's mode; Online Practice is `practice` in the game's menu
     for (const GameMode& gm : g->onlineModes())
         if ((modeId == kPractice && gm.lobbyOnly) || (gm.id == modeId && !gm.lobbyOnly)) m = gm;
@@ -1005,7 +1041,7 @@ void MenuBridge::askLobbyCreate(const QHash<QString, QString>& keys) {
     modeId = m.id;
     const bool practice = m.lobbyOnly;
     // Online Practice: two players by the code, no rounds to count, no line (CreateLobbyDialog)
-    const bool koth = !practice && on(keys.value(QStringLiteral("koth"))) && server_->serverHas(QStringLiteral("koth"));
+    const bool koth = !practice && !duel && on(keys.value(QStringLiteral("koth"))) && server_->serverHas(QStringLiteral("koth"));
     QString roundsText = keys.value(QStringLiteral("rounds"), QStringLiteral("3"));
     int rounds = roundsText.remove(QRegularExpression(QStringLiteral("\\D"))).toInt();
     if (rounds != 1 && rounds != 3 && rounds != 5) rounds = 3;
@@ -1015,12 +1051,13 @@ void MenuBridge::askLobbyCreate(const QHash<QString, QString>& keys) {
         traps = keys.contains(QStringLiteral("death_traps")) ? on(keys.value(QStringLiteral("death_traps"))) : cfg::deathTraps();
     // a private lobby: a password this launcher makes up (the game's room shows it to its host)
     QString password = keys.value(QStringLiteral("password")).left(64);
-    if (password.isEmpty() && on(keys.value(QStringLiteral("private"))))
+    if (duel) password.clear();  // private: not on the list, no password (the code or an invite)
+    else if (password.isEmpty() && on(keys.value(QStringLiteral("private"))))
         password = QString::number(1000 + QRandomGenerator::global()->bounded(9000));
     pendingPassword_ = password;
-    if (!practice && server_->serverHas(QStringLiteral("koth"))) cfg::set(QStringLiteral("online/koth"), koth);  // the next one's default
+    if (!practice && !duel && server_->serverHas(QStringLiteral("koth"))) cfg::set(QStringLiteral("online/koth"), koth);  // the next one's default
     QJsonObject msg{{QStringLiteral("type"), QStringLiteral("lobby_create")},
-                    {QStringLiteral("name"), tr("%1's lobby").arg(server_->accountName())},
+                    {QStringLiteral("name"), (duel ? tr("%1's match") : tr("%1's lobby")).arg(server_->accountName())},
                     {QStringLiteral("game"), gameId()},
                     {QStringLiteral("mode"), modeId},
                     {QStringLiteral("password"), password},
@@ -1030,6 +1067,10 @@ void MenuBridge::askLobbyCreate(const QHash<QString, QString>& keys) {
                     {QStringLiteral("death_traps"), traps},
                     {QStringLiteral("link"), server_->linkType()}};
     if (koth) msg.insert(QStringLiteral("koth"), true);
+    if (duel) {
+        msg.insert(QStringLiteral("duel"), true);
+        msg.insert(QStringLiteral("private"), on(keys.value(QStringLiteral("private"), kOn)));
+    }
     if (controller_->serverRttMs() >= 0) msg.insert(QStringLiteral("server_rtt"), controller_->serverRttMs());
     sendJoin(msg);
 }

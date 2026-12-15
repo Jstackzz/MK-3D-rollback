@@ -96,8 +96,8 @@ the top right.
   copy). It goes quiet while a game is open and comes back when you close it.
   OPTIONS, Sound, **Launcher music** sets how loud it is (0 turns it off).
 
-ONLINE in the game opens the online menu: RANKED MATCH, KASUAL MATCH, LOBBIES,
-TOURNAMENT, ONLINE PRACTICE, MODE (Kombat, and Chess, Puzzle or Motor Kombat
+ONLINE in the game opens the online menu: RANKED MATCH, KASUAL MATCH, PRIVATE
+MATCH, LOBBIES, TOURNAMENT, ONLINE PRACTICE, MODE (Kombat, and Chess, Puzzle or Motor Kombat
 where the game has them), ONLINE SETTINGS and BACK. At its top right are your
 name, your rank and Elo, and your two records apart: RANKED wins and losses
 (sets) and KASUAL wins and losses (matches). What the sections below call
@@ -118,6 +118,18 @@ it under ONLINE SETTINGS.
   buttons until Scorpion's GET OVER HERE! is over (about two seconds) and you
   have let go of everything, so what you were pressing in practice cannot
   answer by accident.
+- PRIVATE MATCH (2.0.23, all three games, Kombat): one on one with someone you
+  choose, and everything after the first match is as in KASUAL MATCH. CREATE
+  PRIVATE MATCH has ROUNDS (best of 1, 3 or 5) and PRIVATE: On, it is on no
+  list and only someone you invite or who has its code gets in; Off, it is in
+  everybody's list under PRIVATE MATCH and anyone can join. The room shows the
+  code; INVITE there works as a lobby's does (below), the pop-up says HAS
+  INVITED YOU TO A PRIVATE MATCH. Once you are two, both press READY and the
+  match starts. After every match the screen with the score comes up, with
+  REMATCH, CHARACTER SELECT and MAIN MENU. MAIN MENU leaves the match; the
+  other player stays in the room and can invite somebody else. Nobody can
+  watch, and death traps are as your Death traps box for Kasual says. Both
+  players need 2.0.23.
 - In a lobby the chat is on the right, in a plain font. Press SQUARE (X on an
   Xbox controller, J on the keyboard) or T to type a line with the PC's
   keyboard: Enter sends it, Escape (or B on the controller) cancels. While you

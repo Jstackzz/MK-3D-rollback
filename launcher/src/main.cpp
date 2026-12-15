@@ -157,6 +157,10 @@ int main(int argc, char* argv[]) {
         QStringLiteral("koth"),
         QStringLiteral("Development: --lobby host makes it a King of the Hill lobby (the winner stays on, the rest wait "
                        "in line and watch)."));
+    const QCommandLineOption duelOpt(
+        QStringLiteral("duel"),
+        QStringLiteral("Development: --lobby host makes it a private match (one on one, on the list; --rematches and "
+                       "--rematch-choice answer its after-match menu)."));
     const QCommandLineOption rateOpt(
         QStringLiteral("rate"),
         QStringLiteral("Development: in a King of the Hill lobby, rate the winner of each match watched (0 to 10), "
@@ -220,7 +224,7 @@ int main(int argc, char* argv[]) {
                                            QStringLiteral("Development: install an update offered at once, without asking."));
     for (const auto* o : {&configOpt, &serverOpt, &fpOpt, &userOpt, &pwEnvOpt, &regOpt, &queueOpt, &gameOpt, &modeOpt,
                           &charOpt, &pageOpt, &acceptOpt, &cancelOpt, &localTestOpt, &extractOpt, &lobbyOpt, &lobbyNameOpt, &lobbyCodeFileOpt,
-                          &lobbyMatchesOpt, &leaveLobbyOpt, &leaveLobbyInMatchOpt, &kothOpt, &rateOpt, &snapDirOpt, &upnpProbeOpt, &rematchesOpt, &rematchChoiceOpt,
+                          &lobbyMatchesOpt, &leaveLobbyOpt, &leaveLobbyInMatchOpt, &kothOpt, &duelOpt, &rateOpt, &snapDirOpt, &upnpProbeOpt, &rematchesOpt, &rematchChoiceOpt,
                           &leaveSeriesOpt, &soloOpt,
                           &practiceOpt, &searchAgainOpt, &deathTrapsOpt, &updatedOpt, &autoUpdateOpt, &jukeboxOpt,
                           &jukeboxSetOpt, &jukeboxLoopsOpt, &playOpt})
@@ -281,6 +285,7 @@ int main(int argc, char* argv[]) {
     opts.leaveLobby = cli.isSet(leaveLobbyOpt);
     opts.leaveLobbyInMatch = cli.isSet(leaveLobbyInMatchOpt) ? std::max(1, cli.value(leaveLobbyInMatchOpt).toInt()) : 0;
     opts.koth = cli.isSet(kothOpt);
+    opts.duel = cli.isSet(duelOpt);
     opts.snapDir = cli.value(snapDirOpt);
     opts.rate = cli.isSet(rateOpt) ? std::clamp(cli.value(rateOpt).toInt(), 0, 10) : -1;
     opts.rematches = cli.isSet(rematchesOpt) ? std::max(0, cli.value(rematchesOpt).toInt()) : 0;

@@ -72,6 +72,7 @@ struct LaunchOptions {
     bool leaveLobby = false; // once they are played, leave the lobby (its game closes once idle)
     int leaveLobbyInMatch = 0;  // seconds into its first match: leave the lobby then (its game closes at once)
     bool koth = false;       // --lobby host: a King of the Hill lobby (join: one that is full puts you in line)
+    bool duel = false;       // --lobby host: a private match, on the list (--rematches and --rematch-choice: its series')
     int rate = -1;           // King of the Hill: rate each match watched, 0 to 10, once the game showed it (-1: never)
     QString snapDir;         // development: pictures of the window as the lobby changes, and of the leaderboard
     int rematches = 0;       // --queue casual: rematches to choose after the first match

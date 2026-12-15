@@ -109,7 +109,8 @@ S: {"type":"welcome","proto":1,"server":"mk3d-server","version":"0.1.0","udp_por
   PLAYERS ONLINE, who is on and what they are doing, and each game's chat
   room (1.14). `tournament`: tournaments of 8 or 16 players (1.15); a
   launcher without it can neither create nor join one, and shows its
-  TOURNAMENT entry only with a server that lists it.
+  TOURNAMENT entry only with a server that lists it. `duel`: private matches
+  (1.10.4), the same way: a launcher without it neither sees nor joins one.
 
 - `proto` must equal the server's `PROTO`, else `error{code:"proto_mismatch"}`.
 - `ranks` (0.1.21): the ranked titles by Elo, lowest first, each held from its
@@ -949,6 +950,45 @@ launchers whose `hello` has it (a 2.0.17 launcher is never listed, never sent
   free), `lobby_full` (no room even to watch, an Online Practice lobby with its
   two: "<host>'s lobby is full now.").
 
+### 1.10.4 Private matches (2.0.23)
+
+```json
+C: {"type":"lobby_create","name":"Raiden's match","game":"mkda","mode":"kombat","rounds":3,
+    "duel":true,"private":true,"death_traps":true}
+S: {"type":"lobby","lobby":{"id":"Q7K2M", ...,"duel":true,"private":true,"max_spectators":0}}
+```
+
+A lobby made with `duel` is a private match's room: its two players alone, one
+on one, and its matches are a casual series' (1.9.1), so the score goes on
+from match to match and the after-match menu is Kasual's. Both sides need the
+feature `duel` (1.3). Everything of 1.10 holds but for:
+
+- `lobby_create`: `duel` (default false) with `mode` `kombat` (any other, or
+  `koth`: `bad_mode`); `private` true keeps it off the list, where only its
+  code or an invite (1.10.3) finds it. No `password` (one sent is dropped) and
+  no spectators (`max_spectators` 0). A launcher without the feature gets
+  `update_needed`, as it does when it joins one by its code; `lobby_list`
+  leaves every one of them out for it.
+- A third player gets `lobby_full`, watching or not; `lobby_role` to
+  `spectator` is refused. Once it has its two players no invite goes out, and
+  an open one ends as `full`. `lobby_invited` carries `duel`.
+- The first match starts as a lobby's: both `lobby_ready`, the countdown.
+  After it the server starts a series of the two (`series` messages with
+  `lobby` set to the room's code, `ranked` false): REMATCH, CHARACTER SELECT
+  and MAIN MENU, its 60 s, its score and its `match_found` are a Kasual
+  series' (`match_found` carries `lobby` and `series`). The lobby's `state` is
+  `in_match` from the first match until the series is over, also between two
+  matches.
+- MAIN MENU (`series_ready` false), `lobby_leave` or `logout` ends the series
+  (`outcome` `left`) and takes that player out of the room (`lobby_left`); the
+  other stays in it, its host from then on, with the score as a line of the
+  chat ("Fujin left. The score: Raiden 2, Fujin 1."), and can invite someone
+  else. When the time runs out (`timeout`) both are in the room again, not
+  ready, and the next match starts a new score. A connection that drops keeps
+  its place and its series for the 60 s of 1.10.
+- A first match that does not come to an end because a player's game closed
+  starts no series.
+
 ### 1.11 Leaderboard
 
 ```json
@@ -1564,7 +1604,7 @@ mode, a match that ended without a result, or a select screen that is not up
 within 20 s: `hold` is a `park`. `<PREFIX>_NET_TEST_NO_HOLD=1` makes every
 hold a park (tests).
 
-`ask id=<series>/<played> select=0|1 secs=<n> opponent=<name> ranked=0|1 me=<name> wins=<mine>-<theirs> need=<n> [choose=0] [waits=1] [them=rematch|select] [default=rematch] [test=<choice>]`
+`ask id=<series>/<played> select=0|1 secs=<n> opponent=<name> ranked=0|1 me=<name> wins=<mine>-<theirs> need=<n> [private=1] [choose=0] [waits=1] [them=rematch|select] [default=rematch] [test=<choice>]`
 (2.0.0): the after-match menu, drawn in the game's picture over the darkened
 game from the moment the match's end has played (`mk3d/rematch.cpp` on the
 shared menu piece `mk3d/menu.h`): REMATCH, CHARACTER SELECT (greyed out with
@@ -1573,7 +1613,7 @@ IS CHOOSING" and only reaches MAIN MENU with UP/DOWN first; `waits=1` tells the
 loser the other has no say, "<opponent> WAITS FOR YOUR CHOICE", series message
 `them_can_choose`) and MAIN MENU,
 under a scoreboard (both names, `wins`, and "RANKED SET - FIRST TO <need>" or
-"KASUAL SERIES"), steered with the player's controller (d-pad or
+"KASUAL SERIES", "PRIVATE MATCH" with `private=1`), steered with the player's controller (d-pad or
 stick, A) or the keyboard (arrows, Enter). A press counts once the menu was
 up a moment with every button let go. The answer comes back in the status:
 `ready [at=select] choice=rematch|select|leave` (leave: MAIN MENU). Under the
@@ -1686,7 +1726,8 @@ grid (PLAYER, RANK, INVITE: "Invited" for an open one), A `invite_send` the one
 under the cursor, B back to the room (`invite_list stop=1`); none listed: "Nobody
 can be invited now" and who could be. `invite.got` is shown by the game wherever
 the player is (`online.cpp` `Invited`, `invite.inc`): a pop-up (LOBBY INVITE,
-the name, the rank, HAS INVITED YOU TO THEIR LOBBY, KING OF THE HILL for one,
+the name, the rank, HAS INVITED YOU TO THEIR LOBBY, KING OF THE HILL for one;
+for a private match's, `got.duel`: MATCH INVITE, HAS INVITED YOU TO A PRIVATE MATCH,
 ACCEPT, DECLINE, the seconds left) takes the controllers until answered
 (`invite_answer`; B declines). It is drawn in the game's own lettering (as
 OPPONENT FOUND) in the online menu in place of its screen and on the game's
@@ -1724,7 +1765,8 @@ characters, a sentence about 60.
   "modes":   [ { "id": "kombat", "name": "Kombat", "ranked": true }, ... ],
   "mode":    "kombat",
   "settings": [ { "key": "practice_wait", "name": "Practice while searching", "value": "On", "values": ["On","Off"] }, ... ],
-  "lobby_options": [ { "key": "mode", "name": "Mode", "value": "kombat", "values": ["kombat", ..., "practice"] }, ... ],
+  "lobby_options": [ { "key": "mode", "name": "Mode", "value": "kombat", "values": ["kombat", "chess", "puzzle"] }, ... ],
+  "duel_options": [ { "key": "rounds", ... }, { "key": "private", ... } ],
   "queue":   { "state": "idle" | "searching" | "found" | "accepted" | "connecting" | "starting",
                "kind": "" | "ranked" | "casual", "mode": "", "secs": 0, "accept_left": 0,
                "opponent": "", "opponent_rank": "", "opponent_badge": "", "ping": 0, "text": "" },
@@ -1732,8 +1774,8 @@ characters, a sentence about 60.
                "state": "" | "playing" | "choosing" | "waiting" | "over", "text": "" },
   "lobbies": { "at": 0, "list": [ { "code": "", "name": "", "host": "", "players": 0, "max": 2, "mode": "",
                "koth": false, "locked": false, "region": "", "text": "",
-               "mode_name": "Kombat", "in_line": 0, "playing": false } ] },
-  "lobby":   null | { "code": "", "name": "", "host": "", "mode": "", "koth": false,
+               "mode_name": "Kombat", "in_line": 0, "playing": false, "duel": false, "rounds": 3 } ] },
+  "lobby":   null | { "code": "", "name": "", "host": "", "mode": "", "koth": false, "duel": false,
                "state": "waiting" | "starting" | "match", "text": "", "locked": false, "password": "",
                "members": [ { "name": "", "me": false, "ready": false, "host": false, "status": "King, 3 wins",
                               "ping": 48, "rp": 643, "text": "King, 3 wins, 643 RP" } ],
@@ -1791,9 +1833,17 @@ characters, a sentence about 60.
   show (the player's own match, else the round being played) until the
   player turns to another. `text` is the room's note, `actions` its rows as
   `lobby.actions`, `chat` its last 30 lines.
+- `duel_options` (2.0.23, 1.10.4): the rows of CREATE PRIVATE MATCH, `rounds`
+  (Best of 1, 3, 5) and `private` (On, Off); there only with a server that has
+  private matches (the ONLINE menu shows PRIVATE MATCH when it is). The game
+  sends them with `lobby_create duel=1`. PRIVATE MATCH lists the `lobbies` with
+  `duel`, LOBBIES the others; a room with `duel` is titled PRIVATE MATCH with
+  its code beside it, and the game takes its matches' ends as Kasual's (held
+  on the select screen under the after-match menu).
 - `lobby_options`, the rows of CREATE LOBBY (the game keeps the player's
   choices and sends them all with `lobby_create`): `mode` (the searchable
-  modes' ids; since 2.0.9 not `practice`: the game's own ONLINE PRACTICE
+  modes' ids; not there for a game with one, Deadly Alliance, since 2.0.23;
+  since 2.0.9 not `practice`: the game's own ONLINE PRACTICE
   screen sends `lobby_create mode=practice` with nothing else, and a game
   drops `practice` from this row should a launcher still offer it), `koth` King of the Hill (Off, On;
   when the server has it), `death_traps` (On, Off; games with death traps),

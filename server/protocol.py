@@ -46,6 +46,8 @@ HOLD_SELECT_MODES: frozenset[str] = frozenset({"kombat"})
 # Online Practice: two friends by a lobby's code (never listed, never queued), fights without a timer or a knockout
 # until one of them goes back to the select screen; nothing is recorded
 LOBBY_ONLY_MODES: frozenset[str] = frozenset({"sparring"})
+# a private match (a lobby's `duel`) is Kombat: the mode whose after-match menu and select screen Kasual has
+DUEL_MODES: frozenset[str] = frozenset({"kombat"})
 # Ranked is Kombat only (1.0.15): Chess, Puzzle and Motor Kombat are played in Kasual and lobbies. Their old ranked
 # records stay in the database, out of every list (no ranked search, leaderboard or profile entry)
 RANKED_MODES: frozenset[str] = frozenset({"kombat"})
@@ -71,8 +73,9 @@ DELAY_MAX = 4
 # what a launcher can do beyond the protocol's start, as its hello says (`features`) and the server's welcome lists:
 # "koth", King of the Hill lobbies (docs/PROTOCOL.md 1.10.2); "players", PLAYERS ONLINE: who is on and what they are
 # doing, and each game's chat room (1.14); "tournament", tournaments of 8 or 16 players (1.15); "invite", a lobby
-# host's invites to players whose game is open and who are free (1.10.3, 2.0.18)
-FEATURES: tuple[str, ...] = ("koth", "players", "tournament", "invite")
+# host's invites to players whose game is open and who are free (1.10.3, 2.0.18); "duel", private matches, one on one
+# (1.10.4, 2.0.23)
+FEATURES: tuple[str, ...] = ("koth", "players", "tournament", "invite", "duel")
 RATING_MIN, RATING_MAX = 0, 10  # a King of the Hill rating of the winner, a whole number
 
 

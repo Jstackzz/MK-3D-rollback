@@ -23,6 +23,7 @@ struct Prompt {
     int seconds = 0;        // the time left to choose, counted down (0: none shown)
     std::string fallback;   // what is taken when the time runs out ("": nothing, the server ends the wait)
     bool ranked = false;    // a ranked set: leaving loses it, and the menu says so
+    bool private_match = false;  // a private match's series (2.0.23): the scoreboard names it
     std::string test;       // tests: taken by itself after two seconds on screen ("": no)
     bool they_wait = false;  // the other player has no say (a ranked winner): they wait for this player's choice
     bool can_choose = true;  // false: no say (a ranked set's winner, server/app.py _may_choose): REMATCH and

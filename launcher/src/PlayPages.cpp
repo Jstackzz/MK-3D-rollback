@@ -688,6 +688,7 @@ void QueuePage::updatePlayers() {
 
 void QueuePage::onSeries(const QJsonObject& s) {
     if (s.value(QStringLiteral("ranked")).toBool() != ranked_) return;  // the other queue's
+    if (!s.value(QStringLiteral("lobby")).toString().isEmpty()) return;  // a private match's: its room has it (LobbyPage)
     if (s.value(QStringLiteral("state")).toString() == QLatin1String("over")) {
         log_->line(seriesOverText(s));
         series_ = {};

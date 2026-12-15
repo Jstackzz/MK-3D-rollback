@@ -114,8 +114,8 @@ void ToTheLobby() {
     if (!link::PlayerFree() && !link::LeavingForLobby()) return;
     const std::string host = Upper(Plain(lobby["host"].Str(), 20));
     menu::Rect(60, 436, 580, 468, 0xD0060507);
-    menu::Text(link::LeavingForLobby() ? "TO " + host + "'S LOBBY"
-                                       : "YOU ARE IN " + host + "'S LOBBY   GO TO THE MAIN MENU FOR IT",
+    const std::string room = host + (lobby["duel"].Bool() ? "'S MATCH" : "'S LOBBY");
+    menu::Text(link::LeavingForLobby() ? "TO " + room : "YOU ARE IN " + room + "   GO TO THE MAIN MENU FOR IT",
                320, 444, 1, 14, kGold);
 }
 
@@ -198,7 +198,8 @@ bool Invited() {
     // its words and box: in the online menu as the menu's own (the game's lettering, in place of the screen: Ui),
     // elsewhere over the game as LAUNCHER OPTIONS is
     std::vector<Text> words;
-    words.push_back({"LOBBY INVITE", 320, 136, 1, kGold, 2});
+    const bool duel = got["duel"].Bool();  // to a private match
+    words.push_back({duel ? "MATCH INVITE" : "LOBBY INVITE", 320, 136, 1, kGold, 2});
     float y = 180;
     words.push_back({from, 320, y, 1, kLit, 0});
     y += 25;
@@ -206,7 +207,7 @@ bool Invited() {
         words.push_back({rank, 320, y, 1, kGold, 1});
         y += 20;
     }
-    words.push_back({"HAS INVITED YOU TO THEIR LOBBY", 320, y, 1, kSoft, 1});
+    words.push_back({duel ? "HAS INVITED YOU TO A PRIVATE MATCH" : "HAS INVITED YOU TO THEIR LOBBY", 320, y, 1, kSoft, 1});
     y += 20;
     if (got["koth"].Bool()) words.push_back({"KING OF THE HILL", 320, y, 1, kSoft, 1});
     words.push_back({"ACCEPT", 320, 272, 1, cursor == 0 ? kCursor : kPlain, 0});

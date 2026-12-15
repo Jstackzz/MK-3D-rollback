@@ -86,6 +86,7 @@ private:
     QJsonArray modesJson() const;
     QJsonArray settingsJson() const;
     QJsonArray lobbyOptionsJson() const;
+    QJsonArray duelOptionsJson() const;  // PRIVATE MATCH's CREATE (2.0.23)
     QJsonObject accountJson() const;
     QJsonObject serverJson() const;
     QJsonObject queueJson() const;
@@ -99,6 +100,7 @@ private:
     QString lobbyOpponent() const;
     bool mayRate() const;    // the lobby's rating is open to this player (a King of the Hill spectator)
     bool lobbyOnly() const;  // the lobby is Online Practice
+    bool duel() const;       // the lobby is a private match's room (2.0.23)
     void addChat(const QString& line);
 
     // tournaments (MenuBridgeTournament.cpp): the game's TOURNAMENT screens

@@ -403,6 +403,8 @@ QJsonObject LobbyPage::me() const {
 
 bool LobbyPage::spectating() const { return me().value(QStringLiteral("spectator")).toBool(); }
 
+bool LobbyPage::duel() const { return lobby_.value(QStringLiteral("duel")).toBool(); }
+
 bool LobbyPage::koth() const { return lobby_.value(QStringLiteral("koth")).toBool(); }
 
 void LobbyPage::join(const QString& code, bool locked, bool spectate, const QString& password) {
@@ -524,6 +526,7 @@ void LobbyPage::showLobby(const QJsonObject& lobby) {
     }
     QString extras;
     if (hill) extras += tr("  |  King of the Hill");
+    if (duel()) extras += lobby.value(QStringLiteral("private")).toBool() ? tr("  |  one on one, private") : tr("  |  one on one");
     if (m && m->deathTraps && !lobby.value(QStringLiteral("death_traps")).toBool(true)) extras += tr("  |  no death traps");
     if (inLine) extras += tr("  |  %1 in line").arg(inLine);
     if (watching) extras += tr("  |  %1 watching").arg(watching);
@@ -658,6 +661,8 @@ void LobbyPage::showLobby(const QJsonObject& lobby) {
                      "character select.").arg(s(lobby, "id"))
             : hill ? tr("-- Joined King of the Hill lobby %1: the winner stays on, the loser goes to the back of the "
                         "line. Share the code.").arg(s(lobby, "id"))
+            : duel() ? tr("-- Private match %1: one on one, and the score goes on from match to match. Invite a player "
+                          "in the game, or share the code.").arg(s(lobby, "id"))
                    : tr("-- Joined lobby %1. Share the code with your opponent.").arg(s(lobby, "id")));
     }
 }
@@ -683,7 +688,7 @@ void LobbyPage::updateControls() {
     const bool picks = !meWatching || (hill && myLine > 0);
     character_->setEnabled(!(m && (m->picksInGame() || m->lobbyOnly)) && (meWatching || !inMatch));
     character_->setVisible(picks);
-    role_->setVisible(!(m && m->lobbyOnly));  // Online Practice: its two players alone, nobody watches
+    role_->setVisible(!(m && m->lobbyOnly) && !duel());  // Online Practice, a private match: their two players alone
     if (hill) {
         if (!meWatching) {
             roleAction_ = QStringLiteral("spectator");
@@ -785,7 +790,9 @@ void LobbyPage::updateStatus() {
         countdown_->setText(tr("MATCH IN PROGRESS"));
         countdown_->show();
         // King of the Hill: where a spectator stands in line meanwhile
-        nextInfo_->setText(hill ? kothText(now) : QString());
+        nextInfo_->setText(hill     ? kothText(now)
+                           : duel() ? tr("REMATCH, CHARACTER SELECT and MAIN MENU are in the game after each match.")
+                                    : QString());
         nextInfo_->setVisible(!nextInfo_->text().isEmpty());
         return;
     }

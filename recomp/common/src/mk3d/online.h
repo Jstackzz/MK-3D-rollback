@@ -97,7 +97,8 @@ void LeftPractice(bool by_hand, bool from_fight = false);
 bool StaysOnPanel();
 // the LAUNCHER OPTIONS menu (BACK, when the player's game is not in a match): up now
 bool OptionsOpen();
-// the player is in a lobby (the launcher's word, as last read; any thread)
+// the player is in a lobby whose matches end at the main menu, where its room is: not a private match, which ends as
+// Kasual's do (the launcher's word, as last read; any thread)
 bool InLobby();
 // A game's hook on its text drawing: one of the menu's own texts is about to be drawn (main thread). A match found
 // over a fight has the picture behind it dimmed: a dark picture goes into the frame before the menu's first text

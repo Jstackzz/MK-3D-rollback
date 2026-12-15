@@ -62,6 +62,7 @@ private:
     bool spectating() const;  // this player watches in the lobby they are in
     QJsonObject me() const;   // this player's entry in the lobby's members
     bool koth() const;
+    bool duel() const;  // a private match's room (2.0.23)
     void createLobby();
     void sendChat();
     void appendChat(const QString& from, const QString& text, double ts);

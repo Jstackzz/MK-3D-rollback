@@ -827,6 +827,7 @@ Command-line options for development and automation:
 | `--practice on\|off` | practice while a search waits, saved like the queue pages' box (`tools/online-e2e.ps1 -PracticeA` writes it into launcher A's ini) |
 | `--lobby host\|join\|watch --lobby-name NAME --game mkd --mode kombat --character Scorpion` | host a lobby of that name and mark ready (its match starts by itself once both are), join it by name and mark ready, or watch it as a spectator (`tools/online-e2e.ps1 -Watch`) |
 | `--koth` | with `--lobby host`: a King of the Hill lobby; `--lobby join` then also joins one whose places are taken (into the line) and readies only while it is one of the two players |
+| `--duel` | with `--lobby host`: a private match, on the list (2.0.23); `--rematches` and `--rematch-choice` on both sides answer its after-match menu |
 | `--rate N` | in a King of the Hill lobby: rate each match watched, N from 0 to 10, once the game has shown its end |
 | `--snap-dir <folder>` | save pictures of the window there as the lobby changes (`lobby-NN.png`) and, on the Leaderboard page, of both orders (`leaderboard-elo.png`, `leaderboard-respect.png`); started on the Lobby page without `--lobby`, first the Create lobby window (`create-lobby.png`, and `create-lobby-practice.png` as the Online Practice window), then the leaderboard's; with `--page <name>`, a picture of that page once the window is up (`page-<name>.png`) |
 | `--death-traps on\|off` | the arenas' death traps this player searches for or hosts, saved like the Kasual page's box (`tools/online-e2e.ps1 -DeathTraps`) |

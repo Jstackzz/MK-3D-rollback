@@ -45,7 +45,7 @@ void MenuBridge::refreshInvitable() {
 }
 
 // ui.json's invite: {list: {at, players: [{name, rank, badge, invited}]}, got: {id, from, rank, badge, lobby, koth,
-// left} or null}
+// duel, left} or null}
 QJsonObject MenuBridge::inviteJson() const {
     QJsonArray players;
     for (const auto& v : invitable_) {
@@ -63,6 +63,7 @@ QJsonObject MenuBridge::inviteJson() const {
                           {QStringLiteral("badge"), style::rankKey(s(invited_, "title"))},
                           {QStringLiteral("lobby"), plain(s(invited_, "name"))},
                           {QStringLiteral("koth"), invited_.value(QStringLiteral("koth")).toBool()},
+                          {QStringLiteral("duel"), invited_.value(QStringLiteral("duel")).toBool()},  // a private match
                           {QStringLiteral("left"), int(std::max<qint64>(0, (invitedUntilMs_ - now() + 999) / 1000))}};
     return {{QStringLiteral("list"), QJsonObject{{QStringLiteral("at"), invitableAt_}, {QStringLiteral("players"), players}}},
             {QStringLiteral("got"), got}};
