@@ -141,9 +141,13 @@ constexpr uint32_t kProjectileVictim = 0x10;  // the fighter it is against
 constexpr uint32_t kObjectPlace = 0x84;       // x, height, z
 constexpr uint32_t kSideOf = 0x148;           // a fighter's side: 0 or 1
 constexpr uint32_t kSphereCentre = 0x44, kSphereRadius = 0x50;
-constexpr float kPuddleReach = 0.5f;  // a sphere's edge this near the puddle's middle
+constexpr float kPuddleReach = 0.51f;  // its size: a sphere's edge this near its middle
+constexpr uint32_t kProjectileReach = 0x38;  // where the game's own test reads it
 constexpr float kLegOver = 1.1f;      // its underside at most this high above the puddle
 constexpr float kOnFloor = 0.2f;      // and the fighter's lowest sphere this near the floor: one foot on it
+constexpr uint32_t kBodyObject = 0x28;   // a fighter's object: +0x98 how fast it goes up
+constexpr uint32_t kBodyPoint = 0xA28;   // a fighter's body point: x, height, z
+constexpr float kLandReach = 2.0f * kPuddleReach;  // a landing's body point this near the middle: a little inside where standing slips
 
 // Scorpion's Hellfire, see the hook of sub_00051B20
 constexpr uint32_t kScorpion = 0x00;
@@ -379,6 +383,31 @@ bool KickOverPuddle() {
     return over && lowest < kOnFloor;
 }
 
+// a fighter landing from a jump where standing would slip: still in the jump (0x6001 forward, 0x6200 back, 0x32xx an
+// attack in the air; not 0x6000, the take-off) and not going up, a foot on the floor, its body point near the middle
+bool JumpLandsIn() {
+    const uint32_t p = kernel::R32(kProjectile), o = kernel::R32(kProjectileObject);
+    const uint32_t victim = p ? kernel::R32(p + kProjectileVictim) : 0;
+    if (!o || !victim) return false;
+    const uint32_t state = kernel::R32(victim + kState), kind = state & 0xFF00;
+    const uint32_t side = kernel::R32(victim + kSideOf);
+    if ((kind != 0x3200 && kind != 0x6200 && (kind != 0x6000 || state == 0x6000)) || side > 1) return false;
+    const uint32_t body = kernel::R32(victim + kBodyObject);
+    if (!body || !mem::IsCommitted(body + 0x9B) || ReadFloat(body + 0x98) > 0.0f) return false;
+    const float px = ReadFloat(o + kObjectPlace), py = ReadFloat(o + kObjectPlace + 4), pz = ReadFloat(o + kObjectPlace + 8);
+    const float dx = ReadFloat(victim + kBodyPoint) - px, dz = ReadFloat(victim + kBodyPoint + 8) - pz;
+    if (dx * dx + dz * dz >= kLandReach * kLandReach) return false;
+    const uint32_t spheres = kernel::R32(kShape[side] + 4), count = kernel::R32(kShape[side] + 0x18);
+    if (!spheres || !count || count > 64 || !mem::IsCommitted(spheres) ||
+        !mem::IsCommitted(spheres + count * kSphereSize - 1))
+        return false;
+    for (uint32_t i = 0; i < count; i++) {
+        const uint32_t c = spheres + i * kSphereSize + kSphereCentre;
+        if (ReadFloat(c + 4) - ReadFloat(spheres + i * kSphereSize + kSphereRadius) - py < kOnFloor) return true;
+    }
+    return false;
+}
+
 }  // namespace
 
 // the frame data panel asks first, from its own frame hook, so it reads what this frame's fighters can do
@@ -532,12 +561,21 @@ X86_FUNC(sub_00051B20) {
 // The puddle only touches what is low down. A fighter kicking through it, on one foot beside its middle with the kicking leg
 // over it, stayed out of it as it turned on, went on past and left it behind: the kick hit Bo and the puddle did nothing.
 // Now an attacker with a foot on the floor and its body over the puddle's middle slips too: the kick and the puddle trade.
+// A jump that came down with its feet past the low part could jump away again untouched where standing slips; it
+// lands in it now (JumpLandsIn).
 // sub_001381E0, the puddle's own test, answers 0 for a touch and 4 for none.
 X86_FUNC(sub_001381E0) {
     using namespace mkda::rules;
+    if (const uint32_t p = kernel::R32(kProjectile)) {
+        uint32_t reach;
+        std::memcpy(&reach, &kPuddleReach, sizeof reach);
+        kernel::W32(p + kProjectileReach, reach);
+    }
     __imp__sub_001381E0(ctx, base);
     if (ctx.eax == 4 && KickOverPuddle()) {
         if (LogMore()) LOGR("rules: an attack over Bo' Rai Cho's puddle: it slips");
+        ctx.eax = 0;
+    } else if (ctx.eax == 4 && JumpLandsIn()) {
         ctx.eax = 0;
     }
 }
