@@ -203,7 +203,7 @@ const bool g_first_contact_registered = (OnFrameStart(&FirstContactAtTop), true)
 constexpr uint32_t kGameFrames = 0x42A8A0;            // the game's frame count
 constexpr uint32_t kBlockFrom = 0x160, kGate = 0x168;  // no block before this frame, no new move before this one
 constexpr char kSoonerBlock[] = "belly_vomit";
-constexpr uint32_t kBlockSooner = 8;
+constexpr uint32_t kBlockSooner = 13;
 
 void SoonerBlockAtTop(uint64_t) {
     for (uint32_t fighter_at : kFighter) {

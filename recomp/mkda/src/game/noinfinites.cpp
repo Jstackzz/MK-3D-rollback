@@ -141,12 +141,13 @@ constexpr uint32_t kProjectileVictim = 0x10;  // the fighter it is against
 constexpr uint32_t kObjectPlace = 0x84;       // x, height, z
 constexpr uint32_t kSideOf = 0x148;           // a fighter's side: 0 or 1
 constexpr uint32_t kSphereCentre = 0x44, kSphereRadius = 0x50;
-constexpr float kPuddleReach = 0.5f;  // a sphere's edge this near the puddle's middle
+constexpr float kPuddleReach = 0.51f;  // its size: a sphere's edge this near its middle
+constexpr uint32_t kProjectileReach = 0x38;  // where the game's own test reads it
 constexpr float kLegOver = 1.1f;      // its underside at most this high above the puddle
 constexpr float kOnFloor = 0.2f;      // and the fighter's lowest sphere this near the floor: one foot on it
 constexpr uint32_t kBodyObject = 0x28;   // a fighter's object: +0x98 how fast it goes up
 constexpr uint32_t kBodyPoint = 0xA28;   // a fighter's body point: x, height, z
-constexpr float kLandReach = 1.0f;       // a landing's body point this near the middle: a little inside where standing slips
+constexpr float kLandReach = 2.0f * kPuddleReach;  // a landing's body point this near the middle: a little inside where standing slips
 
 // Scorpion's Hellfire, see the hook of sub_00051B20
 constexpr uint32_t kScorpion = 0x00;
@@ -565,6 +566,11 @@ X86_FUNC(sub_00051B20) {
 // sub_001381E0, the puddle's own test, answers 0 for a touch and 4 for none.
 X86_FUNC(sub_001381E0) {
     using namespace mkda::rules;
+    if (const uint32_t p = kernel::R32(kProjectile)) {
+        uint32_t reach;
+        std::memcpy(&reach, &kPuddleReach, sizeof reach);
+        kernel::W32(p + kProjectileReach, reach);
+    }
     __imp__sub_001381E0(ctx, base);
     if (ctx.eax == 4 && KickOverPuddle()) {
         if (LogMore()) LOGR("rules: an attack over Bo' Rai Cho's puddle: it slips");
