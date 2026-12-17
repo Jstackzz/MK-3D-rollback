@@ -728,9 +728,9 @@ struct InPlace {
 // a look made from one of the costume's sections, put at the end of a copy of its file under the section id of the row
 // that shows it (that row's models look for that id): for everyone in that row, or only for a player of the fighter
 // there with kMirrorLook, kThird (a Triangle look) or kFourth (a Square look, costumes.h), with kLtLook too for a look
-// picked with LT held (LtSquare: Frost's black gi, Bo' Rai Cho's Rust / Burgundy / Charcoal in 2.0.18 to 2.0.20;
-// LtTriangle: none now), or both bits for one picked with L1 and START (L1Start: Scorpion's black gi, on a second
-// costume, START's). A look moves to another button by its Shown alone
+// picked with LT held (LtSquare: Frost's black gi, Scorpion's black gi since 2.0.25, on his second costume, START's;
+// Bo' Rai Cho's Rust / Burgundy / Charcoal in 2.0.18 to 2.0.20; LtTriangle: none now), or both bits for one picked with
+// L1 and START (L1Start: none now, Scorpion's black gi in 2.0.24). A look moves to another button by its Shown alone
 enum class Shown { Always, Mirror, Triangle, Square, LtTriangle, LtSquare, L1Start };
 // the costume word's bits a look is shown with (none: Always)
 constexpr uint32_t Bits(Shown s) {
@@ -823,9 +823,10 @@ const std::vector<Recolouring> kRaidenRed = {
 const std::vector<Rebuild> kScorpionBlackGold = {{"sc_gold", "s3_gold", &kScorpionGold, {&kRampBlack}, 1}};
 const std::vector<Rebuild> kScorpionBlackOrange = {
     {"sc_gold", "s4_gold", &kScorpionGold, {&kRampBlack, &kRampOrange}, 2}};
-// Scorpion's L1 and START (the owner, 2026-12-15: "make the gi black but keep the embroideries yellow and the outline
+// Scorpion's LT and SQUARE (the owner, 2026-12-15: "make the gi black but keep the embroideries yellow and the outline
 // yellow ... the same yellow that Scorpion already has", on his second costume's own colours; on LT and START in
-// 2.0.23, in the place of the game's other colours, back there since): his second costume's own (START: black trousers)
+// 2.0.23, in the place of the game's other colours, back there since; on L1 and START in 2.0.24, then the owner,
+// 2026-12-17: "make it LT+square"): his second costume's own (START: black trousers)
 // with the gi (the vest and the apron) black, its studs as they are, its outline in that gi's own gold: the line
 // through its cloth's colours, with the cloth's mean (R G B 150 117 50) where the outline's own weave has its mean. The
 // rest as the game has it
@@ -1487,11 +1488,11 @@ std::vector<Fighter> g_fighters = {
       {false, false, Shown::Triangle, "SCORPION_BLACK_ORANGE.SEC", kScorpionBlackOrange, kScorpionGearToOrange},
       {false, true, Shown::Triangle, "SCORPION_BLACK_ORANGE_IN_COLOURS.SEC", kScorpionBlackOrange,
        kScorpionGearToOrange}}},
-    // START and LT with START the game's own (its yellow gi with black or teal trousers); L1 with START START's with the
-    // gi black, its outline and studs yellow
+    // START and LT with START the game's own (its yellow gi with black or teal trousers); LT with SQUARE START's with
+    // the gi black, its outline and studs yellow (on L1 with START in 2.0.24)
     {kScorpion, "SCORPION", true, "alt_scorpion.ssf", {}, "x_scorpion2.ssf",
-     {{false, false, Shown::L1Start, "SCORPION_BLACK_GI.SEC", kScorpionBlackGi, {}},
-      {false, true, Shown::L1Start, "SCORPION_BLACK_GI_IN_COLOURS.SEC", kScorpionBlackGi, {}}}},
+     {{false, false, Shown::LtSquare, "SCORPION_BLACK_GI.SEC", kScorpionBlackGi, {}},
+      {false, true, Shown::LtSquare, "SCORPION_BLACK_GI_IN_COLOURS.SEC", kScorpionBlackGi, {}}}},
     // on his second costume after 2.0.17 (the owner's rounds of 2026-12-08 to 2026-12-14): START and LT with START the
     // game's own, as in 2.0.17 (its green vest and crimson trousers, its navy vest and purple trousers); SQUARE Crimson
     // / Black as in 2.0.17 (the owner's pick of the concept's three, made from its other colours); TRIANGLE Rust /
@@ -2041,11 +2042,11 @@ uint64_t g_square_until[2] = {}, g_triangle_until[2] = {}, g_lt_until[2] = {}, g
 bool g_l1_waits[2] = {};
 uint32_t OtherLook(uint32_t player, const Fighter& f);
 
-// L1 (WHITE) with START picks a fighter's L1 look (Scorpion's black gi), on the costume START picks. Outside practice
-// WHITE opens the select screen's HANDICAP as it is pressed, and nobody picks while that is up (costume 3 of 1.0.17 and
-// 1.0.18, L1 held with the pick, never picked online for that). So over a fighter with such a look the press waits:
-// START while L1 is held picks the look, and L1 let go of with nothing picked gives the game its press then. Over
-// anybody else, and with the handicap up (the press closes it), it is the game's at once
+// L1 (WHITE) with START picks a fighter's L1 look (none now: Scorpion's black gi in 2.0.24), on the costume START
+// picks. Outside practice WHITE opens the select screen's HANDICAP as it is pressed, and nobody picks while that is
+// up (costume 3 of 1.0.17 and 1.0.18, L1 held with the pick, never picked online for that). So over a fighter with
+// such a look the press waits: START while L1 is held picks the look, and L1 let go of with nothing picked gives the
+// game its press then. Over anybody else, and with the handicap up (the press closes it), it is the game's at once
 void L1Picks(uint32_t p, uint32_t block, bool practice) {
     const uint32_t current = kernel::R32(block + kPlayerCurrent), pressed = kernel::R32(block + kPlayerPressed);
     if (!g_l1_waits[p] && !(current & kButtonL1)) return;

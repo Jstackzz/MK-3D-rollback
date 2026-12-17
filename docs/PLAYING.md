@@ -590,11 +590,10 @@ whether to trust it: compare it with your host's.
   opens the game's HANDICAP outside practice, gave costume 3).
   - Raiden: Square, a deeper blue; Triangle, red.
   - Scorpion: Square, black with his own costume's gold; Triangle, black and
-    orange; and L1 with START (hold L1, LB on an Xbox controller, as you
-    press START), his second costume with a black gi, its outline and studs
-    yellow. LT with START is the game's yellow gi and teal trousers again
-    (the black gi was there in 2.0.23). On Scorpion the HANDICAP, which L1
-    opens, comes as you let go of L1.
+    orange; and LT with Square (hold LT as you press Square), his second
+    costume with a black gi, its outline and studs yellow. LT with START is
+    the game's yellow gi and teal trousers again (the black gi was there in
+    2.0.23, and on L1 with START in 2.0.24).
   - Bo' Rai Cho, on his second costume: Square, Crimson / Black (a crimson
     vest and gourd, the game's light grey fur round his neck and shoulders,
     black trousers, bracer and boots, the band round his waist and the one
