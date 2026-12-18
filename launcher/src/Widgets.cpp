@@ -1,9 +1,11 @@
 #include "Widgets.h"
 
+#include <QApplication>
 #include <QComboBox>
 #include <QDateTime>
 #include <QHBoxLayout>
 #include <QLabel>
+#include <QMouseEvent>
 #include <QScrollBar>
 #include <QVBoxLayout>
 
@@ -151,6 +153,20 @@ LogView::LogView(QWidget* parent) : QPlainTextEdit(parent) {
     QFont f(QStringLiteral("Consolas"));
     f.setPointSize(9);
     setFont(f);
+}
+
+void LogView::mousePressEvent(QMouseEvent* event) {
+    QPlainTextEdit::mousePressEvent(event);
+    pressed_ = event->button() == Qt::LeftButton;
+    pressAt_ = event->position().toPoint();
+}
+
+void LogView::mouseReleaseEvent(QMouseEvent* event) {
+    QPlainTextEdit::mouseReleaseEvent(event);
+    const bool click = pressed_ && event->button() == Qt::LeftButton && !textCursor().hasSelection() &&
+                       (event->position().toPoint() - pressAt_).manhattanLength() < QApplication::startDragDistance();
+    pressed_ = false;
+    if (click) emit clicked();
 }
 
 void LogView::line(const QString& text) {

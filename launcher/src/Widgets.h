@@ -62,6 +62,16 @@ public:
     void line(const QString& text);
     QString lastLine() const { return last_; }  // without its time: what a screen with no room for the log shows
 
+signals:
+    // a plain left click in the text: not a drag that selected some (that stays to copy), not the scroll bar's
+    void clicked();
+
+protected:
+    void mousePressEvent(QMouseEvent* event) override;
+    void mouseReleaseEvent(QMouseEvent* event) override;
+
 private:
     QString last_;
+    QPoint pressAt_;
+    bool pressed_ = false;  // the left button went down in the text
 };

@@ -104,6 +104,7 @@ private:
     RowPanel* listRows_ = nullptr;  // the new layout (Rows.h): the lobbies' rows, the lobby's rows
     RowPanel* roomRows_ = nullptr;
     Row* readyRow_ = nullptr;
+    Row* chatRow_ = nullptr;  // the Chat row: a click in the chat log chooses it
     QList<Pill*> ratePills_;
     bool watchingHere_ = false;  // a spectator in the lobby shown (kept: the account's name is gone with the connection)
 };

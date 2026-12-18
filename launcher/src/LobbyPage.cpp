@@ -140,8 +140,8 @@ LobbyPage::LobbyPage(ServerClient* server, MatchController* controller, QWidget*
     chatInput_->setMaxLength(200);
     chatInput_->setPlaceholderText(tr("Say something..."));
     // typed in its row on the keyboard, never on the on-screen keyboard: Enter sends it
-    roomRows_->typed(tr("Chat"), chatInput_, tr("A line to everyone in the lobby: type it, Enter sends it."),
-                     [this] { sendChat(); });
+    chatRow_ = roomRows_->typed(tr("Chat"), chatInput_, tr("A line to everyone in the lobby: type it, Enter sends it."),
+                                [this] { sendChat(); });
     leave_ = new QPushButton(tr("Leave the lobby"));
     roomRows_->button(leave_);
     tick_ = new QTimer(this);
@@ -250,6 +250,9 @@ LobbyPage::LobbyPage(ServerClient* server, MatchController* controller, QWidget*
     });
     connect(send, &QPushButton::clicked, this, &LobbyPage::sendChat);
     connect(chatInput_, &QLineEdit::returnPressed, this, &LobbyPage::sendChat);
+    // a click in the log (it is read only, the wheel and the scroll bar still scroll it) is a click on the Chat row:
+    // the keyboard types the line straight away, nothing else comes up
+    connect(chat_, &LogView::clicked, this, [this] { chatRow_->setFocus(Qt::MouseFocusReason); });
     connect(server_, &ServerClient::message, this, &LobbyPage::onMessage);
     // what this launcher's game is doing decides whether Ready can be pressed: a game still playing (or showing) the
     // last match's end cannot take the next one yet (King of the Hill: a spectator called up to play)

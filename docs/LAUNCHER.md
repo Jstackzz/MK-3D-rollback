@@ -295,7 +295,10 @@ two looks around the same pages:
     whether the row is chosen with the mouse, the arrows or the d-pad. Letters,
     Backspace and Ctrl+V edit the end of the line, Esc clears it (and goes back
     once it is empty), Enter sends it. A controller alone cannot type a line
-    there: A only sends what the keyboard typed (the prompt bar says SEND).
+    there: A only sends what the keyboard typed (the prompt bar says SEND). A
+    plain click anywhere in the chat log beside it chooses the Chat row too
+    (`LogView::clicked`); the log stays read only, scrolls with the wheel and
+    the scroll bar, and a drag still selects its text to copy.
   - Every **popup is an overlay** in the same style
     (`launcher-signin.png`): MATCH FOUND, the rematch prompt, sign-in and
     create account, an update, Create lobby, every message and question.
