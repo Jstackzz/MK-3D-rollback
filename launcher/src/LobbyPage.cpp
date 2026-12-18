@@ -139,7 +139,9 @@ LobbyPage::LobbyPage(ServerClient* server, MatchController* controller, QWidget*
     chatInput_ = new QLineEdit;
     chatInput_->setMaxLength(200);
     chatInput_->setPlaceholderText(tr("Say something..."));
-    roomRows_->text(tr("Chat"), chatInput_, tr("A line to everyone in the lobby."), [this] { sendChat(); });
+    // typed in its row on the keyboard, never on the on-screen keyboard: Enter sends it
+    roomRows_->typed(tr("Chat"), chatInput_, tr("A line to everyone in the lobby: type it, Enter sends it."),
+                     [this] { sendChat(); });
     leave_ = new QPushButton(tr("Leave the lobby"));
     roomRows_->button(leave_);
     tick_ = new QTimer(this);

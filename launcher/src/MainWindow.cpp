@@ -984,7 +984,8 @@ void MainWindow::updatePrompts() {
         if (auto* row = qobject_cast<Row*>(f)) {
             const Row::Kind k = row->kind();
             if (k == Row::Choice || k == Row::Slider || k == Row::Toggle) p << Prompt{G::LeftRight, tr("Change")};
-            p << Prompt{G::Accept, k == Row::Text ? tr("Type") : k == Row::Toggle ? tr("Switch") : tr("Select")};
+            // a line typed in its row (the lobby's chat) is typed on the keyboard: a controller's A only sends it
+            p << Prompt{G::Accept, k == Row::Text ? (row->inPlace ? tr("Send") : tr("Type")) : k == Row::Toggle ? tr("Switch") : tr("Select")};
         } else {
             p << Prompt{G::Accept, tr("Select")};
         }
@@ -1654,6 +1655,7 @@ bool TakesText(const QObject* o) {
     if (const auto* e = qobject_cast<const QTextEdit*>(o)) return !e->isReadOnly();
     if (const auto* e = qobject_cast<const QPlainTextEdit*>(o)) return !e->isReadOnly();
     if (const auto* c = qobject_cast<const QComboBox*>(o)) return c->isEditable();
+    if (const auto* r = qobject_cast<const Row*>(o)) return r->takesText();  // the lobby's chat, typed in its row
     return qobject_cast<const QAbstractSpinBox*>(o) != nullptr;
 }
 }  // namespace
@@ -1661,10 +1663,10 @@ bool TakesText(const QObject* o) {
 // The lobby up over the player's game (2.0.12): the key the games' controls make B (L unless changed in CONTROLS) is
 // B here too, back to the game and still in the lobby, as the controller's B and Esc: the owner's "if you press L in
 // game on your keyboard it doesn't show up the launcher lobby all the launcher it just minimizes it". Taken before the
-// widget with the focus gets it (a list would look for an item with that letter), but never from typing (the chat's
-// on-screen keyboard is an overlay that types what is pressed, a text box) nor when the keyboard does not play in the
-// games. The game reads its keys only while its own window is in front (the runtime's MergeKeyboard), so the press is
-// the launcher's alone.
+// widget with the focus gets it (a list would look for an item with that letter), but never from typing (an
+// on-screen keyboard is an overlay that types what is pressed; the chat is typed in its row; a text box) nor when the
+// keyboard does not play in the games. The game reads its keys only while its own window is in front (the runtime's
+// MergeKeyboard), so the press is the launcher's alone.
 // F1 there puts it away, and it comes up no more after every match (F1 in the game brings it up again: lobbyF1).
 bool MainWindow::eventFilter(QObject* watched, QEvent* event) {
     if (event->type() == QEvent::KeyPress && lobbyShown()) {
