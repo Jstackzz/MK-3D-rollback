@@ -43,9 +43,8 @@ struct Strike {
 };
 
 constexpr Strike kStrikes[] = {{kBoRaiCho, "drunken_4_down", 0xF60, 0.09f, 0.11f, false},
-                               {kBoRaiCho, "drunken_2", 0x90C, 0.09f, 0.065f / 0.75f, true},
-                               {kBoRaiCho, "drunken_4_away", 0xFCC, 0.22f, 0.22f, false},
-                               {kBoRaiCho, "drunken_3_down", 0xE80, 0.09f, 0.13f, false},
+                               {kBoRaiCho, "drunken_2", 0x90C, 0.09f, 0.085f / 0.75f, true},
+                               {kBoRaiCho, "drunken_4_away", 0xFCC, 0.22f, 0.19f, false},
                                {kSonya, "taekwondo_attack3", 0x950, 0.14f, 0.15f, false},
                                {kMokap, "taekwondo_attack3", 0x950, 0.14f, 0.15f, false}};
 
