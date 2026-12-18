@@ -5,7 +5,10 @@
 #include <QDateTime>
 #include <QHBoxLayout>
 #include <QLabel>
+#include <QKeyEvent>
+#include <QLineEdit>
 #include <QMouseEvent>
+#include <QPushButton>
 #include <QScrollBar>
 #include <QVBoxLayout>
 
@@ -167,6 +170,46 @@ void LogView::mouseReleaseEvent(QMouseEvent* event) {
                        (event->position().toPoint() - pressAt_).manhattanLength() < QApplication::startDragDistance();
     pressed_ = false;
     if (click) emit clicked();
+}
+
+ChatPanel::ChatPanel(const QString& placeholder, QWidget* parent) : PanelFrame(parent) {
+    auto* rv = new QVBoxLayout(this);
+    rv->setContentsMargins(16, 14, 16, 12);
+    rv->setSpacing(8);
+    rv->addWidget(ui::label(tr("CHAT"), "PanelTitle"));
+    log_ = new LogView;  // plain text: whatever a player types shows as typed, never as markup
+    rv->addWidget(log_, 1);
+    auto* say = new QHBoxLayout;
+    say->setSpacing(10);
+    input_ = new QLineEdit;
+    input_->setMaxLength(200);
+    input_->setPlaceholderText(placeholder);
+    input_->setAccessibleName(tr("Chat"));
+    say->addWidget(input_, 1);
+    auto* send = new QPushButton(tr("SEND"));
+    send->setFocusPolicy(Qt::NoFocus);  // Enter in the line sends
+    say->addWidget(send);
+    rv->addLayout(say);
+    note_ = ui::label(QString(), "Muted");
+    note_->setWordWrap(true);
+    rv->addWidget(note_);
+    connect(send, &QPushButton::clicked, this, &ChatPanel::submitted);
+    input_->installEventFilter(this);  // Enter sends
+    // a click in the log (read only: the wheel and the scroll bar still scroll it) puts the cursor in the line
+    connect(log_, &LogView::clicked, this, [this] { input_->setFocus(Qt::MouseFocusReason); });
+}
+
+// Enter (A on a controller sends one too) in the line sends it and stays there: a text box lets Enter go on up to the
+// window, whose "nothing is chosen" answer, the page's first choice, would take the cursor out of the line
+bool ChatPanel::eventFilter(QObject* watched, QEvent* event) {
+    if (watched == input_ && event->type() == QEvent::KeyPress) {
+        const int key = static_cast<QKeyEvent*>(event)->key();
+        if (key == Qt::Key_Return || key == Qt::Key_Enter) {
+            emit submitted();
+            return true;
+        }
+    }
+    return PanelFrame::eventFilter(watched, event);
 }
 
 void LogView::line(const QString& text) {

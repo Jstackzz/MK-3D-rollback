@@ -136,18 +136,14 @@ LobbyPage::LobbyPage(ServerClient* server, MatchController* controller, QWidget*
                                 "Hill: get in line, or leave it."));
     deathTraps_ = new QCheckBox(tr("Death traps"));
     roomRows_->toggle(deathTraps_, QString(), tr("The lobby's: its host changes them between matches."));
-    chatInput_ = new QLineEdit;
-    chatInput_->setMaxLength(200);
-    chatInput_->setPlaceholderText(tr("Say something..."));
-    // typed in its row on the keyboard, never on the on-screen keyboard: Enter sends it
-    chatRow_ = roomRows_->typed(tr("Chat"), chatInput_, tr("A line to everyone in the lobby: type it, Enter sends it."),
-                                [this] { sendChat(); });
     leave_ = new QPushButton(tr("Leave the lobby"));
     roomRows_->button(leave_);
     tick_ = new QTimer(this);
     tick_->setInterval(100);
-    auto* send = new QPushButton(roomRows_->attic());
 
+    // the right column: who is in (and the rating), and the chat, the same box as PLAYERS ONLINE's
+    auto* rcol = new QVBoxLayout;
+    rcol->setSpacing(14);
     auto* side = new PanelFrame;
     auto* sv = new QVBoxLayout(side);
     sv->setContentsMargins(16, 14, 16, 14);
@@ -187,9 +183,13 @@ LobbyPage::LobbyPage(ServerClient* server, MatchController* controller, QWidget*
     }
     ratePanel_->hide();
     sv->addWidget(ratePanel_);
-    chat_ = new LogView;
-    sv->addWidget(chat_, 1);
-    rh->addWidget(side, 6);
+    rcol->addWidget(side);
+    auto* chatBox = new ChatPanel(tr("Say something to everyone here..."));
+    chat_ = chatBox->log();
+    chatInput_ = chatBox->input();
+    chatBox->note()->hide();  // what the server refuses is said in the log, as before
+    rcol->addWidget(chatBox, 1);
+    rh->addLayout(rcol, 6);
     right_->addWidget(room);
 
     connect(refreshBtn, &QPushButton::clicked, this, &LobbyPage::refresh);
@@ -248,11 +248,7 @@ LobbyPage::LobbyPage(ServerClient* server, MatchController* controller, QWidget*
         }
         server_->send({{QStringLiteral("type"), QStringLiteral("lobby_character")}, {QStringLiteral("character"), id}});
     });
-    connect(send, &QPushButton::clicked, this, &LobbyPage::sendChat);
-    connect(chatInput_, &QLineEdit::returnPressed, this, &LobbyPage::sendChat);
-    // a click in the log (it is read only, the wheel and the scroll bar still scroll it) is a click on the Chat row:
-    // the keyboard types the line straight away, nothing else comes up
-    connect(chat_, &LogView::clicked, this, [this] { chatRow_->setFocus(Qt::MouseFocusReason); });
+    connect(chatBox, &ChatPanel::submitted, this, &LobbyPage::sendChat);  // Enter in the line, SEND
     connect(server_, &ServerClient::message, this, &LobbyPage::onMessage);
     // what this launcher's game is doing decides whether Ready can be pressed: a game still playing (or showing) the
     // last match's end cannot take the next one yet (King of the Hill: a spectator called up to play)

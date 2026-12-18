@@ -82,10 +82,8 @@ public:
     std::function<QString()> liveHelp;   // ... when it changes with what the page shows
     bool primary = false;                // the screen's main action: centred, in red when chosen (a note: large, gold)
     bool hideEmpty = false;              // left out while its value is empty
-    bool inPlace = false;                // Text: typed in the row itself, with the keyboard only (RowPanel::typed)
 
     bool wanted() const;
-    bool takesText() const;  // a row that types: its letters are text, never a button
     bool usable() const;
     QString helpText() const;
     QString state() const;  // what it paints, to notice a change
@@ -107,7 +105,6 @@ protected:
     void focusOutEvent(QFocusEvent* event) override;
 
 private:
-    bool typeInPlace(QKeyEvent* event);
     Kind kind_;
     QRectF leftArrow_, rightArrow_, bar_;
 };
@@ -124,9 +121,6 @@ public:
     Row* choice(const QString& label, QListWidget* model, const QString& help = {});
     Row* toggle(QAbstractButton* model, const QString& label = {}, const QString& help = {});  // a check box
     Row* text(const QString& label, QLineEdit* model, const QString& help = {}, std::function<void()> done = {});
-    // a line typed in the row itself, on the keyboard and never on the on-screen one (the lobby's chat): letters,
-    // Backspace and Ctrl+V edit the end of the control's text, Esc clears it, Enter (A on a controller) runs `done`
-    Row* typed(const QString& label, QLineEdit* model, const QString& help = {}, std::function<void()> done = {});
     Row* number(const QString& label, QSpinBox* model, const QString& help = {});
     Row* slider(const QString& label, QSlider* model, const QString& help = {});
     Row* info(const QString& label, QLabel* model);

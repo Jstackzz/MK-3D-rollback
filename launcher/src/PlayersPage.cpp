@@ -61,31 +61,13 @@ PlayersPage::PlayersPage(ServerClient* server, QWidget* parent) : Page(parent), 
     root->addWidget(left, 5);
 
     // --- right: the game's chat room
-    auto* right = new PanelFrame;
-    auto* rv = new QVBoxLayout(right);
-    rv->setContentsMargins(16, 14, 16, 12);
-    rv->setSpacing(8);
-    rv->addWidget(ui::label(tr("CHAT"), "PanelTitle"));
-    chat_ = new LogView;  // plain text: whatever a player types shows as typed, never as markup
-    rv->addWidget(chat_, 1);
-    auto* say = new QHBoxLayout;
-    say->setSpacing(10);
-    input_ = new QLineEdit;
-    input_->setMaxLength(200);
-    input_->setPlaceholderText(tr("Say something to everyone here..."));
-    input_->setAccessibleName(tr("Chat"));
-    say->addWidget(input_, 1);
-    auto* send = new QPushButton(tr("SEND"));
-    send->setFocusPolicy(Qt::NoFocus);  // Enter in the line sends
-    say->addWidget(send);
-    rv->addLayout(say);
-    chatNote_ = ui::label(QString(), "Muted");
-    chatNote_->setWordWrap(true);
-    rv->addWidget(chatNote_);
+    auto* right = new ChatPanel(tr("Say something to everyone here..."));  // the lobby's chat is the same widget
+    chat_ = right->log();
+    input_ = right->input();
+    chatNote_ = right->note();
     root->addWidget(right, 6);
 
-    connect(send, &QPushButton::clicked, this, &PlayersPage::sendChat);
-    connect(input_, &QLineEdit::returnPressed, this, &PlayersPage::sendChat);
+    connect(right, &ChatPanel::submitted, this, &PlayersPage::sendChat);
     connect(server_, &ServerClient::message, this, &PlayersPage::onMessage);
     connect(server_, &ServerClient::stateChanged, this, [this](ServerClient::State st) {
         if (st != ServerClient::State::LoggedIn) openFor_.clear();  // the server let go of the room

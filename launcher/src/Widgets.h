@@ -7,8 +7,10 @@
 #include <QWidget>
 
 #include "GameData.h"
+#include "Rows.h"
 
 class QLabel;
+class QLineEdit;
 class QVBoxLayout;
 class QComboBox;
 
@@ -74,4 +76,28 @@ private:
     QString last_;
     QPoint pressAt_;
     bool pressed_ = false;  // the left button went down in the text
+};
+
+// The chat box of PLAYERS ONLINE and of the lobby, one widget for both: a panel titled CHAT with the log, the line to
+// type under it with SEND beside it, and a note line for what the server said. The line is a real text box, typed on
+// the keyboard (never the on-screen one): Enter in it, or SEND, says submitted() and the page sends text(). A click in
+// the log puts the cursor in the line.
+class ChatPanel : public PanelFrame {
+    Q_OBJECT
+public:
+    explicit ChatPanel(const QString& placeholder, QWidget* parent = nullptr);
+    LogView* log() const { return log_; }
+    QLineEdit* input() const { return input_; }
+    QLabel* note() const { return note_; }
+
+signals:
+    void submitted();
+
+protected:
+    bool eventFilter(QObject* watched, QEvent* event) override;
+
+private:
+    LogView* log_;
+    QLineEdit* input_;
+    QLabel* note_;
 };
