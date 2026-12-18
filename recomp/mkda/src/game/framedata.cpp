@@ -223,3 +223,9 @@ X86_FUNC(sub_0011B050) {
     }
     if (dummy && attacker) low.After(int(kernel::R32(attacker + mkda::kContact)), kernel::R32(victim + mkda::kState));
 }
+
+X86_EXTERN_FUNC(__imp__sub_0011AFB0);
+X86_FUNC(sub_0011AFB0) {
+    mkda::damage::ExtraHit(ctx);
+    __imp__sub_0011AFB0(ctx, base);
+}

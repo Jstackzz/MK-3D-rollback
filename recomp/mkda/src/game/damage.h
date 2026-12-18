@@ -23,4 +23,6 @@ private:
     uint32_t set_ = 0;     // the factor written (float bits)
 };
 
+void ExtraHit(const X86Context& ctx);
+
 }  // namespace mkda::damage
