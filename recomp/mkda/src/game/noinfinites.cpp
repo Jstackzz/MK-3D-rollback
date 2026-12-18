@@ -125,8 +125,9 @@ constexpr uint32_t kComputer = 0x20C;       // not 0: the computer plays this fi
 
 // guest memory: per side, the hits of the combo it is in or still getting up from (added up across knockdowns), and
 // the game's own count when last looked at; the attack its block routine is not told of yet, and since when; the count
-// set aside for the Puke Puddle's test (the hook of sub_000E97A0); per side, when a kOpensAfter move was seen blocked
-constexpr uint32_t kComboOf = 0, kSeenOf = 8, kLockAttack = 16, kLockSince = 24, kStyleAt = 32, kStrikeLive = 40, kFirstStrike = 48, kHeldHits = 56, kKickBlocked = 60, kBytes = 68;
+// set aside for the Puke Puddle's test (the hook of sub_000E97A0); per side, when a kOpensAfter move was seen blocked;
+// per side, down from a knockdown it could tech roll out of (the hook of sub_00051290) and not free or hit since
+constexpr uint32_t kComboOf = 0, kSeenOf = 8, kLockAttack = 16, kLockSince = 24, kStyleAt = 32, kStrikeLive = 40, kFirstStrike = 48, kHeldHits = 56, kKickBlocked = 60, kTechDown = 68, kBytes = 76;
 uint32_t g_mem = 0;
 uint32_t g_logged = 0;  // rule lines logged so far, the first 200 (LOG_FIRST is silent in release builds)
 
@@ -321,10 +322,14 @@ void EachFrame(uint64_t) {
         if (!here || Free(kernel::R32(f + kState))) {
             kernel::W32(m + kComboOf + s * 4, 0);
             kernel::W32(m + kSeenOf + s * 4, hits);
+            kernel::W32(m + kTechDown + s * 4, 0);
             continue;
         }
         const uint32_t seen = kernel::R32(m + kSeenOf + s * 4);
-        if (hits > seen) kernel::W32(m + kComboOf + s * 4, kernel::R32(m + kComboOf + s * 4) + hits - seen);
+        if (hits > seen) {
+            kernel::W32(m + kComboOf + s * 4, kernel::R32(m + kComboOf + s * 4) + hits - seen);
+            kernel::W32(m + kTechDown + s * 4, 0);
+        }
         kernel::W32(m + kSeenOf + s * 4, hits);
     }
 }
@@ -337,6 +342,15 @@ uint32_t ComboHits(uint32_t fighter, int side, uint32_t m) {
     return std::max(hits, kernel::R32(m + kComboOf + side * 4) + (hits > seen ? hits - seen : 0));
 }
 
+// down from a knockdown it could tech roll out of and not hit since: its combo is over (the hook of sub_00051290),
+// though the game may keep its count until it stands again (a knockdown whose reaction does not end the combo as it
+// lands, as the reaction script r_face3_spinonback)
+bool DownFromTech(uint32_t fighter, uint32_t m) {
+    const int side = Side(fighter);
+    return m && side >= 0 && kernel::R32(m + kTechDown + side * 4) && !kernel::R32(m + kComboOf + side * 4) &&
+           kernel::R32(fighter + kComboHits) <= kernel::R32(m + kSeenOf + side * 4);
+}
+
 // the opponent's count, set aside for the Puke Puddle's test, back where the game had it
 void PutHitsBack() {
     const uint32_t m = Mem(), opp = kernel::R32(kOpponent);
@@ -345,6 +359,15 @@ void PutHitsBack() {
     kernel::W32(m + kHeldHits, 0);
     if (opp && mem::IsCommitted(opp) && !kernel::R32(opp + kComboHits)) kernel::W32(opp + kComboHits, held);
 }
+
+// PutHitsBack as the button routine returns or a task switch in it unwinds
+class HitsBack {
+public:
+    HitsBack() = default;
+    ~HitsBack() { PutHitsBack(); }
+    HitsBack(const HitsBack&) = delete;
+    HitsBack& operator=(const HitsBack&) = delete;
+};
 
 const bool g_registered = (mk3d::OnFrameStart(&EachFrame), true);
 
@@ -456,6 +479,7 @@ X86_FUNC(sub_00051290) {
             LOGR("rules: P%d lands from a knockdown it can tech roll out of: its combo ends", side + 1);
         kernel::W32(m + kComboOf + side * 4, 0);
         kernel::W32(m + kSeenOf + side * 4, kernel::R32(self + kComboHits));
+        kernel::W32(m + kTechDown + side * 4, 1);
     }
     if (side >= 0 && !kernel::R32(self + kComputer)) {
         if (kernel::R32(self + kNoBlock) || kernel::R32(self + kNoBlockToo) ||
@@ -702,17 +726,18 @@ X86_FUNC(sub_00050DF0) {
 // Bo' Rai Cho's button 2 offers his Puke Puddle only while the opponent's combo count is 0 (+0x1A0, the game's own test
 // in this routine). The game clears the count on the way back to stance, so a fighter who was hit and then keeps holding
 // block never gets there and the puddle stays refused, though nobody is in a combo any more. A free opponent (see Free,
-// the rule at the top of this file) shows 0 to that test: the count is set aside here, and the hook of sub_00076700 puts
-// it back right after the test. A move that starts does not come back here for a long while, so that is the place;
-// here is for the way out that never reaches the test.
+// the rule at the top of this file), or one down from a knockdown it could tech roll out of and not hit since
+// (DownFromTech), shows 0 to that test: the count is set aside here, and the hook of sub_00076700 puts it back right
+// after the test. A move that starts does not come back here for a long while, so that is the place; here (a scope
+// object, so a task switch's unwind runs it too) is for the way out that never reaches the test.
 X86_FUNC(sub_000E97A0) {
     using namespace mkda::rules;
     const uint32_t self = kernel::R32(kSelf), opp = kernel::R32(kOpponent), m = Mem();
     if (m && self && opp && mem::IsCommitted(opp) && kernel::R32(self + kCharacterId) == kBoRaiCho &&
-        Free(kernel::R32(opp + kState))) {
+        (Free(kernel::R32(opp + kState)) || DownFromTech(opp, m))) {
         kernel::W32(m + kHeldHits, kernel::R32(opp + kComboHits));
         kernel::W32(opp + kComboHits, 0);
     }
+    const HitsBack back;
     __imp__sub_000E97A0(ctx, base);
-    PutHitsBack();
 }
