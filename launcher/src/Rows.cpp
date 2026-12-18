@@ -20,6 +20,8 @@
 #include <QtMath>
 #include <QVBoxLayout>
 
+#include <algorithm>
+
 #include "GamepadNav.h"
 #include "Theme.h"
 
@@ -98,6 +100,8 @@ bool Row::wanted() const {
 
 bool Row::usable() const { return !model || model->isEnabled(); }
 
+bool Row::takesText() const { return kind_ == Text && inPlace && isEnabled(); }
+
 QString Row::helpText() const {
     if (liveHelp) {
         const QString t = liveHelp();
@@ -174,9 +178,13 @@ void Row::paintEvent(QPaintEvent*) {
     if (kind_ != Text) v = v.toUpper();  // what was typed stays as typed
     QColor vc = kind_ == Info ? theme::dim : theme::gold;
     if (kind_ == Toggle && v == QLatin1String("OFF")) vc = theme::dim;
+    const bool typing = kind_ == Text && inPlace && current && on;  // a line typed here: the text cursor shows
     if (kind_ == Text && v.isEmpty()) {
         if (auto* edit = qobject_cast<QLineEdit*>(model.data())) v = edit->placeholderText();
         vc = theme::faint;
+        if (typing) v = QString(QChar(0x258f)) + v;  // at the start while nothing is typed
+    } else if (typing) {
+        v += QChar(0x258f);
     }
     if (!on) vc = theme::faint;
     if (arrows || kind_ == Action || kind_ == Text) {
@@ -189,7 +197,8 @@ void Row::paintEvent(QPaintEvent*) {
     const QFont valueFont = theme::font(23, QFont::Bold, 1);
     const qreal labelWidth = theme::textWidth(theme::font(23, QFont::DemiBold, 2), name.toUpper());
     const qreal room = qMax(pxf(120), x - m - labelWidth - pxf(60) - (kind_ == Slider ? pxf(316) : 0));
-    const QString shownValue = QFontMetricsF(valueFont).elidedText(v, Qt::ElideMiddle, room);
+    // a line being typed shows its end, where the text cursor is
+    const QString shownValue = QFontMetricsF(valueFont).elidedText(v, kind_ == Text && inPlace ? Qt::ElideLeft : Qt::ElideMiddle, room);
     const qreal vw = theme::textWidth(valueFont, shownValue);
     p.setFont(valueFont);
     p.setPen(vc);
@@ -234,7 +243,53 @@ void Row::paintEvent(QPaintEvent*) {
                QFontMetricsF(lf).elidedText(name.toUpper(), Qt::ElideRight, qMax(10.0, x - m)));
 }
 
+// A line typed in the row (no on-screen keyboard): the keyboard's text goes to the end of the control's text, as it
+// did into the on-screen keyboard's field. True when the key was taken. The arrows still move the choice and Tab the
+// focus; Esc clears what was typed, and goes back (the page's Esc) once there is nothing to clear.
+bool Row::typeInPlace(QKeyEvent* event) {
+    auto* edit = qobject_cast<QLineEdit*>(model.data());
+    if (!edit) return false;
+    switch (event->key()) {
+        case Qt::Key_Return:
+        case Qt::Key_Enter:
+        case Qt::Key_Select:  // A on a controller: it sends what is typed (nothing can be typed with a controller alone)
+            trigger();
+            return true;
+        default: break;
+    }
+    QString text = edit->text();
+    const QString before = text;
+    const int most = edit->maxLength();
+    const auto add = [&](const QString& t) {
+        for (const QChar c : t)
+            if (c.isPrint() && text.size() < most) text += c;
+    };
+    // AltGr arrives as Ctrl+Alt on Windows: the letters it makes are text
+    const Qt::KeyboardModifiers mods = event->modifiers() & (Qt::ControlModifier | Qt::AltModifier);
+    if (event->key() == Qt::Key_Escape) {
+        if (text.isEmpty()) return false;
+        text.clear();
+    } else if (event->key() == Qt::Key_Backspace) {
+        text.chop(1);
+    } else if (event->matches(QKeySequence::Paste)) {
+        add(QApplication::clipboard()->text().simplified());
+    } else if (!mods || mods == (Qt::ControlModifier | Qt::AltModifier)) {
+        const QString typed = event->text();
+        if (!std::any_of(typed.cbegin(), typed.cend(), [](QChar c) { return c.isPrint(); })) return false;  // Tab, Delete
+        add(typed);
+    } else {
+        return false;
+    }
+    if (text != before) {
+        edit->setText(text);
+        emit edit->textEdited(text);
+    }
+    update();
+    return true;
+}
+
 void Row::keyPressEvent(QKeyEvent* event) {
+    if (kind_ == Text && inPlace && isEnabled() && typeInPlace(event)) return;
     switch (event->key()) {
         case Qt::Key_Left:
         case Qt::Key_Right: {
@@ -268,6 +323,10 @@ void Row::mousePressEvent(QMouseEvent* event) {
     if (focusPolicy() == Qt::NoFocus || !isEnabled() || event->button() != Qt::LeftButton) return;
     setFocus(Qt::MouseFocusReason);
     const QPointF at = event->position();
+    if (kind_ == Text && inPlace) {  // a click chooses the line: the keyboard types into it, nothing comes up
+        update();
+        return;
+    }
     if (kind_ == Slider && bar_.contains(at) && setAmount) {
         setAmount(qBound(0, qRound((at.x() - bar_.left()) * 100 / bar_.width()), 100));
     } else if (step && kind_ != Action && kind_ != Text && leftArrow_.contains(at)) {
@@ -478,6 +537,16 @@ Row* RowPanel::text(const QString& label, QLineEdit* model, const QString& help,
             emit model->editingFinished();
             if (done) done();
         });
+    };
+    return r;
+}
+
+Row* RowPanel::typed(const QString& label, QLineEdit* model, const QString& help, std::function<void()> done) {
+    Row* r = make(Row::Text, label, model, help);
+    r->inPlace = true;
+    r->value = [model] { return model->text(); };
+    r->act = [done] {  // Enter, A
+        if (done) done();
     };
     return r;
 }

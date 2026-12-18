@@ -272,7 +272,7 @@ two looks around the same pages:
     after every match) minimize it as before. The backdrop holds still while a
     game runs (`Backdrop::quiet`). L is
     taken before the widget with the focus (`MainWindow::eventFilter`), never
-    from typing (an overlay up, a text box) nor when the keyboard does not
+    from typing (an overlay up, a text box, the chat's row) nor when the keyboard does not
     play in the games; the game reads its keys only while its own window is in
     front, so the press is the launcher's alone. In the game's lobby room B (L)
     leaves the lobby as before and nothing of the launcher comes up. Nothing
@@ -289,7 +289,13 @@ two looks around the same pages:
   - Text is typed on an **on-screen keyboard** (`launcher-signin-keyboard.png`):
     the d-pad moves over the keys, A types, Y deletes, START is done, B
     cancels; a real keyboard types into it directly (Ctrl+V pastes). A value
-    with many choices (a fighter, a resolution) opens as a list.
+    with many choices (a fighter, a resolution) opens as a list. The one
+    exception is the **lobby's chat**: its row is typed in place
+    (`RowPanel::typed`, `Row::typeInPlace`), no on-screen keyboard comes up
+    whether the row is chosen with the mouse, the arrows or the d-pad. Letters,
+    Backspace and Ctrl+V edit the end of the line, Esc clears it (and goes back
+    once it is empty), Enter sends it. A controller alone cannot type a line
+    there: A only sends what the keyboard typed (the prompt bar says SEND).
   - Every **popup is an overlay** in the same style
     (`launcher-signin.png`): MATCH FOUND, the rematch prompt, sign-in and
     create account, an update, Create lobby, every message and question.
@@ -490,7 +496,8 @@ line of the panel instead of a button or a box.
    hidden for its quit (`MatchController::closeGame`). `--cancel-search N`
    presses it in tests.
 5. **Lobby**: create (optional password, best of 1/3/5, death traps), join from
-   the list or by 5-letter code, pick a fighter (or *Pick in the game*), chat,
+   the list or by 5-letter code, pick a fighter (or *Pick in the game*), chat
+   (typed in the Chat row on the keyboard, Enter sends; no on-screen keyboard),
    *Ready*: both players ready start the match after the server's 3-2-1
    countdown (`starts_in`, shown under the controls; no START). The host
    switches the lobby's death traps between matches (the box under its name,
