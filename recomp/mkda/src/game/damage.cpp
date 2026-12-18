@@ -32,6 +32,8 @@ constexpr uint32_t kScriptName = 0x9F0, kCommand = 0x9F8;  // its move script's 
 constexpr uint32_t kHitFactor = 0x1E0;                     // the victim's: what a hit's damage is multiplied by
 constexpr float kEveryHit = 0.75f;                         // 0x232418
 constexpr uint32_t kSonya = 0x09, kBoRaiCho = 0x14, kMokap = 0x17;
+constexpr uint32_t kDrunkenThree = 0x90C;
+constexpr uint32_t kReboundDamage = 0x117DD8;
 
 struct Strike {
     uint32_t character;
@@ -43,7 +45,7 @@ struct Strike {
 };
 
 constexpr Strike kStrikes[] = {{kBoRaiCho, "drunken_4_down", 0xF60, 0.09f, 0.11f, false},
-                               {kBoRaiCho, "drunken_2", 0x90C, 0.09f, 0.085f / 0.75f, true},
+                               {kBoRaiCho, "drunken_2", kDrunkenThree, 0.09f, 0.085f / 0.75f, true},
                                {kBoRaiCho, "drunken_4_away", 0xFCC, 0.22f, 0.19f, false},
                                {kSonya, "taekwondo_attack3", 0x950, 0.14f, 0.15f, false},
                                {kMokap, "taekwondo_attack3", 0x950, 0.14f, 0.15f, false}};
@@ -94,6 +96,16 @@ HitScope::HitScope(const X86Context& ctx) {
 // the game's own factor back, unless something in the call wrote one of its own
 HitScope::~HitScope() {
     if (victim_ && kernel::R32(victim_ + kHitFactor) == set_) kernel::W32(victim_ + kHitFactor, kept_);
+}
+
+void ExtraHit(const X86Context& ctx) {
+    if (kernel::R32(ctx.esp) != kReboundDamage) return;
+    const uint32_t victim = kernel::R32(kSelf), attacker = kernel::R32(kOpponent);
+    if (!victim || !attacker || !mem::IsCommitted(victim) || !mem::IsCommitted(attacker)) return;
+    if (kernel::R32(victim + kComboHits) != 2 || kernel::R32(attacker + kCharacterId) != kBoRaiCho) return;
+    const uint32_t name = kernel::R32(attacker + kScriptName), at = kernel::R32(attacker + kCommand) - name;
+    if (at < kDrunkenThree || !ScriptIs(name, "drunken_2")) return;
+    kernel::W32(ctx.esp + 4, 0);
 }
 
 }  // namespace mkda::damage
