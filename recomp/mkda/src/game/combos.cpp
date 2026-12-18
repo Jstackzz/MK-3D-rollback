@@ -121,6 +121,42 @@ bool BlockIs(uint32_t block, const char* name) {
            std::memcmp(kernel::HostPtr(block), name, n) == 0;
 }
 
+// Kenshi's Tai Chi 2 and away 1: the opponent near, on the ground and standing, reeling or blocking
+struct Near {
+    const char* block;   // the block's first name
+    uint32_t after;      // the command after its strike (+0x9F8 through the strike)
+    bool crouch_block;   // crouch blocking too
+    float grow;          // its spheres' radii, times
+};
+constexpr Near kKenshiNear[] = {{"taichi_2", 0x684, false, 1.75f}, {"taichi_1_away", 0x530, true, 3.0f}};
+constexpr float kNear = 1.2f, kOffGround = 0.1f;  // the fighters at most this far apart, the opponent this high above
+constexpr uint32_t kControlObject = 0x28, kPlace = 0x84;  // a fighter's control object, its x, height, z
+
+// whether this strike is one of those (then handled here)
+bool KenshiNear(X86Context& ctx, uint32_t self, uint32_t opp) {
+    const uint32_t block = kernel::R32(self + kBlock), command = kernel::R32(self + kCommand) - block;
+    const Near* n = nullptr;
+    for (const Near& k : kKenshiNear)
+        if (command == k.after && BlockIs(block, k.block)) n = &k;
+    if (!n) return false;
+    const uint32_t state = kernel::R32(opp + kState) & 0xFF00;
+    if (state != 0 && state != 0x0600 && state != 0x0A00 && !(n->crouch_block && state == 0x0900)) return true;
+    const uint32_t a = kernel::R32(self + kControlObject), b = kernel::R32(opp + kControlObject);
+    if (!a || !b || !mem::IsCommitted(a + kPlace + 11) || !mem::IsCommitted(b + kPlace + 11)) return true;
+    float p[3], q[3];
+    std::memcpy(p, kernel::HostPtr(a + kPlace), sizeof p);
+    std::memcpy(q, kernel::HostPtr(b + kPlace), sizeof q);
+    const float dx = q[0] - p[0], dz = q[2] - p[2];
+    if (dx * dx + dz * dz > kNear * kNear || q[1] - p[1] > kOffGround) return true;
+    float scale;
+    std::memcpy(&scale, kernel::HostPtr(ctx.esp + 8), sizeof scale);
+    const float grow = g_test_kenshi > 0 ? g_test_kenshi : n->grow;
+    LOGR_FIRST(16, "combos: Kenshi %d: %.2f (scale %.2f)", int(n - kKenshiNear), grow, scale);
+    scale *= grow;
+    std::memcpy(kernel::HostPtr(ctx.esp + 8), &scale, sizeof scale);
+    return true;
+}
+
 // Follow-up strikes: a strike in a block, made larger for its last test once the strike before it in the same block
 // made contact (kept per side at each frame's top in guest memory, as a strike clears +0x154 when it starts) and the
 // opponent still reels from it (the reel, in a combo) or still blocks (0x0Axx standing; 0x09xx crouching only for a
@@ -260,6 +296,7 @@ void BeforeHitTest(X86Context& ctx) {
     if (character != kBoRaiCho && character != kJax && character != kFrost && character != kKitana &&
         character != kKenshi)
         return;
+    if (character == kKenshi && KenshiNear(ctx, self, opp)) return;
     // still reeling from the string's last hit
     if ((kernel::R32(opp + kState) & 0xFF00) != 0x0600 || !kernel::R32(opp + kComboHits)) return;
     const uint32_t block = kernel::R32(self + kBlock), command = kernel::R32(self + kCommand) - block;
