@@ -627,6 +627,8 @@ void LobbyPage::showLobby(const QJsonObject& lobby) {
     startsAtMs_ = !inMatch && startsIn >= 0 ? now + qint64(startsIn * 1000.0) : 0;
     const QJsonObject r = lobby.value(QStringLiteral("rating")).toObject();
     rateEndsMs_ = r.isEmpty() ? 0 : now + qint64(r.value(QStringLiteral("seconds")).toDouble() * 1000.0);
+    const QJsonObject wait = lobby.value(QStringLiteral("rating_wait")).toObject();
+    waitEndsMs_ = wait.isEmpty() ? 0 : now + qint64(wait.value(QStringLiteral("seconds")).toDouble() * 1000.0);
     const double readyBy = lobby.value(QStringLiteral("ready_by")).toDouble(-1);
     readyByMs_ = hill && readyBy >= 0 ? now + qint64(readyBy * 1000.0) : 0;
     updateControls();
@@ -748,9 +750,20 @@ QString LobbyPage::kothText(qint64 now) const {
     }
     QStringList parts;
     // the rating row says it to one who rates
+    const QJsonObject wait = lobby_.value(QStringLiteral("rating_wait")).toObject();
     if (!r.isEmpty() && !inMatch && ratePanel_->isHidden())
         parts << tr("Spectators are rating %1's win: the next match starts once they have (%2 s at most).")
                      .arg(s(r, "winner")).arg(secondsLeft(rateEndsMs_, now));
+    else if (!wait.isEmpty() && !inMatch && waitEndsMs_ > now) {
+        // the rating's window opens once everyone's game is back in the lobby: who it waits for, and for how long
+        QStringList names;
+        for (const auto& v : wait.value(QStringLiteral("waiting")).toArray()) names << v.toString();
+        if (names.size() > 3) names = QStringList{names.at(0), names.at(1), tr("%1 more").arg(names.size() - 2)};
+        const QString who = names.size() < 2 ? names.value(0)
+                                             : names.mid(0, names.size() - 1).join(QStringLiteral(", ")) + tr(" and ") + names.last();
+        parts << tr("Waiting for %1 to be back in the lobby, then %2's win is rated (%3 s at most).")
+                     .arg(who, s(wait, "winner")).arg(secondsLeft(waitEndsMs_, now));
+    }
     if (!meWatching) {
         if (!inMatch) {  // a match under way: its countdown label says so
             const int streak = lobby_.value(QStringLiteral("streak")).toInt();
@@ -783,7 +796,7 @@ void LobbyPage::updateStatus() {
     const qint64 now = QDateTime::currentMSecsSinceEpoch();
     const bool hill = koth();
     updateRating(now);
-    const bool counting = startsAtMs_ || (hill && (rateEndsMs_ > now || readyByMs_ > now));
+    const bool counting = startsAtMs_ || (hill && (rateEndsMs_ > now || waitEndsMs_ > now || readyByMs_ > now));
     if (counting && !tick_->isActive()) tick_->start();
     else if (!counting) tick_->stop();
     if (s(lobby_, "state") == QLatin1String("in_match")) {
@@ -816,7 +829,7 @@ void LobbyPage::leftLobby(bool keepWatching) {
     if (!keepWatching) controller_->stopWatching();
     watchingHere_ = false;
     tick_->stop();
-    startsAtMs_ = rateEndsMs_ = readyByMs_ = 0;
+    startsAtMs_ = rateEndsMs_ = readyByMs_ = waitEndsMs_ = 0;
     ratedMatch_.clear();
     ratePanel_->hide();
     lobby_ = {};

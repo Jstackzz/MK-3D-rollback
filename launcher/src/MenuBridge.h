@@ -99,6 +99,9 @@ private:
     QJsonObject me() const;  // this player's entry in the lobby's members
     QString lobbyOpponent() const;
     bool mayRate() const;    // the lobby's rating is open to this player (a King of the Hill spectator)
+    // the server holds a match's rating back until everyone is back in the lobby (rating_wait): this player's game is,
+    // once it shows no match any more, and the server is told (docs/PROTOCOL.md 1.10.2, lobby_back)
+    void reportBack();
     bool lobbyOnly() const;  // the lobby is Online Practice
     bool duel() const;       // the lobby is a private match's room (2.0.23)
     void addChat(const QString& line);
@@ -151,7 +154,9 @@ private:
     QJsonObject lobby_;
     QStringList chat_;          // the lobby's last lines, "name: text"
     qint64 startsAtMs_ = 0, rateEndsMs_ = 0, readyByMs_ = 0;  // the lobby's countdowns, as LobbyPage keeps them
+    qint64 waitEndsMs_ = 0;     // King of the Hill: when the rating's window opens at the latest (rating_wait.seconds)
     QString ratedMatch_;        // the match this player rated last
+    QString backSent_;          // the match this launcher said its game is back in the lobby for (lobby_back)
     QString lobbyPassword_;     // a private lobby this launcher created: its password
     QString pendingPassword_;   // the one the lobby_create on its way asked for
     QJsonObject tour_;          // the server's tournament this player is in ({} none), and when it came

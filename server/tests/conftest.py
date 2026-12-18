@@ -32,6 +32,9 @@ async def server(tmp_path, tls_files) -> AsyncIterator[Server]:
         host="127.0.0.1", port=0, udp_port=0, db_path=str(tmp_path / "test.sqlite"), certfile=cert, keyfile=key,
         tick_seconds=0.05, online_push_interval=0.1, mm=MatchmakingConfig(allow_same_ip=True),
         relay_only=False,  # the tests take the direct way unless they ask for the relay (a server's default)
+        # a King of the Hill rating's window opens at once, not once every member's launcher says its game is back
+        # (a server's default 60 s at most): the tests about the wait (test_respect_wait.py) set it
+        respect_wait=0.0,
     )
     srv = Server(cfg)
     await srv.start()

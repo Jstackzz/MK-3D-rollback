@@ -147,6 +147,7 @@ MenuBridge::MenuBridge(ServerClient* server, MatchController* controller, QObjec
     });
 
     connect(controller_, &MatchController::phaseChanged, this, &MenuBridge::markDirty);
+    connect(controller_, &MatchController::phaseChanged, this, &MenuBridge::reportBack);  // the game is back
     connect(controller_, &MatchController::gameStatusChanged, this, &MenuBridge::onGameStatus);
     connect(controller_, &MatchController::matchFound, this, [this](const QJsonObject& found) {
         // a series' next match or a lobby's needs no accept: it is connecting from the start
@@ -526,6 +527,23 @@ bool MenuBridge::mayRate() const {
            !r.value(QStringLiteral("rated")).toArray().contains(mine);
 }
 
+// who the rating's window waits for, in words ("A", "A and B", "A, B and 2 more")
+static QString waitingNames(const QJsonArray& names) {
+    QStringList l;
+    for (const auto& v : names) l << v.toString();
+    if (l.size() > 3) l = QStringList{l.at(0), l.at(1), QObject::tr("%1 more").arg(l.size() - 2)};
+    return l.size() < 2 ? l.value(0) : l.mid(0, l.size() - 1).join(QStringLiteral(", ")) + QObject::tr(" and ") + l.last();
+}
+
+void MenuBridge::reportBack() {
+    const QJsonObject w = lobby_.value(QStringLiteral("rating_wait")).toObject();
+    const QString match = s(w, "match");
+    if (match.isEmpty() || match == backSent_ || controller_->inMatch()) return;  // not asked, said already, or not yet
+    if (!w.value(QStringLiteral("waiting")).toArray().contains(server_->accountName())) return;
+    if (server_->send({{QStringLiteral("type"), QStringLiteral("lobby_back")}, {QStringLiteral("match"), match}}) >= 0)
+        backSent_ = match;
+}
+
 QString MenuBridge::lobbyText() const {
     const QJsonObject self = me();
     const bool watching = self.value(QStringLiteral("spectator")).toBool();
@@ -542,6 +560,10 @@ QString MenuBridge::lobbyText() const {
     }
     if (startsAtMs_) return tr("Both ready: starting in %1 s.").arg(secondsLeft(startsAtMs_));
     if (!r.isEmpty() && rateEndsMs_ > now()) return tr("Spectators rate %1's win (%2 s).").arg(s(r, "winner")).arg(secondsLeft(rateEndsMs_));
+    const QJsonObject w = lobby_.value(QStringLiteral("rating_wait")).toObject();
+    if (!w.isEmpty() && waitEndsMs_ > now())  // the rating's window opens once everyone is back in the lobby
+        return tr("Waiting for %1 to be back in the lobby, then %2's win is rated (%3 s at most).")
+            .arg(waitingNames(w.value(QStringLiteral("waiting")).toArray()), s(w, "winner")).arg(secondsLeft(waitEndsMs_));
     if (watching) {
         if (line == 1) return tr("You are next in line.");
         if (line > 1) return tr("You are number %1 in line.").arg(line);
@@ -1174,7 +1196,8 @@ void MenuBridge::leftLobby() {
     chat_.clear();
     lobbyPassword_.clear();
     ratedMatch_.clear();
-    startsAtMs_ = rateEndsMs_ = readyByMs_ = 0;
+    backSent_.clear();
+    startsAtMs_ = rateEndsMs_ = readyByMs_ = waitEndsMs_ = 0;
     watchingHere_ = false;
     invitable_ = {};
     invitableAt_ = 0;
@@ -1273,6 +1296,8 @@ void MenuBridge::onServerMessage(const QJsonObject& msg) {
         startsAtMs_ = s(lb, "state") != QLatin1String("in_match") && startsIn >= 0 ? t + qint64(startsIn * 1000.0) : 0;
         const QJsonObject r = lb.value(QStringLiteral("rating")).toObject();
         rateEndsMs_ = r.isEmpty() ? 0 : t + qint64(r.value(QStringLiteral("seconds")).toDouble() * 1000.0);
+        const QJsonObject w = lb.value(QStringLiteral("rating_wait")).toObject();
+        waitEndsMs_ = w.isEmpty() ? 0 : t + qint64(w.value(QStringLiteral("seconds")).toDouble() * 1000.0);
         const double readyBy = lb.value(QStringLiteral("ready_by")).toDouble(-1);
         readyByMs_ = lb.value(QStringLiteral("koth")).toBool() && readyBy >= 0 ? t + qint64(readyBy * 1000.0) : 0;
         const bool watching = me().value(QStringLiteral("spectator")).toBool();
@@ -1281,6 +1306,7 @@ void MenuBridge::onServerMessage(const QJsonObject& msg) {
         // the match just played: it plays its end first)
         if (!watching && !lb.value(QStringLiteral("koth")).toBool()) controller_->stopWatching();
         else if (watching) rejoinGrace_.stop();
+        reportBack();  // a rating waits for everyone's game to be back in the lobby
     } else if (type == QLatin1String("lobby_left")) {
         if (!lobby_.isEmpty() && msg.contains(QStringLiteral("lobby")) && s(msg, "lobby") != s(lobby_, "id")) return;
         controller_->stopWatching();

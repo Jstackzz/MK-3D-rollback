@@ -528,9 +528,17 @@ line of the panel instead of a button or a box.
    game watches, or plays a match's end) and comes on with the phase change. A
    rater of the last match gets a row of buttons, 0 to 10, with the rating's
    seconds (`lobby_rate`); after a match the window comes back in front with
-   the focus on its middle button, then on *Ready*. The status line says where
-   the member stands, the rating's time and the players' ready deadline
-   (`ready_by`). The Leaderboard page has *By Elo* and *By Respect Points*
+   the focus on its middle button, then on *Ready*. The rating's window opens
+   only once everyone in the lobby is back in it (2.0.26): until then the
+   lobby's `rating_wait` has it (`rating` is `null`), there are no buttons and
+   the status line says who the window waits for and the seconds it waits at
+   most (the server's 60 s cap). `MenuBridge::reportBack` (the one place, page
+   or game) sends `lobby_back` for that match when this launcher's game shows
+   no match any more (`MatchController::inMatch()` false: the phase change
+   that also turns *Ready* on), at once when it already does not, and it
+   sends it once per match; the hello's `features` lists `lobby_back`. The
+   status line says where the member stands, the rating's time and the
+   players' ready deadline (`ready_by`). The Leaderboard page has *By Elo* and *By Respect Points*
    (`leaderboard` with `by`) and a *Respect* column, both only on a server
    with `koth`.
 6. **Single player**: *PLAY* starts the game plainly (no `MK3D_NET`), so it
