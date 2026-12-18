@@ -433,8 +433,10 @@ whether to trust it: compare it with your host's.
   the winner's fight from 0 to 10 (whole numbers; it starts at 5, LEFT and
   RIGHT choose, A gives it; 0 gives no points but still counts as your
   rating). The ratings add up to the winner's Respect Points in that game
-  and mode; the lobby's chat stays free of them. The next match starts once the
-  spectators have rated, or 5 seconds after the match ended at most. Each
+  and mode; the lobby's chat stays free of them. The rating opens once everyone
+  in the lobby is back in it after the match (the lobby says who it waits for;
+  60 seconds at most, whoever is not back), and stays open for 5 seconds. The
+  next match starts once the spectators have rated, or the 5 seconds are over. Each
   player's Respect Points show in the lobby and on the Leaderboard (its Respect
   column, and By Respect Points to list everyone by them). King of the Hill
   matches count as Kasual like every lobby match: your Kasual record moves, your

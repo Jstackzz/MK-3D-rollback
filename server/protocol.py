@@ -74,8 +74,9 @@ DELAY_MAX = 4
 # "koth", King of the Hill lobbies (docs/PROTOCOL.md 1.10.2); "players", PLAYERS ONLINE: who is on and what they are
 # doing, and each game's chat room (1.14); "tournament", tournaments of 8 or 16 players (1.15); "invite", a lobby
 # host's invites to players whose game is open and who are free (1.10.3, 2.0.18); "duel", private matches, one on one
-# (1.10.4, 2.0.23)
-FEATURES: tuple[str, ...] = ("koth", "players", "tournament", "invite", "duel")
+# (1.10.4, 2.0.23); "lobby_back", the launcher says when its game is back in the lobby after a match (`lobby_back`,
+# 1.10.2): a King of the Hill rating's window opens once every member has
+FEATURES: tuple[str, ...] = ("koth", "players", "tournament", "invite", "duel", "lobby_back")
 RATING_MIN, RATING_MAX = 0, 10  # a King of the Hill rating of the winner, a whole number
 
 

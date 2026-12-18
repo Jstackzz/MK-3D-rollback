@@ -88,6 +88,8 @@ private:
     QList<QPushButton*> rateButtons_;
     QString ratedMatch_;  // the match this player sent a rating for
     qint64 rateEndsMs_ = 0;  // when the rating closes (the lobby state's rating.seconds), 0: none
+    qint64 waitEndsMs_ = 0;  // when the rating's window opens at the latest (rating_wait.seconds): it waits for everyone's
+                             // game to be back in the lobby (MenuBridge::reportBack tells the server), 0: none
     qint64 readyByMs_ = 0;   // King of the Hill: when the two players must have readied, 0: no such time
     QTimer* tick_;
     qint64 startsAtMs_ = 0;  // when the match starts by itself (the lobby state's starts_in), 0: no countdown

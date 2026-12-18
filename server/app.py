@@ -47,7 +47,7 @@ NEEDS_LOGIN = {
     "players_open", "players_close", "players_chat",
     "tournament_create", "tournament_list", "tournament_join", "tournament_quick", "tournament_leave",
     "tournament_start", "tournament_shuffle", "tournament_ready", "tournament_chat", "tournament_watch",
-    "lobby_invitable", "lobby_invite", "lobby_invite_answer",
+    "lobby_invitable", "lobby_invite", "lobby_invite_answer", "lobby_back",
 }
 CRASH_REPORTS_PER_SESSION = 20  # a game crashing over and over says so this many times, then no more
 DESYNC_REPORTS_PER_SESSION = 10  # matches out of step a session reports, then no more
@@ -153,10 +153,15 @@ class ServerConfig:
     # before they park, link.cpp RequestPark); 15 s cut a fatality off and both games stood still until then
     relay_linger: float = 60.0
     max_spectators: int = 8       # a lobby's spectators, besides its two players
-    # King of the Hill lobbies (docs/PROTOCOL.md 1.10.2): how long a match's spectators have to rate its winner, from
-    # the result (their games still play the match's end first, up to 30 s, behind the players); the next match
-    # starts once the rating is done
+    # King of the Hill lobbies (docs/PROTOCOL.md 1.10.2): a match's spectators rate its winner in a window of
+    # `respect_window` seconds that opens once everyone in the lobby is back in it (their games still play the match's
+    # end first, up to 30 s, behind the players), or `respect_wait` seconds after the result at the latest, whoever is
+    # not back; the next match starts once the rating is done
     respect_window: float = 5.0
+    respect_wait: float = 60.0
+    # a launcher that cannot say when its game is back (2.0.25 and before, no "lobby_back" feature) counts as back
+    # this long after the result, or at once when its player readies (a game that shows the match cannot)
+    respect_legacy_back: float = 30.0
     # and with someone waiting in line, how long the two players have to ready once they are the two to play; one
     # who has not goes to the back of the line (a king loses the crown), so nobody away holds the line up
     koth_ready_timeout: float = 90.0
@@ -396,14 +401,21 @@ class LobbySeat:
 class Rating:
     """A King of the Hill match's rating (docs/PROTOCOL.md 1.10.2): its spectators rate how its winner played, each a
     whole number from 0 to 10, until `closes` or until every one of them still in the lobby has; each rating adds its
-    number to the winner's Respect Points in the lobby's game and mode."""
+    number to the winner's Respect Points in the lobby's game and mode. The window opens (`closes` is set) once everyone
+    who was in the lobby when the match ended is back in it (`waiting` empties, or only members who have left are
+    left), or at `deadline` whoever is not: their games still play the match's end, which the rating must not cut
+    short. Until then the next match waits for it, and the lobby's state carries `rating_wait` instead of `rating`."""
     match: str
     winner: int  # account
     winner_name: str
     loser_name: str
     raters: dict[int, str]  # account -> name: the lobby's spectators when the match ended
-    closes: float
+    ended: float  # when the match's result came in
+    waiting: dict[int, str]  # account -> name: the lobby's members when the match ended whose game is not back yet
+    deadline: float  # the window opens by then
+    closes: float | None = None  # None: the window has not opened
     scores: dict[int, int] = field(default_factory=dict)  # account -> their rating
+    pending: list[str] = field(default_factory=list)  # who it still waits for (names), as of the last _koth_update
 
 
 @dataclass(eq=False)
@@ -500,10 +512,15 @@ class Lobby:
             r = self.rating
             state["king"] = self.king.session.name if self.king is not None else None
             state["streak"] = self.streak if self.king is not None else 0
-            state["rating"] = None if r is None else {
+            state["rating"] = None if r is None or r.closes is None else {
                 "match": r.match, "winner": r.winner_name, "loser": r.loser_name,
                 "seconds": round(max(0.0, r.closes - now), 2), "raters": sorted(r.raters.values(), key=str.lower),
                 "rated": sorted((r.raters[a] for a in r.scores), key=str.lower),
+            }
+            # a match is rated once everyone is back in the lobby: who the window waits for, and how long at most
+            state["rating_wait"] = None if r is None or r.closes is not None else {
+                "match": r.match, "winner": r.winner_name, "loser": r.loser_name, "waiting": list(r.pending),
+                "seconds": round(max(0.0, r.deadline - now), 2),
             }
             state["ready_by"] = round(max(0.0, self.ready_by - now), 2) if self.ready_by is not None else None
         return state
@@ -662,6 +679,7 @@ class Server(TournamentMixin, InviteMixin):
             "lobby_role": self.on_lobby_role,
             "lobby_settings": self.on_lobby_settings,
             "lobby_rate": self.on_lobby_rate,
+            "lobby_back": self.on_lobby_back,
             "feed": self.on_feed,
             "series_ready": self.on_series_ready,
             "leaderboard": self.on_leaderboard,
@@ -813,8 +831,8 @@ class Server(TournamentMixin, InviteMixin):
         for lobby in [lb for lb in self.lobbies.values() if lb.starts_at is not None and lb.starts_at <= now]:
             self._lobby_countdown_due(lobby)  # a countdown its timer missed
         for lobby in [lb for lb in self.lobbies.values() if lb.koth]:
-            if lobby.rating is not None and lobby.rating.closes <= now:
-                self._broadcast_lobby(lobby)  # the rating's time is up: it closes (_koth_update)
+            if self._rating_due(lobby, now):
+                self._broadcast_lobby(lobby)  # the rating opens or closes with time (_koth_update)
             if lobby.ready_by is not None and lobby.ready_by <= now and self.lobbies.get(lobby.id) is lobby:
                 self._koth_ready_due(lobby)
         self._tick_tournaments(now)
@@ -2612,8 +2630,13 @@ class Server(TournamentMixin, InviteMixin):
                       if mem.session.account_id is not None
                       and mem.session.account_id not in (winner.account_id, loser.account_id)}
             if raters:
+                # everyone in the lobby must be back in it (their games still play the match's end) before the
+                # window opens; the lobby's members are the two who played, the line and whoever watches only
+                waiting = {mem.session.account_id: mem.session.name or "?" for mem in lobby.members
+                           if mem.session.account_id is not None}
                 lobby.rating = Rating(match=m.id, winner=winner.account_id, winner_name=winner.name,
-                                      loser_name=loser.name, raters=raters, closes=now + self.cfg.respect_window)
+                                      loser_name=loser.name, raters=raters, ended=now, waiting=waiting,
+                                      deadline=now + self.cfg.respect_wait)
         old = lobby.king
         was_king = old is not None and old.session.account_id == winner.account_id
         dethroned = old is not None and old.session.account_id == loser.account_id
@@ -2637,7 +2660,8 @@ class Server(TournamentMixin, InviteMixin):
         self._lobby_note(lobby, text)  # the rating is in the lobby's state (`rating`), not in its chat
         log.info("lobby %s: %s is king (%d in a row)%s%s", lobby.id, winner.name, lobby.streak,
                  f", next up {', '.join(mem.session.name or '?' for mem in moved)}" if moved else "",
-                 f", {len(lobby.rating.raters)} spectators rate the win" if lobby.rating is not None else "")
+                 f", {len(lobby.rating.raters)} spectators rate the win once everyone is back"
+                 if lobby.rating is not None else "")
 
     def _koth_update(self, lobby: Lobby) -> None:
         """Before every King of the Hill lobby state goes out: a rating that is done (every spectator still in the
@@ -2649,8 +2673,18 @@ class Server(TournamentMixin, InviteMixin):
         r = lobby.rating
         if r is not None:
             present = {mem.session.account_id for mem in lobby.members}
-            if now >= r.closes or not any(a in present and a not in r.scores for a in r.raters):
-                self._close_rating(lobby)
+            may_rate = any(a in present and a not in r.scores for a in r.raters)
+            if not may_rate or (r.closes is not None and now >= r.closes):
+                self._close_rating(lobby)  # nobody left to rate, or the window's time is up
+            elif r.closes is None:
+                pending = self._back_pending(lobby, r, now)
+                r.pending = sorted((mem.session.name or "?" for mem in pending), key=str.lower)
+                if not pending or now >= r.deadline:
+                    r.closes = now + self.cfg.respect_window
+                    r.pending = []
+                    log.info("lobby %s: match %s's rating opens %.1f s after it, %s", lobby.id, r.match, now - r.ended,
+                             f"{', '.join(mem.session.name or '?' for mem in pending)} not back" if pending
+                             else "everyone is back")
         players = lobby.players()
         if lobby.match is None and len(players) == 2 and lobby.line:
             pair = frozenset(mem.session.account_id or 0 for mem in players)
@@ -2669,6 +2703,30 @@ class Server(TournamentMixin, InviteMixin):
             return
         log.info("lobby %s: match %s rated, %s gets %d Respect Points from %d of %d spectators", lobby.id, r.match,
                  r.winner_name, sum(r.scores.values()), len(r.scores), len(r.raters))
+
+    def _back_pending(self, lobby: Lobby, r: Rating, now: float) -> list[LobbyMember]:
+        """Who the rating's window still waits for: the members the lobby had when the match ended and has now, whose
+        game is not back in it yet. A launcher that tells (`lobby_back`) is waited for until it does; one that cannot
+        counts as back `respect_legacy_back` seconds after the match (or once its player readies). Someone who has left
+        the lobby, or whose connection dropped, is not waited for."""
+        out = []
+        for mem in lobby.members:
+            if mem.session.account_id not in r.waiting:
+                continue
+            if "lobby_back" not in mem.session.features and now >= r.ended + self.cfg.respect_legacy_back:
+                continue
+            out.append(mem)
+        return out
+
+    def _rating_due(self, lobby: Lobby, now: float) -> bool:
+        """The rating changes by time alone: its window's time is up, or it is time to open it (the cap, or the last
+        launcher that cannot tell counts as back now)."""
+        r = lobby.rating
+        if r is None:
+            return False
+        if r.closes is not None:
+            return r.closes <= now
+        return now >= r.deadline or not self._back_pending(lobby, r, now)
 
     def _koth_ready_due(self, lobby: Lobby) -> None:
         """Someone waits in line and the time to ready is up: a player who has not readied goes to the back of the
@@ -2702,8 +2760,10 @@ class Server(TournamentMixin, InviteMixin):
         score = P.get_int(msg, "score", lo=P.RATING_MIN, hi=P.RATING_MAX)
         r = lobby.rating
         now = time.time()
-        if r is None or r.match != match or now >= r.closes:
+        if r is None or r.match != match or (r.closes is not None and now >= r.closes):
             raise P.ProtocolError("rating_closed", "That match can no longer be rated.")
+        if r.closes is None:
+            raise P.ProtocolError("rating_waiting", "That match is rated once everyone is back in the lobby.")
         if s.account_id not in r.raters:
             raise P.ProtocolError("not_rater", "Only the match's spectators rate its winner.")
         if s.account_id in r.scores:
@@ -2714,6 +2774,23 @@ class Server(TournamentMixin, InviteMixin):
         log.info("lobby %s: %s rates %s %d for match %s", lobby.id, s.name, r.winner_name, score, match)
         self._reply(s, msg, {"type": "lobby_rated", "match": match, "score": score, "winner": r.winner_name})
         self._broadcast_lobby(lobby)  # closes the rating once every spectator has
+
+    def on_lobby_back(self, s: Session, msg: dict[str, Any]) -> None:
+        """The launcher's game is back in the lobby after a match (not showing it or watching it any more): the
+        rating's window opens once everyone is. A report for another match, or one with no rating waiting, is
+        stale and means nothing."""
+        lobby = self._need_lobby(s)
+        match = P.get_str(msg, "match", max_len=64)
+        self._member_back(lobby, s, match)
+
+    def _member_back(self, lobby: Lobby, s: Session, match: str | None = None) -> None:
+        r = lobby.rating
+        if r is None or r.closes is not None or (match is not None and r.match != match):
+            return
+        if s.account_id is None or r.waiting.pop(s.account_id, None) is None:
+            return
+        log.info("lobby %s: %s is back, %.1f s after match %s", lobby.id, s.name, time.time() - r.ended, r.match)
+        self._broadcast_lobby(lobby)  # opens the window once everyone is
 
     # --- spectators: a lobby match's feed ----------------------------------------------------------
 
@@ -3157,6 +3234,10 @@ class Server(TournamentMixin, InviteMixin):
         member.relay = P.get_bool(msg, "relay", default=False)
         member.relay_always = member.relay and P.get_bool(msg, "hide_always", default=False)
         self._member_connection(member, msg)
+        if member.ready and lobby.rating is not None and lobby.rating.closes is None and s.account_id is not None:
+            # a game that still shows the match cannot ready: this one is back (a launcher from before `lobby_back`
+            # tells nothing else)
+            lobby.rating.waiting.pop(s.account_id, None)
         self._broadcast_lobby(lobby, reply_to=(s, msg))
 
     def on_lobby_role(self, s: Session, msg: dict[str, Any]) -> None:

@@ -78,7 +78,7 @@ Display names and rosters live in `launcher/data/<game>.json`.
 | `busy` | already queued, in a lobby or in a match |
 | `no_such_match`, `no_such_lobby`, `lobby_full`, `bad_lobby_password`, `not_host`, `not_ready`, `not_in_lobby` | match / lobby requests |
 | `update_needed` | a King of the Hill lobby asked of a launcher whose `hello` did not say it has them (1.10.2) |
-| `rating_closed`, `not_rater`, `already_rated` | `lobby_rate` (1.10.2) |
+| `rating_closed`, `rating_waiting`, `not_rater`, `already_rated` | `lobby_rate` (1.10.2) |
 | `slow_down` | chat sent faster than the limit |
 | `not_admin` | `admin_notice` from a normal account |
 | `no_such_account` | `profile` for an unknown name |
@@ -111,6 +111,10 @@ S: {"type":"welcome","proto":1,"server":"mk3d-server","version":"0.1.0","udp_por
   launcher without it can neither create nor join one, and shows its
   TOURNAMENT entry only with a server that lists it. `duel`: private matches
   (1.10.4), the same way: a launcher without it neither sees nor joins one.
+  `lobby_back` (2.0.26): the launcher says when its game is back in the lobby
+  after a match (`lobby_back`, 1.10.2); the server waits for it before a
+  King of the Hill rating opens, and counts a launcher without it as back a
+  while after the match.
 
 - `proto` must equal the server's `PROTO`, else `error{code:"proto_mismatch"}`.
 - `ranks` (0.1.21): the ranked titles by Elo, lowest first, each held from its
@@ -846,8 +850,9 @@ match (the Kasual record moves, Elo does not).
 
 ```json
 S: {"type":"lobby","lobby":{"id":"K7WQ2", ..., "koth":true,"king":"Fujin","streak":2,
-    "rating":{"match":"5f2c9a01d4e3","winner":"Fujin","loser":"Raijin","seconds":31.5,
+    "rating":{"match":"5f2c9a01d4e3","winner":"Fujin","loser":"Raijin","seconds":3.5,
               "raters":["Kitana","Sindel"],"rated":["Kitana"]},
+    "rating_wait":null,
     "ready_by":82.0,
     "members":[{"name":"Raijin","spectator":true,"line":2,"respect":40, ...},
                {"name":"Fujin","spectator":false,"line":null,"respect":112, ...},
@@ -878,19 +883,48 @@ S: {"type":"lobby_rated","match":"5f2c9a01d4e3","score":8,"winner":"Fujin"}
   chat, in lines with an empty `from`: who is king, who is next. Nothing about
   Respect Points goes in the chat (2.0.12; before, the king's line asked the
   spectators to rate, and a line gave the rating's sum when it closed).
-- `rating`: open from the result of a match with a winner that had spectators,
-  for 5 s (`seconds` left) or until every spectator of it still in the lobby
-  has rated; `raters` are the lobby's spectators when the match ended, `rated`
-  those who have. `lobby_rate` (`score` a whole number 0-10, else
+- `rating`: open, for a match with a winner that had spectators, once everyone
+  in the lobby is back in it (below), for 5 s (`seconds` left) or until every
+  spectator of it still in the lobby has rated; `raters` are the lobby's
+  spectators when the match ended, `rated` those who have. `lobby_rate`
+  (`score` a whole number 0-10, else
   `bad_request`; 1-10 before 2.0.10, and a 2.0.9 launcher still sends 1-10)
   counts once: `not_rater` (the two players, or someone who did
   not watch it), `already_rated`, `rating_closed` (another match, or its time
-  is up). Each rating is kept (table `ratings`) and added to the winner's
+  is up), `rating_waiting` (not open yet). Each rating is kept (table `ratings`) and added to the winner's
   Respect Points (table `respect`, points and how many ratings) as it comes,
   and the members' `respect` show it. The launcher adds no chat line of its
   own for `lobby_rated` or a refused rating either (2.0.12). The next match's 3-2-1
-  countdown does not start while a rating is open (a host's `lobby_start`
-  closes it).
+  countdown does not start while a rating is waiting or open (a host's
+  `lobby_start` closes it).
+- Everyone back first (2.0.26): the games still play a match's end when its
+  result comes in (up to 30 s, the spectators' further behind), so the window
+  does not run from the result. It opens once everyone who was in the lobby
+  when the match ended, the two who played, the line and whoever watches only,
+  is back in it, and until then the lobby's state has `rating` `null` and
+  `rating_wait`: `{"match","winner","loser","waiting":[names still not
+  back],"seconds":s}`, `s` the time left to the cap. The cap: 60 s after the
+  match's result, when the window opens whoever is not back (a game that is
+  stuck cannot hold the lobby up). Someone who leaves the lobby or whose
+  connection drops is not waited for (one who logs in again within the grace
+  is, as a member again); one who joins meanwhile is not (they are in the
+  lobby already, and rate nothing they did not watch). When none of the
+  spectators of the match is left in the lobby the rating ends at once. A
+  match nobody watched has no rating and nothing to wait for.
+- `lobby_back` (2.0.26; feature `lobby_back`, 1.3): `{"type":"lobby_back",
+  "match":"5f2c9a01d4e3"}`, no reply. A launcher sends it for the match
+  `rating_wait` names, once its game is back in the lobby (it shows no match
+  and watches none, the launcher is idle again: the same moment its Ready
+  comes on), at once when it is that already; a stale one (another match, no
+  rating waiting, the window open, not one of those waited for) is ignored,
+  and a lobby the sender has left answers `not_in_lobby`. A player's
+  `lobby_ready` counts as back as well (a game that still shows the match
+  cannot ready). A launcher without the feature (2.0.25 and before) cannot
+  say: it counts as back 30 s after the match's result (`respect_legacy_back`),
+  or when its player readies; a lobby of them gets the window 30 s after the
+  result instead of at it, and sees no `rating` before then. Its launcher shows
+  nothing of `rating_wait` (it ignores the field); the next match waits
+  as before.
 - `ready_by`: with someone in line and no match, the seconds the two players
   have left to ready (90 from when they became the two); one who has not by
   then goes to the back of the line (a king loses the crown) and the first in
