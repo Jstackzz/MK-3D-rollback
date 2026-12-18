@@ -174,10 +174,10 @@ two looks around the same pages:
     home. PLAYERS ONLINE (`PlayersPage`) opens the chosen game's players on the
     left, each with what they are doing (in launcher, in game, searching
     ranked / kasual, in ranked / kasual match, in lobby), and the game's chat
-    room on the right; LB / RB go to another game's. It needs an account
-    (docs/PROTOCOL.md 1.14). `MainWindow::sendPresence` tells the server which
-    game the home shows and which is open, once a second when either changed.
-    Development: `MK3D_TEST_CHAT="line|line"` says those lines once the room is
+    room on the right (`ChatPanel`, shared with the Lobby page); LB / RB go to
+    another game's. It needs an account (docs/PROTOCOL.md 1.14).
+    `MainWindow::sendPresence` tells the server which game the home shows and
+    which is open, once a second when either changed. Development: `MK3D_TEST_CHAT="line|line"` says those lines once the room is
     open (`MK3D_TEST_CHAT_GAP` ms apart, 1500 by default).
   - **PLAY ONLINE** starts the chosen game with its own menus, as on the console
     (practice is in the game); **OFFLINE VERSUS** goes straight to its two-player
@@ -272,8 +272,8 @@ two looks around the same pages:
     after every match) minimize it as before. The backdrop holds still while a
     game runs (`Backdrop::quiet`). L is
     taken before the widget with the focus (`MainWindow::eventFilter`), never
-    from typing (an overlay up, a text box, the chat's row) nor when the keyboard does not
-    play in the games; the game reads its keys only while its own window is in
+    from typing (an overlay up, a text box such as the chat's) nor when the
+    keyboard does not play in the games; the game reads its keys only while its own window is in
     front, so the press is the launcher's alone. In the game's lobby room B (L)
     leaves the lobby as before and nothing of the launcher comes up. Nothing
     comes up after a match without F1, as in 2.0.10, and LB / RB do not change
@@ -290,12 +290,15 @@ two looks around the same pages:
     the d-pad moves over the keys, A types, Y deletes, START is done, B
     cancels; a real keyboard types into it directly (Ctrl+V pastes). A value
     with many choices (a fighter, a resolution) opens as a list. The one
-    exception is the **lobby's chat**: its row is typed in place
-    (`RowPanel::typed`, `Row::typeInPlace`), no on-screen keyboard comes up
-    whether the row is chosen with the mouse, the arrows or the d-pad. Letters,
-    Backspace and Ctrl+V edit the end of the line, Esc clears it (and goes back
-    once it is empty), Enter sends it. A controller alone cannot type a line
-    there: A only sends what the keyboard typed (the prompt bar says SEND).
+    exception is the **chat**, PLAYERS ONLINE's and the lobby's, one widget
+    (`ChatPanel`): a panel titled CHAT with the log, and under it a real text
+    box with SEND beside it, typed on the keyboard with no on-screen keyboard.
+    Enter in the box or SEND sends the line (`submitted`). A click in the log
+    puts the cursor in the box (`LogView::clicked`); the log stays read only,
+    scrolls with the wheel and the scroll bar, and a drag still selects its
+    text to copy. The d-pad reaches the box as it reaches any control and A
+    sends what the keyboard typed in it: a controller alone cannot type a
+    line there.
   - Every **popup is an overlay** in the same style
     (`launcher-signin.png`): MATCH FOUND, the rematch prompt, sign-in and
     create account, an update, Create lobby, every message and question.
@@ -497,9 +500,10 @@ line of the panel instead of a button or a box.
    presses it in tests.
 5. **Lobby**: create (optional password, best of 1/3/5, death traps), join from
    the list or by 5-letter code, pick a fighter (or *Pick in the game*), chat
-   (typed in the Chat row on the keyboard, Enter sends; no on-screen keyboard),
-   *Ready*: both players ready start the match after the server's 3-2-1
-   countdown (`starts_in`, shown under the controls; no START). The host
+   (the same CHAT panel as PLAYERS ONLINE's, on the right under the players:
+   type in its box, Enter or SEND sends; no on-screen keyboard), *Ready*:
+   both players ready start the match after the server's 3-2-1 countdown
+   (`starts_in`, shown under the controls; no START). The host
    switches the lobby's death traps between matches (the box under its name,
    `lobby_settings`; both ready again). *Watch selected* (or *Watch* in the
    lobby) makes you a spectator: each lobby match plays in your game from both
