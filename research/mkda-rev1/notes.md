@@ -426,6 +426,15 @@ both players pressing a new button every frame for the ground truth:
   (reset sub_00050E40, waits for +0x164) -> stance sub_000BFCC0.
 - Practice: no port drives the dummy (P2 port -1, player state 0); the pause menu is CONTINUE, MOVELIST/PROFILE, PLAYER
   SELECT, MAIN MENU, with no dummy settings.
+- A throw (forward + L; Hapkido and Pigua, the shared script `step_double_fist_slam`; Ninja sword's is a sword
+  strike): its first command (opcode 0x54, sub_00050A10) waits to animation frame 8 and then runs the strike loop
+  sub_00054900 (level 6, to frame 10), so the hit test runs on move frames 7 to 9 and the grab lands on the first
+  of them the hand reaches (frame 8 from 0.9 apart); the slam's damage comes on frame 41, the move gate holds
+  player 1 to frame 111 and player 2 is free 12 later. A miss leaves +0x9F8 at the script's first command and goes
+  on in sub_00050B10 (whiff state 0xD201, free on frame 38). So the hit window cannot be read from the command alone
+  (a throw's strike is its first command: the last throw's command read as open from the first frame, startup 2, and
+  after a whiff until the next move): the adapter forgets the last test's command when a move starts and counts the
+  window only in the task routine (+0x30) that tested it. Panel: 7 / 3 / 102 / 111, +12 on hit; whiff 7 / 3 / 28 / 37.
 
 Scorpion against Scorpion (move frames, the press is frame 1; "mashed": checked in versus against both players
 pressing every frame, the rest from the practice panel):
