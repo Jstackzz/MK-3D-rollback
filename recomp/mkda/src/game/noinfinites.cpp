@@ -56,6 +56,7 @@ X86_EXTERN_FUNC(__imp__sub_001381E0);
 X86_EXTERN_FUNC(__imp__sub_00138100);
 X86_EXTERN_FUNC(__imp__sub_00051B20);
 X86_EXTERN_FUNC(__imp__sub_00050DF0);
+X86_EXTERN_FUNC(__imp__sub_00053070);
 
 namespace mkda::rules {
 namespace {
@@ -117,9 +118,10 @@ constexpr OpensAfter kOpensAfter[] = {
     {kBoRaiCho, "drunken_4", 0xEE8, 0xEF4, 0xF10, 12},
 };
 
-// Moves that hold the opponent after a hit until a set number of frames after the attacker's own move gate opens: from
-// the hit, the opponent can neither attack nor block before then, whatever its reaction ran to. `after` is the command
-// after the strike, counted from the script's name; the contact word says the strike hit.
+// Moves that hold the opponent after a hit until a set number of frames after the attacker's own move gate opens: it
+// stays in its hit reaction (the hook of sub_00053070 waits in it) until the frame before, and its move gate, stance
+// wait and block stay shut to then, so it does nothing before. `after` is the command after the strike, counted from
+// the script's name; the contact word says the strike hit.
 struct HitHold {
     uint32_t character;
     const char* script;
@@ -129,7 +131,7 @@ struct HitHold {
 constexpr HitHold kHitHolds[] = {
     {kBoRaiCho, "drunken_1_down", 0x55C, 3},
 };
-constexpr uint32_t kMoveGate = 0x168;  // no new move before this frame (on the count 0x42A8A0)
+constexpr uint32_t kMoveGate = 0x168, kStanceWait = 0x164;  // no new move, no stance before this frame (the count 0x42A8A0)
 constexpr uint32_t kHit = 1;
 constexpr uint32_t kHoldWait = 120;  // frames after the hit that the attacker's gate is waited for
 
@@ -298,7 +300,7 @@ bool InHitHold(uint32_t f, const HitHold& move) {
 
 // from a frame's top, so both sides have it before either's task runs: the frame a kHitHolds move was first seen to
 // hit, then, once the attacker's move gate is set by the move's recovery, the frame the opponent is held to (that
-// gate and `frames` more), with its move gate and block raised to it every frame until then
+// gate and `frames` more), with its move gate, stance wait and block raised to it every frame until then
 void HitHolds(int side, uint32_t m) {
     const uint32_t f = kernel::R32(kFighter[side]), v = kernel::R32(kFighter[1 - side]);
     uint32_t since = kernel::R32(m + kHitHold + side * 4), until = kernel::R32(m + kHitUntil + side * 4);
@@ -326,8 +328,8 @@ void HitHolds(int side, uint32_t m) {
                 if (now >= until) {
                     since = until = 0;
                 } else {
-                    kernel::W32(v + kMoveGate, std::max(kernel::R32(v + kMoveGate), until));
-                    kernel::W32(v + kBlockFrom, std::max(kernel::R32(v + kBlockFrom), until));
+                    for (uint32_t at : {kMoveGate, kStanceWait, kBlockFrom})
+                        kernel::W32(v + at, std::max(kernel::R32(v + at), until));
                 }
             }
         }
@@ -337,6 +339,16 @@ void HitHolds(int side, uint32_t m) {
     kernel::W32(m + kHitHold + side * 4, since);
     kernel::W32(m + kHitUntil + side * 4, until);
     kernel::W32(m + kHitIndex + side * 4, index);
+}
+
+// a fighter a kHitHolds move holds that has not been let go yet: from the hit until the frame before its hold ends,
+// when the neutral it goes to after its reaction runs and its stance wait is the last frame of the hold
+bool HeldByHit(uint32_t f) {
+    const uint32_t m = Mem();
+    const int side = Side(f);
+    if (!m || side < 0 || (kernel::R32(f + kState) & 0xFF00) != 0x600) return false;
+    const uint32_t since = kernel::R32(m + kHitHold + (1 - side) * 4), until = kernel::R32(m + kHitUntil + (1 - side) * 4);
+    return since && (!until || kernel::R32(kGameFrames) + 1 < until);
 }
 
 void BlockRules(int side, uint32_t m) {
@@ -513,6 +525,18 @@ void BlockRulesAtTop(int side) {
 }
 
 }  // namespace mkda::rules
+
+// the neutral a fighter goes to as its hit reaction ends: while a move holds it, it waits in the reaction a frame at a
+// time, as the game's own waits do (the wait time 0x321420, the task's yield at vtable +0x18)
+X86_FUNC(sub_00053070) {
+    using namespace mkda::rules;
+    while (HeldByHit(kernel::R32(kSelf))) {
+        kernel::W32(0x321420, 0x3F800000);
+        X86_PUSH32(0x53098u);
+        x86_icall(ctx, base, kernel::R32(kernel::R32(kernel::R32(0x321428)) + 0x18));
+    }
+    __imp__sub_00053070(ctx, base);
+}
 
 // a character's special moves for a button: the limited ones are not looked at past their hits
 X86_FUNC(sub_00076700) {
