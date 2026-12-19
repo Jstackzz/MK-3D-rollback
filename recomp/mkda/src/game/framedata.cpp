@@ -52,15 +52,27 @@ constexpr int kActionBlock = 1, kActionDown = 0xE;  // sub_00075B50's actions: b
 // what this adapter keeps between frames, in one block for the tracker's online saves (Adapter::local)
 struct Local {
     uint32_t strike_command[2] = {};  // the command each side's attack was last tested from
+    uint32_t strike_routine[2] = {};  // the routine of its task then
+    uint32_t strike_time[2] = {};     // the game frame it was tested in
     uint32_t raw_contact[2] = {};     // each side's contact field when last read
     int contact[2] = {};              // what that contact was taken for when it came
+    bool could[2] = {};               // each side could start a move when last read
 };
 Local g_local;
 uint32_t (&g_strike_command)[2] = g_local.strike_command;
+uint32_t (&g_strike_routine)[2] = g_local.strike_routine;
+uint32_t (&g_strike_time)[2] = g_local.strike_time;
 uint32_t (&g_raw_contact)[2] = g_local.raw_contact;
 int (&g_contact)[2] = g_local.contact;
+bool (&g_could)[2] = g_local.could;
 
 uint32_t FighterObject(int side) { return kernel::R32(kFighter[side]); }
+
+// the routine a side's task is in (+0x30)
+uint32_t Routine(int side) {
+    const uint32_t task = kernel::R32(kTask[side]);
+    return task && mem::IsCommitted(task) ? kernel::R32(task + 0x30) : 0;
+}
 
 bool Practice() {
     const uint32_t mode = kernel::R32(kGameMode);
@@ -105,8 +117,7 @@ bool Read(int side, mk3d::framedata::Fighter& f) {
     const bool alive = kernel::R32(kHealth[side]) != 0;  // a float: 0 is knocked out
     // sub_000EA250's rule for starting a move (its player-state term left out: the practice dummy's is 0); holding
     // block, as if it let go at the first chance
-    const uint32_t task = kernel::R32(kTask[side]);
-    const uint32_t routine = task && mem::IsCommitted(task) ? kernel::R32(task + 0x30) : 0;
+    const uint32_t routine = Routine(side);
     f.can_act = alive && now >= busy &&
                 ((!((state & 0x200) && state != 0x420D) && !(state & 0x800) && state != 0x6000) ||
                  routine == kCrouchBlockHold);
@@ -115,7 +126,15 @@ bool Read(int side, mk3d::framedata::Fighter& f) {
     f.state = state;
     f.can_block = alive && state != 0x605 && state != 0x3202 && !kernel::R32(obj + kNoBlock) &&
                   !kernel::R32(obj + kNoBlockToo) && now >= kernel::R32(obj + kBlockFrom) && kernel::R32(kBlockingOn);
-    f.striking = g_strike_command[side] && kernel::R32(obj + kCommand) == g_strike_command[side];
+    // A move that has started since the last test (it could be started at the last frame's top and cannot now) is not
+    // the one that was tested: the command that test left is not this move's window, which matters to a throw, whose
+    // strike is its first command. A test in the frame the move started is its own.
+    if (g_could[side] && !f.can_act && g_strike_time[side] + 1 < now) g_strike_command[side] = 0;
+    g_could[side] = f.can_act;
+    // The window is open while the script's command is the one the test ran from, in the task that ran it: a throw that
+    // finds nobody leaves its script's command where it was and goes on in another routine of the task.
+    f.striking = g_strike_command[side] && kernel::R32(obj + kCommand) == g_strike_command[side] &&
+                 routine == g_strike_routine[side];
     // A strike's contact says hit or blocked, but a projectile's (Jax's Machine Gun) says hit when it is blocked too:
     // a hit is one the other fighter counts in a combo, decided once, at the top of the frame after it came
     const uint32_t contact = kernel::R32(obj + kContact);
@@ -162,6 +181,8 @@ X86_FUNC(sub_000547B0) {
             if (!self || self != mkda::FighterObject(side)) continue;
             mk3d::framedata::ActiveCheck(side);
             mkda::g_strike_command[side] = kernel::R32(self + mkda::kCommand);
+            mkda::g_strike_routine[side] = mkda::Routine(side);
+            mkda::g_strike_time[side] = mkda::Time();
         }
     }
     __imp__sub_000547B0(ctx, base);
