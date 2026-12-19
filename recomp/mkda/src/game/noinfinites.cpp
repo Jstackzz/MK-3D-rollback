@@ -36,6 +36,7 @@
 #include <cstdint>
 #include <cstdlib>
 #include <cstring>
+#include <iterator>
 
 #include "core/log.h"
 #include "cpu/x86_ops.h"
@@ -116,6 +117,22 @@ constexpr OpensAfter kOpensAfter[] = {
     {kBoRaiCho, "drunken_4", 0xEE8, 0xEF4, 0xF10, 12},
 };
 
+// Moves that hold the opponent after a hit until a set number of frames after the attacker's own move gate opens: from
+// the hit, the opponent can neither attack nor block before then, whatever its reaction ran to. `after` is the command
+// after the strike, counted from the script's name; the contact word says the strike hit.
+struct HitHold {
+    uint32_t character;
+    const char* script;
+    uint32_t after;
+    uint32_t frames;
+};
+constexpr HitHold kHitHolds[] = {
+    {kBoRaiCho, "drunken_1_down", 0x55C, 3},
+};
+constexpr uint32_t kMoveGate = 0x168;  // no new move before this frame (on the count 0x42A8A0)
+constexpr uint32_t kHit = 1;
+constexpr uint32_t kHoldWait = 120;  // frames after the hit that the attacker's gate is waited for
+
 // the block lock, see the hook of sub_000537B0
 constexpr uint32_t kLockLater = 4;          // frames
 constexpr uint32_t kFrameCount = 0x42A888;  // the count sub_000E7A90 times the block reaction with
@@ -126,8 +143,10 @@ constexpr uint32_t kComputer = 0x20C;       // not 0: the computer plays this fi
 // guest memory: per side, the hits of the combo it is in or still getting up from (added up across knockdowns), and
 // the game's own count when last looked at; the attack its block routine is not told of yet, and since when; the count
 // set aside for the Puke Puddle's test (the hook of sub_000E97A0); per side, when a kOpensAfter move was seen blocked;
-// per side, down from a knockdown it could tech roll out of (the hook of sub_00051290) and not free or hit since
-constexpr uint32_t kComboOf = 0, kSeenOf = 8, kLockAttack = 16, kLockSince = 24, kStyleAt = 32, kStrikeLive = 40, kFirstStrike = 48, kHeldHits = 56, kKickBlocked = 60, kTechDown = 68, kBytes = 76;
+// per side, down from a knockdown it could tech roll out of (the hook of sub_00051290) and not free or hit since;
+// per side, for a kHitHolds move, the count when it was first seen to hit, the count its opponent is held to, and which
+// entry of the table it is
+constexpr uint32_t kComboOf = 0, kSeenOf = 8, kLockAttack = 16, kLockSince = 24, kStyleAt = 32, kStrikeLive = 40, kFirstStrike = 48, kHeldHits = 56, kKickBlocked = 60, kTechDown = 68, kHitHold = 76, kHitUntil = 84, kHitIndex = 92, kBytes = 100;
 uint32_t g_mem = 0;
 uint32_t g_logged = 0;  // rule lines logged so far, the first 200 (LOG_FIRST is silent in release builds)
 
@@ -266,10 +285,65 @@ void OpensAfterBlock(uint32_t f, int side, uint32_t m) {
     kernel::W32(m + kKickBlocked + side * 4, blocked);
 }
 
+// a fighter in a kHitHolds move, from its strike on
+bool InHitHold(uint32_t f, const HitHold& move) {
+    const uint32_t kind = kernel::R32(f + kState) & 0xFF00;
+    if (kind != 0x1200 && kind != 0x1300) return false;
+    const uint32_t name = kernel::R32(f + kScriptName);
+    const size_t size = std::strlen(move.script) + 1;
+    return kernel::R32(f + kCharacterId) == move.character && mem::IsCommitted(name) &&
+           mem::IsCommitted(name + uint32_t(size) - 1) && std::memcmp(kernel::HostPtr(name), move.script, size) == 0 &&
+           kernel::R32(f + kCommand) - name >= move.after;
+}
+
+// from a frame's top, so both sides have it before either's task runs: the frame a kHitHolds move was first seen to
+// hit, then, once the attacker's move gate is set by the move's recovery, the frame the opponent is held to (that
+// gate and `frames` more), with its move gate and block raised to it every frame until then
+void HitHolds(int side, uint32_t m) {
+    const uint32_t f = kernel::R32(kFighter[side]), v = kernel::R32(kFighter[1 - side]);
+    uint32_t since = kernel::R32(m + kHitHold + side * 4), until = kernel::R32(m + kHitUntil + side * 4);
+    uint32_t index = kernel::R32(m + kHitIndex + side * 4);
+    if (f && v && mem::IsCommitted(f) && mem::IsCommitted(v)) {
+        const uint32_t now = kernel::R32(kGameFrames);
+        if (!since && kernel::R32(f + kContact) == kHit) {
+            for (uint32_t i = 0; i < std::size(kHitHolds); i++) {
+                if (!InHitHold(f, kHitHolds[i])) continue;
+                since = now;
+                until = 0;
+                index = i;
+                break;
+            }
+        }
+        if (since && index < std::size(kHitHolds)) {
+            const uint32_t gate = kernel::R32(f + kMoveGate);
+            if ((kernel::R32(f + kState) & 0xFF00) == 0x600) {
+                since = until = 0;  // the attacker was hit
+            } else if (!until) {
+                if (gate > now) until = gate + kHitHolds[index].frames;
+                else if (now > since + kHoldWait) since = 0;
+            }
+            if (until) {
+                if (now >= until) {
+                    since = until = 0;
+                } else {
+                    kernel::W32(v + kMoveGate, std::max(kernel::R32(v + kMoveGate), until));
+                    kernel::W32(v + kBlockFrom, std::max(kernel::R32(v + kBlockFrom), until));
+                }
+            }
+        }
+    } else {
+        since = until = 0;
+    }
+    kernel::W32(m + kHitHold + side * 4, since);
+    kernel::W32(m + kHitUntil + side * 4, until);
+    kernel::W32(m + kHitIndex + side * 4, index);
+}
+
 void BlockRules(int side, uint32_t m) {
     const uint32_t f = kernel::R32(kFighter[side]);
     ForwardThreeBlock(f, side, m);
     OpensAfterBlock(f, side, m);
+    HitHolds(side, m);
 }
 
 // The special button's wait holds through a pause (2.0.0). The BLACK command (sub_000EA4B0) starts no move while the
