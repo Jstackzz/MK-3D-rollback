@@ -52,6 +52,7 @@
 #include "kernel/memory.h"
 
 X86_EXTERN_FUNC(__imp__sub_00057DA0);
+X86_EXTERN_FUNC(__imp__sub_000E6950);
 
 namespace mkda::combos {
 namespace {
@@ -256,6 +257,41 @@ void SoonerBlockAtTop(uint64_t) {
 }
 const bool g_sooner_block_registered = (OnFrameStart(&SoonerBlockAtTop), true);
 
+// A move whose windup plays faster: its start command (opcode 0x75, sub_000E6950: the animation's speed, then a wait
+// until the animation passes a frame) runs at kWindupTimes the script's speed, and as it returns the animation
+// goes on at the script's own. It passes the same animation frames, a few game frames sooner: the strike, its reach
+// and all after it are the game's. Game state only (the speed is an argument and the animation's), so a rollback and
+// both games of a match decide the same.
+constexpr char kWindupFaster[] = "mizong_4_away";
+constexpr uint32_t kWindupNext = 0x744;    // the command after the start command, where the script is while it runs
+constexpr uint32_t kWindupSpeed = 0x730;   // the start command's speed in the script
+constexpr float kWindupTimes = 13.0f / 11.0f;  // ends at the animation frame the game's does
+constexpr uint32_t kSpeedArgument = 0x10;  // sub_000E6950's fourth argument, from the stack pointer as it is called
+constexpr uint32_t kAnimationSpeed = 0x40;
+
+// the fighter whose task runs is in that start command; its script block, else 0
+uint32_t InWindup() {
+    const uint32_t self = kernel::R32(kSelf);
+    if (!self || !mem::IsCommitted(self) || kernel::R32(self + kCharacterId) != kBoRaiCho) return 0;
+    const uint32_t block = kernel::R32(self + kBlock);
+    if (kernel::R32(self + kCommand) - block != kWindupNext || !BlockIs(block, kWindupFaster) ||
+        !mem::IsCommitted(block + kWindupSpeed + 3))
+        return 0;
+    return block;
+}
+
+uint32_t Bits(float v) {
+    uint32_t w;
+    std::memcpy(&w, &v, sizeof w);
+    return w;
+}
+
+float Float(uint32_t w) {
+    float v;
+    std::memcpy(&v, &w, sizeof v);
+    return v;
+}
+
 // whether this strike is a follow-up (then handled here)
 bool FollowUpReach(X86Context& ctx, uint32_t self, uint32_t opp) {
     bool in_block = false;
@@ -344,4 +380,18 @@ X86_FUNC(sub_00057DA0) {
         return;
     }
     __imp__sub_00057DA0(ctx, base);
+}
+
+// a move's start command: see kWindupFaster
+X86_FUNC(sub_000E6950) {
+    using namespace mkda::combos;
+    const uint32_t block = InWindup();
+    if (block && kernel::R32(ctx.esp + kSpeedArgument) == kernel::R32(block + kWindupSpeed))
+        kernel::W32(ctx.esp + kSpeedArgument, Bits(Float(kernel::R32(block + kWindupSpeed)) * kWindupTimes));
+    __imp__sub_000E6950(ctx, base);
+    if (InWindup()) {
+        const uint32_t animation = kernel::R32(kAnimation);
+        if (animation && mem::IsCommitted(animation + kAnimationSpeed + 3))
+            kernel::W32(animation + kAnimationSpeed, kernel::R32(InWindup() + kWindupSpeed));
+    }
 }
