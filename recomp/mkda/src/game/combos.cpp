@@ -159,8 +159,9 @@ bool KenshiNear(X86Context& ctx, uint32_t self, uint32_t opp) {
 
 // Follow-up strikes: a strike in a block, made larger for its last test once the strike before it in the same block
 // made contact (kept per side at each frame's top in guest memory, as a strike clears +0x154 when it starts) and the
-// opponent still reels from it (the reel, in a combo) or still blocks (0x0Axx standing; 0x09xx crouching only for a
-// strike blocked there too, so the larger spheres never reach a crouching fighter a standing-only strike passes over).
+// opponent still reels from it (the reel, in a combo) or, for one made larger on block too, still blocks (0x0Axx
+// standing; 0x09xx crouching only for a strike blocked there too, so the larger spheres never reach a crouching
+// fighter a standing-only strike passes over).
 // All game state: a rollback restores it and both games of a match decide the same.
 struct FollowUp {
     uint32_t character;    // whose
@@ -169,13 +170,15 @@ struct FollowUp {
     uint32_t after;        // the command after it (+0x9F8 through the strike)
     uint32_t reel;         // the reel the strike before it leaves a standing opponent in
     uint32_t hits;         // the strikes before it that must have made contact (on hit: the combo's hits, at least)
+    bool on_block;         // larger after a blocked strike too
     bool crouch_block;     // blocked crouching too
     float grow;            // its last test's spheres, times
 };
 constexpr FollowUp kFollowUps[] = {
-    {kBoRaiCho, "jojutsu_2", 0x548, 0x568, 0x0602, 1, true, 7.5f},
-    {kBoRaiCho, "jojutsu_2", 0x7F0, 0x810, 0x0602, 2, false, 9.0f},
-    {kMavado, "hooksword_3", 0x5B4, 0x5D4, 0x0600, 1, false, 7.5f},
+    {kBoRaiCho, "drunken_3", 0xDE4, 0xE04, 0x0602, 1, false, false, 10.0f},
+    {kBoRaiCho, "jojutsu_2", 0x548, 0x568, 0x0602, 1, true, true, 7.5f},
+    {kBoRaiCho, "jojutsu_2", 0x7F0, 0x810, 0x0602, 2, true, false, 9.0f},
+    {kMavado, "hooksword_3", 0x5B4, 0x5D4, 0x0600, 1, true, false, 7.5f},
 };
 constexpr uint32_t kStrikeCommand = 0x0107008A;  // 0x8A: top byte 1, 7 argument words, the first its end frame
 constexpr uint32_t kAnimation = 0x3209FC, kAnimationFrame = 0x34;  // the running fighter's animation, its frame
@@ -267,7 +270,8 @@ bool FollowUpReach(X86Context& ctx, uint32_t self, uint32_t opp) {
     if (s->hits >= 2 && !((word >> 2) & 3)) return true;
     const uint32_t state = kernel::R32(opp + kState);
     if (!(contact == 1 && state == s->reel && kernel::R32(opp + kComboHits) >= s->hits) &&
-        !(contact == 2 && ((state & 0xFF00) == 0x0A00 || (s->crouch_block && (state & 0xFF00) == 0x0900))))
+        !(contact == 2 && s->on_block &&
+          ((state & 0xFF00) == 0x0A00 || (s->crouch_block && (state & 0xFF00) == 0x0900))))
         return true;
     // its last test: sub_00054900 tests until the animation passes the strike's end frame, and clamps it there
     const uint32_t block = kernel::R32(self + kBlock), animation = kernel::R32(kAnimation);
