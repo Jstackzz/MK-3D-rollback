@@ -132,8 +132,12 @@ constexpr Except kKeepBronze{35, 15, 25, 0.3, 0.1, 0, 0.0, 0.3};
 // 31, saturated) kept
 constexpr Rule kOliveToForest{88, 20, 30, 0.05, 118, 1.0, 1.0, 0.45};
 constexpr Rule kOliveToBlack{88, 20, 30, 0.05, 0, 0.0, 0.38, 0.0};
-constexpr Except kSonyaTopBlack{30, 15, 25, 0.28, 0.0, 0, 0.0, 0.22};
 constexpr Except kSonyaTopGrey{30, 15, 25, 0.28, 0.0, 220, 0.05, 0.85};
+// her crop top white on her costume one (A; black until 2.0.29, kSonyaTopBlack{30, 15, 25, 0.28, 0.0, 0, 0.0, 0.22})
+constexpr Except kSonyaTopWhite{30, 15, 25, 0.28, 0.0, 220, 0.02, 1.45};
+// her first costume's other colours' crop top (purple: hue 298 to 314, saturation about 0.8, value 0.14 to 0.46) in
+// her Blue jacket's blue (kRampSonyaVestBlue's hue, about 207), as bright as the jacket
+constexpr Rule kSonyaPurpleToBlue{306, 25, 45, 0.3, 207, 1.2, 2.3, 0.9};
 // Shang Tsung's robe, sashes, belt, boots (and hair) black, his gold (hue 23 to 69, saturated, not too dark) kept
 constexpr Except kBlackButGold{46, 23, 26, 0.45, 0.2, 0, 0.0, 0.22};
 // every colour black or dark purple (Nitara's jacket)
@@ -309,6 +313,8 @@ constexpr Ramp kRampShangBeltGold{{8, 48, 100}, {112, 204, 242}}, kRampShangHair
 // sleeves'; its lining's and cuffs' light grey, silver
 constexpr Ramp kRampSonyaVestBlue{{170, 94, 0}, {255, 144, 4}}, kRampSonyaSleeveBlue{{182, 102, 0}, {255, 150, 6}};
 constexpr Ramp kRampCuffGrey{{88, 88, 90}, {212, 212, 216}}, kRampSilver{{70, 70, 72}, {236, 236, 240}};
+// the eagle on Sonya's Blue jacket's back a brighter red than the game's dark red brown
+constexpr Ramp kRampSonyaEagleRed{{10, 10, 140}, {60, 60, 255}};
 // Kung Lao: his trousers' and sash's matte deep blue and matte dark yellow (the concept's: a royal blue, a golden
 // yellow)
 constexpr Ramp kRampKungLaoBlue{{38, 7, 4}, {240, 62, 32}}, kRampKungLaoYellow{{0, 62, 118}, {12, 164, 255}};
@@ -1039,30 +1045,40 @@ const std::vector<Rebuild> kShangBlackGoldRebuild = {
 const std::vector<Recolouring> kShangBlackGold = {{"ShangTsungTexture2", nullptr, "ShangTsungTexturY2", &kBlackButGold}};
 // Shang Tsung's white and gold (TRIANGLE): his Square look with its black white: his robe, sashes, sleeves, armour,
 // pants, gloves, boots and greaves white (kShangHands, kShangRobe), every gold kept; his hair and face untouched
-// Sonya's Blue (SQUARE) and Black (TRIANGLE), on her first costume: Blue a jacket in the blue of Nightwolf's trousers,
-// light grey cuffs and lining, her white crop top and her brass belt as the game has them (the owner, 2026-12-15;
-// until 2.0.23 this look was the concept's Forest, a deep green jacket and a black top); Black, the concept's, a black
-// jacket, a light grey crop top, cuffs and lining, the metal of her belt, pouches and gloves silver. Both keep her
-// patches, black pants, fingerless gloves, choker and boots
-// Her first costume's own colours (A): Forest, the concept's, as it was on SQUARE until 2.0.23 (the owner,
-// 2026-12-19: "make that her normal costume one so when you press A it should be the green that we had before"), with
-// white sleeves and a white inside (the owner, the same day: "make sure that the inside of her jacket is white and the
-// sleves are wehite are as well so just make the jacket greet"): the jacket's body (vest, vest_2) Forest's deep green;
-// its sleeves (the sleeve texture's cloth, kSonyaSleeve's class 0; their patches kept), inside, collar and rolled cuffs
-// (kSonyaInnerVest) white, kRampWhite (2.0.23's Forest had them kRampCuffGrey's light grey); a black crop top, her
-// brass belt as it is, her patches, black pants, fingerless gloves, choker and boots kept. In 2.0.24 to 2.0.28 A was
-// the game's own with the jacket's inside and rolled cuffs white
+// Sonya's Blue (SQUARE) and Black (TRIANGLE), on her first costume. Blue (the owner, 2026-12-15, and from 2.0.30
+// 2026-12-20: "for the blue costume the back and front of the jacket blue and make the sleves of the jacket white and
+// the roll up sleves make it blue then make the inside of her jacket and make it white and amke the shirt blue and tek
+// the eagle on the back of her jacket and make it white and the outline of the bird in red and make the red of the bird
+// a brighter red"), made from her first costume's other colours, the only ones with the eagle on the jacket's back
+// (their jacket white, its sleeves without patches, their crop top purple; all else the same as its own colours): the
+// jacket (AP_sb_vest, AP_sb_vest_2) in the blue of Nightwolf's trousers, its sleeves white, its rolled cuffs the
+// sleeves' blue (kRampSonyaSleeveBlue), its inside and collar white, the crop top the jacket's blue
+// (kSonyaPurpleToBlue), the eagle's body and light feathers white, its dark red brown feathers and black outline a
+// brighter red (kRampSonyaEagleRed), its beak and talons yellow as they are; her brass belt, black pants, fingerless
+// gloves, choker and boots as the game has them. Until 2.0.30 Blue was made from her own colours: blue sleeves with her
+// patches, light grey cuffs and lining, her own white crop top, no eagle (until 2.0.23 it was the concept's Forest, a
+// deep green jacket and a black top). Black, the concept's: a black jacket, a light grey crop top, cuffs and lining,
+// the metal of her belt, pouches and gloves silver, her patches, black pants, fingerless gloves, choker and boots kept
+// Her first costume's own colours (A): Forest, the concept's (the owner, 2026-12-20: "make sonyas default costume one a
+// green jacket with the white inside and green cuffs with a white shirt on the inside", then the same day "also in the
+// green on emake the roll up sleves part her cuffs outside of her jacket and make it white"): the jacket's body (vest,
+// vest_2) and sleeves (their patches kept) Forest's deep green (kOliveToForest), its rolled cuffs, inside and collar
+// white (kRampWhite), her crop top white (kSonyaTopWhite); her brass belt, black pants, fingerless gloves, choker and
+// boots kept. In 2.0.29 its sleeves and cuffs were white and its crop top black; in 2.0.24 to 2.0.28 A was the game's
+// own with the jacket's inside and rolled cuffs white; until 2.0.23 Forest (a light grey inside and cuffs, a black top)
+// was on SQUARE
 const std::vector<Rebuild> kSonyaForestRebuild = {
-    {"inner_vest", "sfner_vest", &kSonyaInnerVest, {&kRampWhite, &kRampWhite}, 2},
-    {"sleeve", "sfeeve", &kSonyaSleeve, {&kRampWhite}, 1}};
+    {"inner_vest", "sfner_vest", &kSonyaInnerVest, {&kRampWhite, &kRampWhite}, 2}};
 const std::vector<Recolouring> kSonyaForest = {{"vest", &kOliveToForest, "sfst"},
                                                {"vest_2", &kOliveToForest, "sfst_2"},
-                                               {"torso", nullptr, "sfrso", &kSonyaTopBlack}};
-const std::vector<Rebuild> kSonyaBlue = {
-    {"inner_vest", "sbner_vest", &kSonyaInnerVest, {&kRampCuffGrey, &kRampCuffGrey}, 2},
-    {"vest", "sbst", &kSonyaVest, {&kRampSonyaVestBlue}, 1},
-    {"vest_2", "sbst_2", &kSonyaVest, {&kRampSonyaVestBlue}, 1},
-    {"sleeve", "sbeeve", &kSonyaSleeve, {&kRampSonyaSleeveBlue}, 1}};
+                                               {"sleeve", &kOliveToForest, "sfeeve"},
+                                               {"torso", nullptr, "sfrso", &kSonyaTopWhite}};
+const std::vector<Rebuild> kSonyaBlueRebuild = {
+    {"AP_inner_vest", "BL_inner_vest", &kSonyaInnerVest, {&kRampWhite, &kRampSonyaSleeveBlue}, 2},
+    {"AP_sb_vest", "BL_sb_vest", &kSonyaJacketEagle, {&kRampSonyaVestBlue, &kRampWhite, &kRampSonyaEagleRed}, 3},
+    {"AP_sb_vest_2", "BL_sb_vest_2", &kSonyaJacketEagle2, {&kRampSonyaVestBlue, &kRampWhite, &kRampSonyaEagleRed}, 3},
+    {"AP_sb_sleeve", "BL_sb_sleeve", &kSonyaSleeveAll, {&kRampWhite}, 1}};
+const std::vector<Recolouring> kSonyaBlue = {{"AP_torso", &kSonyaPurpleToBlue, "BL_torso"}};
 const std::vector<Rebuild> kSonyaBlackRebuild = {
     {"inner_vest", "skner_vest", &kSonyaInnerVest, {&kRampCuffGrey, &kRampCuffGrey}, 2},
     {"hair", "skir", &kSonyaMetal, {&kRampSilver}, 1}};
@@ -1567,12 +1583,12 @@ std::vector<Fighter> g_fighters = {
       {true, true, Shown::Square, "JOHNNY_CAGE_WHITE_IN_COLOURS.SEC", kCageWhite, {}},
       {true, false, Shown::Triangle, "JOHNNY_CAGE_RED_BLACK.SEC", kCageRedBlack, {}},
       {true, true, Shown::Triangle, "JOHNNY_CAGE_RED_BLACK_IN_COLOURS.SEC", kCageRedBlack, {}}}},
-    // her first costume's own colours (A) Forest with white sleeves (first: a picked look wins); on her first costume:
-    // SQUARE Blue, TRIANGLE Black
+    // her first costume's own colours (A) Forest (first: a picked look wins); on her first costume: SQUARE Blue (made
+    // from its other colours), TRIANGLE Black
     {kSonya, "SONYA", false, "sonya.ssf", {}, "x_sonya.ssf",
      {{false, false, Shown::Always, "SONYA_FOREST.SEC", kSonyaForestRebuild, kSonyaForest},
-      {false, false, Shown::Square, "SONYA_BLUE.SEC", kSonyaBlue, {}},
-      {false, true, Shown::Square, "SONYA_BLUE_IN_COLOURS.SEC", kSonyaBlue, {}},
+      {true, false, Shown::Square, "SONYA_BLUE.SEC", kSonyaBlueRebuild, kSonyaBlue},
+      {true, true, Shown::Square, "SONYA_BLUE_IN_COLOURS.SEC", kSonyaBlueRebuild, kSonyaBlue},
       {false, false, Shown::Triangle, "SONYA_BLACK.SEC", kSonyaBlackRebuild, kSonyaBlack},
       {false, true, Shown::Triangle, "SONYA_BLACK_IN_COLOURS.SEC", kSonyaBlackRebuild, kSonyaBlack}}},
     // on her first costume: SQUARE All Black (Jet Black), TRIANGLE Sky Blue (Sub-Zero's, Deep Blue until 2.0.6), LT with
