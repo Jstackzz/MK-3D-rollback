@@ -164,7 +164,7 @@ constexpr uint32_t kProjectileVictim = 0x10;  // the fighter it is against
 constexpr uint32_t kObjectPlace = 0x84;       // x, height, z
 constexpr uint32_t kSideOf = 0x148;           // a fighter's side: 0 or 1
 constexpr uint32_t kSphereCentre = 0x44, kSphereRadius = 0x50;
-constexpr float kPuddleReach = 0.55f;  // its size: a sphere's edge this near its middle
+constexpr float kPuddleReach = 0.6f;   // its size: a sphere's edge this near its middle
 constexpr uint32_t kProjectileReach = 0x38;  // where the game's own test reads it
 constexpr float kLegOver = 1.1f;      // its underside at most this high above the puddle
 constexpr float kOnFloor = 0.2f;      // and the fighter's lowest sphere this near the floor: one foot on it
