@@ -58,6 +58,7 @@ X86_EXTERN_FUNC(__imp__sub_00138100);
 X86_EXTERN_FUNC(__imp__sub_00051B20);
 X86_EXTERN_FUNC(__imp__sub_00050DF0);
 X86_EXTERN_FUNC(__imp__sub_00053070);
+X86_EXTERN_FUNC(__imp__sub_000580C0);
 
 namespace mkda::rules {
 namespace {
@@ -136,6 +137,23 @@ constexpr uint32_t kMoveGate = 0x168, kStanceWait = 0x164;  // no new move, no s
 constexpr uint32_t kHit = 1;
 constexpr uint32_t kHoldWait = 120;  // frames after the hit that the attacker's gate is waited for
 
+// Moves whose strike, blocked, keeps the blocker in its block reaction `frames` longer. The reaction (sub_0011BD80)
+// shows the block for a frame (sub_00055D20 waits it out) and then asks whether block is still held (its call of
+// sub_000580C0) to go on to holding block, crouch blocking or stance. Before that ask the blocker waits a frame at a
+// time in its block state, its task parked, so it does nothing before, whatever it presses. `after` is the command
+// after the strike, counted from the script's name; the contact word says the strike was blocked.
+struct BlockStun {
+    uint32_t character;
+    const char* script;
+    uint32_t after;
+    uint32_t frames;
+};
+constexpr BlockStun kBlockStuns[] = {
+    {kBoRaiCho, "mizong_4_away", 0x764, 2},
+};
+constexpr uint32_t kStunAsk = 0x11C083;  // where the reaction's ask returns to
+constexpr uint32_t kStunWait = 10;       // frames after the block was seen that the blocker's ask is waited for
+
 // the block lock, see the hook of sub_000537B0
 constexpr uint32_t kLockLater = 4;          // frames
 constexpr uint32_t kFrameCount = 0x42A888;  // the count sub_000E7A90 times the block reaction with
@@ -148,8 +166,9 @@ constexpr uint32_t kComputer = 0x20C;       // not 0: the computer plays this fi
 // set aside for the Puke Puddle's test (the hook of sub_000E97A0); per side, when a kOpensAfter move was seen blocked;
 // per side, down from a knockdown it could tech roll out of (the hook of sub_00051290) and not free or hit since;
 // per side, for a kHitHolds move, the count when it was first seen to hit, the count its opponent is held to, and which
-// entry of the table it is
-constexpr uint32_t kComboOf = 0, kSeenOf = 8, kLockAttack = 16, kLockSince = 24, kStyleAt = 32, kStrikeLive = 40, kFirstStrike = 48, kHeldHits = 56, kKickBlocked = 60, kTechDown = 68, kHitHold = 76, kHitUntil = 84, kHitIndex = 92, kBytes = 100;
+// entry of the table it is; per side, for a kBlockStuns move, the count when it was first seen blocked and which entry
+// it is, and per side, the count a blocker waits in its block reaction to
+constexpr uint32_t kComboOf = 0, kSeenOf = 8, kLockAttack = 16, kLockSince = 24, kStyleAt = 32, kStrikeLive = 40, kFirstStrike = 48, kHeldHits = 56, kKickBlocked = 60, kTechDown = 68, kHitHold = 76, kHitUntil = 84, kHitIndex = 92, kStunSeen = 100, kStunIndex = 108, kStunUntil = 116, kBytes = 124;
 uint32_t g_mem = 0;
 uint32_t g_logged = 0;  // rule lines logged so far, the first 200 (LOG_FIRST is silent in release builds)
 
@@ -352,11 +371,67 @@ bool HeldByHit(uint32_t f) {
     return since && (!until || kernel::R32(kGameFrames) + 1 < until);
 }
 
+// a fighter in a kBlockStuns move, from its strike on
+bool InBlockStun(uint32_t f, const BlockStun& move) {
+    const uint32_t kind = kernel::R32(f + kState) & 0xFF00;
+    if (kind != 0x1200 && kind != 0x1300) return false;
+    const uint32_t name = kernel::R32(f + kScriptName);
+    const size_t size = std::strlen(move.script) + 1;
+    return kernel::R32(f + kCharacterId) == move.character && mem::IsCommitted(name) &&
+           mem::IsCommitted(name + uint32_t(size) - 1) && std::memcmp(kernel::HostPtr(name), move.script, size) == 0 &&
+           kernel::R32(f + kCommand) - name >= move.after;
+}
+
+// from a frame's top, so both sides have it before either's task runs: the count a kBlockStuns move was first seen
+// blocked, kept while the move goes on and at least kStunWait frames; with it gone, the opponent's wait too
+void BlockStunSeen(uint32_t f, int side, uint32_t m) {
+    uint32_t seen = kernel::R32(m + kStunSeen + side * 4), index = kernel::R32(m + kStunIndex + side * 4);
+    const uint32_t now = kernel::R32(kGameFrames);
+    bool in = false;
+    if (f && mem::IsCommitted(f) && kernel::R32(f + kContact) == kBlocked) {
+        for (uint32_t i = 0; i < std::size(kBlockStuns) && !in; i++) {
+            if (!InBlockStun(f, kBlockStuns[i])) continue;
+            in = true;
+            if (!seen) {
+                seen = now;
+                index = i;
+            }
+        }
+    }
+    if (seen && !in && (now > seen + kStunWait || now < seen)) seen = 0;
+    if (!seen) kernel::W32(m + kStunUntil + (1 - side) * 4, 0);
+    kernel::W32(m + kStunSeen + side * 4, seen);
+    kernel::W32(m + kStunIndex + side * 4, index);
+}
+
 void BlockRules(int side, uint32_t m) {
     const uint32_t f = kernel::R32(kFighter[side]);
     ForwardThreeBlock(f, side, m);
     OpensAfterBlock(f, side, m);
     HitHolds(side, m);
+    BlockStunSeen(f, side, m);
+}
+
+// a blocker at its block reaction's ask, for the first time since the opponent's kBlockStuns move was seen blocked:
+// the count it waits to from here
+bool BlockStunStarts(uint32_t f) {
+    const uint32_t m = Mem();
+    const int side = Side(f);
+    if (!m || side < 0) return false;
+    const uint32_t seen = kernel::R32(m + kStunSeen + (1 - side) * 4);
+    const uint32_t index = kernel::R32(m + kStunIndex + (1 - side) * 4);
+    const uint32_t now = kernel::R32(kGameFrames);
+    if (!seen || now > seen + kStunWait || kernel::R32(m + kStunUntil + side * 4) || index >= std::size(kBlockStuns))
+        return false;
+    kernel::W32(m + kStunUntil + side * 4, now + kBlockStuns[index].frames);
+    return true;
+}
+
+// still waiting in the block reaction
+bool InBlockStunWait(uint32_t f) {
+    const uint32_t m = Mem();
+    const int side = Side(f);
+    return m && side >= 0 && kernel::R32(kGameFrames) < kernel::R32(m + kStunUntil + side * 4);
 }
 
 // The special button's wait holds through a pause (2.0.0). The BLACK command (sub_000EA4B0) starts no move while the
@@ -537,6 +612,20 @@ X86_FUNC(sub_00053070) {
         x86_icall(ctx, base, kernel::R32(kernel::R32(kernel::R32(0x321428)) + 0x18));
     }
     __imp__sub_00053070(ctx, base);
+}
+
+// the block reaction's ask whether block is still held: a kBlockStuns move's blocker waits before it a frame at a time,
+// as the reaction's own wait does (the wait time 0x321420, the task's yield at vtable +0x18)
+X86_FUNC(sub_000580C0) {
+    using namespace mkda::rules;
+    if (kernel::R32(ctx.esp) == kStunAsk && BlockStunStarts(kernel::R32(kSelf))) {
+        while (InBlockStunWait(kernel::R32(kSelf))) {
+            kernel::W32(0x321420, 0x3F800000);
+            X86_PUSH32(0x55D52u);
+            x86_icall(ctx, base, kernel::R32(kernel::R32(kernel::R32(0x321428)) + 0x18));
+        }
+    }
+    __imp__sub_000580C0(ctx, base);
 }
 
 // a character's special moves for a button: the limited ones are not looked at past their hits
