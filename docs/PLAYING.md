@@ -658,8 +658,10 @@ whether to trust it: compare it with your host's.
     embroidery on her boots and gloves, the designs on the gi and the mask's
     top edge along the cheeks blue.
   - Sonya: Square, Blue (a jacket in the blue of Nightwolf's trousers in
-    Mortal Kombat 3, with a white collar and inside, her own white top, grey
-    cuffs, her brass belt; a deep green jacket and a black top until 2.0.23);
+    Mortal Kombat 3 with white sleeves, blue cuffs, a white collar and
+    inside, a blue top, the eagle on its back white with a bright red
+    outline, the band at its hem blue with its gold buckle, her brass belt;
+    a deep green jacket and a black top until 2.0.23);
     Triangle, Black (a black jacket, a light grey top and cuffs, silver belt
     pieces); both on her first costume (from 1.0.21).
   - Reptile: Square, dark green and black on his first costume, with its

@@ -26,10 +26,12 @@
 //                TRIANGLE Yellow Pants (black above, the trousers and ropes in Gold Vest's gold); LT held, on his
 //                first costume: SQUARE black and gold, TRIANGLE white and gold
 //   JOHNNY CAGE  on his second costume's other colours: SQUARE White, TRIANGLE Red/Black (a red bow tie)
-//   SONYA        her first costume's own colours Forest with white sleeves and inside (2.0.24 to 2.0.28 the game's
-//                with white inside and cuffs); on it: SQUARE Blue
-//                (her jacket in the blue of Nightwolf's trousers in Mortal Kombat 3, white inside, her own white top;
-//                Forest, a deep green jacket and a black top, until 2.0.23), TRIANGLE Black
+//   SONYA        her first costume's own colours Forest, a green jacket, cuffs and sleeves, a white inside and top
+//                (2.0.29 white sleeves and cuffs, a black top; 2.0.24 to 2.0.28 the game's with white inside and
+//                cuffs); on it: SQUARE Blue (from its other colours: a jacket in the blue of Nightwolf's trousers in
+//                Mortal Kombat 3 with white sleeves, blue cuffs, a white inside, a blue top and the eagle on its back
+//                white with a bright red outline; its own colours with blue sleeves until 2.0.29, Forest until
+//                2.0.23), TRIANGLE Black
 //   FROST        on her first costume: SQUARE All Black, TRIANGLE Sky Blue (Sub-Zero's sky blue), LT with SQUARE its
 //                own colours with a black gi, leg belt, mask and embroidery on her boots and gloves, the gi's designs
 //                and the mask's top edge blue
