@@ -127,9 +127,12 @@ constexpr Except kWhiteMaskBase{0, 180, 180, 0.42, 0.0, 0, 0.0, 1.25};
 constexpr Except kKeepGoldWide{44, 26, 34, 0.15, 0.12, 0, 0.0, 0.0};
 // Reptile's bronze kept, the grey of his shoulder guards and the clasps beside it near black
 constexpr Except kKeepBronze{35, 15, 25, 0.3, 0.1, 0, 0.0, 0.3};
-// Sonya's Black: her first costume's olive jacket (hue 73 to 100, saturation about 0.23) black (its patches, other
-// colours, kept), her crop top (light grey, unsaturated) a cool light grey, her skin (hue about 31, saturated) kept
+// Sonya's first costume: her olive jacket (hue 73 to 100, saturation about 0.23) a deep green (Forest) or black (its
+// patches, other colours, kept); her crop top (light grey, unsaturated) black or a cool light grey, her skin (hue about
+// 31, saturated) kept
+constexpr Rule kOliveToForest{88, 20, 30, 0.05, 118, 1.0, 1.0, 0.45};
 constexpr Rule kOliveToBlack{88, 20, 30, 0.05, 0, 0.0, 0.38, 0.0};
+constexpr Except kSonyaTopBlack{30, 15, 25, 0.28, 0.0, 0, 0.0, 0.22};
 constexpr Except kSonyaTopGrey{30, 15, 25, 0.28, 0.0, 220, 0.05, 0.85};
 // Shang Tsung's robe, sashes, belt, boots (and hair) black, his gold (hue 23 to 69, saturated, not too dark) kept
 constexpr Except kBlackButGold{46, 23, 26, 0.45, 0.2, 0, 0.0, 0.22};
@@ -1041,10 +1044,20 @@ const std::vector<Recolouring> kShangBlackGold = {{"ShangTsungTexture2", nullptr
 // until 2.0.23 this look was the concept's Forest, a deep green jacket and a black top); Black, the concept's, a black
 // jacket, a light grey crop top, cuffs and lining, the metal of her belt, pouches and gloves silver. Both keep her
 // patches, black pants, fingerless gloves, choker and boots
-// Her first costume's own colours (A) with the jacket's inside and rolled cuffs white, all else the game's (the owner,
-// 2026-12-15)
-const std::vector<Rebuild> kSonyaWhiteInside = {
-    {"inner_vest", "swner_vest", &kSonyaInnerVest, {&kRampWhite, &kRampWhite}, 2}};
+// Her first costume's own colours (A): Forest, the concept's, as it was on SQUARE until 2.0.23 (the owner,
+// 2026-12-19: "make that her normal costume one so when you press A it should be the green that we had before"), with
+// white sleeves and a white inside (the owner, the same day: "make sure that the inside of her jacket is white and the
+// sleves are wehite are as well so just make the jacket greet"): the jacket's body (vest, vest_2) Forest's deep green;
+// its sleeves (the sleeve texture's cloth, kSonyaSleeve's class 0; their patches kept), inside, collar and rolled cuffs
+// (kSonyaInnerVest) white, kRampWhite (2.0.23's Forest had them kRampCuffGrey's light grey); a black crop top, her
+// brass belt as it is, her patches, black pants, fingerless gloves, choker and boots kept. In 2.0.24 to 2.0.28 A was
+// the game's own with the jacket's inside and rolled cuffs white
+const std::vector<Rebuild> kSonyaForestRebuild = {
+    {"inner_vest", "sfner_vest", &kSonyaInnerVest, {&kRampWhite, &kRampWhite}, 2},
+    {"sleeve", "sfeeve", &kSonyaSleeve, {&kRampWhite}, 1}};
+const std::vector<Recolouring> kSonyaForest = {{"vest", &kOliveToForest, "sfst"},
+                                               {"vest_2", &kOliveToForest, "sfst_2"},
+                                               {"torso", nullptr, "sfrso", &kSonyaTopBlack}};
 const std::vector<Rebuild> kSonyaBlue = {
     {"inner_vest", "sbner_vest", &kSonyaInnerVest, {&kRampCuffGrey, &kRampCuffGrey}, 2},
     {"vest", "sbst", &kSonyaVest, {&kRampSonyaVestBlue}, 1},
@@ -1554,9 +1567,10 @@ std::vector<Fighter> g_fighters = {
       {true, true, Shown::Square, "JOHNNY_CAGE_WHITE_IN_COLOURS.SEC", kCageWhite, {}},
       {true, false, Shown::Triangle, "JOHNNY_CAGE_RED_BLACK.SEC", kCageRedBlack, {}},
       {true, true, Shown::Triangle, "JOHNNY_CAGE_RED_BLACK_IN_COLOURS.SEC", kCageRedBlack, {}}}},
-    // her first costume with white cuffs and a white inside to its jacket; on it: SQUARE Blue, TRIANGLE Black
+    // her first costume's own colours (A) Forest with white sleeves (first: a picked look wins); on her first costume:
+    // SQUARE Blue, TRIANGLE Black
     {kSonya, "SONYA", false, "sonya.ssf", {}, "x_sonya.ssf",
-     {{false, false, Shown::Always, "SONYA_WHITE_INSIDE.SEC", kSonyaWhiteInside, {}},  // first: a picked look wins
+     {{false, false, Shown::Always, "SONYA_FOREST.SEC", kSonyaForestRebuild, kSonyaForest},
       {false, false, Shown::Square, "SONYA_BLUE.SEC", kSonyaBlue, {}},
       {false, true, Shown::Square, "SONYA_BLUE_IN_COLOURS.SEC", kSonyaBlue, {}},
       {false, false, Shown::Triangle, "SONYA_BLACK.SEC", kSonyaBlackRebuild, kSonyaBlack},
