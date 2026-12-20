@@ -189,7 +189,17 @@ constexpr float kLegOver = 1.1f;      // its underside at most this high above t
 constexpr float kOnFloor = 0.2f;      // and the fighter's lowest sphere this near the floor: one foot on it
 constexpr uint32_t kBodyObject = 0x28;   // a fighter's object: +0x98 how fast it goes up
 constexpr uint32_t kBodyPoint = 0xA28;   // a fighter's body point: x, height, z
-constexpr float kLandReach = 0.5f + kPuddleReach;  // a landing's body point this near the middle: a little inside where standing slips
+// The splats drawn on the floor, which the game's own logic scatters and grows (sub_00093240, the effect's task): the
+// task's data holds the effect's block, the block its object and three copies of the splats, one read a frame.
+constexpr uint32_t kTaskList = 0x32141C;  // nodes: +0x00 the task, +0x04 the next node, +0x10 the task's serial
+constexpr uint32_t kNodeNext = 0x04, kNodeSerial = 0x10;
+constexpr uint32_t kTaskSerial = 0x04, kTaskId = 0x08, kTaskRoutine = 0x30, kTaskData = 0x38;
+constexpr uint32_t kSplatTask = 0xA002, kSplatRoutine = 0x93240;
+constexpr uint32_t kBlockObject = 0x2C, kBlockSerial = 0x30, kBlockBytes = 0x1000;
+constexpr uint32_t kSplatCount = 0x9C, kSplatCopy = 0xA4, kSplatStride = 0x13C;
+constexpr uint32_t kCopyBytes = 0x60, kCopyPlaces = 0xE0, kCopySizes = 0xEC;
+constexpr uint32_t kMaxSplats = 64;
+constexpr float kSplatRadius = 0.43f;  // of a splat's width: the round part of its picture
 
 // Scorpion's Hellfire, see the hook of sub_00051B20
 constexpr uint32_t kScorpion = 0x00;
@@ -568,29 +578,86 @@ bool KickOverPuddle() {
     return over && lowest < kOnFloor;
 }
 
-// a fighter landing from a jump where standing would slip: still in the jump (0x6001 forward, 0x6200 back, 0x32xx an
-// attack in the air; not 0x6000, the take-off) and not going up, a foot on the floor, its body point near the middle
-bool JumpLandsIn() {
+// the splats on the floor of the puddle whose object this is: the effect nearest to it
+struct Splats {
+    uint32_t places = 0, sizes = 0, stride = 0, count = 0;
+
+    // a circle on the floor touches one of them
+    bool Touch(float x, float z, float r) const {
+        for (uint32_t i = 0; i < count; i++) {
+            const float dx = x - ReadFloat(places + i * stride), dz = z - ReadFloat(places + i * stride + 8);
+            const float reach = ReadFloat(sizes + i * stride) * kSplatRadius + r;
+            if (dx * dx + dz * dz < reach * reach) return true;
+        }
+        return false;
+    }
+};
+
+Splats SplatsOf(uint32_t object) {
+    Splats out;
+    float nearest = 1.0f;  // squared: one further away is another puddle's
+    uint32_t node = kernel::R32(kTaskList);
+    for (int i = 0; node && mem::IsCommitted(node) && i < 1024; i++, node = kernel::R32(node + kNodeNext)) {
+        const uint32_t task = kernel::R32(node);
+        if (!task || !mem::IsCommitted(task) || kernel::R32(node + kNodeSerial) != kernel::R32(task + kTaskSerial) ||
+            kernel::R32(task + kTaskId) != kSplatTask || kernel::R32(task + kTaskRoutine) != kSplatRoutine)
+            continue;
+        const uint32_t data = kernel::R32(task + kTaskData);
+        const uint32_t block = data && mem::IsCommitted(data) ? kernel::R32(data) : 0;
+        if (!block || !mem::IsCommitted(block) || !mem::IsCommitted(block + kBlockBytes - 1)) continue;
+        const uint32_t at = kernel::R32(block + kBlockObject);
+        if (!at || !mem::IsCommitted(at) || kernel::R32(at + 4) != kernel::R32(block + kBlockSerial)) continue;
+        const float dx = ReadFloat(at + kObjectPlace) - ReadFloat(object + kObjectPlace);
+        const float dz = ReadFloat(at + kObjectPlace + 8) - ReadFloat(object + kObjectPlace + 8);
+        const uint32_t count = kernel::R32(block + kSplatCount), copy = kernel::R32(block + kSplatCopy);
+        if (dx * dx + dz * dz >= nearest || !count || count > kMaxSplats || copy > 2) continue;
+        Splats s;
+        s.places = kernel::R32(block + kCopyPlaces + copy * kCopyBytes);
+        s.sizes = kernel::R32(block + kCopySizes + copy * kCopyBytes);
+        s.stride = kernel::R32(block + kSplatStride);
+        s.count = count;
+        const uint32_t bytes = count * s.stride;
+        if (!s.places || !s.sizes || s.stride < 12 || s.stride > 64 || !mem::IsCommitted(s.places) ||
+            !mem::IsCommitted(s.sizes) || !mem::IsCommitted(s.places + bytes - 1) ||
+            !mem::IsCommitted(s.sizes + bytes - 1))
+            continue;
+        nearest = dx * dx + dz * dz;
+        out = s;
+    }
+    return out;
+}
+
+// a fighter with a foot at the floor on one of them, or coming down from a jump (0x6001 forward, 0x6200 back, 0x32xx an
+// attack in the air; not 0x6000, the take-off) with a foot at the floor and its body over them. Only a fighter that acts
+// for itself: one that is hit or down has the game's own test alone.
+bool StandsInPuddle() {
     const uint32_t p = kernel::R32(kProjectile), o = kernel::R32(kProjectileObject);
     const uint32_t victim = p ? kernel::R32(p + kProjectileVictim) : 0;
     if (!o || !victim) return false;
     const uint32_t state = kernel::R32(victim + kState), kind = state & 0xFF00;
     const uint32_t side = kernel::R32(victim + kSideOf);
-    if ((kind != 0x3200 && kind != 0x6200 && (kind != 0x6000 || state == 0x6000)) || side > 1) return false;
-    const uint32_t body = kernel::R32(victim + kBodyObject);
-    if (!body || !mem::IsCommitted(body + 0x9B) || ReadFloat(body + 0x98) > 0.0f) return false;
-    const float px = ReadFloat(o + kObjectPlace), py = ReadFloat(o + kObjectPlace + 4), pz = ReadFloat(o + kObjectPlace + 8);
-    const float dx = ReadFloat(victim + kBodyPoint) - px, dz = ReadFloat(victim + kBodyPoint + 8) - pz;
-    if (dx * dx + dz * dz >= kLandReach * kLandReach) return false;
+    const bool air = kind == 0x3200 || kind == 0x6200 || (kind == 0x6000 && state != 0x6000);
+    const bool turns = kind == 0x0200;  // turning round on its feet, as after a jump past the other one
+    if (side > 1 || !(air || turns || state == 0x6000 || Free(state))) return false;
     const uint32_t spheres = kernel::R32(kShape[side] + 4), count = kernel::R32(kShape[side] + 0x18);
     if (!spheres || !count || count > 64 || !mem::IsCommitted(spheres) ||
         !mem::IsCommitted(spheres + count * kSphereSize - 1))
         return false;
+    const float floor = ReadFloat(o + kObjectPlace + 4);
+    Splats splats;
+    bool down = false;
     for (uint32_t i = 0; i < count; i++) {
         const uint32_t c = spheres + i * kSphereSize + kSphereCentre;
-        if (ReadFloat(c + 4) - ReadFloat(spheres + i * kSphereSize + kSphereRadius) - py < kOnFloor) return true;
+        const float r = ReadFloat(spheres + i * kSphereSize + kSphereRadius);
+        if (ReadFloat(c + 4) - r - floor >= kOnFloor) continue;
+        if (!down) splats = SplatsOf(o);
+        down = true;
+        if (splats.Touch(ReadFloat(c), ReadFloat(c + 8), r)) return true;
     }
-    return false;
+    if (!down || !air) return false;
+    const uint32_t body = kernel::R32(victim + kBodyObject);
+    if (!body || !mem::IsCommitted(body + 0x9B) || ReadFloat(body + 0x98) > 0.0f) return false;
+    return splats.Touch(ReadFloat(victim + kBodyPoint), ReadFloat(victim + kBodyPoint + 8), 0.0f);
 }
 
 }  // namespace
@@ -773,8 +840,7 @@ X86_FUNC(sub_00051B20) {
 // The puddle only touches what is low down. A fighter kicking through it, on one foot beside its middle with the kicking leg
 // over it, stayed out of it as it turned on, went on past and left it behind: the kick hit Bo and the puddle did nothing.
 // Now an attacker with a foot on the floor and its body over the puddle's middle slips too: the kick and the puddle trade.
-// A jump that came down with its feet past the low part could jump away again untouched where standing slips; it
-// lands in it now (JumpLandsIn).
+// Feet at the floor and jumps coming down are asked with the splats on the floor too (StandsInPuddle).
 // sub_001381E0, the puddle's own test, answers 0 for a touch and 4 for none.
 X86_FUNC(sub_001381E0) {
     using namespace mkda::rules;
@@ -787,7 +853,7 @@ X86_FUNC(sub_001381E0) {
     if (ctx.eax == 4 && KickOverPuddle()) {
         if (LogMore()) LOGR("rules: an attack over Bo' Rai Cho's puddle: it slips");
         ctx.eax = 0;
-    } else if (ctx.eax == 4 && JumpLandsIn()) {
+    } else if (ctx.eax == 4 && StandsInPuddle()) {
         ctx.eax = 0;
     }
 }
