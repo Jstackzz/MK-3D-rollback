@@ -7881,16 +7881,9 @@ constexpr uint16_t kSonyaSleeveRuns[][2] = {
     {255, 1}, {0, 17}, {255, 1}, {0, 232}, {255, 3}, {0, 1475}};
 constexpr ClassMap kSonyaSleeve{kSonyaSleeveRuns, sizeof(kSonyaSleeveRuns) / sizeof(kSonyaSleeveRuns[0]), 256, 128};
 
-// Sonya's sleeves in her first costume's other colours (AP_sb_sleeve, no patches on them): 0 all of it
-constexpr uint16_t kSonyaSleeveAllRuns[][2] = {
-    {0, 32768}};
-constexpr ClassMap kSonyaSleeveAll{kSonyaSleeveAllRuns,
-                                   sizeof(kSonyaSleeveAllRuns) / sizeof(kSonyaSleeveAllRuns[0]), 256, 128};
-
 // Sonya's jacket in her first costume's other colours (AP_sb_vest), the back of it the wing of the eagle on her back: 0
-// the cloth, 1 the eagle's light parts (its body, head and the light feathers) and the band at the jacket's hem (rows
-// 109 to 126, its gold buckle another texture's), 2 its dark red and brown feathers and its black outline, 255 the
-// ground round it
+// the cloth, 1 the eagle's light parts (its body, head and the light feathers), 2 its dark red and brown feathers and
+// its black outline, 255 the ground round it
 constexpr uint16_t kSonyaJacketEagleRuns[][2] = {
     {255, 2}, {0, 87}, {255, 41}, {0, 87}, {255, 41}, {0, 88}, {255, 40}, {0, 88}, {255, 40}, {0, 88}, {255, 39},
     {0, 89}, {255, 39}, {0, 89}, {255, 39}, {0, 89}, {255, 39}, {0, 89}, {255, 39}, {0, 89}, {255, 39}, {0, 90},
@@ -7942,17 +7935,15 @@ constexpr uint16_t kSonyaJacketEagleRuns[][2] = {
     {2, 1}, {1, 3}, {2, 1}, {1, 1}, {2, 4}, {1, 2}, {0, 109}, {255, 7}, {0, 1}, {1, 8}, {0, 1}, {1, 1}, {0, 110},
     {255, 7}, {0, 6}, {1, 2}, {0, 113}, {255, 7}, {0, 121}, {255, 7}, {0, 121}, {255, 7}, {0, 121}, {255, 7}, {0, 121},
     {255, 7}, {0, 121}, {255, 7}, {0, 121}, {255, 7}, {0, 121}, {255, 7}, {0, 121}, {255, 7}, {0, 121}, {255, 7},
-    {0, 121}, {255, 7}, {1, 106}, {0, 15}, {255, 7}, {1, 106}, {0, 15}, {255, 7}, {1, 106}, {0, 15}, {255, 7}, {1, 106},
-    {0, 15}, {255, 7}, {1, 106}, {0, 15}, {255, 7}, {1, 106}, {0, 15}, {255, 7}, {1, 106}, {0, 15}, {255, 7}, {1, 106},
-    {0, 15}, {255, 7}, {1, 106}, {0, 15}, {255, 7}, {1, 106}, {0, 15}, {255, 7}, {1, 106}, {0, 15}, {255, 7}, {1, 106},
-    {0, 15}, {255, 7}, {1, 106}, {0, 15}, {255, 7}, {1, 106}, {0, 15}, {255, 7}, {1, 106}, {0, 15}, {255, 7}, {1, 106},
-    {0, 16}, {255, 7}, {1, 105}, {0, 16}, {255, 7}, {1, 40}, {255, 32}, {1, 33}, {0, 16}, {255, 133}};
+    {0, 121}, {255, 7}, {0, 121}, {255, 7}, {0, 121}, {255, 7}, {0, 121}, {255, 7}, {0, 121}, {255, 7}, {0, 121},
+    {255, 7}, {0, 121}, {255, 7}, {0, 121}, {255, 7}, {0, 121}, {255, 7}, {0, 121}, {255, 7}, {0, 121}, {255, 7},
+    {0, 121}, {255, 7}, {0, 121}, {255, 7}, {0, 121}, {255, 7}, {0, 121}, {255, 7}, {0, 121}, {255, 7}, {0, 122},
+    {255, 7}, {0, 121}, {255, 7}, {0, 40}, {255, 32}, {0, 49}, {255, 133}};
 constexpr ClassMap kSonyaJacketEagle{kSonyaJacketEagleRuns,
                                      sizeof(kSonyaJacketEagleRuns) / sizeof(kSonyaJacketEagleRuns[0]), 128, 128};
 
-// The same, AP_sb_vest_2 (its back the eagle's head, body and talons): 0 the cloth, 1 the eagle's light parts and the
-// band at the hem, 2 its dark red and brown feathers and black outline, 255 its yellow beak and talons and the ground
-// round it
+// The same, AP_sb_vest_2 (its back the eagle's head, body and talons): 0 the cloth, 1 the eagle's light parts, 2 its
+// dark red and brown feathers and black outline, 255 its yellow beak and talons and the ground round it
 constexpr uint16_t kSonyaJacketEagle2Runs[][2] = {
     {255, 2}, {0, 87}, {255, 41}, {0, 87}, {255, 41}, {0, 88}, {255, 40}, {0, 88}, {255, 40}, {0, 88}, {255, 39},
     {0, 89}, {255, 39}, {0, 89}, {255, 39}, {0, 89}, {255, 39}, {0, 89}, {255, 39}, {0, 89}, {255, 39}, {0, 90},
@@ -8007,33 +7998,17 @@ constexpr uint16_t kSonyaJacketEagle2Runs[][2] = {
     {0, 107}, {255, 7}, {1, 9}, {2, 2}, {0, 110}, {255, 7}, {1, 1}, {2, 1}, {1, 3}, {2, 2}, {0, 1}, {2, 2}, {0, 111},
     {255, 7}, {0, 1}, {1, 5}, {0, 115}, {255, 7}, {0, 121}, {255, 7}, {0, 121}, {255, 7}, {0, 121}, {255, 7}, {0, 121},
     {255, 7}, {0, 121}, {255, 7}, {0, 121}, {255, 7}, {0, 121}, {255, 7}, {0, 121}, {255, 7}, {0, 121}, {255, 7},
-    {0, 121}, {255, 7}, {0, 121}, {255, 7}, {1, 106}, {0, 15}, {255, 7}, {1, 106}, {0, 15}, {255, 7}, {1, 106}, {0, 15},
-    {255, 7}, {1, 106}, {0, 15}, {255, 7}, {1, 106}, {0, 15}, {255, 7}, {1, 106}, {0, 15}, {255, 7}, {1, 106}, {0, 15},
-    {255, 7}, {1, 106}, {0, 15}, {255, 7}, {1, 106}, {0, 15}, {255, 7}, {1, 106}, {0, 15}, {255, 7}, {1, 106}, {0, 15},
-    {255, 7}, {1, 106}, {0, 15}, {255, 7}, {1, 106}, {0, 15}, {255, 7}, {1, 106}, {0, 15}, {255, 7}, {1, 106}, {0, 15},
-    {255, 7}, {1, 106}, {0, 16}, {255, 7}, {1, 105}, {0, 16}, {255, 7}, {1, 40}, {255, 32}, {1, 33}, {0, 16},
-    {255, 133}};
+    {0, 121}, {255, 7}, {0, 121}, {255, 7}, {0, 121}, {255, 7}, {0, 121}, {255, 7}, {0, 121}, {255, 7}, {0, 121},
+    {255, 7}, {0, 121}, {255, 7}, {0, 121}, {255, 7}, {0, 121}, {255, 7}, {0, 121}, {255, 7}, {0, 121}, {255, 7},
+    {0, 121}, {255, 7}, {0, 121}, {255, 7}, {0, 121}, {255, 7}, {0, 121}, {255, 7}, {0, 121}, {255, 7}, {0, 121},
+    {255, 7}, {0, 122}, {255, 7}, {0, 121}, {255, 7}, {0, 40}, {255, 32}, {0, 49}, {255, 133}};
 constexpr ClassMap kSonyaJacketEagle2{kSonyaJacketEagle2Runs,
                                       sizeof(kSonyaJacketEagle2Runs) / sizeof(kSonyaJacketEagle2Runs[0]), 128, 128};
 
-// Sonya's fingerless gloves (skin, the same in both her first costume's colours): 0 their black leather, 255 her hands,
-// face and the rest (the gloves' studs are the hair texture's metal)
-constexpr uint16_t kSonyaGlovesRuns[][2] = {
-    {255, 17665}, {0, 16}, {255, 2}, {0, 38}, {255, 200}, {0, 73}, {255, 5}, {0, 3}, {255, 175}, {0, 110}, {255, 146},
-    {0, 111}, {255, 145}, {0, 112}, {255, 144}, {0, 112}, {255, 144}, {0, 112}, {255, 144}, {0, 112}, {255, 144},
-    {0, 109}, {255, 147}, {0, 105}, {255, 151}, {0, 108}, {255, 148}, {0, 111}, {255, 145}, {0, 114}, {255, 142},
-    {0, 117}, {255, 139}, {0, 44}, {255, 8}, {0, 66}, {255, 138}, {0, 43}, {255, 14}, {0, 63}, {255, 147}, {0, 31},
-    {255, 18}, {0, 61}, {255, 145}, {0, 32}, {255, 19}, {0, 61}, {255, 144}, {0, 31}, {255, 20}, {0, 62}, {255, 142},
-    {0, 31}, {255, 21}, {0, 63}, {255, 140}, {0, 31}, {255, 23}, {0, 63}, {255, 137}, {0, 32}, {255, 24}, {0, 64},
-    {255, 135}, {0, 33}, {255, 24}, {0, 66}, {255, 132}, {0, 33}, {255, 25}, {0, 67}, {255, 131}, {0, 32}, {255, 26},
-    {0, 68}, {255, 129}, {0, 33}, {255, 26}, {0, 69}, {255, 127}, {0, 33}, {255, 27}, {0, 55}, {255, 1}, {0, 8},
-    {255, 132}, {0, 34}, {255, 26}, {0, 55}, {255, 141}, {0, 35}, {255, 24}, {0, 56}, {255, 141}, {0, 115}, {255, 141},
-    {0, 116}, {255, 140}, {0, 116}, {255, 141}, {0, 13}, {255, 3}, {0, 99}, {255, 141}, {0, 12}, {255, 4}, {0, 100},
-    {255, 141}, {0, 11}, {255, 4}, {0, 100}, {255, 150}, {0, 1}, {255, 5}, {0, 100}, {255, 156}, {0, 86}, {255, 1},
-    {0, 14}, {255, 155}, {0, 86}, {255, 2}, {0, 14}, {255, 154}, {0, 58}, {255, 5}, {0, 10}, {255, 1}, {0, 12},
-    {255, 3}, {0, 10}, {255, 157}, {0, 56}, {255, 8}, {0, 1}, {255, 10}, {0, 4}, {255, 1}, {0, 1}, {255, 175}, {0, 51},
-    {255, 2}, {0, 2}, {255, 201}, {0, 48}, {255, 209}, {0, 46}, {255, 210}, {0, 40}, {255, 2}, {0, 1}, {255, 1}, {0, 2},
-    {255, 211}, {0, 29}, {255, 236}, {0, 19}, {255, 243}, {0, 1}, {255, 4}, {0, 3}, {255, 3283}};
-constexpr ClassMap kSonyaGloves{kSonyaGlovesRuns, sizeof(kSonyaGlovesRuns) / sizeof(kSonyaGlovesRuns[0]), 256, 128};
+// Sonya's sleeves in her first costume's other colours (AP_sb_sleeve, no patches on them): 0 all of it
+constexpr uint16_t kSonyaSleeveAllRuns[][2] = {
+    {0, 32768}};
+constexpr ClassMap kSonyaSleeveAll{kSonyaSleeveAllRuns,
+                                   sizeof(kSonyaSleeveAllRuns) / sizeof(kSonyaSleeveAllRuns[0]), 256, 128};
 
 }  // namespace mkda::costumes

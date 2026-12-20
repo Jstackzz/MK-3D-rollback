@@ -1054,14 +1054,11 @@ const std::vector<Recolouring> kShangBlackGold = {{"ShangTsungTexture2", nullptr
 // jacket (AP_sb_vest, AP_sb_vest_2) in the blue of Nightwolf's trousers, its sleeves white, its rolled cuffs the
 // sleeves' blue (kRampSonyaSleeveBlue), its inside and collar white, the crop top the jacket's blue
 // (kSonyaPurpleToBlue), the eagle's body and light feathers white, its dark red brown feathers and black outline a
-// brighter red (kRampSonyaEagleRed), its beak and talons yellow as they are; the band at the jacket's hem white, its
-// gold buckle kept, and her fingerless gloves white, their studs kept (the owner, the same day: "for the blue one make
-// the band on the bottom of jacket where the buckle is and make it white and also make her gloves white"); her brass
-// belt, black pants, choker and boots as the game has them. Until 2.0.30 Blue was made from her own colours: blue
-// sleeves with her patches, light grey cuffs and lining, her own white crop top, no eagle (until 2.0.23 it was the
-// concept's Forest, a deep green jacket and a black top). Black, the concept's: a black jacket, a light grey crop top,
-// cuffs and lining, the metal of her belt, pouches and gloves silver, her patches, black pants, fingerless gloves,
-// choker and boots kept
+// brighter red (kRampSonyaEagleRed), its beak and talons yellow as they are; her brass belt, black pants, fingerless
+// gloves, choker and boots as the game has them. Until 2.0.30 Blue was made from her own colours: blue sleeves with her
+// patches, light grey cuffs and lining, her own white crop top, no eagle (until 2.0.23 it was the concept's Forest, a
+// deep green jacket and a black top). Black, the concept's: a black jacket, a light grey crop top, cuffs and lining,
+// the metal of her belt, pouches and gloves silver, her patches, black pants, fingerless gloves, choker and boots kept
 // Her first costume's own colours (A): Forest, the concept's (the owner, 2026-12-20: "make sonyas default costume one a
 // green jacket with the white inside and green cuffs with a white shirt on the inside", then the same day "also in the
 // green on emake the roll up sleves part her cuffs outside of her jacket and make it white"): the jacket's body (vest,
@@ -1080,8 +1077,7 @@ const std::vector<Rebuild> kSonyaBlueRebuild = {
     {"AP_inner_vest", "BL_inner_vest", &kSonyaInnerVest, {&kRampWhite, &kRampSonyaSleeveBlue}, 2},
     {"AP_sb_vest", "BL_sb_vest", &kSonyaJacketEagle, {&kRampSonyaVestBlue, &kRampWhite, &kRampSonyaEagleRed}, 3},
     {"AP_sb_vest_2", "BL_sb_vest_2", &kSonyaJacketEagle2, {&kRampSonyaVestBlue, &kRampWhite, &kRampSonyaEagleRed}, 3},
-    {"AP_sb_sleeve", "BL_sb_sleeve", &kSonyaSleeveAll, {&kRampWhite}, 1},
-    {"skin", "blkn", &kSonyaGloves, {&kRampWhite}, 1}};
+    {"AP_sb_sleeve", "BL_sb_sleeve", &kSonyaSleeveAll, {&kRampWhite}, 1}};
 const std::vector<Recolouring> kSonyaBlue = {{"AP_torso", &kSonyaPurpleToBlue, "BL_torso"}};
 const std::vector<Rebuild> kSonyaBlackRebuild = {
     {"inner_vest", "skner_vest", &kSonyaInnerVest, {&kRampCuffGrey, &kRampCuffGrey}, 2},

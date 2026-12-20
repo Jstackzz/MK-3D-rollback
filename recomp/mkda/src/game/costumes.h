@@ -29,9 +29,8 @@
 //   SONYA        her first costume's own colours Forest, a green jacket and sleeves, white cuffs, inside and top
 //                (2.0.29 white sleeves and cuffs, a black top; 2.0.24 to 2.0.28 the game's with white inside and
 //                cuffs); on it: SQUARE Blue (from its other colours: a jacket in the blue of Nightwolf's trousers in
-//                Mortal Kombat 3 with white sleeves, blue cuffs, a white inside, a blue top, the eagle on its back
-//                white with a bright red outline, the band at its hem white with its gold buckle, white gloves; its
-//                own colours with blue sleeves until 2.0.29, Forest until
+//                Mortal Kombat 3 with white sleeves, blue cuffs, a white inside, a blue top and the eagle on its back
+//                white with a bright red outline; its own colours with blue sleeves until 2.0.29, Forest until
 //                2.0.23), TRIANGLE Black
 //   FROST        on her first costume: SQUARE All Black, TRIANGLE Sky Blue (Sub-Zero's sky blue), LT with SQUARE its
 //                own colours with a black gi, leg belt, mask and embroidery on her boots and gloves, the gi's designs
