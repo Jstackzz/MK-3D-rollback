@@ -785,9 +785,6 @@ struct Fighter {
     std::vector<InPlace> in_place;  // given to the game as `file`
     const char* looks_file;         // the copy of `file` with the looks at its end
     std::vector<Look> looks;
-    // the look (its bits) that two players of this fighter may both wear, each in their side's row: the second to pick
-    // it keeps it, where any other look gives them the costume's other one (Other)
-    uint32_t both = 0;
     // from the game's table at the first frame: the costume's two entries (its own, its other colours'), their list
     // (the file's: one for both) and their sections in the file
     uint32_t row = 0, entry[2] = {}, list = 0, off[2] = {}, size[2] = {};
@@ -806,8 +803,9 @@ struct Fighter {
     }
     // what the second to pick a look (its bits) wears when the other player has it already: the costume's other look on
     // the same buttons (Square and Triangle, LT+Square and LT+Triangle), or 0, the same look on both: there is no
-    // other, or the look is `both`
-    uint32_t Other(uint32_t bits) const { return bits != both && Has(bits ^ kLooks) ? bits ^ kLooks : 0; }
+    // other (the owner, 2026-12-19: "if two people pick costume three it should give the person who picked last costume
+    // four and vice versa"; until 2.0.29 two on Bo' Rai Cho's TRIANGLE both wore it)
+    uint32_t Other(uint32_t bits) const { return Has(bits ^ kLooks) ? bits ^ kLooks : 0; }
     uint32_t RowAt(bool colours) const {
         return row + (second ? (colours ? kSecondColours : kSecond) : (colours ? kFirstColours : kFirst));
     }
@@ -1499,10 +1497,10 @@ std::vector<Fighter> g_fighters = {
     // Burgundy / Charcoal, the owner's concept, made from START's own colours as the game has them (its trousers and
     // boots in his colours in Deception: the very dark brown of his trousers there, the mid brown of the cloth wrapped
     // round his lower legs and the red brown of its straps; the outline, inner designs and medallion of the band round
-    // his hips in the jug's gold, and the whole sash in the boots' brown). Two on TRIANGLE both wear it, each in his
-    // side's row (`both`: kThird), as two on LT with SQUARE did when it was there, in 2.0.18 to 2.0.20; the second to
-    // pick SQUARE gets it, as any fighter's other look. He has no look with LT: LT with SQUARE or TRIANGLE gives the
-    // plain button's
+    // his hips in the jug's gold, and the whole sash in the boots' brown). The second to pick a look the other player
+    // has gets the other one, as any fighter's (until 2.0.29 two on TRIANGLE both wore it, each in his side's row, as
+    // two on LT with SQUARE did when it was there, in 2.0.18 to 2.0.20). He has no look with LT: LT with SQUARE or
+    // TRIANGLE gives the plain button's
     // Until 2.0.20 TRIANGLE was Hot Pink / Black, deleted on 2026-12-14 (the owner: "just get rid of the pink skin and
     // put his rust skin in there isntead for triangle ... just take out the pink one"), until 2.0.17 Navy / Desert,
     // made from the other colours (black pants and Scorpion's yellow pants until 2.0.8, Navy / Desert's trousers ivory
@@ -1514,8 +1512,7 @@ std::vector<Fighter> g_fighters = {
      {{true, false, Shown::Square, "BO_RAI_CHO_CRIMSON_BLACK.SEC", kBoRaiChoCrimsonBlack, {}},
       {true, true, Shown::Square, "BO_RAI_CHO_CRIMSON_BLACK_IN_COLOURS.SEC", kBoRaiChoCrimsonBlack, {}},
       {false, false, Shown::Triangle, "BO_RAI_CHO_RUST_BURGUNDY.SEC", kBoRaiChoRustBurgundy, {}},
-      {false, true, Shown::Triangle, "BO_RAI_CHO_RUST_BURGUNDY_IN_COLOURS.SEC", kBoRaiChoRustBurgundy, {}}},
-     kThird},
+      {false, true, Shown::Triangle, "BO_RAI_CHO_RUST_BURGUNDY_IN_COLOURS.SEC", kBoRaiChoRustBurgundy, {}}}},
     // on his first costume's other colours (the grey-blue camouflage): SQUARE Crimson / Charcoal, TRIANGLE Desert /
     // Bronze (the owner's picks of the concept's three; Navy / Steel, kJaxNavySteel, made but not shown). Until 2.0.8
     // his looks were on his second costume's other colours: SQUARE a yellow jacket with gold gloves, TRIANGLE his red
@@ -2203,17 +2200,23 @@ int Settle(uint32_t word[2]) {
     }
     const uint32_t character = kernel::R32(kCharacter[0]);
     // both in one fighter's same look (both picked before either pick reached the other's game; Picked turns the
-    // second's otherwise): P2 wears its other look (Fighter::Other), in its row, the same in both games; a look both
-    // may wear stays on both
-    // (a fighter with each look on a costume of its own: LookPicks gave the second to pick the other; picked at once,
-    // both wear the same look, each in its side's row)
-    if (const Fighter* f = Find(character, (word[0] & 1) != 0);
-        f && character == kernel::R32(kCharacter[1]) && (word[0] & kLooks) &&
-        (word[0] & kLookBits) == (word[1] & kLookBits) && (word[0] & 1) == (word[1] & 1) &&
-        f->Other(word[0] & kLookBits)) {
-        word[1] ^= kLooks;
-        LOGR("costumes: both players in %s's %s look: P2 its %s look", f->name, LookName(word[0]),
-             LookName(word[1]));
+    // second's otherwise): P2 wears its other look (Fighter::Other), in its row, the same in both games; a look with no
+    // other stays on both. A fighter with each look on a costume of its own (Hsu Hao; LookPicks gives the second to
+    // pick the other): P2 its other costume's look, from 2.0.29 (until then both wore the same look, each in its row)
+    const Fighter* f = Find(character, (word[0] & 1) != 0);
+    if (f && character == kernel::R32(kCharacter[1]) && (word[0] & kLooks) &&
+        (word[0] & kLookBits) == (word[1] & kLookBits) && (word[0] & 1) == (word[1] & 1)) {
+        const uint32_t bits = (word[0] & kLookBits) ^ kLooks;
+        const Fighter* o = Find(character, (word[0] & 1) == 0);
+        if (f->Other(word[0] & kLookBits)) {
+            word[1] ^= kLooks;
+            LOGR("costumes: both players in %s's %s look: P2 its %s look", f->name, LookName(word[0]),
+                 LookName(word[1]));
+        } else if (o && o->Has(bits)) {
+            word[1] = (word[1] & ~(kLookBits | 1u)) | bits | (o->second ? 1u : 0u);
+            LOGR("costumes: both players in %s's %s look: P2 its %s look, on its %s costume", f->name,
+                 LookName(word[0]), LookName(word[1]), o->second ? "second" : "first");
+        }
     }
     const uint32_t a = word[0] & kLooks, b = word[1] & kLooks;
     if (character == kernel::R32(kCharacter[1]) && Share(word))

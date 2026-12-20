@@ -613,8 +613,9 @@ whether to trust it: compare it with your host's.
     stomach and chest; the boots' laces the red brown of its leather
     straps, with their yellow buckle and studs; a jet black studded bracer
     and wrist straps, and the game's grey fur and the gold buckles and
-    medallion on his chest). Two on Triangle both wear Rust / Burgundy /
-    Charcoal. From 2.0.18 to 2.0.20 it was on L2 and Square, with charcoal
+    medallion on his chest). Two on Triangle: the second to pick wears
+    Crimson / Black (from 2.0.29; before, both wore Rust / Burgundy /
+    Charcoal). From 2.0.18 to 2.0.20 it was on L2 and Square, with charcoal
     black trousers with grey outlines and medallion, a deep burgundy sash
     (the band round his waist with the cloth hanging from it, the strap over
     his shoulder and the strip down his vest) and the game's own brown boots
@@ -711,12 +712,14 @@ whether to trust it: compare it with your host's.
   costume of that fighter takes whichever of its two colours the look does
   not use. When both pick the same look of a fighter that has two, the
   second to pick wears the other one (Square for Triangle, Triangle for
-  Square; when both picks cross online, player 2 does), but for Bo' Rai
-  Cho's Triangle and Frost's LT and Square, which both wear; a fighter with
-  a Square look only wears it on both (from 1.0.21; before, both wore the
-  same look). Hsu Hao's two
-  looks are on his two costumes: the second to pick his look gets the other
-  one and its costume (picks that cross online keep the same look). In
+  Square, and the same with L2 held; when both picks cross online, player 2
+  does), but for Frost's L2 and Square and Scorpion's, which have no L2 and
+  Triangle beside them and both wear; a fighter with a Square look only
+  wears it on both (from 1.0.21; before, both wore the same look; until
+  2.0.29 two on Bo' Rai Cho's Triangle both wore it). Hsu Hao's two looks
+  are on his two costumes: the second to pick his look gets the other one
+  and its costume (when both picks cross online, player 2 does, from
+  2.0.29; before, both kept the same look). In
   practice the dummy gets a look the same way: Square or Triangle as you
   pick it (from 1.0.20).
 - Sound: **Settings → SOUND** has a slider for the master level and for the
