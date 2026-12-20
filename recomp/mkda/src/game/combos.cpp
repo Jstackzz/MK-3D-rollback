@@ -79,7 +79,7 @@ constexpr Hit kFrostHits[] = {{"tongbei_1", 0x2C8, 2, 2.5f},
                               {"yuanyang_entry_4", 0x20C, 5, 2.5f},
                               {"yuanyang_entry_4", 0xAB4, 6, 2.5f},
                               {"yuanyang_entry_4", 0x3B4, 7, 2.5f},
-                              {"yuanyang_entry_4", 0x47C, 8, 2.5f},
+                              {"yuanyang_entry_4", 0x47C, 8, 3.5f},
                               // Yuan Yang's 4, 4, 1, 1 into the daggers
                               {"yuanyang_4", 0x9A4, 2, 2.5f},
                               {"yuanyang_4", 0x2A4, 3, 2.5f},
