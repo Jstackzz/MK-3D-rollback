@@ -33,6 +33,7 @@
 // What these rules remember lives in guest physical memory, which a rollback puts back with the rest of the game,
 // so two games playing online decide the same.
 #include <algorithm>
+#include <cmath>
 #include <cstdint>
 #include <cstdlib>
 #include <cstring>
@@ -705,20 +706,23 @@ X86_FUNC(sub_001381E0) {
 // sub_00138100 runs the floor projectile of sub_00137EB0 (type 0x500C) each frame. Its clock is +0x88 of the process
 // at 0x31FA8C (0 at the spawn, 1 more a frame). Under 30 it flies its object (0x31FA88: +0x84 the position, +0x94 the
 // speed, a thirtieth of the way) to its spot; from 30 it stands there armed (+0x2C 0x98) until its life (+0x64) is up.
-// It is armed from kArmAt: before that it flies 30 / kArmAt times as fast (its speed put back after each step), and at
-// kArmAt its clock goes on from 30 and the time skipped comes off its life, so it stays armed as long as before.
+// It is armed from kArmAt: before that it flies 30 / kArmAt times as fast (its speed put back after each step). Sooner
+// than 30, at kArmAt its clock goes on from 30 and the time skipped comes off its life; later than 30, its clock goes
+// 30 / kArmAt a step (each step's worked out from the step count, so it is 30 exactly at kArmAt) and the time added
+// goes on its life as it arms. Either way it stays armed as long as before.
 // MKDA_TEST_ARM=<clock> (tests): that one.
 namespace {
 
 constexpr uint32_t kProcess = 0x31FA8C, kObject = 0x31FA88;
 constexpr uint32_t kLife = 0x64, kClock = 0x88, kSpeed = 0x94;
 constexpr float kArmed = 30.0f;  // the game's (0x232428)
-constexpr float kArmAt = 28.0f;
+constexpr float kArmAt = 35.0f;
+constexpr float kArmLatest = 60.0f;
 const bool g_test_arm = std::getenv("MKDA_TEST_ARM") != nullptr;
 const float g_arm_at = [] {
     const char* v = std::getenv("MKDA_TEST_ARM");
     const float f = v ? float(std::atof(v)) : kArmAt;
-    return f > 0 && f <= kArmed ? f : kArmAt;
+    return f > 0 && f <= kArmLatest ? float(std::lround(f)) : kArmAt;
 }();
 
 uint32_t FloatBits(float f) {
@@ -755,7 +759,23 @@ X86_FUNC(sub_00138100) {
         mem::IsCommitted(object + kSpeed + 11)) {
         const float clock = mkda::rules::ReadFloat(process + kClock);
         if (g_test_arm && clock == 0) LOGR("rules: process %08X object %08X starts", process, object);
-        if (clock >= g_arm_at && clock < kArmed) {
+        if (g_arm_at > kArmed) {
+            if (clock >= 0 && clock < kArmed) {
+                // step n of the flight (its clock n * 30 / kArmAt), slower; then the clock of step n + 1
+                const long n = std::lround(clock * g_arm_at / kArmed);
+                {
+                    const FasterStep slower(object, kArmed / g_arm_at);
+                    __imp__sub_00138100(ctx, base);
+                }
+                const float next = n + 1 >= std::lround(g_arm_at) ? kArmed : float(n + 1) * kArmed / g_arm_at;
+                kernel::W32(process + kClock, FloatBits(next));
+                return;
+            }
+            if (clock == kArmed) {
+                if (g_test_arm) LOGR("rules: process %08X armed at step %.0f", process, g_arm_at);
+                kernel::W32(process + kLife, FloatBits(mkda::rules::ReadFloat(process + kLife) + (g_arm_at - kArmed)));
+            }
+        } else if (clock >= g_arm_at && clock < kArmed) {
             if (g_test_arm) LOGR("rules: process %08X armed at clock %.0f", process, clock);
             kernel::W32(process + kClock, FloatBits(kArmed));
             kernel::W32(process + kLife, FloatBits(mkda::rules::ReadFloat(process + kLife) - (kArmed - clock)));
