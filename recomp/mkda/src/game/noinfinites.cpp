@@ -445,25 +445,31 @@ bool InBlockStunWait(uint32_t f) {
     return m && side >= 0 && kernel::R32(kGameFrames) < kernel::R32(m + kStunUntil + side * 4);
 }
 
-// The special button's wait holds through a pause (2.0.0). The BLACK command (sub_000EA4B0) starts no move while the
-// timer of the fighter's style (+0x16C, +0x170) is later than the always count (0x42A888), and the timers' only writer
-// (sub_00050DF0) sets them on the other count (0x42A8A0), which stands still while the game is paused. So in the game
-// as it came, on the Xbox too, every frame the game was ever paused came off every wait from then on: about a second
-// of pause in all and a special comes out again as its last one ends, until the game is closed. Here a wait is as
-// long as the game's own numbers say, whatever was paused: a timer is set on the always count (the hook of
-// sub_00050DF0 adds what the two counts are apart), and while a fight is paused its timers go on with that count (the
-// main loop has counted this frame already, so the pause flag here says whether the unpaused count stood still).
-// Game state only, so a rollback puts it back and two games online decide the same.
-// MKDA_TEST_SPECIAL_WAIT=0 (tests): the game's own, as before.
+// The special button's wait: none, as the PS2 plays it. The BLACK command (sub_000EA4B0) starts no move while the timer
+// of the fighter's style (+0x16C, +0x170) is later than the always count (0x42A888), and the timers' only writer
+// (sub_00050DF0) sets them on the other count (0x42A8A0), which stands still while the game is paused. The PS2's two
+// counts are far apart before its first fight (900 frames in the owner's save), so there a special comes out again as
+// soon as its last one ends. Here the timers are never set, which plays the same from the first frame, paused or not,
+// on both sides of a match; nothing is state, so a rollback changes nothing.
+// From 2.0.0 to 2.0.32 the Xbox's wait was held through a pause instead: a timer set on the always count (the hook of
+// sub_00050DF0 added what the two counts are apart), and while a fight was paused its timers went on with that count
+// (the main loop has counted this frame already, so the pause flag here says whether the unpaused count stood still).
+// MKDA_TEST_SPECIAL_WAIT (tests): 1 that held wait, 0 the game's own (every paused frame comes off every later wait).
 constexpr uint32_t kSpecialWait[2] = {0x16C, 0x170};  // style 0 and 1; the weapon has none
 constexpr uint32_t kStyle = 0x8A0;
-bool SpecialWaitHeld() {
-    static const char* const off = std::getenv("MKDA_TEST_SPECIAL_WAIT");
-    return !(off && off[0] == '0');
+enum class SpecialWait { kGame, kHeld, kNone };
+SpecialWait SpecialWaitMode() {
+    static const SpecialWait mode = [] {
+        const char* const v = std::getenv("MKDA_TEST_SPECIAL_WAIT");
+        return v && v[0] == '0' ? SpecialWait::kGame : v && v[0] == '1' ? SpecialWait::kHeld : SpecialWait::kNone;
+    }();
+    return mode;
 }
 
 void SpecialWaitWhilePaused() {
-    if (!kernel::R32(mkda::kPaused) || kernel::R32(mkda::kMainTask) != mkda::kFightTask || !SpecialWaitHeld()) return;
+    if (!kernel::R32(mkda::kPaused) || kernel::R32(mkda::kMainTask) != mkda::kFightTask ||
+        SpecialWaitMode() != SpecialWait::kHeld)
+        return;
     for (int s = 0; s < 2; s++) {
         const uint32_t f = kernel::R32(kFighter[s]);
         if (!f || !mem::IsCommitted(f) || !mem::IsCommitted(f + kSpecialWait[1] + 3)) continue;
@@ -997,14 +1003,18 @@ X86_FUNC(sub_0011D560) {
             kernel::W32(self + kBlockFrom, move.frames);
 }
 
-// The special button's wait, set by the fighter whose task runs for the style it is in: on the always count, which
-// the BLACK command checks it against (see SpecialWaitWhilePaused)
+// The special button's wait, set by the fighter whose task runs for the style it is in: never, as on the PS2; in tests
+// held (on the always count, which the BLACK command checks it against) or the game's own (see SpecialWaitMode)
 X86_FUNC(sub_00050DF0) {
     using namespace mkda::rules;
+    if (SpecialWaitMode() == SpecialWait::kNone) {
+        ctx.esp += 4;  // ret: the caller pops the frames
+        return;
+    }
     __imp__sub_00050DF0(ctx, base);
     const uint32_t self = kernel::R32(kSelf);
     const uint32_t apart = kernel::R32(kFrameCount) - kernel::R32(kGameFrames);
-    if (!self || !apart || !SpecialWaitHeld()) return;
+    if (!self || !apart || SpecialWaitMode() != SpecialWait::kHeld) return;
     const uint32_t style = kernel::R32(self + kStyle);
     if (style < 2) kernel::W32(self + kSpecialWait[style], kernel::R32(self + kSpecialWait[style]) + apart);
 }
