@@ -26,12 +26,13 @@
 // left) and it missed, the opponent stood up and the rest began a new combo (the user's clip, against Li Mei: 2 hits,
 // then 5). Its strikes from the second on, the daggers' too, are larger while the opponent reels.
 //
-// Jax's string ... 4, 4, style change (Judo into tonfa), its two swings: a juggle. Once the Judo 4 starts, the kicks and
-// the swings come on fixed frames, and each only reaches the falling opponent at the right height (7 of 70 timings of
-// the launch and the 4 landed all 10 hits, on Frost). MK3D Online 0.1.29 to 1.0.11 made those strikes' spheres 2.5 times
-// larger (the first kick) and 4.5 times (the rest) while the opponent reels; 1.0.12 took that out. Since 1.0.21 they
-// are 2% of that growth: 1 + 0.02 x 1.5 = 1.03 times and 1 + 0.02 x 3.5 = 1.07 times (DA test 32). His early button
-// after the style change stays the Xbox game's (noinfinites.cpp: 2% of its 20 frames is no whole frame).
+// Jax's string ... 4, 4, style change (Judo into tonfa), its two swings: a juggle. Once the Judo 4 starts, the kicks
+// and the swings come on fixed frames, and each only reaches the falling opponent at the right height (7 of 70 timings
+// of the launch and the 4 landed all 10 hits, on Frost). MK3D Online 0.1.29 to 1.0.11 made those strikes' spheres 2.5
+// times larger (the first kick) and 4.5 times (the rest) while the opponent reels; 1.0.12 took that out. Since 1.0.21
+// they are 2% of that growth: 1 + 0.02 x 1.5 = 1.03 times and 1 + 0.02 x 3.5 = 1.07 times (DA test 32). The tonfa's two
+// swings at the end are the game's own again: only the Judo 4's kicks grow. His early button after the style
+// change stays the Xbox game's (noinfinites.cpp: 2% of its 20 frames is no whole frame).
 //
 // A fighter slipping in Bo' Rai Cho's Puke Puddle cannot block (MK3D Online 0.1.24). The slip (state 0x4207, the
 // scripted reaction 0x11AE80) sets the slipping fighter's +0x15C, which keeps a hit from being blocked, until it
@@ -91,10 +92,7 @@ constexpr Hit kFrostHits[] = {{"tongbei_1", 0x2C8, 2, 2.5f},
 // 2% of the growth 0.1.29 gave (2.5 and 4.5 times)
 constexpr Hit kJaxHits[] = {{"judo_4", 0x78C, 1, 1.03f},
                             {"judo_4", 0x840, 1, 1.03f},
-                            {"judo_4", 0x860, 2, 1.07f},
-                            {"tonfa_entry_4neutral", 0x170, 3, 1.07f},
-                            {"tonfa_entry_4neutral", 0x240, 4, 1.07f},
-                            {"tonfa_entry_4neutral", 0x264, 4, 1.07f}};
+                            {"judo_4", 0x860, 2, 1.07f}};
 
 // Kitana's string 1, 4, 4, style change (Eagle Claw into Ba Gua): the style change's own strike, the string's fourth hit
 constexpr Hit kKitanaHits[] = {{"bagua_entry_1", 0x1A0, 4, 1.75f}};

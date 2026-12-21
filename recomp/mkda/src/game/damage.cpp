@@ -44,9 +44,9 @@ struct Strike {
     bool in_combo;       // only on a victim already in a combo (the string's hit before it landed)
 };
 
-constexpr Strike kStrikes[] = {{kBoRaiCho, "drunken_4_down", 0xF60, 0.09f, 0.12f, false},
-                               {kBoRaiCho, "drunken_2", kDrunkenThree, 0.09f, 0.085f / 0.75f, true},
-                               {kBoRaiCho, "drunken_4_away", 0xFCC, 0.22f, 0.19f, false},
+constexpr Strike kStrikes[] = {{kBoRaiCho, "drunken_4_down", 0xF60, 0.09f, 0.07f, false},
+                               {kBoRaiCho, "drunken_2", kDrunkenThree, 0.09f, 0.055f / 0.75f, true},
+                               {kBoRaiCho, "drunken_4_away", 0xFCC, 0.22f, 0.17f, false},
                                {kSonya, "taekwondo_attack3", 0x950, 0.14f, 0.15f, false},
                                {kMokap, "taekwondo_attack3", 0x950, 0.14f, 0.15f, false},
                                {kScorpion, "pigua_3", 0x81C, 0.14f, 0.15f, false}};
