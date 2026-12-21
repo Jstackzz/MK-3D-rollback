@@ -43,8 +43,9 @@ using uilink::Json;
 constexpr uint32_t kGold = 0xFFF4CC6A, kLit = 0xFFFFF4D8, kPlain = 0xFFB4AEA2, kDim = 0xFF6A6660, kSoft = 0xFFD2CABA;
 constexpr uint32_t kRed = 0xFFE86A5A, kDimLit = 0xFF96908A;
 // the option under the cursor: yellow (2026-12-04, the owner's; white, kLit, before), pure enough to stand apart from
-// the gold titles (Deadly Alliance's letters darken every colour)
-constexpr uint32_t kCursor = 0xFFFFE600;
+// the gold titles (Deadly Alliance's letters darken every colour); a darker yellow since 2026-12-21 (the owner's: "more
+// easily readable"; 0xFFFFE600 before)
+constexpr uint32_t kCursor = 0xFFD6AE00;
 // the frame: the rows' column, their values', the right edge, the lines
 constexpr float kLeft = 100, kValue = 330, kRight = 592, kTitleY = 62, kRowsY = 112, kStep = 27;
 constexpr float kNoteY = 388, kInfoY = 418, kHintY = 446;
