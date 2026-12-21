@@ -1,7 +1,8 @@
 // Deadly Alliance's rules against infinites (MK3D Online 0.1.21; crouch blocking ends a combo since 0.1.22):
 //   - Bo' Rai Cho's Puke Puddle (back, forward + 2) cannot come out while the opponent is in a combo: hit since they
 //     last stood, crouched, walked, attacked or blocked (down or getting up counts), or slipping in a puddle (the
-//     puddle as they get up from a knockdown, a hit while they slip, a knockdown, the puddle again);
+//     puddle as they get up from a knockdown, a hit while they slip, a knockdown, the puddle again); a shove alone is
+//     no combo for it;
 //   - Frost's Ground Ice (down, back + 3) cannot come out once the combo has 3 hits or more (2.0.0 to 2.0.5 held her
 //     slide back at 2 hits instead and lifted the game's own limit on Ground Ice; as before again since 2026-12-04);
 //   - Drahmin's Ground Smash (back, down + 4) cannot come out once the combo has 6 hits or more (it stands a fighter
@@ -523,6 +524,17 @@ bool DownFromTech(uint32_t fighter, uint32_t m) {
            kernel::R32(fighter + kComboHits) <= kernel::R32(m + kSeenOf + side * 4);
 }
 
+// in the reaction to a shove (the Black button's move in a style) with no other hit in its combo: the Puke Puddle's
+// test takes it as free
+constexpr char kShoved[] = "r_shoved";
+bool OnlyShoved(uint32_t fighter, uint32_t m) {
+    const uint32_t name = kernel::R32(fighter + kScriptName);
+    if (!mem::IsCommitted(name) || !mem::IsCommitted(name + sizeof kShoved - 1) ||
+        std::memcmp(kernel::HostPtr(name), kShoved, sizeof kShoved) != 0)
+        return false;
+    return ComboHits(fighter, Side(fighter), m) <= 1;
+}
+
 // the opponent's count, set aside for the Puke Puddle's test, back where the game had it
 void PutHitsBack() {
     const uint32_t m = Mem(), opp = kernel::R32(kOpponent);
@@ -702,6 +714,7 @@ X86_FUNC(sub_00076700) {
     for (const Limit& l : kLimits) {
         if (table != l.table || !self || !opp || kernel::R32(self + kCharacterId) != l.character) continue;
         uint32_t hits = ComboHits(opp, Side(opp), Mem());
+        if (table == kPuddleTable && OnlyShoved(opp, Mem())) hits = 0;
         // slipping in a puddle is a combo too, before any hit has counted
         if (kernel::R32(opp + kState) == kPuddleSlip) hits = std::max<uint32_t>(hits, 1);
         if (hits >= l.hits) {
@@ -997,17 +1010,18 @@ X86_FUNC(sub_00050DF0) {
 }
 
 // Bo' Rai Cho's button 2 offers his Puke Puddle only while the opponent's combo count is 0 (+0x1A0, the game's own test
-// in this routine). The game clears the count on the way back to stance, so a fighter who was hit and then keeps holding
-// block never gets there and the puddle stays refused, though nobody is in a combo any more. A free opponent (see Free,
-// the rule at the top of this file), or one down from a knockdown it could tech roll out of and not hit since
-// (DownFromTech), shows 0 to that test: the count is set aside here, and the hook of sub_00076700 puts it back right
-// after the test. A move that starts does not come back here for a long while, so that is the place; here (a scope
-// object, so a task switch's unwind runs it too) is for the way out that never reaches the test.
+// in this routine). The game clears the count on the way back to stance, so a fighter who was hit and then keeps
+// holding block never gets there and the puddle stays refused, though nobody is in a combo any more. A free opponent
+// (see Free, the rule at the top of this file), or one down from a knockdown it could tech roll out of and not hit
+// since (DownFromTech), or one shoved and not hit otherwise (OnlyShoved), shows 0 to that test: the count is set aside
+// here, and the hook of sub_00076700 puts it back right after the test. A move that starts does not come back here for
+// a long while, so that is the place; here (a scope object, so a task switch's unwind runs it too) is for the way out
+// that never reaches the test.
 X86_FUNC(sub_000E97A0) {
     using namespace mkda::rules;
     const uint32_t self = kernel::R32(kSelf), opp = kernel::R32(kOpponent), m = Mem();
     if (m && self && opp && mem::IsCommitted(opp) && kernel::R32(self + kCharacterId) == kBoRaiCho &&
-        (Free(kernel::R32(opp + kState)) || DownFromTech(opp, m))) {
+        (Free(kernel::R32(opp + kState)) || DownFromTech(opp, m) || OnlyShoved(opp, m))) {
         kernel::W32(m + kHeldHits, kernel::R32(opp + kComboHits));
         kernel::W32(opp + kComboHits, 0);
     }
