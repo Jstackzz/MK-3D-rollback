@@ -1,6 +1,7 @@
 #include "app/app.h"
 #include "game/diag.h"
 #include "game/pads.h"
+#include "mk3d/border.h"
 #include "mk3d/framedata.h"
 #include "mk3d/link.h"
 #include "mk3d/names.h"
@@ -25,6 +26,7 @@ void OverlayWindow(void* hwnd) {
 }
 
 void OverlayUi(double fps) {
+    mk3d::border::Ui();
     mk3d::names::Ui(fps);
     mk3d::framedata::Ui(fps);
     mk3d::record::Ui(fps);

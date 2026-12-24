@@ -1,0 +1,120 @@
+diff --git a/runtime/gpu/backend.h b/runtime/gpu/backend.h
+--- a/runtime/gpu/backend.h
++++ b/runtime/gpu/backend.h
+@@ -87,5 +87,9 @@ void SetPicture(uint32_t id, const std::filesystem::path& file);
+ // ... or from the picture file's bytes in memory (one built into the program, which nobody can swap for another),
+ // decoded at its first draw; any thread
+ void SetPictureData(uint32_t id, std::vector<uint8_t> bytes);
++// the picture (one SetPicture or SetPictureData named; 0: none) behind the frame wherever the frame does not fill the
++// window: in the bars at its sides, or above and below it. As much of it as the window's shape holds, its middle; any
++// thread
++void SetBarsPicture(uint32_t id);
+ 
+ }  // namespace gpu
+diff --git a/runtime/gpu/d3d12.cpp b/runtime/gpu/d3d12.cpp
+--- a/runtime/gpu/d3d12.cpp
++++ b/runtime/gpu/d3d12.cpp
+@@ -570,6 +570,7 @@ private:
+     void ResizeSwap();
+     void UploadGammaRamp();
+     void DrawFrame(Target* t, uint32_t bi);
++    void BlitBars();
+     void BlitFrame(Target& t);
+     void RenderUi();
+     void ReleaseOldTextures();
+@@ -707,6 +708,7 @@ private:
+         bool tried = false;
+     };
+     std::unordered_map<uint32_t, Picture> pictures_;
++    Picture* LoadedPicture(uint32_t id);
+     void DrawUserImage(const State& s, uint32_t id, const uint8_t* where);
+     uint32_t cap_i_ = 0;
+     uint32_t cap_rt_ = 0;
+@@ -1446,12 +1448,11 @@ static std::vector<uint8_t> LoadPicture(const std::filesystem::path& path, const
+ std::mutex g_picture_lock;
+ std::unordered_map<uint32_t, std::filesystem::path> g_picture_files;
+ std::unordered_map<uint32_t, std::shared_ptr<const std::vector<uint8_t>>> g_picture_data;
++// gpu::SetBarsPicture's picture, 0 for none
++std::atomic<uint32_t> g_bars_picture{0};
+ 
+-// a picture into the bound target (kUserImagePrim). Picture 0, select_background.png beside the exe, goes over the
+-// whole target: as much of it as the frame's shape on screen holds (app::FrameAspect: the window's own when Settings
+-// stretch the picture), its middle when it is wider. Any other is a file the game named (gpu::SetPicture), drawn
+-// over the rect (x0 y0 x1 y1 in the target's guest pixels) by its alpha, the target's own alpha kept.
+-void D3D12Backend::DrawUserImage(const State& s, uint32_t id, const uint8_t* where) {
++// a picture by its id, read and decoded the first time it is asked for; none when there is nothing to draw
++D3D12Backend::Picture* D3D12Backend::LoadedPicture(uint32_t id) {
+     Picture& pic = pictures_[id];
+     if (!pic.tried) {
+         pic.tried = true;
+@@ -1483,7 +1484,17 @@ void D3D12Backend::DrawUserImage(const State& s, uint32_t id, const uint8_t* whe
+             else LOGR("d3d12: picture %u: %ux%u from %s", id, w, h, path.string().c_str());
+         }
+     }
+-    if (!pic.tex) return;
++    return pic.tex ? &pic : nullptr;
++}
++
++// a picture into the bound target (kUserImagePrim). Picture 0, select_background.png beside the exe, goes over the
++// whole target: as much of it as the frame's shape on screen holds (app::FrameAspect: the window's own when Settings
++// stretch the picture), its middle when it is wider. Any other is a file the game named (gpu::SetPicture), drawn
++// over the rect (x0 y0 x1 y1 in the target's guest pixels) by its alpha, the target's own alpha kept.
++void D3D12Backend::DrawUserImage(const State& s, uint32_t id, const uint8_t* where) {
++    Picture* loaded = LoadedPicture(id);
++    if (!loaded) return;
++    Picture& pic = *loaded;
+     float rect[4] = {};
+     if (id != 0) {
+         if (!where) return;
+@@ -3251,6 +3262,32 @@ void D3D12Backend::UploadGammaRamp() {
+     cl_->CopyTextureRegion(&dl, 0, 0, 0, &sl, nullptr);
+ }
+ 
++// the bars beside the frame (or above and below it), where it does not fill the window: the game's picture for them
++// (gpu::SetBarsPicture) over the whole window, the frame then drawn over its middle. As much of the picture as the
++// window's shape holds, its middle, so it is never stretched; with none the bars stay black
++void D3D12Backend::BlitBars() {
++    const uint32_t id = g_bars_picture.load(std::memory_order_relaxed);
++    if (!id || bb_w_ < 64 || bb_h_ < 64) return;
++    const app::Rect r = app::FrameRect(float(bb_w_), float(bb_h_));
++    if (r.w > float(bb_w_) - 1 && r.h > float(bb_h_) - 1) return;  // no bars
++    const Picture* pic = LoadedPicture(id);
++    if (!pic) return;
++    float uv[4] = {0, 0, 1, 1};
++    const float aspect = float(pic->w) / float(pic->h), shown = float(bb_w_) / float(bb_h_);
++    if (aspect > shown) {
++        uv[2] = shown / aspect;
++        uv[0] = (1 - uv[2]) / 2;
++    } else {
++        uv[3] = aspect / shown;
++        uv[1] = (1 - uv[3]) / 2;
++    }
++    D3D12_VIEWPORT vp{0, 0, float(bb_w_), float(bb_h_), 0, 1};
++    D3D12_RECT scissor{0, 0, LONG(bb_w_), LONG(bb_h_)};
++    cl_->RSSetViewports(1, &vp);
++    cl_->RSSetScissorRects(1, &scissor);
++    Blit(pic->tex.Get(), kBgra, uv, {});
++}
++
+ void D3D12Backend::BlitFrame(Target& t) {
+     // over the whole window when Settings stretch the picture, else at its own shape (16:9 when the console reports a
+     // widescreen display, else 4:3) between bars: app::FrameRect, where overlays find the frame too
+@@ -3297,7 +3334,10 @@ void D3D12Backend::DrawFrame(Target* t, uint32_t bi) {
+     cl_->ClearRenderTargetView(rh, black, 0, nullptr);
+     cl_->OMSetRenderTargets(1, &rh, FALSE, nullptr);
+     bound_rt_ = bound_ds_ = nullptr;
+-    if (t) BlitFrame(*t);
++    if (t) {
++        BlitBars();
++        BlitFrame(*t);
++    }
+     RenderUi();
+     if (cap_window_) {
+         cap_window_ = false;
+@@ -3778,4 +3818,6 @@ void SetPictureData(uint32_t id, std::vector<uint8_t> bytes) {
+     g_picture_data[id] = std::move(data);
+ }
+ 
++void SetBarsPicture(uint32_t id) { g_bars_picture.store(id, std::memory_order_relaxed); }
++
+ }  // namespace gpu

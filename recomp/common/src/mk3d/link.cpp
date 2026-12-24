@@ -43,6 +43,7 @@
 #include "app/app.h"
 #include "core/log.h"
 #include "cpu/x86_ops.h"
+#include "mk3d/border.h"
 #include "mk3d/framedata.h"
 #include "mk3d/game.h"
 #include "mk3d/linkgame.h"
@@ -1143,6 +1144,7 @@ void ApplyLauncherDisplay() {
         const std::filesystem::path p(log);
         logx::Init(p.parent_path().string(), p.stem().string(), std::wcsstr(GetCommandLineW(), L"--relaunched") != nullptr);
     }
+    border::Init();  // the game's picture for the bars beside the frame (border.h)
     Display d;
     // the sound levels (MK3D_VOLUME_MASTER, _MUSIC...), whether or not the launcher gave the display's
     for (int i = 0; i < volume::kLevels; i++) {

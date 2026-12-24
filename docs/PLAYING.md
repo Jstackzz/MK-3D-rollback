@@ -931,7 +931,8 @@ sizes from the list (a window at your monitor's resolution is as large as fits
 on the screen); v-sync; brightness (100 % is the picture as the game draws it;
 more lifts the dark tones, blacks and whites stay); and whether the games'
 picture is stretched to fill your screen, as it is unless you untick it, or
-keeps its own shape with black bars where it does not fill. Deadly Alliance
+keeps its own shape, with the game's border picture in the bars where it does
+not fill. Deadly Alliance
 has no widescreen mode, so stretched it is a little wider than drawn;
 Deception and Armageddon are drawn 16:9, so the stretch only shows on a
 monitor of another shape (16:10, ultrawide) or at a 4:3 resolution, which
