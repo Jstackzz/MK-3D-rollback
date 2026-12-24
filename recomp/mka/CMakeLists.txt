@@ -56,6 +56,10 @@ target_link_libraries(MKA PRIVATE dbghelp)
 # the larger ones are Deadly Alliance's): mk3d/ranks.cpp draws them beside the timer, above the health bars
 include(${MK3D_COMMON}/../data/ranks.cmake)
 mk3d_rank_badges(MKA)
+# the border picture (recomp/common/data/borders/mka.jpg), built into the executable: mk3d/border.cpp shows it behind the
+# frame where the frame does not fill the window
+include(${MK3D_COMMON}/../data/borders.cmake)
+mk3d_border(MKA mka)
 target_include_directories(MKA PRIVATE ${MK3D_COMMON})
 # the executable's version and publisher, as Windows and antivirus programs read them (recomp/common/version)
 include(${MK3D_COMMON}/../version/version.cmake)

@@ -511,7 +511,7 @@ SettingsPage::SettingsPage(ServerClient* server, QWidget* parent) : Page(parent)
     auto* stretch = new QCheckBox(tr("Stretch the picture to fill the screen"));
     stretch->setChecked(cfg::stretch4x3());
     stretch->setToolTip(tr("On, all three games fill your whole screen, whatever its shape. Off, each keeps its own "
-                           "shape (Deadly Alliance 4:3, the others 16:9) with black bars where it does not fill. "
+                           "shape (Deadly Alliance 4:3, the others 16:9) with its border picture where it does not fill. "
                            "Online, Deception and Armageddon are always 16:9, so both players' games are drawn alike."));
     auto* brightness = new QSpinBox;
     brightness->setRange(70, 160);
