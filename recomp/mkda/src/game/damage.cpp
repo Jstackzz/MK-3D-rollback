@@ -31,7 +31,7 @@ constexpr uint32_t kComboHits = 0x1A0;                     // the hits of the co
 constexpr uint32_t kScriptName = 0x9F0, kCommand = 0x9F8;  // its move script's entry name, the command after this one
 constexpr uint32_t kHitFactor = 0x1E0;                     // the victim's: what a hit's damage is multiplied by
 constexpr float kEveryHit = 0.75f;                         // 0x232418
-constexpr uint32_t kScorpion = 0x00, kSonya = 0x09, kBoRaiCho = 0x14, kMokap = 0x17;
+constexpr uint32_t kBoRaiCho = 0x14;
 constexpr uint32_t kDrunkenThree = 0x90C;
 constexpr uint32_t kReboundDamage = 0x117DD8;
 
@@ -46,10 +46,7 @@ struct Strike {
 
 constexpr Strike kStrikes[] = {{kBoRaiCho, "drunken_4_down", 0xF60, 0.09f, 0.07f, false},
                                {kBoRaiCho, "drunken_2", kDrunkenThree, 0.09f, 0.055f / 0.75f, true},
-                               {kBoRaiCho, "drunken_4_away", 0xFCC, 0.22f, 0.17f, false},
-                               {kSonya, "taekwondo_attack3", 0x950, 0.14f, 0.15f, false},
-                               {kMokap, "taekwondo_attack3", 0x950, 0.14f, 0.15f, false},
-                               {kScorpion, "pigua_3", 0x81C, 0.14f, 0.15f, false}};
+                               {kBoRaiCho, "drunken_4_away", 0xFCC, 0.22f, 0.17f, false}};
 
 bool ScriptIs(uint32_t name, const char* script) {
     const uint32_t n = uint32_t(std::strlen(script)) + 1;  // with its zero
