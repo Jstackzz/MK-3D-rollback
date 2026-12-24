@@ -3370,6 +3370,8 @@ class Server(TournamentMixin, InviteMixin):
         if said:
             for member in lobby.members:
                 member.ready = False
+            # King of the Hill: the two players' time to ready starts again with the change (their Readys are gone)
+            lobby.ready_by = lobby.ready_pair = None
             log.info("lobby %s: %s changes it: %s", lobby.id, s.name, ", ".join(said))
             text = f"The host changed the lobby: {', '.join(said)}."
             if switched and lobby.line:

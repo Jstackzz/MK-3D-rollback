@@ -179,6 +179,19 @@ async def test_king_of_the_hill_off_leaves_nobody_waiting(server, connect, udp_p
     await c["Goro"].expect("match_found")
 
 
+async def test_a_change_gives_a_king_of_the_hill_pair_its_time_to_ready_again(server, connect):
+    names = ["Goro", "Kintaro", "Sheeva"]
+    code, c = await room(server, connect, names, koth=True)
+    lobby = server.lobbies[code]
+    assert lobby.line and lobby.ready_by is not None
+    await c["Kintaro"].request({"type": "lobby_ready", "ready": True})
+    lobby.ready_by -= server.cfg.koth_ready_timeout - 1.0  # a second left of it
+    state = await settings(c["Goro"], rounds=1)
+    assert state["ready_by"] > server.cfg.koth_ready_timeout - 5
+    assert not any(m["ready"] for m in state["members"])
+    assert lineup(server, code)[1] == ["Sheeva"]
+
+
 async def test_a_rating_open_goes_to_the_mode_that_was_played(server, connect, udp_peers):
     server.cfg.respect_window = 30.0
     code, c = await room(server, connect, ["Goro", "Kintaro", "Sheeva"], koth=True)
