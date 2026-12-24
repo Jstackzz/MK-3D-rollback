@@ -422,8 +422,10 @@ whether to trust it: compare it with your host's.
   only, and after a change both players press READY again. What the lobby is
   set to is written under the chat for everyone in it, and the chat says what
   the host changed. A private match has its rounds there, until its first match
-  begins. Online Practice has nothing to set. In the launcher, the Lobby screen
-  has the same under Lobby options.
+  begins. Online Practice has nothing to set. The launcher's Lobby screen has the
+  same as rows of its own: the host turns them there and they are set at once,
+  everyone else sees them greyed out. It does not matter which of the two the
+  host uses, the other one follows.
   Turning King of the Hill on puts everyone who is watching in line to play, in
   the order they came (LEAVE LINE to only watch); turning it off ends the line,
   and those who waited watch and can take a free place with PLAY. The two
@@ -461,8 +463,8 @@ whether to trust it: compare it with your host's.
   them. It never keeps you from meeting anyone: a Kasual match has death traps
   only when both of you ticked the box. Ranked matches never have them. A
   lobby's host chooses for its matches when creating it, and can switch it in
-  the lobby (LOBBY OPTIONS in the game, the Death traps box or Lobby options on
-  the launcher's Lobby screen) between matches; both players
+  the lobby (LOBBY OPTIONS in the game, the Death traps row on the
+  launcher's Lobby screen) between matches; both players
   then press Ready again. Online matches also play with the game's default
   round time and blood, whatever your own game's options say, so both players
   play the same fight. Deadly Alliance's Acid Bath never sprays its acid

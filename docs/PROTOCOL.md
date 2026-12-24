@@ -116,8 +116,8 @@ S: {"type":"welcome","proto":1,"server":"mk3d-server","version":"0.1.0","udp_por
   King of the Hill rating opens, and counts a launcher without it as back a
   while after the match. `lobby_options`: the host changes a lobby's mode,
   rounds and King of the Hill between its matches (1.10.5); only in a lobby
-  whose every member's launcher has it, and a launcher shows its Lobby options
-  only with a server that lists it.
+  whose every member's launcher has it, and a launcher lets the host
+  change them only with a server that lists it.
 
 - `proto` must equal the server's `PROTO`, else `error{code:"proto_mismatch"}`.
 - `ranks` (0.1.21): the ranked titles by Elo, lowest first, each held from its

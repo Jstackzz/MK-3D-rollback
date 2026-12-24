@@ -44,6 +44,8 @@ QTableWidget* makeTable(const QStringList& headers) {
     return t;
 }
 
+constexpr int kSettleMs = 400;  // from the host's last press on an option to the message: Best of 1 to 5 is one change
+
 qint64 secondsLeft(qint64 endsMs, qint64 now) { return std::max<qint64>(0, (endsMs - now + 999) / 1000); }
 }  // namespace
 
@@ -134,11 +136,19 @@ LobbyPage::LobbyPage(ServerClient* server, MatchController* controller, QWidget*
     role_ = new QPushButton(tr("Watch"));
     roomRows_->button(role_, tr("Play or watch: a spectator takes a free place, a player steps aside. King of the "
                                 "Hill: get in line, or leave it."));
+    // the lobby's options, in LOBBY OPTIONS' order in the game
+    mode_ = new QComboBox;
+    roomRows_->choice(tr("Mode"), mode_);
+    koth_ = new QCheckBox(tr("King of the Hill"));
+    roomRows_->toggle(koth_);
     deathTraps_ = new QCheckBox(tr("Death traps"));
-    roomRows_->toggle(deathTraps_, QString(), tr("The lobby's: its host changes them between matches."));
-    options_ = new QPushButton(tr("Lobby options"));
-    roomRows_->button(options_, tr("Its mode, rounds, death traps and King of the Hill, changed between matches. Everyone "
-                                   "presses Ready again after a change."));
+    roomRows_->toggle(deathTraps_);
+    rounds_ = new QComboBox;
+    for (int r : {1, 3, 5}) rounds_->addItem(tr("Best of %1").arg(r), r);
+    roomRows_->choice(tr("Rounds"), rounds_);
+    settle_ = new QTimer(this);
+    settle_->setSingleShot(true);
+    settle_->setInterval(kSettleMs);
     leave_ = new QPushButton(tr("Leave the lobby"));
     roomRows_->button(leave_);
     tick_ = new QTimer(this);
@@ -213,7 +223,6 @@ LobbyPage::LobbyPage(ServerClient* server, MatchController* controller, QWidget*
         const bool full = list_->item(row, 5)->data(Qt::UserRole).toBool();
         join(list_->item(row, 0)->text(), !list_->item(row, 6)->text().isEmpty(), full);
     });
-    connect(options_, &QPushButton::clicked, this, &LobbyPage::changeLobby);
     connect(leave_, &QPushButton::clicked, this, [this] {
         controller_->stopWatching();
         server_->send({{QStringLiteral("type"), QStringLiteral("lobby_leave")}});
@@ -224,10 +233,12 @@ LobbyPage::LobbyPage(ServerClient* server, MatchController* controller, QWidget*
         server_->send({{QStringLiteral("type"), QStringLiteral("lobby_role")}, {QStringLiteral("role"), roleAction_}});
     });
     connect(tick_, &QTimer::timeout, this, &LobbyPage::updateStatus);
-    connect(deathTraps_, &QCheckBox::toggled, this, [this](bool on) {
-        server_->send({{QStringLiteral("type"), QStringLiteral("lobby_settings")}, {QStringLiteral("death_traps"), on}});
-    });
+    // the player's own presses only: neither signal comes from showOptions
+    for (QComboBox* c : {mode_, rounds_}) connect(c, &QComboBox::activated, settle_, qOverload<>(&QTimer::start));
+    for (QCheckBox* c : {koth_, deathTraps_}) connect(c, &QCheckBox::clicked, settle_, qOverload<>(&QTimer::start));
+    connect(settle_, &QTimer::timeout, this, &LobbyPage::sendOptions);
     connect(ready_, &QPushButton::clicked, this, [this](bool on) {
+        if (settle_->isActive()) sendOptions();  // first, or the change would clear this Ready
         if (on) {
             QString err;
             if (!controller_->prepareGame(s(lobby_, "game"), &err)) {
@@ -390,22 +401,51 @@ void LobbyPage::createLobby() {
     server_->send(msg);
 }
 
-void LobbyPage::changeLobby() {
+void LobbyPage::showOptions() {
     const Game* g = GameData::instance().game(s(lobby_, "game"));
-    if (!g) return;
-    CreateLobbyDialog dlg(*g, QString(), server_->serverHas(QStringLiteral("koth")), this);
-    dlg.change(lobby_);
-    const QString code = s(lobby_, "id");
-    if (dlg.exec() != QDialog::Accepted || s(lobby_, "id") != code) return;
+    const GameMode* m = g ? g->mode(s(lobby_, "mode")) : nullptr;
+    const bool practice = m && m->lobbyOnly;  // Online Practice: nothing to set
+    const bool host = s(lobby_, "host") == server_->accountName();
+    const bool may = host && s(lobby_, "state") != QLatin1String("in_match");
+    const bool all = may && server_->serverHas(QStringLiteral("lobby_options"));  // an older server: death traps alone
+    if (!may) settle_->stop();  // a match began, or another host: what was being turned is dropped
+    if (!settle_->isActive()) {  // else the host is still turning them
+        mode_->clear();
+        if (g)
+            for (const auto& gm : g->onlineModes())
+                if (!gm.lobbyOnly) mode_->addItem(gm.name, gm.id);
+        mode_->setCurrentIndex(mode_->findData(s(lobby_, "mode")));
+        rounds_->setCurrentIndex(rounds_->findData(lobby_.value(QStringLiteral("rounds")).toInt(3)));
+        koth_->setChecked(koth());
+        deathTraps_->setChecked(lobby_.value(QStringLiteral("death_traps")).toBool(true));
+    }
+    mode_->setVisible(!practice && !duel() && mode_->count() > 1);  // Deadly Alliance has Kombat alone
+    koth_->setVisible(!practice && !duel());
+    rounds_->setVisible(!practice);
+    deathTraps_->setVisible(m && m->deathTraps);
+    mode_->setEnabled(all);
+    rounds_->setEnabled(all);
+    koth_->setEnabled(all && server_->serverHas(QStringLiteral("koth")));
+    deathTraps_->setEnabled(may);
+    const QString tip = host ? tr("For this lobby's next matches. Everyone presses Ready again after a change.")
+                             : tr("The host chooses this for the lobby's matches.");
+    for (QWidget* w : QList<QWidget*>{mode_, rounds_, koth_, deathTraps_}) w->setToolTip(tip);
+}
+
+void LobbyPage::sendOptions() {
+    settle_->stop();
+    if (!inLobby()) return;
     // what differs from the lobby as it is now, in one message: the server does all of it or none
     QJsonObject msg{{QStringLiteral("type"), QStringLiteral("lobby_settings")}};
-    if (dlg.rounds() != lobby_.value(QStringLiteral("rounds")).toInt()) msg.insert(QStringLiteral("rounds"), dlg.rounds());
-    if (!duel()) {
-        if (dlg.mode() != s(lobby_, "mode")) msg.insert(QStringLiteral("mode"), dlg.mode());
-        if (dlg.kingOfTheHill() != koth()) msg.insert(QStringLiteral("koth"), dlg.kingOfTheHill());
-        if (dlg.offersDeathTraps() && dlg.deathTraps() != lobby_.value(QStringLiteral("death_traps")).toBool(true))
-            msg.insert(QStringLiteral("death_traps"), dlg.deathTraps());
-    }
+    if (const int rounds = rounds_->currentData().toInt(); rounds_->isEnabled() && !rounds_->isHidden() && rounds != lobby_.value(QStringLiteral("rounds")).toInt())
+        msg.insert(QStringLiteral("rounds"), rounds);
+    if (const QString mode = mode_->currentData().toString(); mode_->isEnabled() && !mode_->isHidden() && mode != s(lobby_, "mode"))
+        msg.insert(QStringLiteral("mode"), mode);
+    if (koth_->isEnabled() && !koth_->isHidden() && koth_->isChecked() != koth())
+        msg.insert(QStringLiteral("koth"), koth_->isChecked());
+    if (deathTraps_->isEnabled() && !deathTraps_->isHidden() &&
+        deathTraps_->isChecked() != lobby_.value(QStringLiteral("death_traps")).toBool(true))
+        msg.insert(QStringLiteral("death_traps"), deathTraps_->isChecked());
     if (msg.size() > 1) server_->send(msg);
 }
 
@@ -529,12 +569,14 @@ void LobbyPage::onMessage(const QJsonObject& msg) {
         else if (s(msg, "re") != QLatin1String("lobby_rate"))
             chat_->appendPlainText(tr("-- %1").arg(text));
         if (s(msg, "re") == QLatin1String("lobby_ready")) ready_->setChecked(false);
+        if (s(msg, "re") == QLatin1String("lobby_settings") && inLobby()) showOptions();  // refused: as the lobby is
     }
 }
 
 void LobbyPage::showLobby(const QJsonObject& lobby) {
     const bool newLobby = s(lobby, "id") != s(lobby_, "id");
     const bool newMode = s(lobby, "mode") != s(lobby_, "mode");  // the host changed it (1.10.5): another roster
+    if (newLobby) settle_->stop();
     lobby_ = lobby;
     showView(1);
     const Game* g = GameData::instance().game(s(lobby, "game"));
@@ -658,18 +700,7 @@ void LobbyPage::showLobby(const QJsonObject& lobby) {
     readyByMs_ = hill && readyBy >= 0 ? now + qint64(readyBy * 1000.0) : 0;
     updateControls();
     updateStatus();
-    {
-        const QSignalBlocker block(deathTraps_);
-        deathTraps_->setChecked(lobby.value(QStringLiteral("death_traps")).toBool(true));
-    }
-    const bool host = s(lobby, "host") == server_->accountName();
-    deathTraps_->setVisible(m && m->deathTraps);
-    deathTraps_->setEnabled(host && !inMatch);
-    options_->setVisible(host && !(m && m->lobbyOnly) && server_->serverHas(QStringLiteral("lobby_options")));
-    options_->setEnabled(!inMatch);
-    deathTraps_->setToolTip(host ? tr("For this lobby's matches. Changing it between matches has both players press "
-                                      "Ready again.")
-                                 : tr("The host chooses this for the lobby's matches."));
+    showOptions();
     if (newLobby) {
         chat_->clear();
         ratedMatch_.clear();
@@ -856,6 +887,7 @@ void LobbyPage::leftLobby(bool keepWatching) {
     if (!keepWatching) controller_->stopWatching();
     watchingHere_ = false;
     tick_->stop();
+    settle_->stop();
     startsAtMs_ = rateEndsMs_ = readyByMs_ = waitEndsMs_ = 0;
     ratedMatch_.clear();
     ratePanel_->hide();

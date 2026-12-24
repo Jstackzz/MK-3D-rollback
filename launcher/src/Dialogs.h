@@ -120,10 +120,6 @@ public:
     // opened for one kind of lobby (the home's tiles): "koth" King of the Hill ticked, "practice" Online Practice
     // alone (nothing to set but the button); the King of the Hill box is then not saved as the next lobby's default
     void preset(const Game& game, const QString& kind);
-    // opened for a lobby that is there already, by its host (docs/PROTOCOL.md 1.10.5): its mode, rounds, death traps
-    // and King of the Hill as they are now (a private match's rounds alone), and Save
-    void change(const QJsonObject& lobby);
-    bool offersDeathTraps() const;  // the mode chosen has them
 
 private:
     QLineEdit* name_;
