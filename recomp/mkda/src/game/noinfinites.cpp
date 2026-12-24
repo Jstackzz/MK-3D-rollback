@@ -1,8 +1,7 @@
 // Deadly Alliance's rules against infinites (MK3D Online 0.1.21; crouch blocking ends a combo since 0.1.22):
 //   - Bo' Rai Cho's Puke Puddle (back, forward + 2) cannot come out while the opponent is in a combo: hit since they
 //     last stood, crouched, walked, attacked or blocked (down or getting up counts), or slipping in a puddle (the
-//     puddle as they get up from a knockdown, a hit while they slip, a knockdown, the puddle again); a shove alone is
-//     no combo for it;
+//     puddle as they get up from a knockdown, a hit while they slip, a knockdown, the puddle again);
 //   - Frost's Ground Ice (down, back + 3) cannot come out once the combo has 3 hits or more (2.0.0 to 2.0.5 held her
 //     slide back at 2 hits instead and lifted the game's own limit on Ground Ice; as before again since 2026-12-04);
 //   - Drahmin's Ground Smash (back, down + 4) cannot come out once the combo has 6 hits or more (it stands a fighter
@@ -15,8 +14,7 @@
 // Blocking out of a knockdown is the game's own, as on the original Xbox: from 0.1.29 to 0.1.31 a fighter knocked off its
 // feet could not block until it stood (hooks of sub_00057E20 and sub_00057F30), and with a fighter on its knees counted
 // down too, Sonya's 2-Hit Axe Kick (Tae Kwon Do 4) became an infinite on a fighter holding block, so it went again.
-// Also here: Scorpion's Hellfire and a fighter getting up, and an attack over Bo' Rai Cho's puddle; see the hooks of
-// sub_00051B20 and sub_001381E0.
+// Also here: an attack over Bo' Rai Cho's puddle; see the hook of sub_001381E0.
 //
 // The game's knockdowns that can be teched run the check sub_00051290 for the fighter as it lands (up or down rolls,
 // away rolls back, the computer rolls at random): ten reaction routines call it (sub_00119280 after an uppercut, for
@@ -53,10 +51,8 @@ X86_EXTERN_FUNC(__imp__sub_00051290);
 X86_EXTERN_FUNC(__imp__sub_000537B0);
 X86_EXTERN_FUNC(__imp__sub_0011D560);
 X86_EXTERN_FUNC(__imp__sub_000E97A0);
-X86_EXTERN_FUNC(__imp__sub_00053650);
 X86_EXTERN_FUNC(__imp__sub_001381E0);
 X86_EXTERN_FUNC(__imp__sub_00138100);
-X86_EXTERN_FUNC(__imp__sub_00051B20);
 X86_EXTERN_FUNC(__imp__sub_00050DF0);
 X86_EXTERN_FUNC(__imp__sub_00053070);
 X86_EXTERN_FUNC(__imp__sub_000580C0);
@@ -106,10 +102,9 @@ constexpr BlockTime kBlockTimes[] = {{"jojutsu_4", 0xAD8, 1}, {"jojutsu_2", 0x5E
 
 // Moves -9 on block whose script gives the block back only as the move ends, the fighter in it to the end: from a set
 // time after the strike was first seen blocked, the block opens for the rest of the move; the move gate (the next
-// attack) stays. Sonya's Tae Kwon Do 3 (-30 on block in its script): the kick live while the next command is +0x950,
-// then a wait (+0x958), then the recovery command (the one after it +0x974) with 9 more frames of block wait and of move
-// gate, then stance. Bo' Rai Cho's Drunken Fist standing 4 (-14 on block and to attack in its script, 2026-11-24): the
-// kick live at +0xEE8, a wait at +0xEF4, the recovery at +0xF10 (10 frames of block wait and move gate), then stance.
+// attack) stays. Bo' Rai Cho's Drunken Fist standing 4 (-14 on block and to attack in its script, 2026-11-24): the
+// kick live while the next command is +0xEE8, then a wait (+0xEF4), then the recovery command (the one after it
+// +0xF10) with 10 more frames of block wait and of move gate, then stance.
 struct OpensAfter {
     uint32_t character;
     const char* script;
@@ -117,7 +112,6 @@ struct OpensAfter {
     uint32_t frames;                  // after the frame's top that first sees the strike blocked
 };
 constexpr OpensAfter kOpensAfter[] = {
-    {kSonya, "taekwondo_attack3", 0x950, 0x958, 0x974, 12},
     {kBoRaiCho, "drunken_4", 0xEE8, 0xEF4, 0xF10, 12},
 };
 
@@ -169,7 +163,7 @@ constexpr uint32_t kComputer = 0x20C;       // not 0: the computer plays this fi
 // per side, for a kHitHolds move, the count when it was first seen to hit, the count its opponent is held to, and which
 // entry of the table it is; per side, for a kBlockStuns move, the count when it was first seen blocked and which entry
 // it is, and per side, the count a blocker waits in its block reaction to
-constexpr uint32_t kComboOf = 0, kSeenOf = 8, kLockAttack = 16, kLockSince = 24, kStyleAt = 32, kStrikeLive = 40, kFirstStrike = 48, kHeldHits = 56, kKickBlocked = 60, kTechDown = 68, kHitHold = 76, kHitUntil = 84, kHitIndex = 92, kStunSeen = 100, kStunIndex = 108, kStunUntil = 116, kBytes = 124;
+constexpr uint32_t kComboOf = 0, kSeenOf = 8, kLockAttack = 16, kLockSince = 24, kStrikeLive = 40, kFirstStrike = 48, kHeldHits = 56, kKickBlocked = 60, kTechDown = 68, kHitHold = 76, kHitUntil = 84, kHitIndex = 92, kStunSeen = 100, kStunIndex = 108, kStunUntil = 116, kBytes = 124;
 uint32_t g_mem = 0;
 uint32_t g_logged = 0;  // rule lines logged so far, the first 200 (LOG_FIRST is silent in release builds)
 
@@ -191,33 +185,6 @@ constexpr float kOnFloor = 0.2f;      // and the fighter's lowest sphere this ne
 constexpr uint32_t kBodyObject = 0x28;   // a fighter's object: +0x98 how fast it goes up
 constexpr uint32_t kBodyPoint = 0xA28;   // a fighter's body point: x, height, z
 constexpr float kLandReach = 0.5f + kPuddleReach;  // a landing's body point this near the middle: a little inside where standing slips
-
-// Scorpion's Hellfire, see the hook of sub_00051B20
-constexpr uint32_t kScorpion = 0x00;
-constexpr uint32_t kOpponentObject = 0x320A10;  // the object of the other fighter, while a task runs
-constexpr uint32_t kHellfireSpot = 0x200;       // the fighter's: the x and, 4 on, the z it remembers
-constexpr float kHellfireGame = 0.5f, kHellfireReach = 0.6f;
-
-// LT in Frost's string, see the hook of sub_00053650: the players' rings of presses, 30 entries {action, frame count
-// 0x42A888, ...}, the index of the newest, and the action and frame of the press a move last used
-constexpr uint32_t kObject = 0x320A14;  // the object of the fighter whose task runs
-constexpr uint32_t kObjects[2] = {0x2EA538, 0x2EA53C};
-constexpr uint32_t kRing[2] = {0x42C220, 0x42C0A0}, kNewest[2] = {0x266B3C, 0x266B40};
-constexpr uint32_t kRingEntries = 30, kRingEntry = 12;
-constexpr uint32_t kUsedAction[2] = {0x3209F8, 0x3209F0}, kUsedFrame[2] = {0x3209F4, 0x3209EC};
-constexpr uint32_t kActionStyle = 2, kActionAttackFirst = 4, kActionAttackLast = 7;  // LT; buttons 2, 4, 3, 1
-constexpr uint32_t kStyleWait = 20;  // frames an attack button may come after the LT and still leave it standing
-
-struct Presses {
-    uint32_t action, frame, beforeAction, beforeFrame;
-};
-
-Presses PressesOf(int side) {
-    const uint32_t i = kernel::R32(kNewest[side]) % kRingEntries;
-    const uint32_t newest = kRing[side] + i * kRingEntry;
-    const uint32_t before = kRing[side] + ((i + kRingEntries - 1) % kRingEntries) * kRingEntry;
-    return {kernel::R32(newest), kernel::R32(newest + 4), kernel::R32(before), kernel::R32(before + 4)};
-}
 
 uint32_t Mem() {
     if (!g_mem) {
@@ -475,18 +442,6 @@ void EachFrame(uint64_t) {
         BlockRules(s, m);
         const uint32_t f = kernel::R32(kFighter[s]);
         const bool here = f && mem::IsCommitted(f);
-        // a style change that went ahead of an attack button: as it started it marked the newest press used, and that
-        // is the button. Mark the LT instead, so the new style's script sees the button.
-        if (const uint32_t since = kernel::R32(m + kStyleAt + s * 4)) {
-            const Presses p = PressesOf(s);
-            if (kernel::R32(kUsedAction[s]) == p.action && kernel::R32(kUsedFrame[s]) == p.frame) {
-                kernel::W32(kUsedAction[s], p.beforeAction);
-                kernel::W32(kUsedFrame[s], p.beforeFrame);
-                kernel::W32(m + kStyleAt + s * 4, 0);
-            } else if (kernel::R32(kFrameCount) - since > 8) {
-                kernel::W32(m + kStyleAt + s * 4, 0);
-            }
-        }
         const uint32_t hits = here ? kernel::R32(f + kComboHits) : 0;
         if (!here || Free(kernel::R32(f + kState))) {
             kernel::W32(m + kComboOf + s * 4, 0);
@@ -518,17 +473,6 @@ bool DownFromTech(uint32_t fighter, uint32_t m) {
     const int side = Side(fighter);
     return m && side >= 0 && kernel::R32(m + kTechDown + side * 4) && !kernel::R32(m + kComboOf + side * 4) &&
            kernel::R32(fighter + kComboHits) <= kernel::R32(m + kSeenOf + side * 4);
-}
-
-// in the reaction to a shove (the Black button's move in a style) with no other hit in its combo: the Puke Puddle's
-// test takes it as free
-constexpr char kShoved[] = "r_shoved";
-bool OnlyShoved(uint32_t fighter, uint32_t m) {
-    const uint32_t name = kernel::R32(fighter + kScriptName);
-    if (!mem::IsCommitted(name) || !mem::IsCommitted(name + sizeof kShoved - 1) ||
-        std::memcmp(kernel::HostPtr(name), kShoved, sizeof kShoved) != 0)
-        return false;
-    return ComboHits(fighter, Side(fighter), m) <= 1;
 }
 
 // the opponent's count, set aside for the Puke Puddle's test, back where the game had it
@@ -653,7 +597,6 @@ X86_FUNC(sub_00076700) {
     for (const Limit& l : kLimits) {
         if (table != l.table || !self || !opp || kernel::R32(self + kCharacterId) != l.character) continue;
         uint32_t hits = ComboHits(opp, Side(opp), Mem());
-        if (table == kPuddleTable && OnlyShoved(opp, Mem())) hits = 0;
         // slipping in a puddle is a combo too, before any hit has counted
         if (kernel::R32(opp + kState) == kPuddleSlip) hits = std::max<uint32_t>(hits, 1);
         if (hits >= l.hits) {
@@ -730,63 +673,6 @@ X86_FUNC(sub_000537B0) {
     const int32_t left = int32_t(kernel::R32(opp + kHitAt) - now);
     if (now - kernel::R32(m + kLockSince + side * 4) >= kLockLater || left <= 2) return;
     ctx.eax = noted;
-}
-
-// Frost's string 1, 1, 2, 2, LT, 4, 1 has LT and then the next attack button a few frames later. A move's script
-// only asks about the newest press (this function: the newest entry of the player's ring of presses, unless a move has
-// used it), and it reaches its style change check some frames after the hit, so an attack button pressed in those frames
-// hid the LT and the old style's move came out, or none: the string ended there. Now, for Frost, the check
-// also sees an unused LT right behind the newest press: the style change happens and the button waits for the new style's
-// script (EachFrame). The ring and the mark are guest memory, so a rollback puts them back. The computer's stay as they
-// are, and so do other fighters'.
-X86_FUNC(sub_00053650) {
-    using namespace mkda::rules;
-    const uint32_t self = kernel::R32(kSelf), m = Mem();
-    const uint32_t character = self ? kernel::R32(self + kCharacterId) : 0xFFFFFFFF;
-    if (kernel::R32(ctx.esp + 4) == kActionStyle && self && m && character == kFrost &&
-        !kernel::R32(self + kComputer)) {
-        const int side = kernel::R32(kObject) == kernel::R32(kObjects[0]) ? 0 : 1;
-        const Presses p = PressesOf(side);
-        const uint32_t usedAction = kernel::R32(kUsedAction[side]), usedFrame = kernel::R32(kUsedFrame[side]);
-        const bool used = (usedAction == p.action && usedFrame == p.frame) ||
-                          (usedAction == p.beforeAction && usedFrame == p.beforeFrame);
-        if (p.action >= kActionAttackFirst && p.action <= kActionAttackLast && p.beforeAction == kActionStyle && !used &&
-            p.frame - p.beforeFrame <= kStyleWait) {
-            if (LogMore()) LOGR("rules: an LT right before an attack button in a string: the style change comes first");
-            kernel::W32(m + kStyleAt + side * 4, kernel::R32(kFrameCount));
-            ctx.eax = 1;
-            ctx.esp += 4;  // ret
-            return;
-        }
-    }
-    __imp__sub_00053650(ctx, base);
-}
-
-// Scorpion's Hellfire (down, back + 2) remembers where the opponent stands (sub_00051AE0, 3 frames after the press) and about
-// 18 frames later hits if the opponent is still within 0.5 of that spot (this function, the game's: squared, 0.25). A
-// fighter getting up slides about half a unit, up to 0.53 after Scorpion's 4, so pressed 17 to 13 frames before the
-// fighter stood it missed, and it hit a few frames either side. Now it reaches 0.6. Someone walking off still gets out,
-// a few frames later. Between 0.5 and 0.6 the game's own check is shown the opponent on the spot, so all it does on a hit
-// is its own; the spot is put back after. Game state only, so a rollback puts it back and two games online decide the same.
-X86_FUNC(sub_00051B20) {
-    using namespace mkda::rules;
-    const uint32_t self = kernel::R32(kSelf), o = kernel::R32(kOpponentObject);
-    if (self && o && kernel::R32(self + kCharacterId) == kScorpion) {
-        const uint32_t sx = kernel::R32(self + kHellfireSpot), sz = kernel::R32(self + kHellfireSpot + 4);
-        const uint32_t ox = kernel::R32(o + kObjectPlace), oz = kernel::R32(o + kObjectPlace + 8);
-        const float dx = AsFloat(ox) - AsFloat(sx), dz = AsFloat(oz) - AsFloat(sz);
-        const float d = dx * dx + dz * dz;
-        if (d >= kHellfireGame * kHellfireGame && d < kHellfireReach * kHellfireReach) {
-            if (LogMore()) LOGR("rules: Scorpion's Hellfire reaches a fighter who slid off the spot");
-            kernel::W32(self + kHellfireSpot, ox);
-            kernel::W32(self + kHellfireSpot + 4, oz);
-            __imp__sub_00051B20(ctx, base);
-            kernel::W32(self + kHellfireSpot, sx);
-            kernel::W32(self + kHellfireSpot + 4, sz);
-            return;
-        }
-    }
-    __imp__sub_00051B20(ctx, base);
 }
 
 // The puddle only touches what is low down. A fighter kicking through it, on one foot beside its middle with the kicking leg
@@ -901,9 +787,9 @@ X86_FUNC(sub_00138100) {
 // strike blocked, the block opens at that frame's top (ForwardThreeBlock) and this command's time is 0, so the recovery
 // (sub_00055AC0) does not shut it again. Only that changes: the move gate (-19 to attack), the animation, and the move
 // on hit or on a whiff stay as they are. Game state only, so a rollback puts it back and two games online decide the same.
-// Sonya's Tae Kwon Do 3 and Bo's Drunken Fist standing 4 are -9 on block the same way (kOpensAfter): with the strike
-// blocked the block opens at a frame's top (OpensAfterBlock), and from there the recovery gives it no more time; the
-// move gate (-30 and -14 to attack) stays.
+// Bo's Drunken Fist standing 4 is -9 on block the same way (kOpensAfter): with the strike blocked the block opens at a
+// frame's top (OpensAfterBlock), and from there the recovery gives it no more time; the move gate (-14 to attack)
+// stays.
 X86_FUNC(sub_0011D560) {
     using namespace mkda::rules;
     __imp__sub_0011D560(ctx, base);
@@ -954,18 +840,17 @@ X86_FUNC(sub_00050DF0) {
 }
 
 // Bo' Rai Cho's button 2 offers his Puke Puddle only while the opponent's combo count is 0 (+0x1A0, the game's own test
-// in this routine). The game clears the count on the way back to stance, so a fighter who was hit and then keeps
-// holding block never gets there and the puddle stays refused, though nobody is in a combo any more. A free opponent
-// (see Free, the rule at the top of this file), or one down from a knockdown it could tech roll out of and not hit
-// since (DownFromTech), or one shoved and not hit otherwise (OnlyShoved), shows 0 to that test: the count is set aside
-// here, and the hook of sub_00076700 puts it back right after the test. A move that starts does not come back here for
-// a long while, so that is the place; here (a scope object, so a task switch's unwind runs it too) is for the way out
-// that never reaches the test.
+// in this routine). The game clears the count on the way back to stance, so a fighter who was hit and then keeps holding
+// block never gets there and the puddle stays refused, though nobody is in a combo any more. A free opponent (see Free,
+// the rule at the top of this file), or one down from a knockdown it could tech roll out of and not hit since
+// (DownFromTech), shows 0 to that test: the count is set aside here, and the hook of sub_00076700 puts it back right
+// after the test. A move that starts does not come back here for a long while, so that is the place; here (a scope
+// object, so a task switch's unwind runs it too) is for the way out that never reaches the test.
 X86_FUNC(sub_000E97A0) {
     using namespace mkda::rules;
     const uint32_t self = kernel::R32(kSelf), opp = kernel::R32(kOpponent), m = Mem();
     if (m && self && opp && mem::IsCommitted(opp) && kernel::R32(self + kCharacterId) == kBoRaiCho &&
-        (Free(kernel::R32(opp + kState)) || DownFromTech(opp, m) || OnlyShoved(opp, m))) {
+        (Free(kernel::R32(opp + kState)) || DownFromTech(opp, m))) {
         kernel::W32(m + kHeldHits, kernel::R32(opp + kComboHits));
         kernel::W32(opp + kComboHits, 0);
     }

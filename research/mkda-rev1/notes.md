@@ -581,9 +581,8 @@ Found with the debug monitor stepping versus fights (scratchpad r30: `versus_tra
   is taken, at 20 it is too late). The 1 landed only in one of Kenshi's two mirror orientations, as Kitana's Ba Gua
   hit did: bit 17 of his control object's flags (fighter +0x28, +8) turns after every combo, and with it set the 1
   missed from every distance the 2 lands at (0.85 to 1.6 apart against Li Mei), so the string hit twice every other
-  time. combos.cpp
-  kKenshiHits makes that strike's spheres 1.75 times larger while the opponent reels from the 2 (blocked, or on
-  someone not in the combo, it is the game's own); MKDA_TEST_KENSHI_GROW=<times> tries another size. Measured
+  time. From 2026-12-02 to 2026-12-23 combos.cpp (kKenshiHits) made that strike's spheres 1.75 times larger while
+  the opponent reeled from the 2; it is the game's own again. Measured
   against all 24 fighters (practice through the debug monitor, 4 distances x 2 timings of the 1, both
   orientations): the game's own size missed 8 (Li Mei, Mavado, Scorpion, Shang Tsung, Johnny Cage, Cyrax,
   Sub-Zero, Mokap), always mirrored; 1.25 left Li Mei and Mavado, 1.4 Li Mei, 1.5 none; 1.75 for a margin.
@@ -638,8 +637,8 @@ Found with the debug monitor stepping versus fights (scratchpad r30: `versus_tra
   0x55AC0 when +0x1F0 is set) and the reaction script command sub_0011DBA0 call it, which is how a combo's victim may
   block again. In a trade (the opponent's jab or forward + 1 hits Bo as the puke leaves him, 16 to 28 frames after
   the 2 at about 1.0 apart), Bo's reaction ends about 6 frames after the slip began and cleared the slipping
-  fighter's +0x15C: it blocked Bo's follow-up (0x11C260, 0x11BD80, then the standing block 0xE7480). combos.cpp keeps
-  +0x15C while the other fighter is in 0x4207; after the slip the fighter blocks as before.
+  fighter's +0x15C: it blocked Bo's follow-up (0x11C260, 0x11BD80, then the standing block 0xE7480). From 0.1.24 to
+  2026-12-23 combos.cpp kept +0x15C while the other fighter was in 0x4207; that is the game's own again.
 - The fighter blocks the desync checks hash hold pointers that change in a fight (+0x9F0 / +0x9F8 the move script,
   +0xD38 the animation sub_001030A0 copies from the animation player [0x3209FC]+0x2C, +0xBC set by the slip); the
   hash leaves pointer-like words out (netgame.cpp Pointer: 0x10000 to 0x4000000 and from 0x80000000, which also

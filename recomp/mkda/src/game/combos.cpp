@@ -16,29 +16,13 @@
 // 0x06xx, in a combo); blocked, or out of the reaction, they test as the game made them. It is all the game's own
 // state, so two games online decide the same.
 //
-// Frost's string 1, 1, 2, 2, style change, 4, 1 and the 1s after it (Tong Bei into Yuan Yang, 8 hits): the same. Its second
-// hit fell short of Mavado, Hsu Hao and Kung Lao from further off, its seventh of Li Mei and its eighth of Kenshi, Moloch,
-// Quan Chi, Mavado and Drahmin from one side of the arena or the other, so the strikes from its second on are larger too
-// while the opponent reels.
-//
-// Her Yuan Yang string 4, 4, 1, 1, style change and the 1s after it (into the ice daggers, 8 hits; MK3D Online 1.0.10): the
-// same. Its third hit, the first 1, reaches about 1.24: a start a few hundredths further off (what the fight before it
-// left) and it missed, the opponent stood up and the rest began a new combo (the user's clip, against Li Mei: 2 hits,
-// then 5). Its strikes from the second on, the daggers' too, are larger while the opponent reels.
-//
 // Jax's string ... 4, 4, style change (Judo into tonfa), its two swings: a juggle. Once the Judo 4 starts, the kicks
 // and the swings come on fixed frames, and each only reaches the falling opponent at the right height (7 of 70 timings
 // of the launch and the 4 landed all 10 hits, on Frost). MK3D Online 0.1.29 to 1.0.11 made those strikes' spheres 2.5
 // times larger (the first kick) and 4.5 times (the rest) while the opponent reels; 1.0.12 took that out. Since 1.0.21
 // they are 2% of that growth: 1 + 0.02 x 1.5 = 1.03 times and 1 + 0.02 x 3.5 = 1.07 times (DA test 32). The tonfa's two
 // swings at the end are the game's own again: only the Judo 4's kicks grow. His early button after the style
-// change stays the Xbox game's (noinfinites.cpp: 2% of its 20 frames is no whole frame).
-//
-// A fighter slipping in Bo' Rai Cho's Puke Puddle cannot block (MK3D Online 0.1.24). The slip (state 0x4207, the
-// scripted reaction 0x11AE80) sets the slipping fighter's +0x15C, which keeps a hit from being blocked, until it
-// stands again. The end of the other fighter's move (sub_000558E0, the recovery 0x55AC0) or of its reaction's
-// script (command sub_0011DBA0) clears it through sub_00057DA0. When Bo is hit as the puke leaves him (a trade),
-// his reaction ends after the slip began, and the slipping fighter blocked his follow-up. Now the slip keeps it.
+// change stays the Xbox game's.
 #include "game/combos.h"
 
 #include <cstdint>
@@ -52,7 +36,6 @@
 #include "kernel/kernel.h"
 #include "kernel/memory.h"
 
-X86_EXTERN_FUNC(__imp__sub_00057DA0);
 X86_EXTERN_FUNC(__imp__sub_000E6950);
 
 namespace mkda::combos {
@@ -61,8 +44,7 @@ namespace {
 constexpr uint32_t kSelf = 0x320A18, kOpponent = 0x320A0C;  // the fighter whose task runs, the other one
 constexpr uint32_t kCharacterId = 0x144, kState = 0x194, kComboHits = 0x1A0;
 constexpr uint32_t kBlock = 0x9F0, kCommand = 0x9F8;  // its move's script block, the command it is at
-constexpr uint32_t kBoRaiCho = 0x14, kJax = 0x01, kFrost = 0x0B, kKitana = 0x0F, kKenshi = 0x05, kMavado = 0x0D;
-constexpr uint32_t kPuddleSlip = 0x4207;  // slipping in Bo' Rai Cho's puddle
+constexpr uint32_t kBoRaiCho = 0x14, kJax = 0x01, kMavado = 0x0D;
 
 struct Hit {
     const char* block;  // the block's first name
@@ -74,86 +56,15 @@ constexpr Hit kHits[] = {{"drunken_2", 0x688, 2, 2.5f},
                          {"drunken_2", 0x76C, 3, 2.5f},
                          {"drunken_2", 0x810, 4, 2.5f},
                          {"mizong_entry_2center", 0x1D4, 5, 2.5f}};
-constexpr Hit kFrostHits[] = {{"tongbei_1", 0x2C8, 2, 2.5f},
-                              {"tongbei_1", 0x498, 3, 2.5f},
-                              {"tongbei_1", 0x550, 4, 2.5f},
-                              {"yuanyang_entry_4", 0x20C, 5, 2.5f},
-                              {"yuanyang_entry_4", 0xAB4, 6, 2.5f},
-                              {"yuanyang_entry_4", 0x3B4, 7, 2.5f},
-                              {"yuanyang_entry_4", 0x47C, 8, 3.5f},
-                              // Yuan Yang's 4, 4, 1, 1 into the daggers
-                              {"yuanyang_4", 0x9A4, 2, 2.5f},
-                              {"yuanyang_4", 0x2A4, 3, 2.5f},
-                              {"yuanyang_4", 0x36C, 4, 2.5f},
-                              {"double_entry_1", 0x208, 5, 2.5f},
-                              {"double_entry_1", 0x380, 6, 2.5f},
-                              {"double_entry_1", 0x428, 7, 2.5f},
-                              {"double_entry_1", 0x4C8, 8, 2.5f}};
 // 2% of the growth 0.1.29 gave (2.5 and 4.5 times)
 constexpr Hit kJaxHits[] = {{"judo_4", 0x78C, 1, 1.03f},
                             {"judo_4", 0x840, 1, 1.03f},
                             {"judo_4", 0x860, 2, 1.07f}};
 
-// Kitana's string 1, 4, 4, style change (Eagle Claw into Ba Gua): the style change's own strike, the string's fourth hit
-constexpr Hit kKitanaHits[] = {{"bagua_entry_1", 0x1A0, 4, 1.75f}};
-// MKDA_TEST_KITANA_GROW=<times> (tests): that growth instead, to find the smallest that lands
-const float g_test_kitana = [] {
-    const char* v = std::getenv("MKDA_TEST_KITANA_GROW");
-    return v ? float(std::atof(v)) : 0.0f;
-}();
-
-// Kenshi's San Shou 2, 1: the 1, the string's second hit (2026-12-02). It landed in only one of his two mirror
-// orientations: bit 17 of his control object's flags (fighter +0x28, +8) turns after every combo, and with it set the 1
-// missed 8 of 24 opponents (Li Mei, Mavado, Scorpion, Shang Tsung, Johnny Cage, Cyrax, Sub-Zero, Mokap) from every
-// distance the 2 lands at, so the string hit twice every other time. 1.25 still left Li Mei and Mavado, 1.4 Li Mei,
-// 1.5 none: 1.75 for a margin, as Kitana's.
-constexpr Hit kKenshiHits[] = {{"sanshu_2", 0x5AC, 2, 1.75f}};
-// MKDA_TEST_KENSHI_GROW=<times> (tests): that growth instead
-const float g_test_kenshi = [] {
-    const char* v = std::getenv("MKDA_TEST_KENSHI_GROW");
-    return v ? float(std::atof(v)) : 0.0f;
-}();
-
 bool BlockIs(uint32_t block, const char* name) {
     const uint32_t n = uint32_t(std::strlen(name)) + 1;  // with its zero
     return mem::IsCommitted(block) && mem::IsCommitted(block + n - 1) &&
            std::memcmp(kernel::HostPtr(block), name, n) == 0;
-}
-
-// Kenshi's Tai Chi 2 and away 1: the opponent near, on the ground and standing, reeling or blocking
-struct Near {
-    const char* block;   // the block's first name
-    uint32_t after;      // the command after its strike (+0x9F8 through the strike)
-    bool crouch_block;   // crouch blocking too
-    float grow;          // its spheres' radii, times
-};
-constexpr Near kKenshiNear[] = {{"taichi_2", 0x684, false, 1.75f}, {"taichi_1_away", 0x530, true, 3.0f}};
-constexpr float kNear = 1.2f, kOffGround = 0.1f;  // the fighters at most this far apart, the opponent this high above
-constexpr uint32_t kControlObject = 0x28, kPlace = 0x84;  // a fighter's control object, its x, height, z
-
-// whether this strike is one of those (then handled here)
-bool KenshiNear(X86Context& ctx, uint32_t self, uint32_t opp) {
-    const uint32_t block = kernel::R32(self + kBlock), command = kernel::R32(self + kCommand) - block;
-    const Near* n = nullptr;
-    for (const Near& k : kKenshiNear)
-        if (command == k.after && BlockIs(block, k.block)) n = &k;
-    if (!n) return false;
-    const uint32_t state = kernel::R32(opp + kState) & 0xFF00;
-    if (state != 0 && state != 0x0600 && state != 0x0A00 && !(n->crouch_block && state == 0x0900)) return true;
-    const uint32_t a = kernel::R32(self + kControlObject), b = kernel::R32(opp + kControlObject);
-    if (!a || !b || !mem::IsCommitted(a + kPlace + 11) || !mem::IsCommitted(b + kPlace + 11)) return true;
-    float p[3], q[3];
-    std::memcpy(p, kernel::HostPtr(a + kPlace), sizeof p);
-    std::memcpy(q, kernel::HostPtr(b + kPlace), sizeof q);
-    const float dx = q[0] - p[0], dz = q[2] - p[2];
-    if (dx * dx + dz * dz > kNear * kNear || q[1] - p[1] > kOffGround) return true;
-    float scale;
-    std::memcpy(&scale, kernel::HostPtr(ctx.esp + 8), sizeof scale);
-    const float grow = g_test_kenshi > 0 ? g_test_kenshi : n->grow;
-    LOGR_FIRST(16, "combos: Kenshi %d: %.2f (scale %.2f)", int(n - kKenshiNear), grow, scale);
-    scale *= grow;
-    std::memcpy(kernel::HostPtr(ctx.esp + 8), &scale, sizeof scale);
-    return true;
 }
 
 // Follow-up strikes: a strike in a block, made larger for its last test once the strike before it in the same block
@@ -174,7 +85,6 @@ struct FollowUp {
     float grow;            // its last test's spheres, times
 };
 constexpr FollowUp kFollowUps[] = {
-    {kBoRaiCho, "drunken_3", 0xDE4, 0xE04, 0x0602, 1, false, false, 10.0f},
     {kBoRaiCho, "jojutsu_2", 0x548, 0x568, 0x0602, 1, true, true, 7.5f},
     {kBoRaiCho, "jojutsu_2", 0x7F0, 0x810, 0x0602, 2, true, false, 9.0f},
     {kMavado, "hooksword_3", 0x5B4, 0x5D4, 0x0600, 1, true, false, 7.5f},
@@ -331,58 +241,26 @@ void BeforeHitTest(X86Context& ctx) {
     if (!self || !opp) return;
     if (FollowUpReach(ctx, self, opp)) return;
     const uint32_t character = kernel::R32(self + kCharacterId);
-    if (character != kBoRaiCho && character != kJax && character != kFrost && character != kKitana &&
-        character != kKenshi)
-        return;
-    if (character == kKenshi && KenshiNear(ctx, self, opp)) return;
+    if (character != kBoRaiCho && character != kJax) return;
     // still reeling from the string's last hit
     if ((kernel::R32(opp + kState) & 0xFF00) != 0x0600 || !kernel::R32(opp + kComboHits)) return;
     const uint32_t block = kernel::R32(self + kBlock), command = kernel::R32(self + kCommand) - block;
-    const Hit* const first = character == kJax      ? kJaxHits
-                             : character == kFrost  ? kFrostHits
-                             : character == kKitana ? kKitanaHits
-                             : character == kKenshi ? kKenshiHits
-                                                    : kHits;
-    const size_t count = character == kJax      ? std::size(kJaxHits)
-                         : character == kFrost  ? std::size(kFrostHits)
-                         : character == kKitana ? std::size(kKitanaHits)
-                         : character == kKenshi ? std::size(kKenshiHits)
-                                                : std::size(kHits);
+    const Hit* const first = character == kJax ? kJaxHits : kHits;
+    const size_t count = character == kJax ? std::size(kJaxHits) : std::size(kHits);
     for (size_t i = 0; i < count; i++) {
         const Hit& h = first[i];
         if (command != h.command || !BlockIs(block, h.block)) continue;
         float scale;
         std::memcpy(&scale, kernel::HostPtr(ctx.esp + 8), sizeof scale);
-        const float grow = character == kKitana && g_test_kitana > 0   ? g_test_kitana
-                           : character == kKenshi && g_test_kenshi > 0 ? g_test_kenshi
-                                                                       : h.grow;
         LOGR_FIRST(16, "combos: %s string, hit %d: its spheres %.2f times larger (scale %.2f)",
-                   character == kJax      ? "Jax's"
-                   : character == kFrost  ? "Frost's"
-                   : character == kKitana ? "Kitana's"
-                   : character == kKenshi ? "Kenshi's"
-                                          : "Bo' Rai Cho's",
-                   h.number, grow, scale);
-        scale *= grow;
+                   character == kJax ? "Jax's" : "Bo' Rai Cho's", h.number, h.grow, scale);
+        scale *= h.grow;
         std::memcpy(kernel::HostPtr(ctx.esp + 8), &scale, sizeof scale);
         return;
     }
 }
 
 }  // namespace mkda::combos
-
-// the fighter whose task runs lets the other one block again: not while the other one slips in the puddle
-X86_FUNC(sub_00057DA0) {
-    using namespace mkda::combos;
-    const uint32_t opp = kernel::R32(kOpponent);
-    if (opp && kernel::R32(opp + kState) == kPuddleSlip) {
-        LOGR_FIRST(8, "combos: the opponent slips in the puddle: it still cannot block");
-        ctx.eax = opp;  // as the game's own leaves it
-        ctx.esp += 4;   // ret
-        return;
-    }
-    __imp__sub_00057DA0(ctx, base);
-}
 
 // a move's start command: see kWindupFaster
 X86_FUNC(sub_000E6950) {
