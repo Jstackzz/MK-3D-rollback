@@ -64,6 +64,10 @@ private:
     bool koth() const;
     bool duel() const;  // a private match's room (2.0.23)
     void createLobby();
+    // the lobby's options, rows of the page (docs/PROTOCOL.md 1.10.5): its host changes them between matches, the rest
+    // see them. What the host turns goes out once they stop turning (settle_), as one lobby_settings message
+    void showOptions();
+    void sendOptions();
     void sendChat();
     void appendChat(const QString& from, const QString& text, double ts);
     QString savedCharacter(const QString& game, const QString& mode) const;
@@ -76,7 +80,11 @@ private:
     QStackedWidget* right_;
     QLabel* lobbyTitle_;
     QLabel* lobbyInfo_;
-    QCheckBox* deathTraps_;  // the lobby's: the host changes it between matches (lobby_settings), the rest see it
+    QComboBox* mode_;        // the lobby's options (showOptions)
+    QComboBox* rounds_;
+    QCheckBox* koth_;
+    QCheckBox* deathTraps_;
+    QTimer* settle_;         // runs while the host is still turning them
     QTableWidget* members_;
     QComboBox* character_;
     QPushButton* ready_;

@@ -114,7 +114,10 @@ S: {"type":"welcome","proto":1,"server":"mk3d-server","version":"0.1.0","udp_por
   `lobby_back` (2.0.26): the launcher says when its game is back in the lobby
   after a match (`lobby_back`, 1.10.2); the server waits for it before a
   King of the Hill rating opens, and counts a launcher without it as back a
-  while after the match.
+  while after the match. `lobby_options`: the host changes a lobby's mode,
+  rounds and King of the Hill between its matches (1.10.5); only in a lobby
+  whose every member's launcher has it, and a launcher lets the host
+  change them only with a server that lists it.
 
 - `proto` must equal the server's `PROTO`, else `error{code:"proto_mismatch"}`.
 - `ranks` (0.1.21): the ranked titles by Elo, lowest first, each held from its
@@ -707,7 +710,7 @@ C: {"type":"lobby_character","character":"Kenshi"}
 C: {"type":"lobby_ready","ready":true,"delay":2,"relay":false,"hide_always":false,"link":"wifi","server_rtt":31}
                                            (delay optional, 0-4; relay, link, server_rtt 0.1.8)
 C: {"type":"lobby_start"}                       (host only: at once; launchers from 0.1.11 never send it)
-C: {"type":"lobby_settings","death_traps":false}               (host only, 0.1.8)
+C: {"type":"lobby_settings","rounds":5,"death_traps":false}    (host only; death_traps 0.1.8, the rest 1.10.5)
 S: {"type":"lobby","lobby":{"id":"K7WQ2","name":"Friday sets","host":"Raijin","game":"mkd",
     "mode":"kombat","region":"eu","rounds":3,"locked":false,"state":"open","match":null,"starts_in":2.4,
     "death_traps":true,"max_spectators":8,"koth":false,
@@ -754,7 +757,7 @@ S: {"type":"lobby_left","lobby":"K7WQ2"}
   your `ready` flag. `death_traps` (the host's, default `true`) is every
   lobby match's; `lobby_settings` changes it between matches (host only,
   `not_host`; not while a match is set up or runs, `busy`), which clears
-  every member's `ready`.
+  every member's `ready`. It changes `rounds`, `mode` and `koth` too (1.10.5).
 - Spectators: `lobby_join` with `spectate:true` joins to watch (also while a
   match runs, and when both places to play are taken: a plain join then gets
   `lobby_full`). The game's own plain join (LOBBIES, JOIN BY CODE) that gets
@@ -788,8 +791,8 @@ S: {"type":"lobby_left","lobby":"K7WQ2"}
   runs alike on both from both players' input (Deception and Armageddon take
   only the pausing player's presses there, Deadly Alliance either's). It has no
   King of the Hill (`koth` with it: `bad_mode`).
-- `koth`: a King of the Hill lobby (1.10.2), chosen with `lobby_create` and
-  kept for the lobby's life; the list's `in_line` counts the spectators who
+- `koth`: a King of the Hill lobby (1.10.2), chosen with `lobby_create`, and
+  turned on or off by the host between matches (1.10.5); the list's `in_line` counts the spectators who
   wait in line to play (also counted in `spectators`).
 
 ### 1.10.1 Spectators
@@ -1026,6 +1029,51 @@ feature `duel` (1.3). Everything of 1.10 holds but for:
   its place and its series for the 60 s of 1.10.
 - A first match that does not come to an end because a player's game closed
   starts no series.
+
+### 1.10.5 Lobby options (feature `lobby_options`)
+
+```json
+C: {"type":"lobby_settings","mode":"chess","rounds":5,"koth":true,"death_traps":false,"id":7}
+S: {"type":"lobby_chat","lobby":"K7WQ2","from":"","ts":1761300042.1,
+    "text":"The host changed the lobby: Chess Kombat, best of 5, King of the Hill on, death traps off. Everyone watching is in line to play."}
+S: {"type":"lobby","id":7,"lobby":{"id":"K7WQ2","mode":"chess","rounds":5,"koth":true, ...}}
+```
+
+The host changes the lobby without making a new one.
+
+- Every field may be left out (it stays as it is). Each is checked as
+  `lobby_create` checks it: `rounds` 1, 3 or 5 (`bad_request`), a `mode` the
+  lobby's game has (`bad_mode`), `koth` and `death_traps` true or false
+  (`bad_request`). One that is refused refuses the message: nothing of it is
+  done.
+- The host only (`not_host`), and only between matches: `busy` while a match is
+  set up or runs, and from a private match's first match until its series is
+  over (its `state` is `in_match` all that time).
+- A change clears every member's `ready` (which calls a countdown off), says
+  what changed in the lobby's chat (a line with an empty `from`), and sends the
+  new `lobby` state to every member, spectators too. The values the lobby has
+  already change nothing: the state goes out, everyone stays ready.
+- `mode`: every member's `character` is empty after it (another roster). Online
+  Practice is a room of its own: a lobby does not become one, nor one a lobby
+  (`bad_mode`), and its rounds stay 1, without death traps.
+- A private match (1.10.4) keeps its own rules: `koth` true, or a `mode` other
+  than `kombat`, gets `bad_mode`. Its `rounds` change until its first match, and
+  again once its series is over.
+- `koth` turned on: the two players keep their places, there is no king yet,
+  and everyone watching is in line, in the order they came to the lobby; a
+  place that is free goes to the first of them. One who only wants to watch
+  leaves the line (`lobby_role` `spectator`). With someone in line the two
+  players have their `ready_by` as ever.
+- `koth` turned off: the two players keep their places; king, streak, line and
+  `ready_by` are gone, those who waited watch, and take a free place with
+  `lobby_role` `player` as in any lobby.
+- Either way a rating that waits or is open (`rating_wait`, `rating`) closes;
+  the points given stay. After a `mode` change it stays open, and its points
+  count in the mode the match was played in.
+- `mode`, `rounds` or `koth` with a member whose launcher lacks the feature:
+  `update_needed`, the message naming them (such a launcher takes them as fixed
+  for the lobby's life). `death_traps` alone changes with any launcher, as
+  before. A launcher without the feature may join a lobby at any time.
 
 ### 1.11 Leaderboard
 
@@ -1815,6 +1863,8 @@ characters, a sentence about 60.
                "mode_name": "Kombat", "in_line": 0, "playing": false, "duel": false, "rounds": 3 } ] },
   "lobby":   null | { "code": "", "name": "", "host": "", "mode": "", "koth": false, "duel": false,
                "state": "waiting" | "starting" | "match", "text": "", "locked": false, "password": "",
+               "settings": "Kombat   Best of 3   Death traps on",
+               "options": [ { "key": "rounds", "name": "Rounds", "value": "Best of 3", "values": [...] }, ... ],
                "members": [ { "name": "", "me": false, "ready": false, "host": false, "status": "King, 3 wins",
                               "ping": 48, "rp": 643, "text": "King, 3 wins, 643 RP" } ],
                "chat": [ "name: text", "-- a line from the lobby" ],
@@ -1899,8 +1949,18 @@ characters, a sentence about 60.
   aside) or `play` (Play, a spectator taking a free place) in a plain lobby;
   in King of the Hill `watch` for a player, `line` (Get in line) or
   `leave_line` (Leave line) for a spectator; none of these in Online Practice;
-  `death_traps` (Death traps, On/Off, for the host in a mode with them); and
-  always `leave` (Leave lobby) last.
+  `options` (Lobby options, the host's, with a server that has the feature
+  `lobby_options`; not in Online Practice): the game's page of
+  `lobby.options`; with an older server `death_traps` instead (Death traps,
+  On/Off, for the host in a mode with them); and always `leave` (Leave lobby)
+  last.
+- `lobby.options` (1.10.5): the rows of LOBBY OPTIONS, there for the host only:
+  `lobby_options`' rows with the lobby's own values, without `private`; a
+  private match's `rounds` alone. The game sends the ones changed together
+  (`lobby_set`), and leaves the page when a match begins. `lobby.settings`: how
+  the lobby is set, in one line for everyone in it, which the game writes under
+  the chat (King of the Hill, the mode in a game with several, the rounds, the
+  death traps in a mode with them; empty in Online Practice).
 - `lobby.members[]`, the lobby's grid (2.0.6): `status` the role and state,
   "Ready", "Not ready", "King, 3 wins" ("King, ready", "King"), "Next", "In
   line 2", "Watching"; `host`; `ping` to the server in ms (-1: not known); `rp`
@@ -1958,6 +2018,7 @@ first), then does it. There is no reply: an ask refused sets `message` (kind
 | `lobby_create <key>=<value> ...` | `lobby_create` (1.10) with the `lobby_options` values; a search running is cancelled first |
 | `lobby_join code=<code> [password=<text>] [watch=1]` | `lobby_join`; a listed lobby whose two places are taken is joined as a spectator, as the Lobby page's double click does |
 | `lobby_act what=<key> [value=<v>]` | one of `lobby.actions`: `ready`/`unready` `lobby_ready`, `watch`/`leave_line` `lobby_role spectator`, `play`/`line` `lobby_role player`, `respect` `lobby_rate`, `death_traps` `lobby_settings`, `leave` `lobby_leave` (1.10, 1.10.1, 1.10.2) |
+| `lobby_set <key>=<value> ...` | LOBBY OPTIONS' SAVE: `lobby_settings` (1.10.5) with the `lobby.options` values that differ from the lobby's now; nothing is sent when none does. Refused to anyone but the host and while a match is on |
 | `lobby_front` | F1 in the game's lobby room (2.0.12): the launcher's Lobby screen in front of the game (`launcher_pad`), at once or once a match watched in the game is over, every time (2.0.18; a switch in 2.0.15 to 2.0.17), and again after every match of that lobby (Online Practice's excepted, `lobby_popups` on) until it is left or F1 on the Lobby screen puts it away. Refused outside a lobby |
 | `invite_list [stop=1]` | the host's INVITE screen (2.0.18): `lobby_invitable` now and every 3 s for a minute (`invite.list`); `stop=1` its screen left. `lobby_act what=invite` does the same |
 | `invite_send name=<name>` | `lobby_invite`: "Invite sent to NAME." or the server's refusal in `message`; the answer later ("NAME declined your invite.", "did not answer", "is busy now: your invite is withdrawn", "could not join: your lobby is full", "accepted") in `message` too |

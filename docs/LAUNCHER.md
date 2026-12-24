@@ -503,9 +503,12 @@ line of the panel instead of a button or a box.
    (the same CHAT panel as PLAYERS ONLINE's, on the right under the players:
    type in its box, Enter or SEND sends; no on-screen keyboard), *Ready*:
    both players ready start the match after the server's 3-2-1 countdown
-   (`starts_in`, shown under the controls; no START). The host
-   switches the lobby's death traps between matches (the box under its name,
-   `lobby_settings`; both ready again). *Watch selected* (or *Watch* in the
+   (`starts_in`, shown under the controls; no START). The rows
+   *Mode*, *King of the Hill*, *Death traps* and *Rounds* are the lobby's
+   options: the host turns them between matches (`lobby_settings`,
+   docs/PROTOCOL.md 1.10.5; one message 0.4 s after the last press, or with
+   Ready before that; both ready again), everyone else sees them greyed out.
+   With a server without `lobby_options` the host changes death traps alone. *Watch selected* (or *Watch* in the
    lobby) makes you a spectator: each lobby match plays in your game from both
    players' feeds (docs/PROTOCOL.md 1.10.1; `FeedLink` passes them between game
    and server: a player's game writes to a TCP port of the launcher's on

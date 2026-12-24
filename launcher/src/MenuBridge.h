@@ -77,6 +77,7 @@ private:
     void askLobbyJoin(const QHash<QString, QString>& keys);
     bool watchInstead(const QJsonObject& msg);  // the server's answer to that join: taken now, it goes to watch
     void askLobbyAct(const QString& what, const QString& value);
+    void askLobbySet(const QHash<QString, QString>& keys);  // LOBBY OPTIONS: what differs from the lobby's now
     void askLobbyChat(const QString& text);
     void sendJoin(const QJsonObject& msg);  // a search running is cancelled first: the server takes no lobby from it
     void sendReady(bool ready);
@@ -85,7 +86,8 @@ private:
     QString mode() const;  // the player's chosen mode in this game
     QJsonArray modesJson() const;
     QJsonArray settingsJson() const;
-    QJsonArray lobbyOptionsJson() const;
+    // CREATE LOBBY's rows with what the next lobby starts from; `lobby`: LOBBY OPTIONS', with that lobby's values
+    QJsonArray lobbyOptionsJson(const QJsonObject& lobby = {}) const;
     QJsonArray duelOptionsJson() const;  // PRIVATE MATCH's CREATE (2.0.23)
     QJsonObject accountJson() const;
     QJsonObject serverJson() const;
@@ -104,6 +106,8 @@ private:
     void reportBack();
     bool lobbyOnly() const;  // the lobby is Online Practice
     bool duel() const;       // the lobby is a private match's room (2.0.23)
+    bool mayChange() const;  // LOBBY OPTIONS: this player hosts it and the server changes one (feature lobby_options)
+    QString lobbySettingsText() const;  // how the lobby is set, in one line, for everyone in it
     void addChat(const QString& line);
 
     // tournaments (MenuBridgeTournament.cpp): the game's TOURNAMENT screens
