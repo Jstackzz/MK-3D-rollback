@@ -163,7 +163,8 @@ constexpr uint32_t kFirstBoxPicture = 0x3E0, kLastBoxPicture = 0x3EE;
 // ---- render path only: the menu's state ----
 
 enum class Screen {
-    Top, Search, Lobbies, Create, Room, Settings, Code, Practice, Tour, TourCreate, TourRoom, Invite, Duel, DuelCreate
+    Top, Search, Lobbies, Create, Room, Settings, Code, Practice, Tour, TourCreate, TourRoom, Invite, Duel, DuelCreate,
+    LobbyOptions
 };
 Screen g_screen = Screen::Top;
 Clock::time_point g_screen_since;  // when this screen came up
@@ -176,6 +177,7 @@ int g_scroll = 0;                  // a list's first row shown
 std::string g_mode;                // the mode to search and to list ("" until the launcher said)
 std::map<std::string, std::pair<std::string, Clock::time_point>> g_chosen;  // a setting just changed here, until it echoes
 std::map<std::string, std::string> g_create;                                // the lobby being made: its options
+std::map<std::string, std::string> g_change;                                // LOBBY OPTIONS: the ones changed there
 std::atomic<bool> g_stay_panel{false};  // the player left that practice: the searching panel until the search is over
 int64_t g_message_id = 0;
 std::string g_message;
@@ -224,7 +226,7 @@ void Go(Screen s) {
     g_screen_since = Clock::now();
     g_scroll = 0;
     if (s == Screen::Lobbies || s == Screen::Search || s == Screen::Create || s == Screen::Code ||
-        s == Screen::Practice || s == Screen::Duel || s == Screen::DuelCreate)
+        s == Screen::Practice || s == Screen::Duel || s == Screen::DuelCreate || s == Screen::LobbyOptions)
         g_cursor[s] = 0;
     if (s == Screen::Tour || s == Screen::TourCreate || s == Screen::TourRoom) g_cursor[s] = 0;
     if (s == Screen::TourRoom) {
@@ -1068,6 +1070,45 @@ void Create(uint32_t pressed, std::vector<Text>& out, const Json& ui, bool duel)
     Hint(out, "LEFT RIGHT  CHANGE      A  SELECT      B  BACK");
 }
 
+// LOBBY OPTIONS, the host's in the lobby (docs/PROTOCOL.md 1.10.5): CREATE LOBBY's rows with the lobby's values as the
+// launcher has them (ui.json lobby.options, there for the host alone), changed here and sent together with SAVE (ask
+// lobby_set); everyone in the lobby readies again after it. Its row in the room is greyed while a match is set up or
+// runs, and the page goes back to the room by itself when one begins (both were ready) or the lobby is no longer theirs.
+void LobbyOptions(uint32_t pressed, std::vector<Text>& out, const Json& ui) {
+    const Json& lobby = ui["lobby"];
+    if (lobby["options"].kind != Json::kArray || lobby["state"].Str() == "match") return Go(Screen::Room);
+    std::map<std::string, std::string> now;
+    std::vector<Row> rows = Options(lobby["options"], &now);
+    for (Row& r : rows)
+        if (auto it = g_change.find(r.id); it != g_change.end()) r.value = Upper(Plain(it->second, 24));
+    rows.push_back({"save", "SAVE"});
+    rows.push_back({"back", "BACK"});
+    int& cursor = g_cursor[Screen::LobbyOptions];
+    Move(cursor, rows, pressed);
+    const Row& at = rows[size_t(cursor)];
+    if ((pressed & menu::kBack) || ((pressed & menu::kConfirm) && at.id == "back")) {
+        Play(kSoundBack);
+        return Go(Screen::Room);
+    }
+    if (at.id == "save") {
+        if (pressed & menu::kConfirm) {
+            std::vector<std::pair<std::string, std::string>> keys;
+            for (const auto& [key, value] : g_change)
+                if (now[key] != value) keys.push_back({key, value});
+            if (!keys.empty()) uilink::Ask("lobby_set", keys);
+            Play(kSoundConfirm);
+            return Go(Screen::Room);
+        }
+    } else if (const std::string next = Turn(at, pressed); !next.empty()) {
+        g_change[at.id] = next;
+        rows[size_t(cursor)].value = Upper(Plain(next, 24));
+    }
+    out.push_back({"LOBBY OPTIONS", kLeft, kTitleY, 0, kGold, 2});
+    Rows(out, rows, cursor, kRowsY, 0, 99, true);
+    Note(out, "EVERYONE READIES AGAIN AFTER A CHANGE", kSoft);
+    Hint(out, "LEFT RIGHT  CHANGE      A  SELECT      B  BACK");
+}
+
 // ONLINE PRACTICE (2.0.9, the owner: "it's own button ... create online practice and then it'll create it give you
 // your code that you could give to someone else"): no MODE, King of the Hill, rounds or password to set. CREATE ONLINE
 // PRACTICE makes the room at once (two players, nobody watching, found by its code alone) and the room shows its code
@@ -1320,6 +1361,10 @@ void Room(uint32_t pressed, std::vector<Text>& out, const Json& ui) {
     } else if ((pressed & menu::kConfirm) && at.id == "invite" && at.enabled) {
         Play(kSoundConfirm);
         return OpenInvite();  // the host's INVITE: its screen (invite.inc)
+    } else if ((pressed & menu::kConfirm) && at.id == "options" && at.enabled) {
+        Play(kSoundConfirm);
+        g_change.clear();
+        return Go(Screen::LobbyOptions);
     } else if (pressed & menu::kConfirm) {
         Play(kSoundConfirm);
         std::vector<std::pair<std::string, std::string>> keys = {{"what", at.id}};
@@ -1360,6 +1405,9 @@ void Room(uint32_t pressed, std::vector<Text>& out, const Json& ui) {
     Members(out, lobby, x0, split);
     Rows(out, rows, cursor, kActionsY, 0, 99, false, x0 + kPad + 2, kActionStep);
     Chat(out, lobby["chat"], split + kGap, x1);
+    // how the lobby is set, for everyone in it, under the chat (LOBBY OPTIONS changes it under them)
+    if (const std::string set = Upper(Plain(lobby["settings"].Str(), 80)); !set.empty())
+        out.push_back({Fit(set, x1 - x0, g_ui.menu), x1, kInfoY, 2, kGold, 1});
     if (g_typing) {
         Hint(out, "ENTER  SEND      ESC  CANCEL");
         return;
@@ -1463,8 +1511,11 @@ void Follow(const Json& ui, bool usable) {
     if (in_tour && g_screen != Screen::TourRoom && !left_now) Go(Screen::TourRoom);
     else if (!in_tour && g_screen == Screen::TourRoom && !new_screen) Go(Screen::Tour);
     else if (in_tour) {}
-    else if (in_lobby && g_screen != Screen::Room && g_screen != Screen::Invite && !left_now) Go(Screen::Room);
-    else if (!in_lobby && (g_screen == Screen::Room || g_screen == Screen::Invite) && !new_screen) {
+    else if (in_lobby && g_screen != Screen::Room && g_screen != Screen::Invite && g_screen != Screen::LobbyOptions &&
+             !left_now)
+        Go(Screen::Room);
+    else if (!in_lobby && (g_screen == Screen::Room || g_screen == Screen::Invite || g_screen == Screen::LobbyOptions) &&
+             !new_screen) {
         // the room went without this menu leaving it (MAIN MENU after a private match, a kick): the list as it is now,
         // as when the player leaves the room here
         if (g_room_out != Screen::Practice) uilink::Ask("lobbies");
@@ -2119,6 +2170,7 @@ void Ui() {
         case Screen::TourCreate: TourCreate(pressed, out, ui); break;
         case Screen::TourRoom: TourRoom(pressed, out, ui); break;
         case Screen::Invite: Invite(pressed, out, ui); break;
+        case Screen::LobbyOptions: LobbyOptions(pressed, out, ui); break;
     }
     if (g_screen != Screen::Room && g_screen != Screen::TourRoom) StopTyping(false);  // the lobby left (or gone): its line with it
     if (!g_invite_words.empty()) {  // a lobby invite's pop-up in place of the screen (invite.inc)

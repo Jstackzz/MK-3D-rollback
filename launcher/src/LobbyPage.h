@@ -64,6 +64,7 @@ private:
     bool koth() const;
     bool duel() const;  // a private match's room (2.0.23)
     void createLobby();
+    void changeLobby();  // the host's Lobby options: the Create lobby window with this lobby's values (lobby_settings)
     void sendChat();
     void appendChat(const QString& from, const QString& text, double ts);
     QString savedCharacter(const QString& game, const QString& mode) const;
@@ -77,6 +78,7 @@ private:
     QLabel* lobbyTitle_;
     QLabel* lobbyInfo_;
     QCheckBox* deathTraps_;  // the lobby's: the host changes it between matches (lobby_settings), the rest see it
+    QPushButton* options_;   // the host's, with a server that changes a lobby (feature lobby_options)
     QTableWidget* members_;
     QComboBox* character_;
     QPushButton* ready_;

@@ -505,7 +505,9 @@ line of the panel instead of a button or a box.
    both players ready start the match after the server's 3-2-1 countdown
    (`starts_in`, shown under the controls; no START). The host
    switches the lobby's death traps between matches (the box under its name,
-   `lobby_settings`; both ready again). *Watch selected* (or *Watch* in the
+   `lobby_settings`; both ready again), and its mode, rounds and King of the
+   Hill too with *Lobby options* (the Create lobby window with the lobby's
+   values; docs/PROTOCOL.md 1.10.5). *Watch selected* (or *Watch* in the
    lobby) makes you a spectator: each lobby match plays in your game from both
    players' feeds (docs/PROTOCOL.md 1.10.1; `FeedLink` passes them between game
    and server: a player's game writes to a TCP port of the launcher's on

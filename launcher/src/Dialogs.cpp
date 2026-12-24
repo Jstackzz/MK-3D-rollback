@@ -455,6 +455,24 @@ void CreateLobbyDialog::preset(const Game& game, const QString& kind) {
     }
 }
 
+void CreateLobbyDialog::change(const QJsonObject& lobby) {
+    setProperty("preset", true);  // not the next lobby's default
+    setWindowTitle(tr("Lobby options"));
+    name_->hide();
+    password_->hide();
+    mode_->setCurrentIndex(std::max(0, mode_->findData(lobby.value(QStringLiteral("mode")).toString())));
+    rounds_->setCurrentIndex(std::max(0, rounds_->findData(lobby.value(QStringLiteral("rounds")).toInt(3))));
+    deathTraps_->setChecked(lobby.value(QStringLiteral("death_traps")).toBool(true));
+    koth_->setChecked(lobby.value(QStringLiteral("koth")).toBool());
+    if (lobby.value(QStringLiteral("duel")).toBool()) {
+        mode_->hide();
+        deathTraps_->hide();
+        koth_->hide();
+    }
+    if (ok_) ok_->setText(tr("Save"));
+}
+
+bool CreateLobbyDialog::offersDeathTraps() const { return !deathTraps_->isHidden(); }
 bool CreateLobbyDialog::kingOfTheHill() const { return !koth_->isHidden() && koth_->isEnabled() && koth_->isChecked(); }
 QString CreateLobbyDialog::name() const { return name_->text().trimmed(); }
 QString CreateLobbyDialog::mode() const { return mode_->currentData().toString(); }

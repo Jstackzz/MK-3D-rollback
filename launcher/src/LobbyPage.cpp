@@ -136,6 +136,9 @@ LobbyPage::LobbyPage(ServerClient* server, MatchController* controller, QWidget*
                                 "Hill: get in line, or leave it."));
     deathTraps_ = new QCheckBox(tr("Death traps"));
     roomRows_->toggle(deathTraps_, QString(), tr("The lobby's: its host changes them between matches."));
+    options_ = new QPushButton(tr("Lobby options"));
+    roomRows_->button(options_, tr("Its mode, rounds, death traps and King of the Hill, changed between matches. Everyone "
+                                   "presses Ready again after a change."));
     leave_ = new QPushButton(tr("Leave the lobby"));
     roomRows_->button(leave_);
     tick_ = new QTimer(this);
@@ -210,6 +213,7 @@ LobbyPage::LobbyPage(ServerClient* server, MatchController* controller, QWidget*
         const bool full = list_->item(row, 5)->data(Qt::UserRole).toBool();
         join(list_->item(row, 0)->text(), !list_->item(row, 6)->text().isEmpty(), full);
     });
+    connect(options_, &QPushButton::clicked, this, &LobbyPage::changeLobby);
     connect(leave_, &QPushButton::clicked, this, [this] {
         controller_->stopWatching();
         server_->send({{QStringLiteral("type"), QStringLiteral("lobby_leave")}});
@@ -386,6 +390,25 @@ void LobbyPage::createLobby() {
     server_->send(msg);
 }
 
+void LobbyPage::changeLobby() {
+    const Game* g = GameData::instance().game(s(lobby_, "game"));
+    if (!g) return;
+    CreateLobbyDialog dlg(*g, QString(), server_->serverHas(QStringLiteral("koth")), this);
+    dlg.change(lobby_);
+    const QString code = s(lobby_, "id");
+    if (dlg.exec() != QDialog::Accepted || s(lobby_, "id") != code) return;
+    // what differs from the lobby as it is now, in one message: the server does all of it or none
+    QJsonObject msg{{QStringLiteral("type"), QStringLiteral("lobby_settings")}};
+    if (dlg.rounds() != lobby_.value(QStringLiteral("rounds")).toInt()) msg.insert(QStringLiteral("rounds"), dlg.rounds());
+    if (!duel()) {
+        if (dlg.mode() != s(lobby_, "mode")) msg.insert(QStringLiteral("mode"), dlg.mode());
+        if (dlg.kingOfTheHill() != koth()) msg.insert(QStringLiteral("koth"), dlg.kingOfTheHill());
+        if (dlg.offersDeathTraps() && dlg.deathTraps() != lobby_.value(QStringLiteral("death_traps")).toBool(true))
+            msg.insert(QStringLiteral("death_traps"), dlg.deathTraps());
+    }
+    if (msg.size() > 1) server_->send(msg);
+}
+
 void LobbyPage::openCreate(const QString& kind) {
     if (inLobby()) return;  // already in one: its page says so
     createKind_ = kind;
@@ -511,6 +534,7 @@ void LobbyPage::onMessage(const QJsonObject& msg) {
 
 void LobbyPage::showLobby(const QJsonObject& lobby) {
     const bool newLobby = s(lobby, "id") != s(lobby_, "id");
+    const bool newMode = s(lobby, "mode") != s(lobby_, "mode");  // the host changed it (1.10.5): another roster
     lobby_ = lobby;
     showView(1);
     const Game* g = GameData::instance().game(s(lobby, "game"));
@@ -596,7 +620,7 @@ void LobbyPage::showLobby(const QJsonObject& lobby) {
             members_->item(i, kConnection)->setToolTip(style::linkName(link));
         }
     }
-    if (g && (newLobby || character_->count() == 0)) {
+    if (g && (newLobby || newMode || character_->count() == 0)) {
         const QSignalBlocker block(character_);
         character_->clear();
         // the game's own select screen, with the player's own controller (cfg::pickInGame); Online Practice, Chess
@@ -641,6 +665,8 @@ void LobbyPage::showLobby(const QJsonObject& lobby) {
     const bool host = s(lobby, "host") == server_->accountName();
     deathTraps_->setVisible(m && m->deathTraps);
     deathTraps_->setEnabled(host && !inMatch);
+    options_->setVisible(host && !(m && m->lobbyOnly) && server_->serverHas(QStringLiteral("lobby_options")));
+    options_->setEnabled(!inMatch);
     deathTraps_->setToolTip(host ? tr("For this lobby's matches. Changing it between matches has both players press "
                                       "Ready again.")
                                  : tr("The host chooses this for the lobby's matches."));

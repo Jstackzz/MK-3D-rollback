@@ -414,6 +414,20 @@ whether to trust it: compare it with your host's.
   closed their game meanwhile. A player has one invite at a time, and a host
   whose invite was declined or ran out can invite that player again after 30
   seconds.
+- Changing a lobby: its host has LOBBY OPTIONS in the lobby room of their game
+  (above LEAVE LOBBY; nobody else has it), with the rows of CREATE LOBBY as the
+  lobby is now: the mode (Deception and Armageddon), King of the Hill, death
+  traps and the rounds. LEFT and RIGHT change them, SAVE sets them for
+  everyone, B goes back without changing anything. It works between matches
+  only, and after a change both players press READY again. What the lobby is
+  set to is written under the chat for everyone in it, and the chat says what
+  the host changed. A private match has its rounds there, until its first match
+  begins. Online Practice has nothing to set. In the launcher, the Lobby screen
+  has the same under Lobby options.
+  Turning King of the Hill on puts everyone who is watching in line to play, in
+  the order they came (LEAVE LINE to only watch); turning it off ends the line,
+  and those who waited watch and can take a free place with PLAY. The two
+  players keep their places either way.
 - King of the Hill: tick King of the Hill when you create a lobby (any mode but
   Online Practice, which is for two players alone). Two players
   fight; the winner is the king and stays on as player 1, the loser goes to the
@@ -447,7 +461,8 @@ whether to trust it: compare it with your host's.
   them. It never keeps you from meeting anyone: a Kasual match has death traps
   only when both of you ticked the box. Ranked matches never have them. A
   lobby's host chooses for its matches when creating it, and can switch it in
-  the lobby (the Death traps box under its name) between matches; both players
+  the lobby (LOBBY OPTIONS in the game, the Death traps box or Lobby options on
+  the launcher's Lobby screen) between matches; both players
   then press Ready again. Online matches also play with the game's default
   round time and blood, whatever your own game's options say, so both players
   play the same fight. Deadly Alliance's Acid Bath never sprays its acid
