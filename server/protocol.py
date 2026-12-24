@@ -54,6 +54,9 @@ RANKED_MODES: frozenset[str] = frozenset({"kombat"})
 # the modes whose players always pick on the game's own select screen, whatever a launcher sends: nobody's fighter is
 # picked for them, in a series' next match either (Online Practice; Puzzle Kombat since 1.0.15)
 PICK_IN_GAME_MODES: frozenset[str] = frozenset({"sparring", "puzzle"})
+# a mode as a lobby's chat names it (the host changed it, 1.10.5)
+MODE_NAMES: dict[str, str] = {"kombat": "Kombat", "chess": "Chess Kombat", "puzzle": "Puzzle Kombat",
+                              "motor": "Motor Kombat"}
 # the ranked record whose title a mode's players show (lobby members, the badges in the game): a mode with no record of
 # its own shows the one its fights are (1.0.14: Online Practice showed every player as a new one, a Beginner; 1.0.15:
 # the side modes, out of ranked)
@@ -75,8 +78,10 @@ DELAY_MAX = 4
 # doing, and each game's chat room (1.14); "tournament", tournaments of 8 or 16 players (1.15); "invite", a lobby
 # host's invites to players whose game is open and who are free (1.10.3, 2.0.18); "duel", private matches, one on one
 # (1.10.4, 2.0.23); "lobby_back", the launcher says when its game is back in the lobby after a match (`lobby_back`,
-# 1.10.2): a King of the Hill rating's window opens once every member has
-FEATURES: tuple[str, ...] = ("koth", "players", "tournament", "invite", "duel", "lobby_back")
+# 1.10.2): a King of the Hill rating's window opens once every member has; "lobby_options", the host changes a lobby's
+# mode, rounds and King of the Hill between its matches (`lobby_settings`, 1.10.5): only in a lobby whose every member
+# has it, as a launcher from before takes those as fixed for the lobby's life
+FEATURES: tuple[str, ...] = ("koth", "players", "tournament", "invite", "duel", "lobby_back", "lobby_options")
 RATING_MIN, RATING_MAX = 0, 10  # a King of the Hill rating of the winner, a whole number
 
 

@@ -406,6 +406,7 @@ class Rating:
     left), or at `deadline` whoever is not: their games still play the match's end, which the rating must not cut
     short. Until then the next match waits for it, and the lobby's state carries `rating_wait` instead of `rating`."""
     match: str
+    mode: str  # the match's: the host may change the lobby's while its win is rated (1.10.5)
     winner: int  # account
     winner_name: str
     loser_name: str
@@ -1219,7 +1220,8 @@ class Server(TournamentMixin, InviteMixin):
             if keep_seat and s.account_id is not None and member is not None:
                 self.lobby_seats[s.account_id] = LobbySeat(
                     s.lobby, member.character, member.spectator, time.time() + self.cfg.lobby_rejoin_grace,
-                    in_line=s.lobby.koth and (member in s.lobby.line or not member.spectator))
+                    # (a plain lobby's whoever it is: the host may turn King of the Hill on meanwhile, 1.10.5)
+                    in_line=not s.lobby.koth or member in s.lobby.line or not member.spectator)
                 self._leave_lobby(s, dropped=True)
             else:
                 self._leave_lobby(s)
@@ -2634,9 +2636,9 @@ class Server(TournamentMixin, InviteMixin):
                 # window opens; the lobby's members are the two who played, the line and whoever watches only
                 waiting = {mem.session.account_id: mem.session.name or "?" for mem in lobby.members
                            if mem.session.account_id is not None}
-                lobby.rating = Rating(match=m.id, winner=winner.account_id, winner_name=winner.name,
-                                      loser_name=loser.name, raters=raters, ended=now, waiting=waiting,
-                                      deadline=now + self.cfg.respect_wait)
+                lobby.rating = Rating(match=m.id, mode=m.mode, winner=winner.account_id,
+                                      winner_name=winner.name, loser_name=loser.name, raters=raters, ended=now,
+                                      waiting=waiting, deadline=now + self.cfg.respect_wait)
         old = lobby.king
         was_king = old is not None and old.session.account_id == winner.account_id
         dethroned = old is not None and old.session.account_id == loser.account_id
@@ -2770,7 +2772,7 @@ class Server(TournamentMixin, InviteMixin):
             raise P.ProtocolError("already_rated", "You rated that match already.")
         assert self.db is not None and s.account_id is not None
         r.scores[s.account_id] = score
-        self.db.add_rating(match, s.account_id, r.winner, lobby.game, lobby.mode, score, now)
+        self.db.add_rating(match, s.account_id, r.winner, lobby.game, r.mode, score, now)
         log.info("lobby %s: %s rates %s %d for match %s", lobby.id, s.name, r.winner_name, score, match)
         self._reply(s, msg, {"type": "lobby_rated", "match": match, "score": score, "winner": r.winner_name})
         self._broadcast_lobby(lobby)  # closes the rating once every spectator has
@@ -2914,6 +2916,25 @@ class Server(TournamentMixin, InviteMixin):
             raise P.ProtocolError("not_in_lobby", "You are not in a lobby.")
         return s.lobby
 
+    def _lobby_rules(self, s: Session, msg: dict[str, Any], mode: str, duel: bool, *, rounds: int, koth: bool,
+                     death_traps: bool) -> tuple[int, bool, bool]:
+        """The rounds, King of the Hill and death traps `msg` asks for (else the ones given) in a lobby of that mode,
+        checked: what lobby_create takes, and lobby_settings after it."""
+        rounds = P.get_int(msg, "rounds", lo=1, hi=9, default=rounds)
+        if rounds not in P.ROUNDS_ALLOWED:
+            raise P.ProtocolError("bad_request", "rounds must be 1, 3 or 5.")
+        koth = P.get_bool(msg, "koth", default=koth)
+        death_traps = P.get_bool(msg, "death_traps", default=death_traps) and mode not in P.LOBBY_ONLY_MODES
+        if mode in P.LOBBY_ONLY_MODES:
+            rounds = 1  # Online Practice: nobody is knocked out, no rounds to count; back to select whenever they like
+        if duel and (mode not in P.DUEL_MODES or koth):
+            raise P.ProtocolError("bad_mode", "A private match is Kombat, one on one.")
+        if koth and mode in P.LOBBY_ONLY_MODES:  # two players, nobody watching: no line, no one to rate
+            raise P.ProtocolError("bad_mode", "Online Practice is for two players: it has no King of the Hill.")
+        if koth and "koth" not in s.features:
+            raise P.ProtocolError("update_needed", "Update your launcher to host a King of the Hill lobby.")
+        return rounds, koth, death_traps
+
     def on_lobby_create(self, s: Session, msg: dict[str, Any]) -> None:
         if s.queue is not None or s.lobby is not None or s.match is not None or s.tournament is not None:
             raise P.ProtocolError("busy", "Leave the queue, lobby or match first.")
@@ -2922,29 +2943,18 @@ class Server(TournamentMixin, InviteMixin):
         default_name = f"{s.name}'s lobby"
         name = P.get_str(msg, "name", default=default_name, max_len=128).strip()[: P.LOBBY_NAME_MAX] or default_name
         password = P.get_str(msg, "password", default="", max_len=64)
-        rounds = P.get_int(msg, "rounds", lo=1, hi=9, default=self.cfg.default_rounds)
-        if rounds not in P.ROUNDS_ALLOWED:
-            raise P.ProtocolError("bad_request", "rounds must be 1, 3 or 5.")
         region = P.get_region(msg)
         character = P.get_character(msg)
-        death_traps = P.get_bool(msg, "death_traps", default=True) and mode not in P.LOBBY_ONLY_MODES
         if mode in P.PICK_IN_GAME_MODES:
             character = ""  # both players pick on the game's select screen (Online Practice, Puzzle Kombat)
-        if mode in P.LOBBY_ONLY_MODES:
-            rounds = 1  # Online Practice: nobody is knocked out, no rounds to count; back to select whenever they like
         duel = P.get_bool(msg, "duel", default=False)
         private = duel and P.get_bool(msg, "private", default=False)
-        koth = P.get_bool(msg, "koth", default=False)
         if duel:
             if "duel" not in s.features:
                 raise P.ProtocolError("update_needed", "Update your launcher to make a private match.")
-            if mode not in P.DUEL_MODES or koth:
-                raise P.ProtocolError("bad_mode", "A private match is Kombat, one on one.")
             password = ""  # by its code or an invite, or open to anyone on the list
-        if koth and mode in P.LOBBY_ONLY_MODES:  # two players, nobody watching: no line, no one to rate
-            raise P.ProtocolError("bad_mode", "Online Practice is for two players: it has no King of the Hill.")
-        if koth and "koth" not in s.features:
-            raise P.ProtocolError("update_needed", "Update your launcher to host a King of the Hill lobby.")
+        rounds, koth, death_traps = self._lobby_rules(s, msg, mode, duel, rounds=self.cfg.default_rounds, koth=False,
+                                                      death_traps=True)
         host = LobbyMember(s, character)
         self._member_connection(host, msg)
         # Online Practice and a private match are for their two players alone: nobody watches them
@@ -3318,19 +3328,69 @@ class Server(TournamentMixin, InviteMixin):
             self._watch(s, lobby.feed)
 
     def on_lobby_settings(self, s: Session, msg: dict[str, Any]) -> None:
-        """The host changes the lobby's death traps between matches; both players ready again for the next one."""
+        """The host changes the lobby's mode, rounds, King of the Hill or death traps between matches, under
+        lobby_create's rules; everyone readies again for the next one. All of what is asked for, or none of it."""
         lobby = self._need_lobby(s)
         if lobby.host is not s:
             raise P.ProtocolError("not_host", "Only the host can change the lobby.")
-        if lobby.match is not None:
+        if lobby.match is not None or lobby.series is not None:  # (a private match's players choose between two)
             raise P.ProtocolError("busy", "A match is running.")
-        death_traps = P.get_bool(msg, "death_traps", default=lobby.death_traps)
+        mode = lobby.mode
+        if "mode" in msg:
+            _, mode = self._game_mode(s, {"game": lobby.game, "mode": msg["mode"]})
+            if mode != lobby.mode and (mode in P.LOBBY_ONLY_MODES or lobby.mode in P.LOBBY_ONLY_MODES):
+                raise P.ProtocolError("bad_mode", "Online Practice is a room of its own: make one for it.")
+        rounds, koth, death_traps = self._lobby_rules(s, msg, mode, lobby.duel, rounds=lobby.rounds, koth=lobby.koth,
+                                                      death_traps=lobby.death_traps)
+        if (mode, rounds, koth) != (lobby.mode, lobby.rounds, lobby.koth):
+            # a launcher from before 1.10.5 takes these as fixed for the lobby's life: never changed under one
+            old = [mem.session.name or "?" for mem in lobby.members
+                   if "lobby_options" not in mem.session.features or (koth and "koth" not in mem.session.features)]
+            if old:
+                raise P.ProtocolError("update_needed", f"{', '.join(old)} must update their launcher first.")
+        said = []
+        if mode != lobby.mode:
+            lobby.mode = mode
+            said.append(P.MODE_NAMES.get(mode, mode))
+            for member in lobby.members:
+                member.character = ""  # the other mode's roster: picked in the game, or again in the launcher
+            for seat in self.lobby_seats.values():
+                if seat.lobby is lobby:
+                    seat.character = ""
+        if rounds != lobby.rounds:
+            lobby.rounds = rounds
+            said.append(f"best of {rounds}")
+        switched = koth != lobby.koth
+        if switched:
+            self._koth_switch(lobby, koth)
+            said.append(f"King of the Hill {'on' if koth else 'off'}")
         if death_traps != lobby.death_traps:
             lobby.death_traps = death_traps
+            said.append(f"death traps {'on' if death_traps else 'off'}")
+        if said:
             for member in lobby.members:
                 member.ready = False
-            log.info("lobby %s: death traps %s", lobby.id, "on" if death_traps else "off")
+            log.info("lobby %s: %s changes it: %s", lobby.id, s.name, ", ".join(said))
+            text = f"The host changed the lobby: {', '.join(said)}."
+            if switched and lobby.line:
+                text += " Everyone watching is in line to play."
+            self._lobby_note(lobby, text)
         self._broadcast_lobby(lobby, reply_to=(s, msg))
+
+    def _koth_switch(self, lobby: Lobby, on: bool) -> None:
+        """King of the Hill turned on or off in a live lobby, between matches (docs/PROTOCOL.md 1.10.5). The two
+        players keep their places either way. On: no king yet, and everyone watching is in line, in the order they came
+        (a place left free goes to the first of them). Off: no king, line or time to ready by; those who waited watch,
+        and take a free place as in any lobby. A rating still waiting or open closes, or nothing ever would: the next
+        match waits for it."""
+        if lobby.rating is not None:
+            self._close_rating(lobby)
+        lobby.koth = on
+        lobby.king = None
+        lobby.streak = 0
+        lobby.ready_by = lobby.ready_pair = None
+        lobby.line = lobby.spectators() if on else []
+        self._koth_fill(lobby)
 
     def on_lobby_start(self, s: Session, msg: dict[str, Any]) -> None:
         """The host starts the match at once, without waiting for the countdown (launchers from 0.1.11 never ask:
