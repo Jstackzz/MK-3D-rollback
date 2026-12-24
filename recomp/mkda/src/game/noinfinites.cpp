@@ -710,7 +710,7 @@ namespace {
 constexpr uint32_t kProcess = 0x31FA8C, kObject = 0x31FA88;
 constexpr uint32_t kLife = 0x64, kClock = 0x88, kSpeed = 0x94;
 constexpr float kArmed = 30.0f;  // the game's (0x232428)
-constexpr float kArmAt = 35.0f;
+constexpr float kArmAt = 25.0f;
 constexpr float kArmLatest = 60.0f;
 const bool g_test_arm = std::getenv("MKDA_TEST_ARM") != nullptr;
 const float g_arm_at = [] {
