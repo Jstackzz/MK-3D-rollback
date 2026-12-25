@@ -86,14 +86,11 @@ constexpr Limit kLimits[] = {
 constexpr uint32_t kNoBlock = 0x158, kNoBlockToo = 0x15C, kBlockFrom = 0x160;
 constexpr uint32_t kGameFrames = 0x42A8A0;
 
-// Bo' Rai Cho's Jojutsu forward + 3: the name of a fighter's move script and the command after the one it is at, the
-// command after this move's recovery counted from the name, what a strike did (0 nothing, 1 hit, 2 blocked)
+// the name of a fighter's move script and the command after the one it is at, what a strike did (0 nothing, 1 hit,
+// 2 blocked)
 constexpr uint32_t kScriptName = 0x9F0, kCommand = 0x9F8, kContact = 0x154, kBlocked = 2;
-constexpr char kForwardThree[] = "jojutsu_3_towards";
-constexpr uint32_t kForwardThreeRecovery = 0x970, kForwardThreeFirst = 0x918, kForwardThreeSecond = 0x94C;
-constexpr uint32_t kForwardThreeOpensAfter = 12;  // frames after the second strike's last live frame
 
-// his Jojutsu standing 4 and 2,4: -14 on block, by the block time their recovery commands give (14 frames in the script)
+// Bo' Rai Cho's Jojutsu standing 4 and 2,4: -14 on block, by the block time their recovery commands give (14 frames in the script)
 struct BlockTime {
     const char* script;
     uint32_t recovery, frames;  // the command after the recovery, counted from the name; the block time then
@@ -145,7 +142,7 @@ constexpr uint32_t kComputer = 0x20C;       // not 0: the computer plays this fi
 // per side, down from a knockdown it could tech roll out of (the hook of sub_00051290) and not free or hit since;
 // per side, for a kHitHolds move, the count when it was first seen to hit, the count its opponent is held to, and which
 // entry of the table it is
-constexpr uint32_t kComboOf = 0, kSeenOf = 8, kLockAttack = 16, kLockSince = 24, kStrikeLive = 40, kFirstStrike = 48, kHeldHits = 56, kKickBlocked = 60, kTechDown = 68, kHitHold = 76, kHitUntil = 84, kHitIndex = 92, kBytes = 100;
+constexpr uint32_t kComboOf = 0, kSeenOf = 8, kLockAttack = 16, kLockSince = 24, kHeldHits = 56, kKickBlocked = 60, kTechDown = 68, kHitHold = 76, kHitUntil = 84, kHitIndex = 92, kBytes = 100;
 uint32_t g_mem = 0;
 uint32_t g_logged = 0;  // rule lines logged so far, the first 200 (LOG_FIRST is silent in release builds)
 
@@ -192,37 +189,10 @@ bool Free(uint32_t state) {
            kind == 0x0900;
 }
 
-// Bo' Rai Cho in his Jojutsu forward + 3
-bool InForwardThree(uint32_t f) {
-    if (kernel::R32(f + kCharacterId) != kBoRaiCho) return false;
-    const uint32_t kind = kernel::R32(f + kState) & 0xFF00;
-    if (kind != 0x1200 && kind != 0x1300) return false;
-    const uint32_t name = kernel::R32(f + kScriptName);
-    return mem::IsCommitted(name) && mem::IsCommitted(name + sizeof kForwardThree - 1) &&
-           std::memcmp(kernel::HostPtr(name), kForwardThree, sizeof kForwardThree) == 0;
-}
-
 void OpenBlock(uint32_t f) {
     kernel::W32(f + kBlockFrom, 0);
     kernel::W32(f + kNoBlock, 0);
     kernel::W32(f + kNoBlockToo, 0);
-}
-
-// from a frame's top, so both sides have it before either's task runs: the last frame the second strike was live (the
-// first must have come: a command left over from one cut short is not this one's), and with that strike blocked, the
-// block open from kForwardThreeOpensAfter frames later
-void ForwardThreeBlock(uint32_t f, int side, uint32_t m) {
-    uint32_t live = 0, first = 0;
-    if (f && mem::IsCommitted(f) && InForwardThree(f)) {
-        const uint32_t at = kernel::R32(f + kCommand) - kernel::R32(f + kScriptName), now = kernel::R32(kGameFrames);
-        live = kernel::R32(m + kStrikeLive + side * 4);
-        first = kernel::R32(m + kFirstStrike + side * 4);
-        if (at == kForwardThreeFirst) first = 1;
-        if (first && at == kForwardThreeSecond) live = now;
-        if (live && kernel::R32(f + kContact) == kBlocked && now >= live + kForwardThreeOpensAfter) OpenBlock(f);
-    }
-    kernel::W32(m + kStrikeLive + side * 4, live);
-    kernel::W32(m + kFirstStrike + side * 4, first);
 }
 
 // a fighter in a kOpensAfter move past its startup: the strike live, the wait after it, or the recovery (`at`, the
@@ -323,7 +293,6 @@ bool HeldByHit(uint32_t f) {
 
 void BlockRules(int side, uint32_t m) {
     const uint32_t f = kernel::R32(kFighter[side]);
-    ForwardThreeBlock(f, side, m);
     OpensAfterBlock(f, side, m);
     HitHolds(side, m);
 }
@@ -719,14 +688,10 @@ X86_FUNC(sub_00138100) {
     __imp__sub_00138100(ctx, base);
 }
 
-// Bo' Rai Cho's Jojutsu forward + 3 is -14 on block. The script's recovery command gives the block 15 more frames from
-// the start of the recovery (-29 on block) and his no-block marks stay until he is back in stance. With the second
-// strike blocked, the block opens at that frame's top (ForwardThreeBlock) and this command's time is 0, so the recovery
-// (sub_00055AC0) does not shut it again. Only that changes: the move gate (-19 to attack), the animation, and the move
-// on hit or on a whiff stay as they are. Game state only, so a rollback puts it back and two games online decide the same.
-// Bo's Drunken Fist standing 4 is -9 on block the same way (kOpensAfter): with the strike blocked the block opens at a
-// frame's top (OpensAfterBlock), and from there the recovery gives it no more time; the move gate (-14 to attack)
-// stays.
+// Bo' Rai Cho's Drunken Fist standing 4 is -9 on block (kOpensAfter): with the strike blocked the block opens at a
+// frame's top (OpensAfterBlock), and from there the recovery (sub_00055AC0) gives it no more time; the move gate (-14
+// to attack), the animation, and the move on hit or on a whiff stay as they are. Game state only, so a rollback puts it
+// back and two games online decide the same.
 X86_FUNC(sub_0011D560) {
     using namespace mkda::rules;
     __imp__sub_0011D560(ctx, base);
@@ -748,10 +713,6 @@ X86_FUNC(sub_0011D560) {
     }
     if (kernel::R32(self + kCharacterId) != kBoRaiCho) return;
     const uint32_t name = kernel::R32(self + kScriptName), at = kernel::R32(self + kCommand) - name;
-    if (InForwardThree(self) && at == kForwardThreeRecovery) {
-        OpenBlock(self);
-        return;
-    }
     // his Jojutsu standing 4 and 2,4 (-14) and Drunken Fist standing 4 (-9), the last strike blocked: the block's
     // time alone changes
     if (!mem::IsCommitted(name) || !mem::IsCommitted(name + 15)) return;
