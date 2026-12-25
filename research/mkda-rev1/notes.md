@@ -659,9 +659,9 @@ Found with the debug monitor stepping versus fights (scratchpad r30: `versus_tra
 - Bo' Rai Cho's Jojutsu forward + 3 (jojutsu_3_towards, both costumes): strikes from commands +0x918 and +0x94C, then
   the wait and the recovery (5, 5, 15, 1, 1), so 12 frames after the second strike's last the gate shuts for 5 more
   and the block for 15: recovery 16, -19 to attack, -29 on block.
-  Since 2026-11-09 -14 on block when the second strike is blocked (noinfinites.cpp ForwardThreeBlock and the hook of
-  sub_0011D560: the block opens at the top of the frame 12 after that strike's last); -19 to attack, on hit and on a
-  whiff as they were.
+  From 2026-11-09 to 2.0.39 it was -14 on block when the second strike was blocked (noinfinites.cpp ForwardThreeBlock
+  and the hook of sub_0011D560: the block opened at the top of the frame 12 after that strike's last); the game's own
+  -29 again since 2.0.40.
 - His Jojutsu standing 4 (jojutsu_4, the command after its recovery +0xAD8) and 2,4 (jojutsu_2, +0x5E0; a 2 alone has its
   own recovery): 14 frames of block time in the script, -27 and -25 on block. Since 2026-11-09 the block time is 1 and 4
   when the last strike is blocked (the hook of sub_0011D560): -14 on block for both, -27 and -25 to attack, on hit and on
