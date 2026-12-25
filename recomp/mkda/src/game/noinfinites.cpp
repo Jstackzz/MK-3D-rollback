@@ -14,7 +14,8 @@
 // Blocking out of a knockdown is the game's own, as on the original Xbox: from 0.1.29 to 0.1.31 a fighter knocked off its
 // feet could not block until it stood (hooks of sub_00057E20 and sub_00057F30), and with a fighter on its knees counted
 // down too, Sonya's 2-Hit Axe Kick (Tae Kwon Do 4) became an infinite on a fighter holding block, so it went again.
-// Also here: an attack over Bo' Rai Cho's puddle; see the hook of sub_001381E0.
+// Also here: an attack over Bo' Rai Cho's puddle (see the hook of sub_001381E0), and his block after the puddle
+// (kSoonerBlock).
 //
 // The game's knockdowns that can be teched run the check sub_00051290 for the fighter as it lands (up or down rolls,
 // away rolls back, the computer rolls at random): ten reaction routines call it (sub_00119280 after an uppercut, for
@@ -55,7 +56,6 @@ X86_EXTERN_FUNC(__imp__sub_001381E0);
 X86_EXTERN_FUNC(__imp__sub_00138100);
 X86_EXTERN_FUNC(__imp__sub_00050DF0);
 X86_EXTERN_FUNC(__imp__sub_00053070);
-X86_EXTERN_FUNC(__imp__sub_000580C0);
 
 namespace mkda::rules {
 namespace {
@@ -86,14 +86,11 @@ constexpr Limit kLimits[] = {
 constexpr uint32_t kNoBlock = 0x158, kNoBlockToo = 0x15C, kBlockFrom = 0x160;
 constexpr uint32_t kGameFrames = 0x42A8A0;
 
-// Bo' Rai Cho's Jojutsu forward + 3: the name of a fighter's move script and the command after the one it is at, the
-// command after this move's recovery counted from the name, what a strike did (0 nothing, 1 hit, 2 blocked)
+// the name of a fighter's move script and the command after the one it is at, what a strike did (0 nothing, 1 hit,
+// 2 blocked)
 constexpr uint32_t kScriptName = 0x9F0, kCommand = 0x9F8, kContact = 0x154, kBlocked = 2;
-constexpr char kForwardThree[] = "jojutsu_3_towards";
-constexpr uint32_t kForwardThreeRecovery = 0x970, kForwardThreeFirst = 0x918, kForwardThreeSecond = 0x94C;
-constexpr uint32_t kForwardThreeOpensAfter = 12;  // frames after the second strike's last live frame
 
-// his Jojutsu standing 4 and 2,4: -14 on block, by the block time their recovery commands give (14 frames in the script)
+// Bo' Rai Cho's Jojutsu standing 4 and 2,4: -14 on block, by the block time their recovery commands give (14 frames in the script)
 struct BlockTime {
     const char* script;
     uint32_t recovery, frames;  // the command after the recovery, counted from the name; the block time then
@@ -132,23 +129,6 @@ constexpr uint32_t kMoveGate = 0x168, kStanceWait = 0x164;  // no new move, no s
 constexpr uint32_t kHit = 1;
 constexpr uint32_t kHoldWait = 120;  // frames after the hit that the attacker's gate is waited for
 
-// Moves whose strike, blocked, keeps the blocker in its block reaction `frames` longer. The reaction (sub_0011BD80)
-// shows the block for a frame (sub_00055D20 waits it out) and then asks whether block is still held (its call of
-// sub_000580C0) to go on to holding block, crouch blocking or stance. Before that ask the blocker waits a frame at a
-// time in its block state, its task parked, so it does nothing before, whatever it presses. `after` is the command
-// after the strike, counted from the script's name; the contact word says the strike was blocked.
-struct BlockStun {
-    uint32_t character;
-    const char* script;
-    uint32_t after;
-    uint32_t frames;
-};
-constexpr BlockStun kBlockStuns[] = {
-    {kBoRaiCho, "mizong_4_away", 0x764, 2},
-};
-constexpr uint32_t kStunAsk = 0x11C083;  // where the reaction's ask returns to
-constexpr uint32_t kStunWait = 10;       // frames after the block was seen that the blocker's ask is waited for
-
 // the block lock, see the hook of sub_000537B0
 constexpr uint32_t kLockLater = 4;          // frames
 constexpr uint32_t kFrameCount = 0x42A888;  // the count sub_000E7A90 times the block reaction with
@@ -161,9 +141,8 @@ constexpr uint32_t kComputer = 0x20C;       // not 0: the computer plays this fi
 // set aside for the Puke Puddle's test (the hook of sub_000E97A0); per side, when a kOpensAfter move was seen blocked;
 // per side, down from a knockdown it could tech roll out of (the hook of sub_00051290) and not free or hit since;
 // per side, for a kHitHolds move, the count when it was first seen to hit, the count its opponent is held to, and which
-// entry of the table it is; per side, for a kBlockStuns move, the count when it was first seen blocked and which entry
-// it is, and per side, the count a blocker waits in its block reaction to
-constexpr uint32_t kComboOf = 0, kSeenOf = 8, kLockAttack = 16, kLockSince = 24, kStrikeLive = 40, kFirstStrike = 48, kHeldHits = 56, kKickBlocked = 60, kTechDown = 68, kHitHold = 76, kHitUntil = 84, kHitIndex = 92, kStunSeen = 100, kStunIndex = 108, kStunUntil = 116, kBytes = 124;
+// entry of the table it is
+constexpr uint32_t kComboOf = 0, kSeenOf = 8, kLockAttack = 16, kLockSince = 24, kHeldHits = 56, kKickBlocked = 60, kTechDown = 68, kHitHold = 76, kHitUntil = 84, kHitIndex = 92, kBytes = 100;
 uint32_t g_mem = 0;
 uint32_t g_logged = 0;  // rule lines logged so far, the first 200 (LOG_FIRST is silent in release builds)
 
@@ -210,37 +189,10 @@ bool Free(uint32_t state) {
            kind == 0x0900;
 }
 
-// Bo' Rai Cho in his Jojutsu forward + 3
-bool InForwardThree(uint32_t f) {
-    if (kernel::R32(f + kCharacterId) != kBoRaiCho) return false;
-    const uint32_t kind = kernel::R32(f + kState) & 0xFF00;
-    if (kind != 0x1200 && kind != 0x1300) return false;
-    const uint32_t name = kernel::R32(f + kScriptName);
-    return mem::IsCommitted(name) && mem::IsCommitted(name + sizeof kForwardThree - 1) &&
-           std::memcmp(kernel::HostPtr(name), kForwardThree, sizeof kForwardThree) == 0;
-}
-
 void OpenBlock(uint32_t f) {
     kernel::W32(f + kBlockFrom, 0);
     kernel::W32(f + kNoBlock, 0);
     kernel::W32(f + kNoBlockToo, 0);
-}
-
-// from a frame's top, so both sides have it before either's task runs: the last frame the second strike was live (the
-// first must have come: a command left over from one cut short is not this one's), and with that strike blocked, the
-// block open from kForwardThreeOpensAfter frames later
-void ForwardThreeBlock(uint32_t f, int side, uint32_t m) {
-    uint32_t live = 0, first = 0;
-    if (f && mem::IsCommitted(f) && InForwardThree(f)) {
-        const uint32_t at = kernel::R32(f + kCommand) - kernel::R32(f + kScriptName), now = kernel::R32(kGameFrames);
-        live = kernel::R32(m + kStrikeLive + side * 4);
-        first = kernel::R32(m + kFirstStrike + side * 4);
-        if (at == kForwardThreeFirst) first = 1;
-        if (first && at == kForwardThreeSecond) live = now;
-        if (live && kernel::R32(f + kContact) == kBlocked && now >= live + kForwardThreeOpensAfter) OpenBlock(f);
-    }
-    kernel::W32(m + kStrikeLive + side * 4, live);
-    kernel::W32(m + kFirstStrike + side * 4, first);
 }
 
 // a fighter in a kOpensAfter move past its startup: the strike live, the wait after it, or the recovery (`at`, the
@@ -339,67 +291,10 @@ bool HeldByHit(uint32_t f) {
     return since && (!until || kernel::R32(kGameFrames) + 1 < until);
 }
 
-// a fighter in a kBlockStuns move, from its strike on
-bool InBlockStun(uint32_t f, const BlockStun& move) {
-    const uint32_t kind = kernel::R32(f + kState) & 0xFF00;
-    if (kind != 0x1200 && kind != 0x1300) return false;
-    const uint32_t name = kernel::R32(f + kScriptName);
-    const size_t size = std::strlen(move.script) + 1;
-    return kernel::R32(f + kCharacterId) == move.character && mem::IsCommitted(name) &&
-           mem::IsCommitted(name + uint32_t(size) - 1) && std::memcmp(kernel::HostPtr(name), move.script, size) == 0 &&
-           kernel::R32(f + kCommand) - name >= move.after;
-}
-
-// from a frame's top, so both sides have it before either's task runs: the count a kBlockStuns move was first seen
-// blocked, kept while the move goes on and at least kStunWait frames; with it gone, the opponent's wait too
-void BlockStunSeen(uint32_t f, int side, uint32_t m) {
-    uint32_t seen = kernel::R32(m + kStunSeen + side * 4), index = kernel::R32(m + kStunIndex + side * 4);
-    const uint32_t now = kernel::R32(kGameFrames);
-    bool in = false;
-    if (f && mem::IsCommitted(f) && kernel::R32(f + kContact) == kBlocked) {
-        for (uint32_t i = 0; i < std::size(kBlockStuns) && !in; i++) {
-            if (!InBlockStun(f, kBlockStuns[i])) continue;
-            in = true;
-            if (!seen) {
-                seen = now;
-                index = i;
-            }
-        }
-    }
-    if (seen && !in && (now > seen + kStunWait || now < seen)) seen = 0;
-    if (!seen) kernel::W32(m + kStunUntil + (1 - side) * 4, 0);
-    kernel::W32(m + kStunSeen + side * 4, seen);
-    kernel::W32(m + kStunIndex + side * 4, index);
-}
-
 void BlockRules(int side, uint32_t m) {
     const uint32_t f = kernel::R32(kFighter[side]);
-    ForwardThreeBlock(f, side, m);
     OpensAfterBlock(f, side, m);
     HitHolds(side, m);
-    BlockStunSeen(f, side, m);
-}
-
-// a blocker at its block reaction's ask, for the first time since the opponent's kBlockStuns move was seen blocked:
-// the count it waits to from here
-bool BlockStunStarts(uint32_t f) {
-    const uint32_t m = Mem();
-    const int side = Side(f);
-    if (!m || side < 0) return false;
-    const uint32_t seen = kernel::R32(m + kStunSeen + (1 - side) * 4);
-    const uint32_t index = kernel::R32(m + kStunIndex + (1 - side) * 4);
-    const uint32_t now = kernel::R32(kGameFrames);
-    if (!seen || now > seen + kStunWait || kernel::R32(m + kStunUntil + side * 4) || index >= std::size(kBlockStuns))
-        return false;
-    kernel::W32(m + kStunUntil + side * 4, now + kBlockStuns[index].frames);
-    return true;
-}
-
-// still waiting in the block reaction
-bool InBlockStunWait(uint32_t f) {
-    const uint32_t m = Mem();
-    const int side = Side(f);
-    return m && side >= 0 && kernel::R32(kGameFrames) < kernel::R32(m + kStunUntil + side * 4);
 }
 
 // The special button's wait: none, as the PS2 plays it. The BLACK command (sub_000EA4B0) starts no move while the timer
@@ -495,6 +390,31 @@ public:
 
 const bool g_registered = (mk3d::OnFrameStart(&EachFrame), true);
 
+// Bo' Rai Cho's Puke Puddle: its recovery gives the block and the move gate the same time, and the block opens
+// kBlockSooner frames before the gate (he blocks from the move's frame 45). Seen at a frame's top after the recovery set
+// both (equal, still ahead); once moved they differ, so it moves once. The gate stays. Game state only: a rollback
+// restores it and both games of a match decide the same.
+constexpr char kSoonerBlock[] = "belly_vomit";
+constexpr uint32_t kBlockSooner = 13;
+
+void SoonerBlockAtTop(uint64_t) {
+    for (uint32_t fighter_at : kFighter) {
+        const uint32_t f = kernel::R32(fighter_at);
+        if (!f || !mem::IsCommitted(f) || kernel::R32(f + kCharacterId) != kBoRaiCho) continue;
+        const uint32_t kind = kernel::R32(f + kState) & 0xFF00;
+        if (kind != 0x1200 && kind != 0x1300) continue;
+        const uint32_t from = kernel::R32(f + kBlockFrom), now = kernel::R32(kGameFrames);
+        const uint32_t name = kernel::R32(f + kScriptName);
+        if (from != kernel::R32(f + kMoveGate) || from <= now + kBlockSooner || !mem::IsCommitted(name) ||
+            !mem::IsCommitted(name + sizeof kSoonerBlock - 1) ||
+            std::memcmp(kernel::HostPtr(name), kSoonerBlock, sizeof kSoonerBlock) != 0)
+            continue;
+        kernel::W32(f + kBlockFrom, from - kBlockSooner);
+        LOGR_FIRST(8, "rules: block %u frames sooner (gate %u)", kBlockSooner, from - now);
+    }
+}
+const bool g_sooner_block_registered = (mk3d::OnFrameStart(&SoonerBlockAtTop), true);
+
 float AsFloat(uint32_t word) {
     float v;
     std::memcpy(&v, &word, sizeof v);
@@ -574,20 +494,6 @@ X86_FUNC(sub_00053070) {
         x86_icall(ctx, base, kernel::R32(kernel::R32(kernel::R32(0x321428)) + 0x18));
     }
     __imp__sub_00053070(ctx, base);
-}
-
-// the block reaction's ask whether block is still held: a kBlockStuns move's blocker waits before it a frame at a time,
-// as the reaction's own wait does (the wait time 0x321420, the task's yield at vtable +0x18)
-X86_FUNC(sub_000580C0) {
-    using namespace mkda::rules;
-    if (kernel::R32(ctx.esp) == kStunAsk && BlockStunStarts(kernel::R32(kSelf))) {
-        while (InBlockStunWait(kernel::R32(kSelf))) {
-            kernel::W32(0x321420, 0x3F800000);
-            X86_PUSH32(0x55D52u);
-            x86_icall(ctx, base, kernel::R32(kernel::R32(kernel::R32(0x321428)) + 0x18));
-        }
-    }
-    __imp__sub_000580C0(ctx, base);
 }
 
 // a character's special moves for a button: the limited ones are not looked at past their hits
@@ -782,14 +688,10 @@ X86_FUNC(sub_00138100) {
     __imp__sub_00138100(ctx, base);
 }
 
-// Bo' Rai Cho's Jojutsu forward + 3 is -14 on block. The script's recovery command gives the block 15 more frames from
-// the start of the recovery (-29 on block) and his no-block marks stay until he is back in stance. With the second
-// strike blocked, the block opens at that frame's top (ForwardThreeBlock) and this command's time is 0, so the recovery
-// (sub_00055AC0) does not shut it again. Only that changes: the move gate (-19 to attack), the animation, and the move
-// on hit or on a whiff stay as they are. Game state only, so a rollback puts it back and two games online decide the same.
-// Bo's Drunken Fist standing 4 is -9 on block the same way (kOpensAfter): with the strike blocked the block opens at a
-// frame's top (OpensAfterBlock), and from there the recovery gives it no more time; the move gate (-14 to attack)
-// stays.
+// Bo' Rai Cho's Drunken Fist standing 4 is -9 on block (kOpensAfter): with the strike blocked the block opens at a
+// frame's top (OpensAfterBlock), and from there the recovery (sub_00055AC0) gives it no more time; the move gate (-14
+// to attack), the animation, and the move on hit or on a whiff stay as they are. Game state only, so a rollback puts it
+// back and two games online decide the same.
 X86_FUNC(sub_0011D560) {
     using namespace mkda::rules;
     __imp__sub_0011D560(ctx, base);
@@ -811,10 +713,6 @@ X86_FUNC(sub_0011D560) {
     }
     if (kernel::R32(self + kCharacterId) != kBoRaiCho) return;
     const uint32_t name = kernel::R32(self + kScriptName), at = kernel::R32(self + kCommand) - name;
-    if (InForwardThree(self) && at == kForwardThreeRecovery) {
-        OpenBlock(self);
-        return;
-    }
     // his Jojutsu standing 4 and 2,4 (-14) and Drunken Fist standing 4 (-9), the last strike blocked: the block's
     // time alone changes
     if (!mem::IsCommitted(name) || !mem::IsCommitted(name + 15)) return;
