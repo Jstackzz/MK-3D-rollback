@@ -571,8 +571,9 @@ Found with the debug monitor stepping versus fights (scratchpad r30: `versus_tra
   victim about 0.4 back and the next strike lunges in again; started from the first hit's longer reaches (1.25 apart
   and more), the later hits came out short: 4 of 5 in one of three tries against Scorpion on 0.1.21 (the user's clip:
   "4 hits, last on frame 63"; Mavado: 2 of 5 started 1.25 apart, the second hit landing late on frame 29).
-  `recomp/mkda/src/game/combos.cpp` makes hits 2 to 5 test with their spheres 2.5 times larger (scale x 2.5) while
-  the victim is in a hit reaction from the hit before: all five landed on all 23 fighters. A reach did not do it:
+  From 0.1.22 to 2.0.39 combos.cpp made hits 2 to 5 test with their spheres 2.5 times larger (scale x 2.5) while
+  the victim was in a hit reaction from the hit before (all five landed on all 23 fighters); that is the game's own
+  again, and the file is gone. A reach did not do it:
   the limb lists for kinds 6 and 7 (0x25B18C: [15, 18, 20, 22, 24] and [17, 19, 21, 23, 25], the arms, radius
   0.125 at the hand) end in the hand, and the extra sphere goes along its last bone, up for an upright palm strike.
 - Kenshi's San Shou 2, 1 (2026-12-02, a tester's clip against Li Mei: "the second hit whiffs"; Kenshi is character 5,
