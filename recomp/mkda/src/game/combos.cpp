@@ -15,20 +15,11 @@
 // Those strikes' spheres are larger while the opponent still reels from the string's last hit (a hit reaction,
 // 0x06xx, in a combo); blocked, or out of the reaction, they test as the game made them. It is all the game's own
 // state, so two games online decide the same.
-//
-// Jax's string ... 4, 4, style change (Judo into tonfa), its two swings: a juggle. Once the Judo 4 starts, the kicks
-// and the swings come on fixed frames, and each only reaches the falling opponent at the right height (7 of 70 timings
-// of the launch and the 4 landed all 10 hits, on Frost). MK3D Online 0.1.29 to 1.0.11 made those strikes' spheres 2.5
-// times larger (the first kick) and 4.5 times (the rest) while the opponent reels; 1.0.12 took that out. Since 1.0.21
-// they are 2% of that growth: 1 + 0.02 x 1.5 = 1.03 times and 1 + 0.02 x 3.5 = 1.07 times (DA test 32). The tonfa's two
-// swings at the end are the game's own again: only the Judo 4's kicks grow. His early button after the style
-// change stays the Xbox game's.
 #include "game/combos.h"
 
 #include <cstdint>
 #include <cstdlib>
 #include <cstring>
-#include <iterator>
 
 #include "core/log.h"
 #include "game/events.h"
@@ -44,7 +35,7 @@ namespace {
 constexpr uint32_t kSelf = 0x320A18, kOpponent = 0x320A0C;  // the fighter whose task runs, the other one
 constexpr uint32_t kCharacterId = 0x144, kState = 0x194, kComboHits = 0x1A0;
 constexpr uint32_t kBlock = 0x9F0, kCommand = 0x9F8;  // its move's script block, the command it is at
-constexpr uint32_t kBoRaiCho = 0x14, kJax = 0x01, kMavado = 0x0D;
+constexpr uint32_t kBoRaiCho = 0x14, kMavado = 0x0D;
 
 struct Hit {
     const char* block;  // the block's first name
@@ -56,10 +47,6 @@ constexpr Hit kHits[] = {{"drunken_2", 0x688, 2, 2.5f},
                          {"drunken_2", 0x76C, 3, 2.5f},
                          {"drunken_2", 0x810, 4, 2.5f},
                          {"mizong_entry_2center", 0x1D4, 5, 2.5f}};
-// 2% of the growth 0.1.29 gave (2.5 and 4.5 times)
-constexpr Hit kJaxHits[] = {{"judo_4", 0x78C, 1, 1.03f},
-                            {"judo_4", 0x840, 1, 1.03f},
-                            {"judo_4", 0x860, 2, 1.07f}};
 
 bool BlockIs(uint32_t block, const char* name) {
     const uint32_t n = uint32_t(std::strlen(name)) + 1;  // with its zero
@@ -240,20 +227,16 @@ void BeforeHitTest(X86Context& ctx) {
     const uint32_t self = kernel::R32(kSelf), opp = kernel::R32(kOpponent);
     if (!self || !opp) return;
     if (FollowUpReach(ctx, self, opp)) return;
-    const uint32_t character = kernel::R32(self + kCharacterId);
-    if (character != kBoRaiCho && character != kJax) return;
+    if (kernel::R32(self + kCharacterId) != kBoRaiCho) return;
     // still reeling from the string's last hit
     if ((kernel::R32(opp + kState) & 0xFF00) != 0x0600 || !kernel::R32(opp + kComboHits)) return;
     const uint32_t block = kernel::R32(self + kBlock), command = kernel::R32(self + kCommand) - block;
-    const Hit* const first = character == kJax ? kJaxHits : kHits;
-    const size_t count = character == kJax ? std::size(kJaxHits) : std::size(kHits);
-    for (size_t i = 0; i < count; i++) {
-        const Hit& h = first[i];
+    for (const Hit& h : kHits) {
         if (command != h.command || !BlockIs(block, h.block)) continue;
         float scale;
         std::memcpy(&scale, kernel::HostPtr(ctx.esp + 8), sizeof scale);
-        LOGR_FIRST(16, "combos: %s string, hit %d: its spheres %.2f times larger (scale %.2f)",
-                   character == kJax ? "Jax's" : "Bo' Rai Cho's", h.number, h.grow, scale);
+        LOGR_FIRST(16, "combos: Bo' Rai Cho's string, hit %d: its spheres %.2f times larger (scale %.2f)", h.number,
+                   h.grow, scale);
         scale *= h.grow;
         std::memcpy(kernel::HostPtr(ctx.esp + 8), &scale, sizeof scale);
         return;
