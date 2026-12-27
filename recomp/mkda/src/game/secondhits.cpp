@@ -10,13 +10,15 @@
 //
 // The first strike also pushes the victim back, and from its longer reaches the second one came out short of some of
 // them: after a first strike that hit, the second one's last test has larger spheres (sub_000547B0's scale; the test of
-// sub_00054900's last frame) while the victim still reels, so it lands on the frame its latest hits do. Blocked, or with
-// the first strike missed, it tests as the game made it.
+// sub_00054900's last frame) while the victim still reels, so it lands on the frame its latest hits do. Kung Lao's goes
+// on testing after the reaction's end, 24 frames after the hit: there it is the test on the reaction's last frame.
+// Blocked, or with the first strike missed, it tests as the game made it.
 //
 // What this remembers is guest memory, the rest the game's own state: a rollback restores it and two games online
 // decide the same.
 #include "game/secondhits.h"
 
+#include <algorithm>
 #include <cstdint>
 #include <cstdlib>
 #include <cstring>
@@ -45,7 +47,7 @@ struct Move {
 constexpr Move kMoves[] = {
     {0x06, "pulse_2_down", 0x5B8, 0x5D0, 0x5F0, 8.0f},
     {0x02, "ssword_attack2_down", 0xBDC, 0xBF4, 0xC14, 12.0f},
-    {0x03, "broadsword_attack4_down", 0xA14, 0xA24, 0xA44, 8.0f},
+    {0x03, "broadsword_attack4_down", 0xA14, 0xA24, 0xA44, 20.0f},
     {0x0D, "wingchun_2", 0x8E4, 0x91C, 0x93C, 8.0f},
 };
 
@@ -61,11 +63,13 @@ const float g_test_grow = [] {
     return v ? float(std::atof(v)) : 0.0f;
 }();
 
-// guest memory, per side: 1 from a listed first strike's hit to the end of the second strike
+// guest memory, per side: from a listed first strike's hit to the end of the second strike the game's frame (never 0) at
+// the top after the hit, else 0
 uint32_t g_first_hit = 0;
 
 constexpr uint32_t kSelf = 0x320A18, kOpponent = 0x320A0C;  // the fighter whose task runs, the other one
 constexpr uint32_t kSideOf = 0x148;
+constexpr uint32_t kLastReel = 22;  // the reactions' last frame, counted from that one
 constexpr uint32_t kStrike = 0x0107008A, kStrikeSize = 0x20;  // command 0x8A: 7 argument words, the first its end frame
 constexpr uint32_t kAnimation = 0x3209FC, kAnimationFrame = 0x34;  // the running fighter's animation, its frame
 
@@ -107,7 +111,10 @@ void AtTop(uint64_t) {
         const bool here = f && v && mem::IsCommitted(f) && mem::IsCommitted(v);
         if (const Move* const m = here ? InMove(f, at) : nullptr) {
             if (at == m->second) hit = kernel::R32(word);
-            else if (at >= m->from && at <= m->to) hit = kernel::R32(f + kContact) == kHit;
+            else if (at >= m->from && at <= m->to) {
+                const uint32_t since = kernel::R32(word);
+                if (kernel::R32(f + kContact) == kHit) hit = since ? since : std::max(kernel::R32(kGameCounter), 1u);
+            }
             // only while it reels: a victim that is out of it blocks as ever
             if (hit && at != m->second && Reels(v) && !kernel::R32(v + kNoBlockToo)) {
                 kernel::W32(v + kNoBlockToo, 1);
@@ -129,10 +136,12 @@ void BeforeHitTest(X86Context& ctx) {
     if (!m || at != m->second) return;
     const uint32_t side = kernel::R32(self + kSideOf);
     if (side > 1 || !kernel::R32(g_first_hit + side * 4) || !Reels(opp)) return;
-    // its last test: sub_00054900 tests until the animation passes the strike's end frame, and clamps it there
+    // its last test: sub_00054900 tests until the animation passes the strike's end frame, and clamps it there; or the
+    // last one before the victim is out of its reaction
     const uint32_t strike = kernel::R32(self + kBlock) + m->second - kStrikeSize, animation = kernel::R32(kAnimation);
     if (kernel::R32(strike) != kStrike || !animation || !mem::IsCommitted(animation + kAnimationFrame + 3) ||
-        ReadFloat(animation + kAnimationFrame) < ReadFloat(strike + 4))
+        (ReadFloat(animation + kAnimationFrame) < ReadFloat(strike + 4) &&
+         kernel::R32(kGameCounter) - kernel::R32(g_first_hit + side * 4) < kLastReel))
         return;
     const float scale = ReadFloat(ctx.esp + 8) * (g_test_grow > 0 ? g_test_grow : m->grow);
     std::memcpy(kernel::HostPtr(ctx.esp + 8), &scale, sizeof scale);
