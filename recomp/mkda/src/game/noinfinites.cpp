@@ -66,7 +66,7 @@ constexpr uint32_t kFighter[2] = {0x2EA540, 0x2EA544};
 constexpr uint32_t kCharacterId = 0x144;
 constexpr uint32_t kState = 0x194;      // 0 stance, 0x12xx 0x13xx attacks, 0x0Axx blocks, others reactions
 constexpr uint32_t kComboHits = 0x1A0;  // the hits of the combo it is in
-constexpr uint32_t kSonya = 0x09, kFrost = 0x0B, kDrahmin = 0x12, kBoRaiCho = 0x14;
+constexpr uint32_t kSonya = 0x09, kKitana = 0x0F, kFrost = 0x0B, kDrahmin = 0x12, kSubZero = 0x13, kBoRaiCho = 0x14;
 constexpr uint32_t kPuddleSlip = 0x4207;  // slipping in Bo' Rai Cho's puddle
 constexpr uint32_t kPuddleTable = 0x2712AC;  // his button 2's special moves: back, forward
 
@@ -116,14 +116,25 @@ constexpr OpensAfter kOpensAfter[] = {
 // stays in its hit reaction (the hook of sub_00053070 waits in it) until the frame before, and its move gate, stance
 // wait and block stay shut to then, so it does nothing before. `after` is the command after the strike, counted from
 // the script's name; the contact word says the strike hit.
+// Sub-Zero's throw (forward + L in Shotokan and Dragon; its last hit on frame 105, his gate open from 137): its reaction
+// (0x11A430) lets the thrown fighter go, state 0 and every gate open, as it starts to get up on frame 114. `keeps` keeps
+// that one reeling and shut from the hit to the end of the hold. Kitana's (Eagle Claw and Ba Gua) and Bo' Rai Cho's
+// (Drunken Fist and Mi Zong; the word of its last contact is his second hit's) likewise. Bo' Rai Cho could block from
+// frame 148 and attack from 161: `sooner` opens his gate that much earlier, so he is free for both at once.
 struct HitHold {
     uint32_t character;
     const char* script;
     uint32_t after;
     uint32_t frames;
+    bool keeps;
+    uint32_t sooner;
 };
 constexpr HitHold kHitHolds[] = {
-    {kBoRaiCho, "drunken_1_down", 0x55C, 3},
+    {kBoRaiCho, "drunken_1_down", 0x55C, 3, false, 0},
+    {kSubZero, "throw_subzero_surf", 0x230, 2, true, 0},
+    {kKitana, "throw_head_stomp_eagle", 0x2A8, 2, true, 0},
+    {kKitana, "throw_head_stomp_bagua", 0x248, 2, true, 0},
+    {kBoRaiCho, "fatman_attack5_throw", 0x16C, 2, true, 13},
 };
 constexpr uint32_t kMoveGate = 0x168, kStanceWait = 0x164;  // no new move, no stance before this frame (the count 0x42A8A0)
 constexpr uint32_t kHit = 1;
@@ -258,11 +269,16 @@ void HitHolds(int side, uint32_t m) {
         }
         if (since && index < std::size(kHitHolds)) {
             const uint32_t gate = kernel::R32(f + kMoveGate);
-            if ((kernel::R32(f + kState) & 0xFF00) == 0x600) {
+            const uint32_t kind = kernel::R32(f + kState) & 0xFF00;
+            if (kind == 0x600) {
                 since = until = 0;  // the attacker was hit
             } else if (!until) {
-                if (gate > now) until = gate + kHitHolds[index].frames;
-                else if (now > since + kHoldWait) since = 0;
+                if (gate > now) {
+                    const uint32_t opens = std::max(gate - kHitHolds[index].sooner, now);
+                    if (kHitHolds[index].sooner) kernel::W32(f + kMoveGate, opens);
+                    until = opens + kHitHolds[index].frames;
+                } else if (!kHitHolds[index].keeps && now > since + kHoldWait) since = 0;
+                else if (kHitHolds[index].keeps && kind != 0x1200 && kind != 0x1300) since = 0;  // it was the last hit of a round
             }
             if (until) {
                 if (now >= until) {
@@ -271,6 +287,12 @@ void HitHolds(int side, uint32_t m) {
                     for (uint32_t at : {kMoveGate, kStanceWait, kBlockFrom})
                         kernel::W32(v + at, std::max(kernel::R32(v + at), until));
                 }
+            }
+            if (since && kHitHolds[index].keeps) {
+                if (!until)  // his gate is not known yet: shut for this frame and the next
+                    for (uint32_t at : {kMoveGate, kStanceWait, kBlockFrom})
+                        kernel::W32(v + at, std::max(kernel::R32(v + at), now + 2));
+                if (kernel::R32(v + kState) == 0 && (!until || now + 1 < until)) kernel::W32(v + kState, 0x600);
             }
         }
     } else {
