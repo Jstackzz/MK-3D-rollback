@@ -14,8 +14,7 @@
 // Blocking out of a knockdown is the game's own, as on the original Xbox: from 0.1.29 to 0.1.31 a fighter knocked off its
 // feet could not block until it stood (hooks of sub_00057E20 and sub_00057F30), and with a fighter on its knees counted
 // down too, Sonya's 2-Hit Axe Kick (Tae Kwon Do 4) became an infinite on a fighter holding block, so it went again.
-// Also here: an attack over Bo' Rai Cho's puddle (see the hook of sub_001381E0), and his block after the puddle
-// (kSoonerBlock).
+// Also here: an attack over Bo' Rai Cho's puddle (see the hook of sub_001381E0).
 //
 // The game's knockdowns that can be teched run the check sub_00051290 for the fighter as it lands (up or down rolls,
 // away rolls back, the computer rolls at random): ten reaction routines call it (sub_00119280 after an uppercut, for
@@ -54,7 +53,6 @@ X86_EXTERN_FUNC(__imp__sub_0011D560);
 X86_EXTERN_FUNC(__imp__sub_000E97A0);
 X86_EXTERN_FUNC(__imp__sub_00053650);
 X86_EXTERN_FUNC(__imp__sub_001381E0);
-X86_EXTERN_FUNC(__imp__sub_00138100);
 X86_EXTERN_FUNC(__imp__sub_00050DF0);
 X86_EXTERN_FUNC(__imp__sub_00053070);
 
@@ -446,31 +444,6 @@ public:
 
 const bool g_registered = (mk3d::OnFrameStart(&EachFrame), true);
 
-// Bo' Rai Cho's Puke Puddle: its recovery gives the block and the move gate the same time, and the block opens
-// kBlockSooner frames before the gate (he blocks from the move's frame 45). Seen at a frame's top after the recovery set
-// both (equal, still ahead); once moved they differ, so it moves once. The gate stays. Game state only: a rollback
-// restores it and both games of a match decide the same.
-constexpr char kSoonerBlock[] = "belly_vomit";
-constexpr uint32_t kBlockSooner = 13;
-
-void SoonerBlockAtTop(uint64_t) {
-    for (uint32_t fighter_at : kFighter) {
-        const uint32_t f = kernel::R32(fighter_at);
-        if (!f || !mem::IsCommitted(f) || kernel::R32(f + kCharacterId) != kBoRaiCho) continue;
-        const uint32_t kind = kernel::R32(f + kState) & 0xFF00;
-        if (kind != 0x1200 && kind != 0x1300) continue;
-        const uint32_t from = kernel::R32(f + kBlockFrom), now = kernel::R32(kGameFrames);
-        const uint32_t name = kernel::R32(f + kScriptName);
-        if (from != kernel::R32(f + kMoveGate) || from <= now + kBlockSooner || !mem::IsCommitted(name) ||
-            !mem::IsCommitted(name + sizeof kSoonerBlock - 1) ||
-            std::memcmp(kernel::HostPtr(name), kSoonerBlock, sizeof kSoonerBlock) != 0)
-            continue;
-        kernel::W32(f + kBlockFrom, from - kBlockSooner);
-        LOGR_FIRST(8, "rules: block %u frames sooner (gate %u)", kBlockSooner, from - now);
-    }
-}
-const bool g_sooner_block_registered = (mk3d::OnFrameStart(&SoonerBlockAtTop), true);
-
 float AsFloat(uint32_t word) {
     float v;
     std::memcpy(&v, &word, sizeof v);
@@ -687,91 +660,6 @@ X86_FUNC(sub_001381E0) {
     } else if (ctx.eax == 4 && JumpLandsIn()) {
         ctx.eax = 0;
     }
-}
-
-// sub_00138100 runs the floor projectile of sub_00137EB0 (type 0x500C) each frame. Its clock is +0x88 of the process
-// at 0x31FA8C (0 at the spawn, 1 more a frame). Under 30 it flies its object (0x31FA88: +0x84 the position, +0x94 the
-// speed, a thirtieth of the way) to its spot; from 30 it stands there armed (+0x2C 0x98) until its life (+0x64) is up.
-// It is armed from kArmAt: before that it flies 30 / kArmAt times as fast (its speed put back after each step). Sooner
-// than 30, at kArmAt its clock goes on from 30 and the time skipped comes off its life; later than 30, its clock goes
-// 30 / kArmAt a step (each step's worked out from the step count, so it is 30 exactly at kArmAt) and the time added
-// goes on its life as it arms. Either way it stays armed as long as before.
-// MKDA_TEST_ARM=<clock> (tests): that one.
-namespace {
-
-constexpr uint32_t kProcess = 0x31FA8C, kObject = 0x31FA88;
-constexpr uint32_t kLife = 0x64, kClock = 0x88, kSpeed = 0x94;
-constexpr float kArmed = 30.0f;  // the game's (0x232428)
-constexpr float kArmAt = 25.0f;
-constexpr float kArmLatest = 60.0f;
-const bool g_test_arm = std::getenv("MKDA_TEST_ARM") != nullptr;
-const float g_arm_at = [] {
-    const char* v = std::getenv("MKDA_TEST_ARM");
-    const float f = v ? float(std::atof(v)) : kArmAt;
-    return f > 0 && f <= kArmLatest ? float(std::lround(f)) : kArmAt;
-}();
-
-uint32_t FloatBits(float f) {
-    uint32_t w;
-    std::memcpy(&w, &f, sizeof w);
-    return w;
-}
-
-// the object's speed, faster for one step and then as it was, to the bit
-class FasterStep {
-public:
-    FasterStep(uint32_t object, float times) : object_(object) {
-        for (uint32_t i = 0; i < 3; i++) {
-            saved_[i] = kernel::R32(object_ + kSpeed + 4 * i);
-            kernel::W32(object_ + kSpeed + 4 * i, FloatBits(mkda::rules::AsFloat(saved_[i]) * times));
-        }
-    }
-    ~FasterStep() {
-        for (uint32_t i = 0; i < 3; i++) kernel::W32(object_ + kSpeed + 4 * i, saved_[i]);
-    }
-    FasterStep(const FasterStep&) = delete;
-    FasterStep& operator=(const FasterStep&) = delete;
-
-private:
-    uint32_t object_;
-    uint32_t saved_[3];
-};
-
-}  // namespace
-
-X86_FUNC(sub_00138100) {
-    const uint32_t process = kernel::R32(kProcess), object = kernel::R32(kObject);
-    if (process && object && mem::IsCommitted(process + kLife) && mem::IsCommitted(process + kClock) &&
-        mem::IsCommitted(object + kSpeed + 11)) {
-        const float clock = mkda::rules::ReadFloat(process + kClock);
-        if (g_test_arm && clock == 0) LOGR("rules: process %08X object %08X starts", process, object);
-        if (g_arm_at > kArmed) {
-            if (clock >= 0 && clock < kArmed) {
-                // step n of the flight (its clock n * 30 / kArmAt), slower; then the clock of step n + 1
-                const long n = std::lround(clock * g_arm_at / kArmed);
-                {
-                    const FasterStep slower(object, kArmed / g_arm_at);
-                    __imp__sub_00138100(ctx, base);
-                }
-                const float next = n + 1 >= std::lround(g_arm_at) ? kArmed : float(n + 1) * kArmed / g_arm_at;
-                kernel::W32(process + kClock, FloatBits(next));
-                return;
-            }
-            if (clock == kArmed) {
-                if (g_test_arm) LOGR("rules: process %08X armed at step %.0f", process, g_arm_at);
-                kernel::W32(process + kLife, FloatBits(mkda::rules::ReadFloat(process + kLife) + (g_arm_at - kArmed)));
-            }
-        } else if (clock >= g_arm_at && clock < kArmed) {
-            if (g_test_arm) LOGR("rules: process %08X armed at clock %.0f", process, clock);
-            kernel::W32(process + kClock, FloatBits(kArmed));
-            kernel::W32(process + kLife, FloatBits(mkda::rules::ReadFloat(process + kLife) - (kArmed - clock)));
-        } else if (clock >= 0 && clock < g_arm_at) {
-            const FasterStep faster(object, kArmed / g_arm_at);
-            __imp__sub_00138100(ctx, base);
-            return;
-        }
-    }
-    __imp__sub_00138100(ctx, base);
 }
 
 // Bo' Rai Cho's Drunken Fist standing 4 is -9 on block (kOpensAfter): with the strike blocked the block opens at a
