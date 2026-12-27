@@ -599,6 +599,11 @@ Found with the debug monitor stepping versus fights (scratchpad r30: `versus_tra
     542 of 542. The 2's second strike ends on the same frame as its first and starts in the frame that one ends in,
     so a first strike that lands on its last test shows only in the opponent's combo count (SameFrameAtTop).
   - Kenshi's San Shou 2, 1: 1.75 through the window still missed Scorpion from 3.0 apart; 3 times more on the last test.
+- The style change strings of Bo' Rai Cho, Frost and Kitana (2026-12-27): from the last few tenths their first hit
+  reaches, a later one still fell short with the sizes above (Bo's 3 or 4 on Blaze, Jax and Scorpion, the second of
+  Frost's 1, 1, 2, 2 on seven, Kitana's two 4s on Li Mei and Kung Lao). Their rows have a size for the strike's last
+  test too (Hit::last): Bo's four 4 times, Frost's second 6 (4 still missed at 2.5 apart), Kitana's 4s 4. A hit that
+  lands by itself keeps its frame.
 - A trap in such tests: the arena keeps the fighters near its line, so a placement across it (from a camera that is
   still by the last trial's end) snaps back and starts much closer than asked. Place both on the round's own line.
 - A body point of each fighter: +0xA28 / +0xA2C / +0xA30 (x, y about 1.0, z), recomputed every frame (a write does
