@@ -1,4 +1,4 @@
-// Eleven moves' mid strikes that passed over a crouching fighter (or beside it, by the two fighters' stances) from places
+// Some moves' mid strikes that passed over a crouching fighter (or beside it, by the two fighters' stances) from places
 // where they hit a standing one: they connect with the crouching one there too.
 //
 // A strike tests its attack in each frame of its window (sub_000547B0): sub_00047DE0 puts spheres along the striking
@@ -19,6 +19,8 @@
 // Sonya's and Mokap's Tae Kwon Do back 4 (low, mid, mid) is the same case after its low strike: a fighter that blocked it
 // crouching was out of its reach for the two mids in most stances and distances. The third also counts for one that reels
 // from the second, when the move met it crouching: hit at the second's farthest, it was left a few hundredths too far.
+// The last hits of strings (Cage's and Mokap's 1, 2, forward 2, Hsu Hao's 1, 1, 2, Cyrax's 1, 1, back 1) are here for the
+// fighter whom the hits before them passed over.
 #include "game/lowhits.h"
 
 #include <cmath>
@@ -85,6 +87,11 @@ constexpr Row kRows[] = {
     {0x17, "karate_attack2", 0x980, false, 0.0f, false, 0.0f, 0.0f},         // Karate 2, forward 2: the second
     {0x17, "taichi_1_away", 0x530, true, 1.4f, false, 0.0f, 0.0f},           // Tai Chi back 1
     {0x17, "taichi_3", 0xC6C, true, 0.0f, true, 0.0f, 0.0f},                 // Tai Chi 3
+    // Hsu Hao, Shuai Chiao 2 and 1, 1, 2 (the last), Wrestling 1 and back 1
+    {0x07, "shuaichiao_2", 0x53C, true, 1.8f, false, 0.0f, 0.0f},
+    {0x07, "shuaichiao_1", 0x3C0, true, 1.8f, true, 0.0f, 0.0f},
+    {0x07, "wrestling_1", 0x238, true, 0.0f, true, 0.0f, 0.0f},
+    {0x07, "wrestling_1_away", 0x374, true, 0.0f, true, 0.0f, 0.0f},
 };
 
 // The ways the standing body is tried where the fighter crouches: as it stood; near, also in the other stance, and a
