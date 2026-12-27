@@ -52,6 +52,7 @@ X86_EXTERN_FUNC(__imp__sub_00051290);
 X86_EXTERN_FUNC(__imp__sub_000537B0);
 X86_EXTERN_FUNC(__imp__sub_0011D560);
 X86_EXTERN_FUNC(__imp__sub_000E97A0);
+X86_EXTERN_FUNC(__imp__sub_00053650);
 X86_EXTERN_FUNC(__imp__sub_001381E0);
 X86_EXTERN_FUNC(__imp__sub_00138100);
 X86_EXTERN_FUNC(__imp__sub_00050DF0);
@@ -142,7 +143,7 @@ constexpr uint32_t kComputer = 0x20C;       // not 0: the computer plays this fi
 // per side, down from a knockdown it could tech roll out of (the hook of sub_00051290) and not free or hit since;
 // per side, for a kHitHolds move, the count when it was first seen to hit, the count its opponent is held to, and which
 // entry of the table it is
-constexpr uint32_t kComboOf = 0, kSeenOf = 8, kLockAttack = 16, kLockSince = 24, kHeldHits = 56, kKickBlocked = 60, kTechDown = 68, kHitHold = 76, kHitUntil = 84, kHitIndex = 92, kBytes = 100;
+constexpr uint32_t kComboOf = 0, kSeenOf = 8, kLockAttack = 16, kLockSince = 24, kStyleAt = 32, kHeldHits = 56, kKickBlocked = 60, kTechDown = 68, kHitHold = 76, kHitUntil = 84, kHitIndex = 92, kBytes = 100;
 uint32_t g_mem = 0;
 uint32_t g_logged = 0;  // rule lines logged so far, the first 200 (LOG_FIRST is silent in release builds)
 
@@ -164,6 +165,27 @@ constexpr float kOnFloor = 0.2f;      // and the fighter's lowest sphere this ne
 constexpr uint32_t kBodyObject = 0x28;   // a fighter's object: +0x98 how fast it goes up
 constexpr uint32_t kBodyPoint = 0xA28;   // a fighter's body point: x, height, z
 constexpr float kLandReach = 0.5f + kPuddleReach;  // a landing's body point this near the middle: a little inside where standing slips
+
+// LT in Frost's string, see the hook of sub_00053650: the players' rings of presses, 30 entries {action, frame count
+// 0x42A888, ...}, the index of the newest, and the action and frame of the press a move last used
+constexpr uint32_t kObject = 0x320A14;  // the object of the fighter whose task runs
+constexpr uint32_t kObjects[2] = {0x2EA538, 0x2EA53C};
+constexpr uint32_t kRing[2] = {0x42C220, 0x42C0A0}, kNewest[2] = {0x266B3C, 0x266B40};
+constexpr uint32_t kRingEntries = 30, kRingEntry = 12;
+constexpr uint32_t kUsedAction[2] = {0x3209F8, 0x3209F0}, kUsedFrame[2] = {0x3209F4, 0x3209EC};
+constexpr uint32_t kActionStyle = 2, kActionAttackFirst = 4, kActionAttackLast = 7;  // LT; buttons 2, 4, 3, 1
+constexpr uint32_t kStyleWait = 20;  // frames an attack button may come after the LT and still leave it standing
+
+struct Presses {
+    uint32_t action, frame, beforeAction, beforeFrame;
+};
+
+Presses PressesOf(int side) {
+    const uint32_t i = kernel::R32(kNewest[side]) % kRingEntries;
+    const uint32_t newest = kRing[side] + i * kRingEntry;
+    const uint32_t before = kRing[side] + ((i + kRingEntries - 1) % kRingEntries) * kRingEntry;
+    return {kernel::R32(newest), kernel::R32(newest + 4), kernel::R32(before), kernel::R32(before + 4)};
+}
 
 uint32_t Mem() {
     if (!g_mem) {
@@ -337,6 +359,18 @@ void EachFrame(uint64_t) {
         BlockRules(s, m);
         const uint32_t f = kernel::R32(kFighter[s]);
         const bool here = f && mem::IsCommitted(f);
+        // a style change that went ahead of an attack button: as it started it marked the newest press used, and that
+        // is the button. Mark the LT instead, so the new style's script sees the button.
+        if (const uint32_t since = kernel::R32(m + kStyleAt + s * 4)) {
+            const Presses p = PressesOf(s);
+            if (kernel::R32(kUsedAction[s]) == p.action && kernel::R32(kUsedFrame[s]) == p.frame) {
+                kernel::W32(kUsedAction[s], p.beforeAction);
+                kernel::W32(kUsedFrame[s], p.beforeFrame);
+                kernel::W32(m + kStyleAt + s * 4, 0);
+            } else if (kernel::R32(kFrameCount) - since > 8) {
+                kernel::W32(m + kStyleAt + s * 4, 0);
+            }
+        }
         const uint32_t hits = here ? kernel::R32(f + kComboHits) : 0;
         if (!here || Free(kernel::R32(f + kState))) {
             kernel::W32(m + kComboOf + s * 4, 0);
@@ -579,6 +613,36 @@ X86_FUNC(sub_000537B0) {
     const int32_t left = int32_t(kernel::R32(opp + kHitAt) - now);
     if (now - kernel::R32(m + kLockSince + side * 4) >= kLockLater || left <= 2) return;
     ctx.eax = noted;
+}
+
+// Frost's string 1, 1, 2, 2, LT, 4, 1 has LT and then the next attack button a few frames later. A move's script
+// only asks about the newest press (this function: the newest entry of the player's ring of presses, unless a move has
+// used it), and it reaches its style change check some frames after the hit, so an attack button pressed in those frames
+// hid the LT and the old style's move came out, or none: the string ended there. Now, for Frost, the check
+// also sees an unused LT right behind the newest press: the style change happens and the button waits for the new style's
+// script (EachFrame). The ring and the mark are guest memory, so a rollback puts them back. The computer's stay as they
+// are, and so do other fighters'.
+X86_FUNC(sub_00053650) {
+    using namespace mkda::rules;
+    const uint32_t self = kernel::R32(kSelf), m = Mem();
+    const uint32_t character = self ? kernel::R32(self + kCharacterId) : 0xFFFFFFFF;
+    if (kernel::R32(ctx.esp + 4) == kActionStyle && self && m && character == kFrost &&
+        !kernel::R32(self + kComputer)) {
+        const int side = kernel::R32(kObject) == kernel::R32(kObjects[0]) ? 0 : 1;
+        const Presses p = PressesOf(side);
+        const uint32_t usedAction = kernel::R32(kUsedAction[side]), usedFrame = kernel::R32(kUsedFrame[side]);
+        const bool used = (usedAction == p.action && usedFrame == p.frame) ||
+                          (usedAction == p.beforeAction && usedFrame == p.beforeFrame);
+        if (p.action >= kActionAttackFirst && p.action <= kActionAttackLast && p.beforeAction == kActionStyle && !used &&
+            p.frame - p.beforeFrame <= kStyleWait) {
+            if (LogMore()) LOGR("rules: an LT right before an attack button in a string: the style change comes first");
+            kernel::W32(m + kStyleAt + side * 4, kernel::R32(kFrameCount));
+            ctx.eax = 1;
+            ctx.esp += 4;  // ret
+            return;
+        }
+    }
+    __imp__sub_00053650(ctx, base);
 }
 
 // The puddle only touches what is low down. A fighter kicking through it, on one foot beside its middle with the kicking leg

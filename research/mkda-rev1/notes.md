@@ -571,9 +571,9 @@ Found with the debug monitor stepping versus fights (scratchpad r30: `versus_tra
   victim about 0.4 back and the next strike lunges in again; started from the first hit's longer reaches (1.25 apart
   and more), the later hits came out short: 4 of 5 in one of three tries against Scorpion on 0.1.21 (the user's clip:
   "4 hits, last on frame 63"; Mavado: 2 of 5 started 1.25 apart, the second hit landing late on frame 29).
-  From 0.1.22 to 2.0.39 combos.cpp made hits 2 to 5 test with their spheres 2.5 times larger (scale x 2.5) while
-  the victim was in a hit reaction from the hit before (all five landed on all 23 fighters); that is the game's own
-  again, and the file is gone. A reach did not do it:
+  `recomp/mkda/src/game/combos.cpp` makes hits 2 to 5 test with their spheres 2.5 times larger (scale x 2.5) while
+  the victim is in a hit reaction from the hit before: all five landed on all 23 fighters (from 0.1.22; out in 2.0.40
+  only). A reach did not do it:
   the limb lists for kinds 6 and 7 (0x25B18C: [15, 18, 20, 22, 24] and [17, 19, 21, 23, 25], the arms, radius
   0.125 at the hand) end in the hand, and the extra sphere goes along its last bone, up for an upright palm strike.
 - Kenshi's San Shou 2, 1 (2026-12-02, a tester's clip against Li Mei: "the second hit whiffs"; Kenshi is character 5,
@@ -582,11 +582,25 @@ Found with the debug monitor stepping versus fights (scratchpad r30: `versus_tra
   is taken, at 20 it is too late). The 1 landed only in one of Kenshi's two mirror orientations, as Kitana's Ba Gua
   hit did: bit 17 of his control object's flags (fighter +0x28, +8) turns after every combo, and with it set the 1
   missed from every distance the 2 lands at (0.85 to 1.6 apart against Li Mei), so the string hit twice every other
-  time. From 2026-12-02 to 2026-12-23 combos.cpp (kKenshiHits) made that strike's spheres 1.75 times larger while
-  the opponent reeled from the 2; it is the game's own again. Measured
+  time. combos.cpp
+  kKenshiHits makes that strike's spheres 1.75 times larger while the opponent reels from the 2 (blocked, or on
+  someone not in the combo, it is the game's own; out from 2.0.35 to 2.0.40); MKDA_TEST_BRANCH_GROW=<times> tries
+  another size. Measured
   against all 24 fighters (practice through the debug monitor, 4 distances x 2 timings of the 1, both
   orientations): the game's own size missed 8 (Li Mei, Mavado, Scorpion, Shang Tsung, Johnny Cage, Cyrax,
   Sub-Zero, Mokap), always mirrored; 1.25 left Li Mei and Mavado, 1.4 Li Mei, 1.5 none; 1.75 for a margin.
+- Three strings whose later hits fell short once the first landed (2026-12-26), in combos.cpp's kStrings (the strike's
+  last test only, while the opponent reels from the strike before; blocked, the game's own). Measured in practice from
+  0.9 apart out to the farthest the first hit reaches, all four stance pairings, all 23 opponents:
+  - Kenshi's Tai Chi 2, 2, 2 (`taichi_2`, strikes before +0x684, +0x758, +0x820): in opposite stances the second fell
+    short of 13 opponents from further off (75 of 316 landed starts, the third in 7 more). 5 times: 316 of 316.
+  - Shang Tsung's Straight Sword 4, 2, 3, back 3 (`ssword_attack4`): six strikes, the 4 (+0x89C, +0x8D8) and the 2
+    (+0x97C, +0x9B8) two each, the 3 +0x6F4, the back 3 +0x79C. All six landed in 78 of 542 landed starts; 10 times:
+    542 of 542. The 2's second strike ends on the same frame as its first and starts in the frame that one ends in,
+    so a first strike that lands on its last test shows only in the opponent's combo count (SameFrameAtTop).
+  - Kenshi's San Shou 2, 1: 1.75 through the window still missed Scorpion from 3.0 apart; 3 times more on the last test.
+- A trap in such tests: the arena keeps the fighters near its line, so a placement across it (from a camera that is
+  still by the last trial's end) snaps back and starts much closer than asked. Place both on the round's own line.
 - A body point of each fighter: +0xA28 / +0xA2C / +0xA30 (x, y about 1.0, z), recomputed every frame (a write does
   not move the fighter); the distance between the two fighters' x and z is about 1.0 when a jab lands, 2.6 at a
   round's start.
