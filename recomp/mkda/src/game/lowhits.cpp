@@ -78,6 +78,7 @@ constexpr Row kRows[] = {
     // Sonya, the same kicks as Kenpo 1, 1's style change into Tae Kwon Do
     {0x09, "taekwondo_entry_4away", 0x388, false, 1.7f, true, 0.0f, 0.0f},
     {0x09, "taekwondo_entry_4away", 0x3DC, false, 1.5f, true, 0.0f, 0.1f, true},
+    {0x14, "drunken_3", 0xB40, true, 0.0f, false, 0.0f, 0.0f},              // Bo' Rai Cho, Drunken Fist 3
 };
 
 // The ways the standing body is tried where the fighter crouches: as it stood; near, also in the other stance, and a
