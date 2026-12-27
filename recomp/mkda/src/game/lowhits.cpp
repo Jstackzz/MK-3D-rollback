@@ -79,6 +79,10 @@ constexpr Row kRows[] = {
     {0x09, "taekwondo_entry_4away", 0x388, false, 1.7f, true, 0.0f, 0.0f},
     {0x09, "taekwondo_entry_4away", 0x3DC, false, 1.5f, true, 0.0f, 0.1f, true},
     {0x14, "drunken_3", 0xB40, true, 0.0f, false, 0.0f, 0.0f},              // Bo' Rai Cho, Drunken Fist 3
+    // Mokap's Karate and Tai Chi are Johnny Cage's and Kenshi's, byte for byte
+    {0x17, "karate_attack2_towards", 0x9D4, true, 0.0f, false, 0.0f, 0.0f},  // Karate forward 2
+    {0x17, "karate_attack1", 0xA48, false, 0.0f, false, 0.0f, 0.0f},         // Karate 1, 2, forward 2: the last
+    {0x17, "karate_attack2", 0x980, false, 0.0f, false, 0.0f, 0.0f},         // Karate 2, forward 2: the second
 };
 
 // The ways the standing body is tried where the fighter crouches: as it stood; near, also in the other stance, and a
