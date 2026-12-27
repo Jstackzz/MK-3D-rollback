@@ -8,6 +8,7 @@
 #include "cpu/x86_ops.h"
 #include "game/damage.h"
 #include "game/events.h"
+#include "game/secondhits.h"
 #include "kernel/kernel.h"
 #include "kernel/memory.h"
 
@@ -182,6 +183,7 @@ X86_FUNC(sub_000547B0) {
             mkda::g_strike_time[side] = mkda::Time();
         }
     }
+    mkda::secondhits::BeforeHitTest(ctx);
     __imp__sub_000547B0(ctx, base);
 }
 
