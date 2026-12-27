@@ -188,12 +188,13 @@ struct Hit {
     uint32_t command;   // the strike's command in it
     int number;         // its hit in the string
     float grow;         // its spheres' radii, times (the hand's 0.125 at 2.5 becomes about 0.31)
+    float last = 0.0f;  // on the strike's last test only, times this instead (0: the same)
 };
-constexpr Hit kHits[] = {{"drunken_2", 0x688, 2, 2.5f},
-                         {"drunken_2", 0x76C, 3, 2.5f},
-                         {"drunken_2", 0x810, 4, 2.5f},
-                         {"mizong_entry_2center", 0x1D4, 5, 2.5f}};
-constexpr Hit kFrostHits[] = {{"tongbei_1", 0x2C8, 2, 2.5f},
+constexpr Hit kHits[] = {{"drunken_2", 0x688, 2, 2.5f, 4.0f},
+                         {"drunken_2", 0x76C, 3, 2.5f, 4.0f},
+                         {"drunken_2", 0x810, 4, 2.5f, 4.0f},
+                         {"mizong_entry_2center", 0x1D4, 5, 2.5f, 4.0f}};
+constexpr Hit kFrostHits[] = {{"tongbei_1", 0x2C8, 2, 2.5f, 6.0f},
                               {"tongbei_1", 0x498, 3, 2.5f},
                               {"tongbei_1", 0x550, 4, 2.5f},
                               {"yuanyang_entry_4", 0x20C, 5, 2.5f},
@@ -210,7 +211,9 @@ constexpr Hit kFrostHits[] = {{"tongbei_1", 0x2C8, 2, 2.5f},
                               {"double_entry_1", 0x4C8, 8, 2.5f}};
 
 // Kitana's string 1, 4, 4, style change (Eagle Claw into Ba Gua): the style change's own strike, the string's fourth hit
-constexpr Hit kKitanaHits[] = {{"bagua_entry_1", 0x1A0, 4, 1.75f}};
+constexpr Hit kKitanaHits[] = {{"eagleclaw_1", 0x9EC, 2, 1.0f, 4.0f},
+                               {"eagleclaw_1", 0xAE4, 3, 1.0f, 4.0f},
+                               {"bagua_entry_1", 0x1A0, 4, 1.75f}};
 
 // Kenshi's San Shou 2, 1: the 1, the string's second hit (2026-12-02). It landed in only one of his two mirror
 // orientations: bit 17 of his control object's flags (fighter +0x28, +8) turns after every combo, and with it set the 1
@@ -223,6 +226,22 @@ const float g_test_branch = [] {
     const char* v = std::getenv("MKDA_TEST_BRANCH_GROW");
     return v ? float(std::atof(v)) : 0.0f;
 }();
+// MKDA_TEST_LAST_GROW=<times> (tests): that size on the last test of the rows that have one
+const float g_test_last = [] {
+    const char* v = std::getenv("MKDA_TEST_LAST_GROW");
+    return v ? float(std::atof(v)) : 0.0f;
+}();
+
+// whether the running strike is at its last test: sub_00054900 tests until the animation passes the strike's end frame,
+// and clamps it there
+bool LastTest(uint32_t self) {
+    const uint32_t strike = kernel::R32(self + kCommand) - kStrikeSize, animation = kernel::R32(kAnimation);
+    if (kernel::R32(strike) != kStrikeCommand || !animation || !mem::IsCommitted(animation + kAnimationFrame + 3)) return false;
+    float frame, end;
+    std::memcpy(&frame, kernel::HostPtr(animation + kAnimationFrame), sizeof frame);
+    std::memcpy(&end, kernel::HostPtr(strike + 4), sizeof end);
+    return frame >= end;
+}
 
 // Follow-up strikes: a strike in a block, made larger for its last test once the strike before it in the same block
 // made contact (kept per side at each frame's top in guest memory, as a strike clears +0x154 when it starts) and the
@@ -347,7 +366,9 @@ void BranchReach(X86Context& ctx, uint32_t self, uint32_t opp) {
         if (command != h.command || !BlockIs(block, h.block)) continue;
         float scale;
         std::memcpy(&scale, kernel::HostPtr(ctx.esp + 8), sizeof scale);
-        const float grow = g_test_branch > 0 ? g_test_branch : h.grow;
+        float grow = g_test_branch > 0 ? g_test_branch : h.grow;
+        if (h.last > 0 && LastTest(self)) grow = g_test_last > 0 ? g_test_last : h.last;
+        if (grow == 1.0f) return;
         LOGR_FIRST(16, "combos: character %u, hit %d: its spheres %.2f times larger (scale %.2f)", character, h.number,
                    grow, scale);
         scale *= grow;
