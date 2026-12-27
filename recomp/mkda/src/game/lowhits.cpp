@@ -49,21 +49,22 @@ struct Row {
     bool pushed;        // the first strike of its move: what its swing pushed the crouching fighter away counts
     float near;         // the two fighters' places this near, neither the stances nor a hand's width decide (below)
     bool sway;          // the place a standing fighter leans to counts too, not only its body's own movement
+    float advance;      // how far its swing carries the attacker before it strikes, where that must be made good (0 not)
     float touch;        // this much more where the swing pushed it: the bodies touch, it cannot come nearer
 };
 constexpr Row kRows[] = {
-    {0x0B, "tongbei_2", 0x75C, true, 0.0f, false, 0.0f},               // Frost, Tong Bei 2
-    {0x11, "leopard_2", 0x694, true, 0.0f, true, 0.0f},                // Nitara, Leopard 2
-    {0x10, "crab_2_away", 0x7D0, true, 0.0f, false, 0.0f},             // Reptile, Crab back 2
-    {0x13, "shotokan_2_away", 0x72C, true, 0.0f, false, 0.0f},         // Sub-Zero, Shotokan back 2
-    {0x13, "dragons_2_down", 0xBB0, true, 1.25f, true, 0.15f},         // Sub-Zero, Dragon down 2
-    {0x0E, "karate_attack2_towards", 0x9D4, true, 0.0f, false, 0.0f},  // Johnny Cage, Karate forward 2
-    {0x0E, "karate_attack1", 0xA48, false, 0.0f, false, 0.0f},         // Johnny Cage, Karate 1, 2, forward 2: the last
-    {0x06, "sambo_2", 0x59C, true, 0.0f, false, 0.0f},                 // Cyrax, Sambo 2
-    {0x06, "sambo_1_away", 0x4BC, true, 1.2f, true, 0.0f},             // Cyrax, Sambo back 1
-    {0x05, "taichi_1_away", 0x530, true, 1.4f, false, 0.0f},           // Kenshi, Tai Chi back 1
-    {0x05, "taichi_3", 0xC6C, true, 0.0f, false, 0.0f},                // Kenshi, Tai Chi 3
-    {0x0F, "eagleclaw_1", 0x3A4, true, 0.0f, false, 0.0f},             // Kitana, Eagle Claw 1
+    {0x0B, "tongbei_2", 0x75C, true, 0.0f, false, 0.0f, 0.0f},               // Frost, Tong Bei 2
+    {0x11, "leopard_2", 0x694, true, 0.0f, true, 0.0f, 0.0f},                // Nitara, Leopard 2
+    {0x10, "crab_2_away", 0x7D0, true, 0.0f, false, 0.0f, 0.0f},             // Reptile, Crab back 2
+    {0x13, "shotokan_2_away", 0x72C, true, 0.0f, false, 0.0f, 0.0f},         // Sub-Zero, Shotokan back 2
+    {0x13, "dragons_2_down", 0xBB0, true, 1.25f, true, 0.21f, 0.15f},        // Sub-Zero, Dragon down 2
+    {0x0E, "karate_attack2_towards", 0x9D4, true, 0.0f, false, 0.0f, 0.0f},  // Johnny Cage, Karate forward 2
+    {0x0E, "karate_attack1", 0xA48, false, 0.0f, false, 0.0f, 0.0f},         // Johnny Cage, Karate 1, 2, forward 2: the last
+    {0x06, "sambo_2", 0x59C, true, 0.0f, true, 0.0f, 0.0f},                  // Cyrax, Sambo 2
+    {0x06, "sambo_1_away", 0x4BC, true, 1.2f, true, 0.0f, 0.0f},             // Cyrax, Sambo back 1
+    {0x05, "taichi_1_away", 0x530, true, 1.4f, false, 0.0f, 0.0f},           // Kenshi, Tai Chi back 1
+    {0x05, "taichi_3", 0xC6C, true, 0.0f, true, 0.0f, 0.0f},                 // Kenshi, Tai Chi 3
+    {0x0F, "eagleclaw_1", 0x3A4, true, 0.0f, false, 0.0f, 0.0f},             // Kitana, Eagle Claw 1
 };
 
 // The ways the standing body is tried where the fighter crouches: as it stood; near, also in the other stance, and a
@@ -73,7 +74,7 @@ struct Stood {
 };
 constexpr Stood kStood[] = {{1.0f, 0.0f}, {-1.0f, 0.0f}, {1.0f, 0.1f}, {1.0f, -0.1f}, {-1.0f, 0.1f}, {-1.0f, -0.1f}};
 
-constexpr float kPushStep = 0.1f, kMostPush = 1.0f, kTouched = 0.02f;
+constexpr float kPushStep = 0.1f, kMostPush = 1.0f, kTouched = 0.04f;
 
 // a standing body, as it was at one moment of its stance's idle movement
 struct Pose {
@@ -95,8 +96,9 @@ struct Kept {
     float sway;                       // the widest that was
     uint32_t block;  // the other fighter's move, and where this one crouched when it began
     float from[2];
+    float apart;     // and how far from the other one
 };
-constexpr uint32_t kSettled = 20, kAttacks = 0x1200;  // frames; the attacking states
+constexpr uint32_t kSettled = 20, kAttacks = 0x1000;  // frames; the attacking states (0x12xx, 0x13xx)
 uint32_t g_kept = 0;
 
 // MKDA_TEST_LOWHITS=0 (tests): the game's own
@@ -146,10 +148,14 @@ void KeepPlace(Kept& k, uint32_t fighter, uint32_t other) {
     const uint32_t control = kernel::R32(fighter + kControlObject);
     if (!other || !mem::IsCommitted(other) || !control || !mem::IsCommitted(control + kTurn + 3)) return;
     const uint32_t block = kernel::R32(other + kBlock);
-    if (Crouches(fighter) && (kernel::R32(other + kState) & 0xFF00) == kAttacks && block == k.block) return;
+    if (Crouches(fighter) && (kernel::R32(other + kState) & 0xF000) == kAttacks && block == k.block) return;
     k.block = block;
     k.from[0] = ReadFloat(control + kPlaceX);
     k.from[1] = ReadFloat(control + kPlaceZ);
+    const uint32_t its = kernel::R32(other + kControlObject);
+    if (!its || !mem::IsCommitted(its + kTurn + 3)) return;
+    const float dx = ReadFloat(its + kPlaceX) - k.from[0], dz = ReadFloat(its + kPlaceZ) - k.from[1];
+    k.apart = std::sqrt(dx * dx + dz * dz);
 }
 
 void KeepStandingAtTop(uint64_t) {
@@ -252,9 +258,11 @@ bool TouchesStanding() {
     // what the swing pushed it away, and the attacker back as much: the same strike would not have pushed it standing
     float nearer = 0.0f;
     if (row->pushed) {
-        const float push = (k.from[0] - x) * tox + (k.from[1] - z) * toz;
-        if (push > 0.0f) nearer = 2.0f * push > kMostPush ? kMostPush : 2.0f * push;
-        if (push > kTouched) nearer += row->touch;
+        nearer = 2.0f * ((k.from[0] - x) * tox + (k.from[1] - z) * toz);
+        const float lost = row->advance > 0.0f ? apart - (k.apart - row->advance) : 0.0f;  // both ways, as measured
+        nearer = lost > nearer ? lost : nearer;
+        nearer = nearer < 0.0f ? 0.0f : nearer > kMostPush ? kMostPush : nearer;
+        if (nearer > kTouched) nearer += row->touch;
     }
     if (row->sway) nearer += k.sway;
     for (float back = 0.0f;; back = back + kPushStep < nearer ? back + kPushStep : nearer) {
