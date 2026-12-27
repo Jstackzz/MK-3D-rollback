@@ -36,7 +36,7 @@ constexpr uint32_t kAnimation = 0x3209FC, kAnimationFrame = 0x34;  // the runnin
 constexpr uint32_t kStrikeCommand = 0x0107008A;  // 0x8A: top byte 1, 7 argument words, the first its end frame
 constexpr uint32_t kStrikeSize = 0x20;
 constexpr uint32_t kJohnnyCage = 0x0E, kKano = 0x15, kBlaze = 0x16;
-constexpr uint32_t kShangTsung = 0x02, kKenshi = 0x05;
+constexpr uint32_t kShangTsung = 0x02, kKenshi = 0x05, kMokap = 0x17;
 
 struct Strike {
     uint32_t after;  // the command after it, counted from the block's name; 0: none
@@ -56,6 +56,8 @@ constexpr String kStrings[] = {
     {kJohnnyCage, "nunchaku_1", {{0x2C8, 1.0f}, {0x394, 9.0f}, {0x6F0, 9.0f}, {0x7D0, 10.0f, true}}},
     // Kenshi's Tai Chi 2, 2, 2
     {kKenshi, "taichi_2", {{0x684, 1.0f}, {0x758, 5.0f}, {0x820, 5.0f}}},
+    // Mokap's, the same script
+    {kMokap, "taichi_2", {{0x684, 1.0f}, {0x758, 5.0f}, {0x820, 5.0f}}},
     // Kenshi's San Shou 2, 1: on top of kKenshiHits' size below, for the farthest the 2 reaches (Scorpion from 3.0)
     {kKenshi, "sanshu_2", {{0x4C0, 1.0f}, {0x5AC, 3.0f}}},
     // Shang Tsung's Straight Sword 4 (two strikes), 2 (two), 3, back 3

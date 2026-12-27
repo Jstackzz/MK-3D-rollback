@@ -83,6 +83,8 @@ constexpr Row kRows[] = {
     {0x17, "karate_attack2_towards", 0x9D4, true, 0.0f, false, 0.0f, 0.0f},  // Karate forward 2
     {0x17, "karate_attack1", 0xA48, false, 0.0f, false, 0.0f, 0.0f},         // Karate 1, 2, forward 2: the last
     {0x17, "karate_attack2", 0x980, false, 0.0f, false, 0.0f, 0.0f},         // Karate 2, forward 2: the second
+    {0x17, "taichi_1_away", 0x530, true, 1.4f, false, 0.0f, 0.0f},           // Tai Chi back 1
+    {0x17, "taichi_3", 0xC6C, true, 0.0f, true, 0.0f, 0.0f},                 // Tai Chi 3
 };
 
 // The ways the standing body is tried where the fighter crouches: as it stood; near, also in the other stance, and a
