@@ -92,6 +92,7 @@ constexpr Row kRows[] = {
     {0x07, "shuaichiao_1", 0x3C0, true, 1.8f, true, 0.0f, 0.0f},
     {0x07, "wrestling_1", 0x238, true, 0.0f, true, 0.0f, 0.0f},
     {0x07, "wrestling_1_away", 0x374, true, 0.0f, true, 0.0f, 0.0f},
+    {0x06, "sambo_1", 0x4F8, false, 1.2f, true, 0.0f, 0.0f},                 // Cyrax, Sambo 1, 1, back 1: the last
 };
 
 // The ways the standing body is tried where the fighter crouches: as it stood; near, also in the other stance, and a
