@@ -14,8 +14,7 @@
 // Blocking out of a knockdown is the game's own, as on the original Xbox: from 0.1.29 to 0.1.31 a fighter knocked off its
 // feet could not block until it stood (hooks of sub_00057E20 and sub_00057F30), and with a fighter on its knees counted
 // down too, Sonya's 2-Hit Axe Kick (Tae Kwon Do 4) became an infinite on a fighter holding block, so it went again.
-// Also here: an attack over Bo' Rai Cho's puddle (see the hook of sub_001381E0), and his block after the puddle
-// (kSoonerBlock).
+// Also here: an attack over Bo' Rai Cho's puddle (see the hook of sub_001381E0).
 //
 // The game's knockdowns that can be teched run the check sub_00051290 for the fighter as it lands (up or down rolls,
 // away rolls back, the computer rolls at random): ten reaction routines call it (sub_00119280 after an uppercut, for
@@ -52,8 +51,8 @@ X86_EXTERN_FUNC(__imp__sub_00051290);
 X86_EXTERN_FUNC(__imp__sub_000537B0);
 X86_EXTERN_FUNC(__imp__sub_0011D560);
 X86_EXTERN_FUNC(__imp__sub_000E97A0);
+X86_EXTERN_FUNC(__imp__sub_00053650);
 X86_EXTERN_FUNC(__imp__sub_001381E0);
-X86_EXTERN_FUNC(__imp__sub_00138100);
 X86_EXTERN_FUNC(__imp__sub_00050DF0);
 X86_EXTERN_FUNC(__imp__sub_00053070);
 
@@ -66,7 +65,7 @@ constexpr uint32_t kFighter[2] = {0x2EA540, 0x2EA544};
 constexpr uint32_t kCharacterId = 0x144;
 constexpr uint32_t kState = 0x194;      // 0 stance, 0x12xx 0x13xx attacks, 0x0Axx blocks, others reactions
 constexpr uint32_t kComboHits = 0x1A0;  // the hits of the combo it is in
-constexpr uint32_t kSonya = 0x09, kFrost = 0x0B, kDrahmin = 0x12, kBoRaiCho = 0x14;
+constexpr uint32_t kSonya = 0x09, kKitana = 0x0F, kFrost = 0x0B, kDrahmin = 0x12, kSubZero = 0x13, kBoRaiCho = 0x14;
 constexpr uint32_t kPuddleSlip = 0x4207;  // slipping in Bo' Rai Cho's puddle
 constexpr uint32_t kPuddleTable = 0x2712AC;  // his button 2's special moves: back, forward
 
@@ -116,14 +115,25 @@ constexpr OpensAfter kOpensAfter[] = {
 // stays in its hit reaction (the hook of sub_00053070 waits in it) until the frame before, and its move gate, stance
 // wait and block stay shut to then, so it does nothing before. `after` is the command after the strike, counted from
 // the script's name; the contact word says the strike hit.
+// Sub-Zero's throw (forward + L in Shotokan and Dragon; its last hit on frame 105, his gate open from 137): its reaction
+// (0x11A430) lets the thrown fighter go, state 0 and every gate open, as it starts to get up on frame 114. `keeps` keeps
+// that one reeling and shut from the hit to the end of the hold. Kitana's (Eagle Claw and Ba Gua) and Bo' Rai Cho's
+// (Drunken Fist and Mi Zong; the word of its last contact is his second hit's) likewise. Bo' Rai Cho could block from
+// frame 148 and attack from 161: `sooner` opens his gate that much earlier, so he is free for both at once.
 struct HitHold {
     uint32_t character;
     const char* script;
     uint32_t after;
     uint32_t frames;
+    bool keeps;
+    uint32_t sooner;
 };
 constexpr HitHold kHitHolds[] = {
-    {kBoRaiCho, "drunken_1_down", 0x55C, 3},
+    {kBoRaiCho, "drunken_1_down", 0x55C, 3, false, 0},
+    {kSubZero, "throw_subzero_surf", 0x230, 2, true, 0},
+    {kKitana, "throw_head_stomp_eagle", 0x2A8, 2, true, 0},
+    {kKitana, "throw_head_stomp_bagua", 0x248, 2, true, 0},
+    {kBoRaiCho, "fatman_attack5_throw", 0x16C, 2, true, 13},
 };
 constexpr uint32_t kMoveGate = 0x168, kStanceWait = 0x164;  // no new move, no stance before this frame (the count 0x42A8A0)
 constexpr uint32_t kHit = 1;
@@ -142,7 +152,7 @@ constexpr uint32_t kComputer = 0x20C;       // not 0: the computer plays this fi
 // per side, down from a knockdown it could tech roll out of (the hook of sub_00051290) and not free or hit since;
 // per side, for a kHitHolds move, the count when it was first seen to hit, the count its opponent is held to, and which
 // entry of the table it is
-constexpr uint32_t kComboOf = 0, kSeenOf = 8, kLockAttack = 16, kLockSince = 24, kHeldHits = 56, kKickBlocked = 60, kTechDown = 68, kHitHold = 76, kHitUntil = 84, kHitIndex = 92, kBytes = 100;
+constexpr uint32_t kComboOf = 0, kSeenOf = 8, kLockAttack = 16, kLockSince = 24, kStyleAt = 32, kHeldHits = 56, kKickBlocked = 60, kTechDown = 68, kHitHold = 76, kHitUntil = 84, kHitIndex = 92, kBytes = 100;
 uint32_t g_mem = 0;
 uint32_t g_logged = 0;  // rule lines logged so far, the first 200 (LOG_FIRST is silent in release builds)
 
@@ -164,6 +174,27 @@ constexpr float kOnFloor = 0.2f;      // and the fighter's lowest sphere this ne
 constexpr uint32_t kBodyObject = 0x28;   // a fighter's object: +0x98 how fast it goes up
 constexpr uint32_t kBodyPoint = 0xA28;   // a fighter's body point: x, height, z
 constexpr float kLandReach = 0.5f + kPuddleReach;  // a landing's body point this near the middle: a little inside where standing slips
+
+// LT in Frost's string, see the hook of sub_00053650: the players' rings of presses, 30 entries {action, frame count
+// 0x42A888, ...}, the index of the newest, and the action and frame of the press a move last used
+constexpr uint32_t kObject = 0x320A14;  // the object of the fighter whose task runs
+constexpr uint32_t kObjects[2] = {0x2EA538, 0x2EA53C};
+constexpr uint32_t kRing[2] = {0x42C220, 0x42C0A0}, kNewest[2] = {0x266B3C, 0x266B40};
+constexpr uint32_t kRingEntries = 30, kRingEntry = 12;
+constexpr uint32_t kUsedAction[2] = {0x3209F8, 0x3209F0}, kUsedFrame[2] = {0x3209F4, 0x3209EC};
+constexpr uint32_t kActionStyle = 2, kActionAttackFirst = 4, kActionAttackLast = 7;  // LT; buttons 2, 4, 3, 1
+constexpr uint32_t kStyleWait = 20;  // frames an attack button may come after the LT and still leave it standing
+
+struct Presses {
+    uint32_t action, frame, beforeAction, beforeFrame;
+};
+
+Presses PressesOf(int side) {
+    const uint32_t i = kernel::R32(kNewest[side]) % kRingEntries;
+    const uint32_t newest = kRing[side] + i * kRingEntry;
+    const uint32_t before = kRing[side] + ((i + kRingEntries - 1) % kRingEntries) * kRingEntry;
+    return {kernel::R32(newest), kernel::R32(newest + 4), kernel::R32(before), kernel::R32(before + 4)};
+}
 
 uint32_t Mem() {
     if (!g_mem) {
@@ -258,11 +289,16 @@ void HitHolds(int side, uint32_t m) {
         }
         if (since && index < std::size(kHitHolds)) {
             const uint32_t gate = kernel::R32(f + kMoveGate);
-            if ((kernel::R32(f + kState) & 0xFF00) == 0x600) {
+            const uint32_t kind = kernel::R32(f + kState) & 0xFF00;
+            if (kind == 0x600) {
                 since = until = 0;  // the attacker was hit
             } else if (!until) {
-                if (gate > now) until = gate + kHitHolds[index].frames;
-                else if (now > since + kHoldWait) since = 0;
+                if (gate > now) {
+                    const uint32_t opens = std::max(gate - kHitHolds[index].sooner, now);
+                    if (kHitHolds[index].sooner) kernel::W32(f + kMoveGate, opens);
+                    until = opens + kHitHolds[index].frames;
+                } else if (!kHitHolds[index].keeps && now > since + kHoldWait) since = 0;
+                else if (kHitHolds[index].keeps && kind != 0x1200 && kind != 0x1300) since = 0;  // it was the last hit of a round
             }
             if (until) {
                 if (now >= until) {
@@ -271,6 +307,12 @@ void HitHolds(int side, uint32_t m) {
                     for (uint32_t at : {kMoveGate, kStanceWait, kBlockFrom})
                         kernel::W32(v + at, std::max(kernel::R32(v + at), until));
                 }
+            }
+            if (since && kHitHolds[index].keeps) {
+                if (!until)  // his gate is not known yet: shut for this frame and the next
+                    for (uint32_t at : {kMoveGate, kStanceWait, kBlockFrom})
+                        kernel::W32(v + at, std::max(kernel::R32(v + at), now + 2));
+                if (kernel::R32(v + kState) == 0 && (!until || now + 1 < until)) kernel::W32(v + kState, 0x600);
             }
         }
     } else {
@@ -337,6 +379,18 @@ void EachFrame(uint64_t) {
         BlockRules(s, m);
         const uint32_t f = kernel::R32(kFighter[s]);
         const bool here = f && mem::IsCommitted(f);
+        // a style change that went ahead of an attack button: as it started it marked the newest press used, and that
+        // is the button. Mark the LT instead, so the new style's script sees the button.
+        if (const uint32_t since = kernel::R32(m + kStyleAt + s * 4)) {
+            const Presses p = PressesOf(s);
+            if (kernel::R32(kUsedAction[s]) == p.action && kernel::R32(kUsedFrame[s]) == p.frame) {
+                kernel::W32(kUsedAction[s], p.beforeAction);
+                kernel::W32(kUsedFrame[s], p.beforeFrame);
+                kernel::W32(m + kStyleAt + s * 4, 0);
+            } else if (kernel::R32(kFrameCount) - since > 8) {
+                kernel::W32(m + kStyleAt + s * 4, 0);
+            }
+        }
         const uint32_t hits = here ? kernel::R32(f + kComboHits) : 0;
         if (!here || Free(kernel::R32(f + kState))) {
             kernel::W32(m + kComboOf + s * 4, 0);
@@ -389,31 +443,6 @@ public:
 };
 
 const bool g_registered = (mk3d::OnFrameStart(&EachFrame), true);
-
-// Bo' Rai Cho's Puke Puddle: its recovery gives the block and the move gate the same time, and the block opens
-// kBlockSooner frames before the gate (he blocks from the move's frame 45). Seen at a frame's top after the recovery set
-// both (equal, still ahead); once moved they differ, so it moves once. The gate stays. Game state only: a rollback
-// restores it and both games of a match decide the same.
-constexpr char kSoonerBlock[] = "belly_vomit";
-constexpr uint32_t kBlockSooner = 13;
-
-void SoonerBlockAtTop(uint64_t) {
-    for (uint32_t fighter_at : kFighter) {
-        const uint32_t f = kernel::R32(fighter_at);
-        if (!f || !mem::IsCommitted(f) || kernel::R32(f + kCharacterId) != kBoRaiCho) continue;
-        const uint32_t kind = kernel::R32(f + kState) & 0xFF00;
-        if (kind != 0x1200 && kind != 0x1300) continue;
-        const uint32_t from = kernel::R32(f + kBlockFrom), now = kernel::R32(kGameFrames);
-        const uint32_t name = kernel::R32(f + kScriptName);
-        if (from != kernel::R32(f + kMoveGate) || from <= now + kBlockSooner || !mem::IsCommitted(name) ||
-            !mem::IsCommitted(name + sizeof kSoonerBlock - 1) ||
-            std::memcmp(kernel::HostPtr(name), kSoonerBlock, sizeof kSoonerBlock) != 0)
-            continue;
-        kernel::W32(f + kBlockFrom, from - kBlockSooner);
-        LOGR_FIRST(8, "rules: block %u frames sooner (gate %u)", kBlockSooner, from - now);
-    }
-}
-const bool g_sooner_block_registered = (mk3d::OnFrameStart(&SoonerBlockAtTop), true);
 
 float AsFloat(uint32_t word) {
     float v;
@@ -581,6 +610,36 @@ X86_FUNC(sub_000537B0) {
     ctx.eax = noted;
 }
 
+// Frost's string 1, 1, 2, 2, LT, 4, 1 has LT and then the next attack button a few frames later. A move's script
+// only asks about the newest press (this function: the newest entry of the player's ring of presses, unless a move has
+// used it), and it reaches its style change check some frames after the hit, so an attack button pressed in those frames
+// hid the LT and the old style's move came out, or none: the string ended there. Now, for Frost, the check
+// also sees an unused LT right behind the newest press: the style change happens and the button waits for the new style's
+// script (EachFrame). The ring and the mark are guest memory, so a rollback puts them back. The computer's stay as they
+// are, and so do other fighters'.
+X86_FUNC(sub_00053650) {
+    using namespace mkda::rules;
+    const uint32_t self = kernel::R32(kSelf), m = Mem();
+    const uint32_t character = self ? kernel::R32(self + kCharacterId) : 0xFFFFFFFF;
+    if (kernel::R32(ctx.esp + 4) == kActionStyle && self && m && character == kFrost &&
+        !kernel::R32(self + kComputer)) {
+        const int side = kernel::R32(kObject) == kernel::R32(kObjects[0]) ? 0 : 1;
+        const Presses p = PressesOf(side);
+        const uint32_t usedAction = kernel::R32(kUsedAction[side]), usedFrame = kernel::R32(kUsedFrame[side]);
+        const bool used = (usedAction == p.action && usedFrame == p.frame) ||
+                          (usedAction == p.beforeAction && usedFrame == p.beforeFrame);
+        if (p.action >= kActionAttackFirst && p.action <= kActionAttackLast && p.beforeAction == kActionStyle && !used &&
+            p.frame - p.beforeFrame <= kStyleWait) {
+            if (LogMore()) LOGR("rules: an LT right before an attack button in a string: the style change comes first");
+            kernel::W32(m + kStyleAt + side * 4, kernel::R32(kFrameCount));
+            ctx.eax = 1;
+            ctx.esp += 4;  // ret
+            return;
+        }
+    }
+    __imp__sub_00053650(ctx, base);
+}
+
 // The puddle only touches what is low down. A fighter kicking through it, on one foot beside its middle with the kicking leg
 // over it, stayed out of it as it turned on, went on past and left it behind: the kick hit Bo and the puddle did nothing.
 // Now an attacker with a foot on the floor and its body over the puddle's middle slips too: the kick and the puddle trade.
@@ -601,91 +660,6 @@ X86_FUNC(sub_001381E0) {
     } else if (ctx.eax == 4 && JumpLandsIn()) {
         ctx.eax = 0;
     }
-}
-
-// sub_00138100 runs the floor projectile of sub_00137EB0 (type 0x500C) each frame. Its clock is +0x88 of the process
-// at 0x31FA8C (0 at the spawn, 1 more a frame). Under 30 it flies its object (0x31FA88: +0x84 the position, +0x94 the
-// speed, a thirtieth of the way) to its spot; from 30 it stands there armed (+0x2C 0x98) until its life (+0x64) is up.
-// It is armed from kArmAt: before that it flies 30 / kArmAt times as fast (its speed put back after each step). Sooner
-// than 30, at kArmAt its clock goes on from 30 and the time skipped comes off its life; later than 30, its clock goes
-// 30 / kArmAt a step (each step's worked out from the step count, so it is 30 exactly at kArmAt) and the time added
-// goes on its life as it arms. Either way it stays armed as long as before.
-// MKDA_TEST_ARM=<clock> (tests): that one.
-namespace {
-
-constexpr uint32_t kProcess = 0x31FA8C, kObject = 0x31FA88;
-constexpr uint32_t kLife = 0x64, kClock = 0x88, kSpeed = 0x94;
-constexpr float kArmed = 30.0f;  // the game's (0x232428)
-constexpr float kArmAt = 25.0f;
-constexpr float kArmLatest = 60.0f;
-const bool g_test_arm = std::getenv("MKDA_TEST_ARM") != nullptr;
-const float g_arm_at = [] {
-    const char* v = std::getenv("MKDA_TEST_ARM");
-    const float f = v ? float(std::atof(v)) : kArmAt;
-    return f > 0 && f <= kArmLatest ? float(std::lround(f)) : kArmAt;
-}();
-
-uint32_t FloatBits(float f) {
-    uint32_t w;
-    std::memcpy(&w, &f, sizeof w);
-    return w;
-}
-
-// the object's speed, faster for one step and then as it was, to the bit
-class FasterStep {
-public:
-    FasterStep(uint32_t object, float times) : object_(object) {
-        for (uint32_t i = 0; i < 3; i++) {
-            saved_[i] = kernel::R32(object_ + kSpeed + 4 * i);
-            kernel::W32(object_ + kSpeed + 4 * i, FloatBits(mkda::rules::AsFloat(saved_[i]) * times));
-        }
-    }
-    ~FasterStep() {
-        for (uint32_t i = 0; i < 3; i++) kernel::W32(object_ + kSpeed + 4 * i, saved_[i]);
-    }
-    FasterStep(const FasterStep&) = delete;
-    FasterStep& operator=(const FasterStep&) = delete;
-
-private:
-    uint32_t object_;
-    uint32_t saved_[3];
-};
-
-}  // namespace
-
-X86_FUNC(sub_00138100) {
-    const uint32_t process = kernel::R32(kProcess), object = kernel::R32(kObject);
-    if (process && object && mem::IsCommitted(process + kLife) && mem::IsCommitted(process + kClock) &&
-        mem::IsCommitted(object + kSpeed + 11)) {
-        const float clock = mkda::rules::ReadFloat(process + kClock);
-        if (g_test_arm && clock == 0) LOGR("rules: process %08X object %08X starts", process, object);
-        if (g_arm_at > kArmed) {
-            if (clock >= 0 && clock < kArmed) {
-                // step n of the flight (its clock n * 30 / kArmAt), slower; then the clock of step n + 1
-                const long n = std::lround(clock * g_arm_at / kArmed);
-                {
-                    const FasterStep slower(object, kArmed / g_arm_at);
-                    __imp__sub_00138100(ctx, base);
-                }
-                const float next = n + 1 >= std::lround(g_arm_at) ? kArmed : float(n + 1) * kArmed / g_arm_at;
-                kernel::W32(process + kClock, FloatBits(next));
-                return;
-            }
-            if (clock == kArmed) {
-                if (g_test_arm) LOGR("rules: process %08X armed at step %.0f", process, g_arm_at);
-                kernel::W32(process + kLife, FloatBits(mkda::rules::ReadFloat(process + kLife) + (g_arm_at - kArmed)));
-            }
-        } else if (clock >= g_arm_at && clock < kArmed) {
-            if (g_test_arm) LOGR("rules: process %08X armed at clock %.0f", process, clock);
-            kernel::W32(process + kClock, FloatBits(kArmed));
-            kernel::W32(process + kLife, FloatBits(mkda::rules::ReadFloat(process + kLife) - (kArmed - clock)));
-        } else if (clock >= 0 && clock < g_arm_at) {
-            const FasterStep faster(object, kArmed / g_arm_at);
-            __imp__sub_00138100(ctx, base);
-            return;
-        }
-    }
-    __imp__sub_00138100(ctx, base);
 }
 
 // Bo' Rai Cho's Drunken Fist standing 4 is -9 on block (kOpensAfter): with the strike blocked the block opens at a
