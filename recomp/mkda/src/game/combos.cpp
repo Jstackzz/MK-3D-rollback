@@ -8,9 +8,10 @@
 //
 // A strike of a string in kStrings after its first gets its last test with larger spheres when every strike of the
 // string before it landed and the opponent still reels from them (0x06xx, in a combo): a hit that lands by itself lands
-// when it always did, and one that would have missed lands on the strike's last frame. Blocked, or out of the reaction,
-// the strikes test as the game made them. It is all game state and guest memory, so a rollback restores it and two
-// games online decide the same.
+// when it always did, and one that would have missed lands on the strike's last frame. Johnny Cage's last hits never
+// landed by themselves, and their swing is on its way back by the last test, so theirs are larger in all of them
+// (`every`). Blocked, or out of the reaction, the strikes test as the game made them. It is all game state and guest
+// memory, so a rollback restores it and two games online decide the same.
 #include "game/combos.h"
 
 #include <cstdint>
@@ -38,6 +39,7 @@ constexpr uint32_t kJohnnyCage = 0x0E, kKano = 0x15, kBlaze = 0x16;
 struct Strike {
     uint32_t after;  // the command after it, counted from the block's name; 0: none
     float grow;      // its last test's spheres, times (1: the game's own)
+    bool every = false;  // every test's, not only the last one's: for a strike that never lands by itself
 };
 constexpr int kMostStrikes = 4;
 struct String {
@@ -46,10 +48,10 @@ struct String {
     Strike strikes[kMostStrikes];
 };
 constexpr String kStrings[] = {
-    {kKano, "xiangyi_1", {{0x340, 1.0f}, {0x404, 1.0f}, {0x878, 1.0f}}},
-    {kBlaze, "xiangyi_1", {{0x340, 1.0f}, {0x404, 1.0f}, {0x878, 1.0f}}},
-    {kJohnnyCage, "nunchaku_1", {{0x2C8, 1.0f}, {0x394, 1.0f}, {0x59C, 1.0f}, {0x670, 1.0f}}},
-    {kJohnnyCage, "nunchaku_1", {{0x2C8, 1.0f}, {0x394, 1.0f}, {0x6F0, 1.0f}, {0x7D0, 1.0f}}},
+    {kKano, "xiangyi_1", {{0x340, 1.0f}, {0x404, 8.0f}, {0x878, 8.0f}}},
+    {kBlaze, "xiangyi_1", {{0x340, 1.0f}, {0x404, 8.0f}, {0x878, 8.0f}}},
+    {kJohnnyCage, "nunchaku_1", {{0x2C8, 1.0f}, {0x394, 9.0f}, {0x59C, 9.0f}, {0x670, 10.0f, true}}},
+    {kJohnnyCage, "nunchaku_1", {{0x2C8, 1.0f}, {0x394, 9.0f}, {0x6F0, 9.0f}, {0x7D0, 10.0f, true}}},
 };
 // MKDA_TEST_STRING_GROW=<times> (tests): that size for every strike after a string's first instead
 const float g_test_grow = [] {
@@ -69,7 +71,7 @@ bool BlockIs(uint32_t block, const char* name) {
 
 // whether the fighter attacks from a string's block; its strike's number there (0: between strikes, or another of the
 // block's) and how much that one grows
-bool InString(uint32_t fighter, uint32_t& number, float& grow) {
+bool InString(uint32_t fighter, uint32_t& number, float& grow, bool* every = nullptr) {
     number = 0;
     grow = 1.0f;
     const uint32_t character = kernel::R32(fighter + kCharacterId), kind = kernel::R32(fighter + kState) & 0xFF00;
@@ -83,6 +85,7 @@ bool InString(uint32_t fighter, uint32_t& number, float& grow) {
             if (!s.strikes[i].after || at != s.strikes[i].after) continue;
             number = i + 1;
             grow = s.strikes[i].grow;
+            if (every) *every = s.strikes[i].every;
             return true;
         }
     }
@@ -125,7 +128,8 @@ void BeforeHitTest(X86Context& ctx) {
     if (!self || !opp || !g_landed) return;
     uint32_t number = 0;
     float grow = 1.0f;
-    if (!InString(self, number, grow) || number < 2) return;
+    bool every = false;
+    if (!InString(self, number, grow, &every) || number < 2) return;
     const uint32_t side = kernel::R32(self + kSideOf);
     if (side > 1 || (kernel::R32(g_landed + side * 4) & 0xFF) != number - 1) return;
     if ((kernel::R32(opp + kState) & 0xFF00) != 0x0600 || !kernel::R32(opp + kComboHits)) return;
@@ -135,12 +139,12 @@ void BeforeHitTest(X86Context& ctx) {
     float frame, end, scale;
     std::memcpy(&frame, kernel::HostPtr(animation + kAnimationFrame), sizeof frame);
     std::memcpy(&end, kernel::HostPtr(strike + 4), sizeof end);
-    if (frame < end) return;
+    if (frame < end && !every) return;
     if (g_test_grow > 0) grow = g_test_grow;
     if (grow <= 1.0f) return;
     std::memcpy(&scale, kernel::HostPtr(ctx.esp + 8), sizeof scale);
-    LOGR_FIRST(32, "combos: character %u, strike %u: its last test %.2f times larger", kernel::R32(self + kCharacterId),
-               number, grow);
+    LOGR_FIRST(32, "combos: character %u, strike %u: its test at %.1f of %.1f %.2f times larger", kernel::R32(self + kCharacterId),
+               number, frame, end, grow);
     scale *= grow;
     std::memcpy(kernel::HostPtr(ctx.esp + 8), &scale, sizeof scale);
 }
