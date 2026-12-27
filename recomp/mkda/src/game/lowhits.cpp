@@ -11,10 +11,10 @@
 //
 // So these strikes are tested against a crouching fighter twice: as the game does, and, when that missed, against the
 // body it had when it last stood, put where it crouches now (its place and turn, mirrored if its stance side changed
-// since). A strike connects then exactly where it does with that fighter standing, no further, and all after it (the
-// block, the reaction, the damage) is the game's own. The standing body is kept at each frame's top while a fighter
-// has been in its stance for a while (so not as it still rises), in guest memory: a rollback restores it and both
-// games of a match decide the same.
+// since), less what the strike's own swing pushed it away. A strike connects then where it can with that fighter
+// standing, and all after it (the reaction, the damage) is the game's own. The standing body is kept over about a
+// second of the stance's idle movement, once a fighter has been in it for a while (so not as it still rises), in guest
+// memory: a rollback restores it and both games of a match decide the same.
 #include "game/lowhits.h"
 
 #include <cmath>
@@ -48,20 +48,22 @@ struct Row {
     uint32_t after;     // the command after the strike, counted from the name
     bool pushed;        // the first strike of its move: what its swing pushed the crouching fighter away counts
     float near;         // the two fighters' places this near, neither the stances nor a hand's width decide (below)
+    bool sway;          // the place a standing fighter leans to counts too, not only its body's own movement
+    float touch;        // this much more where the swing pushed it: the bodies touch, it cannot come nearer
 };
 constexpr Row kRows[] = {
-    {0x0B, "tongbei_2", 0x75C, true, 0.0f},                // Frost, Tong Bei 2
-    {0x11, "leopard_2", 0x694, true, 0.0f},                // Nitara, Leopard 2
-    {0x10, "crab_2_away", 0x7D0, true, 0.0f},              // Reptile, Crab back 2
-    {0x13, "shotokan_2_away", 0x72C, true, 0.0f},          // Sub-Zero, Shotokan back 2
-    {0x13, "dragons_2_down", 0xBB0, true, 1.25f},          // Sub-Zero, Dragon down 2
-    {0x0E, "karate_attack2_towards", 0x9D4, true, 0.0f},   // Johnny Cage, Karate forward 2
-    {0x0E, "karate_attack1", 0xA48, false, 0.0f},          // Johnny Cage, Karate 1, 2, forward 2: the last
-    {0x06, "sambo_2", 0x59C, true, 0.0f},                  // Cyrax, Sambo 2
-    {0x06, "sambo_1_away", 0x4BC, true, 1.2f},             // Cyrax, Sambo back 1
-    {0x05, "taichi_1_away", 0x530, true, 1.4f},            // Kenshi, Tai Chi back 1
-    {0x05, "taichi_3", 0xC6C, true, 0.0f},                 // Kenshi, Tai Chi 3
-    {0x0F, "eagleclaw_1", 0x3A4, true, 0.0f},              // Kitana, Eagle Claw 1
+    {0x0B, "tongbei_2", 0x75C, true, 0.0f, false, 0.0f},               // Frost, Tong Bei 2
+    {0x11, "leopard_2", 0x694, true, 0.0f, true, 0.0f},                // Nitara, Leopard 2
+    {0x10, "crab_2_away", 0x7D0, true, 0.0f, false, 0.0f},             // Reptile, Crab back 2
+    {0x13, "shotokan_2_away", 0x72C, true, 0.0f, false, 0.0f},         // Sub-Zero, Shotokan back 2
+    {0x13, "dragons_2_down", 0xBB0, true, 1.25f, true, 0.15f},         // Sub-Zero, Dragon down 2
+    {0x0E, "karate_attack2_towards", 0x9D4, true, 0.0f, false, 0.0f},  // Johnny Cage, Karate forward 2
+    {0x0E, "karate_attack1", 0xA48, false, 0.0f, false, 0.0f},         // Johnny Cage, Karate 1, 2, forward 2: the last
+    {0x06, "sambo_2", 0x59C, true, 0.0f, false, 0.0f},                 // Cyrax, Sambo 2
+    {0x06, "sambo_1_away", 0x4BC, true, 1.2f, true, 0.0f},             // Cyrax, Sambo back 1
+    {0x05, "taichi_1_away", 0x530, true, 1.4f, false, 0.0f},           // Kenshi, Tai Chi back 1
+    {0x05, "taichi_3", 0xC6C, true, 0.0f, false, 0.0f},                // Kenshi, Tai Chi 3
+    {0x0F, "eagleclaw_1", 0x3A4, true, 0.0f, false, 0.0f},             // Kitana, Eagle Claw 1
 };
 
 // The ways the standing body is tried where the fighter crouches: as it stood; near, also in the other stance, and a
@@ -71,16 +73,27 @@ struct Stood {
 };
 constexpr Stood kStood[] = {{1.0f, 0.0f}, {-1.0f, 0.0f}, {1.0f, 0.1f}, {1.0f, -0.1f}, {-1.0f, 0.1f}, {-1.0f, -0.1f}};
 
-constexpr float kPushStep = 0.1f, kMostPush = 1.0f;
+constexpr float kPushStep = 0.1f, kMostPush = 1.0f, kTouched = 0.02f;
 
-// guest memory, per side: the standing body as it last was
+// a standing body, as it was at one moment of its stance's idle movement
+struct Pose {
+    uint32_t side;    // its stance side then
+    uint32_t count;
+    float at[32][4];  // each sphere to its side, its height, before it, its radius
+};
+
+// guest memory, per side: the standing body as it last was. A standing fighter leans to and fro, and the same strike
+// touches it at one moment and not at another: a crouching one is hit from where a standing one can be.
+constexpr uint32_t kPoses = 8, kPoseEvery = 8;  // about a second
+constexpr float kIdleStep = 0.02f, kMostSway = 0.1f;
 struct Kept {
     uint32_t standing;   // the frames it has been in its stance, up to kSettled
     uint32_t character;  // whose body, plus 1 (0 none)
-    uint32_t side;       // its stance side then
-    uint32_t count;
-    float at[32][4];  // each sphere to its side, its height, before it, its radius
-    uint32_t block;   // the other fighter's move, and where this one crouched when it began
+    uint32_t frames;     // in its stance, settled, in all
+    Pose pose[kPoses];
+    float was[2], lean, least, most;  // its place a frame ago, and how far the stance has carried it to and fro
+    float sway;                       // the widest that was
+    uint32_t block;  // the other fighter's move, and where this one crouched when it began
     float from[2];
 };
 constexpr uint32_t kSettled = 20, kAttacks = 0x1200;  // frames; the attacking states
@@ -150,7 +163,7 @@ void KeepStandingAtTop(uint64_t) {
         if (!f || !mem::IsCommitted(f)) continue;
         Kept& k = *reinterpret_cast<Kept*>(kernel::HostPtr(g_kept + uint32_t(side * sizeof(Kept))));
         const uint32_t character = kernel::R32(f + kCharacterId) + 1;
-        if (k.character && k.character != character) k.character = k.standing = 0;
+        if (k.character && k.character != character) std::memset(&k, 0, sizeof k);
         KeepPlace(k, f, kernel::R32(kFighter[1 - side]));
         if (kernel::R32(f + kState) != 0) {
             k.standing = 0;
@@ -163,22 +176,36 @@ void KeepStandingAtTop(uint64_t) {
         const uint32_t control = kernel::R32(f + kControlObject);
         uint32_t at, count;
         if (!control || !mem::IsCommitted(control + kTurn + 3) ||
-            !Spheres(kShape[side], kBody, kBodyCount, at, count) || count > std::size(k.at))
+            !Spheres(kShape[side], kBody, kBodyCount, at, count) || count > std::size(k.pose[0].at))
             continue;
         const float x = ReadFloat(control + kPlaceX), z = ReadFloat(control + kPlaceZ);
         float s, c;
         Turn(ReadFloat(control + kTurn), s, c);
+        const float mx = x - k.was[0], mz = z - k.was[1];
+        k.was[0] = x, k.was[1] = z;
+        if (mx * mx + mz * mz > kIdleStep * kIdleStep) {  // it walks, or is moved
+            k.lean = k.least = k.most = 0.0f;
+        } else {
+            k.lean += mx * s + mz * c;
+            k.least = k.lean < k.least ? k.lean : k.least;
+            k.most = k.lean > k.most ? k.lean : k.most;
+            const float sway = k.most - k.least;
+            k.sway = sway > kMostSway ? kMostSway : sway > k.sway ? sway : k.sway;
+        }
+        const uint32_t frame = k.frames++;
+        if (frame % kPoseEvery) continue;
+        Pose& pose = k.pose[frame / kPoseEvery % kPoses];
         for (uint32_t i = 0; i < count; i++) {
             float b[4];
             std::memcpy(b, kernel::HostPtr(at + i * kSphere + kCentre), sizeof b);
             const float dx = b[0] - x, dz = b[2] - z;
-            k.at[i][0] = dx * c - dz * s;
-            k.at[i][1] = b[1];
-            k.at[i][2] = dx * s + dz * c;
-            k.at[i][3] = b[3];
+            pose.at[i][0] = dx * c - dz * s;
+            pose.at[i][1] = b[1];
+            pose.at[i][2] = dx * s + dz * c;
+            pose.at[i][3] = b[3];
         }
-        k.count = count;
-        k.side = kernel::R32(control + kFlags) & kStanceSide;
+        pose.count = count;
+        pose.side = kernel::R32(control + kFlags) & kStanceSide;
         k.character = character;
     }
 }
@@ -218,30 +245,37 @@ bool TouchesStanding() {
     const float ax = ReadFloat(mine + kPlaceX) - x, az = ReadFloat(mine + kPlaceZ) - z;
     float s, c;
     Turn(ReadFloat(control + kTurn), s, c);
-    const float mirror = (kernel::R32(control + kFlags) & kStanceSide) == k.side ? 1.0f : -1.0f;
-    // what the swing pushed it away, and the attacker back as much: the same strike would not have pushed it standing
-    float push = 0.0f, tox = 0.0f, toz = 0.0f;
+    const uint32_t side_now = kernel::R32(control + kFlags) & kStanceSide;
     const float apart = std::sqrt(ax * ax + az * az);
-    if (row->pushed && apart > 0.01f) {
-        tox = ax / apart, toz = az / apart;
-        push = 2.0f * ((k.from[0] - x) * tox + (k.from[1] - z) * toz);
-        push = push < 0.0f ? 0.0f : push > kMostPush ? kMostPush : push;
+    if (apart < 0.01f) return false;
+    const float tox = ax / apart, toz = az / apart;
+    // what the swing pushed it away, and the attacker back as much: the same strike would not have pushed it standing
+    float nearer = 0.0f;
+    if (row->pushed) {
+        const float push = (k.from[0] - x) * tox + (k.from[1] - z) * toz;
+        if (push > 0.0f) nearer = 2.0f * push > kMostPush ? kMostPush : 2.0f * push;
+        if (push > kTouched) nearer += row->touch;
     }
-    for (float back = 0.0f;; back = back + kPushStep < push ? back + kPushStep : push) {
+    if (row->sway) nearer += k.sway;
+    for (float back = 0.0f;; back = back + kPushStep < nearer ? back + kPushStep : nearer) {
         for (const Stood& t : kStood) {
-            for (uint32_t i = 0; i < k.count; i++) {
-                const float a = k.at[i][0] * mirror * t.mirror + t.aside, b = k.at[i][2];
-                const float bx = x + tox * back + a * c + b * s, bz = z + toz * back - a * s + b * c;
-                for (uint32_t j = 0; j < count; j++) {
-                    float h[4];
-                    std::memcpy(h, kernel::HostPtr(at + j * kSphere + kCentre), sizeof h);
-                    const float dx = h[0] - bx, dy = h[1] - k.at[i][1], dz = h[2] - bz, r = h[3] + k.at[i][3];
-                    if (dx * dx + dy * dy + dz * dz < r * r) return true;
+            for (const Pose& pose : k.pose) {
+                const float mirror = pose.side == side_now ? t.mirror : -t.mirror;
+                for (uint32_t i = 0; i < pose.count; i++) {
+                    const float a = pose.at[i][0] * mirror + t.aside, b = pose.at[i][2];
+                    const float bx = x + tox * back + a * c + b * s, bz = z + toz * back - a * s + b * c;
+                    for (uint32_t j = 0; j < count; j++) {
+                        float h[4];
+                        std::memcpy(h, kernel::HostPtr(at + j * kSphere + kCentre), sizeof h);
+                        const float dx = h[0] - bx, dy = h[1] - pose.at[i][1], dz = h[2] - bz;
+                        const float r = h[3] + pose.at[i][3];
+                        if (dx * dx + dy * dy + dz * dz < r * r) return true;
+                    }
                 }
             }
             if (apart - back > row->near) break;  // further out: only as it stood
         }
-        if (back >= push) return false;
+        if (back >= nearer) return false;
     }
 }
 
