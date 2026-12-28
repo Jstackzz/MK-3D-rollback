@@ -68,6 +68,7 @@ constexpr Row kRows[] = {
     {0x13, "dragons_2_down", 0xBB0, true, 1.25f, true, 0.21f, 0.15f},        // Sub-Zero, Dragon down 2
     {0x0E, "karate_attack2_towards", 0x9D4, true, 0.0f, false, 0.0f, 0.0f},  // Johnny Cage, Karate forward 2
     {0x0E, "karate_attack1", 0xA48, false, 0.0f, false, 0.0f, 0.0f},         // Johnny Cage, Karate 1, 2, forward 2: the last
+    {0x0E, "karate_attack2", 0x870, true, 0.0f, true, 0.0f, 0.0f},          // Johnny Cage, Karate 2
     {0x06, "sambo_2", 0x59C, true, 0.0f, true, 0.0f, 0.0f},                  // Cyrax, Sambo 2
     {0x06, "sambo_1_away", 0x4BC, true, 1.2f, true, 0.0f, 0.0f},             // Cyrax, Sambo back 1
     {0x05, "taichi_1_away", 0x530, true, 1.4f, false, 0.0f, 0.0f},           // Kenshi, Tai Chi back 1
@@ -86,6 +87,7 @@ constexpr Row kRows[] = {
     {0x17, "karate_attack2_towards", 0x9D4, true, 0.0f, false, 0.0f, 0.0f},  // Karate forward 2
     {0x17, "karate_attack1", 0xA48, false, 0.0f, false, 0.0f, 0.0f},         // Karate 1, 2, forward 2: the last
     {0x17, "karate_attack2", 0x980, false, 0.0f, false, 0.0f, 0.0f},         // Karate 2, forward 2: the second
+    {0x17, "karate_attack2", 0x870, true, 0.0f, true, 0.0f, 0.0f},          // Karate 2
     {0x17, "taichi_1_away", 0x530, true, 1.4f, false, 0.0f, 0.0f},           // Tai Chi back 1
     {0x17, "taichi_3", 0xC6C, true, 0.0f, true, 0.0f, 0.0f},                 // Tai Chi 3
     // Hsu Hao, Shuai Chiao 2 and 1, 1, 2 (the last), Wrestling 1 and back 1
@@ -102,6 +104,7 @@ constexpr Row kRows[] = {
     {0x0E, "jeet_2", 0x6A4, false, 0.0f, false, 0.0f, 0.0f},
     {0x16, "jeet_2", 0x5D0, true, 0.0f, false, 0.0f, 0.0f},
     {0x16, "jeet_2", 0x6A4, false, 0.0f, false, 0.0f, 0.0f},
+    {0x02, "crane_attack2", 0x598, true, 0.0f, true, 0.0f, 0.0f},           // Shang Tsung, Crane 2
 };
 
 // Any low poke (down 1, 3, 4) on Mavado crouch blocking in Hookswords (crouchbody.cpp): some miss his crouching body in his
