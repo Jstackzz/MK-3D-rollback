@@ -1,5 +1,6 @@
 // Strings whose later hits always follow a first hit that landed: Kano's and Blaze's Xing Yi 1, 1, 2 and Johnny Cage's
-// Nunchaku 1, 1, 3, 3 and 1, 1, 2, back 2. Their earlier hits push the opponent back, and a later one came out short.
+// Nunchaku 1, 1, 3, 3, 1, 1, 2, back 2 and 1, 1, 1, 1, begun with 1 or with up 1. Their earlier hits push the opponent
+// back, and a later one came out short.
 //
 // A strike tests its attack in each frame of its window with sub_000547B0(kind, scale, reach): sub_000483D0 puts
 // spheres along the striking limb, their radii times scale, and they are tested against the other fighter. A fighter's
@@ -48,12 +49,19 @@ struct String {
     uint32_t character;
     const char* block;  // the block's first name
     Strike strikes[kMostStrikes];
+    bool on_feet = false;  // only against an opponent on its feet (see OffFeet below)
 };
 constexpr String kStrings[] = {
     {kKano, "xiangyi_1", {{0x340, 1.0f}, {0x404, 8.0f}, {0x878, 8.0f}}},
     {kBlaze, "xiangyi_1", {{0x340, 1.0f}, {0x404, 8.0f}, {0x878, 8.0f}}},
     {kJohnnyCage, "nunchaku_1", {{0x2C8, 1.0f}, {0x394, 9.0f}, {0x59C, 9.0f}, {0x670, 10.0f, true}}},
     {kJohnnyCage, "nunchaku_1", {{0x2C8, 1.0f}, {0x394, 9.0f}, {0x6F0, 9.0f}, {0x7D0, 10.0f, true}}},
+    // his 1, 1, 1, 1
+    {kJohnnyCage, "nunchaku_1", {{0x2C8, 1.0f}, {0x394, 9.0f}, {0x478, 9.0f}, {0x51C, 9.0f}}, true},
+    // the same three begun with up 1: a block of its own, whose first hit leaves the opponent further off
+    {kJohnnyCage, "nunchaku_1_up", {{0x7BC, 1.0f}, {0x270, 9.0f}, {0x478, 9.0f}, {0x54C, 10.0f, true}}, true},
+    {kJohnnyCage, "nunchaku_1_up", {{0x7BC, 1.0f}, {0x270, 9.0f}, {0x5CC, 9.0f}, {0x6AC, 10.0f, true}}, true},
+    {kJohnnyCage, "nunchaku_1_up", {{0x7BC, 1.0f}, {0x270, 9.0f}, {0x354, 9.0f}, {0x3F8, 9.0f}}, true},
     // Kenshi's Tai Chi 2, 2, 2
     {kKenshi, "taichi_2", {{0x684, 1.0f}, {0x758, 5.0f}, {0x820, 5.0f}}},
     // Mokap's, the same script
@@ -82,7 +90,7 @@ bool BlockIs(uint32_t block, const char* name) {
 
 // whether the fighter attacks from a string's block; its strike's number there (0: between strikes, or another of the
 // block's) and how much that one grows
-bool InString(uint32_t fighter, uint32_t& number, float& grow, bool* every = nullptr) {
+bool InString(uint32_t fighter, uint32_t& number, float& grow, bool* every = nullptr, bool* on_feet = nullptr) {
     number = 0;
     grow = 1.0f;
     const uint32_t character = kernel::R32(fighter + kCharacterId), kind = kernel::R32(fighter + kState) & 0xFF00;
@@ -97,6 +105,7 @@ bool InString(uint32_t fighter, uint32_t& number, float& grow, bool* every = nul
             number = i + 1;
             grow = s.strikes[i].grow;
             if (every) *every = s.strikes[i].every;
+            if (on_feet) *on_feet = s.on_feet;
             return true;
         }
     }
@@ -239,7 +248,7 @@ const float g_test_last = [] {
     return v ? float(std::atof(v)) : 0.0f;
 }();
 
-// MKDA_TEST_JUGGLES=1 (tests): Frost's on a launched opponent too, as until 2.0.42
+// MKDA_TEST_JUGGLES=1 (tests): Frost's and the strings for an opponent on its feet only on a launched one too
 const bool g_test_juggles = [] {
     const char* v = std::getenv("MKDA_TEST_JUGGLES");
     return v && std::atoi(v) != 0;
@@ -453,11 +462,12 @@ void BeforeHitTest(X86Context& ctx) {
     if (!g_landed) return;
     uint32_t number = 0;
     float grow = 1.0f;
-    bool every = false;
-    if (!InString(self, number, grow, &every) || number < 2) return;
+    bool every = false, on_feet = false;
+    if (!InString(self, number, grow, &every, &on_feet) || number < 2) return;
     const uint32_t side = kernel::R32(self + kSideOf);
     if (side > 1 || (kernel::R32(g_landed + side * 4) & 0xFF) != number - 1) return;
     if ((kernel::R32(opp + kState) & 0xFF00) != 0x0600 || !kernel::R32(opp + kComboHits)) return;
+    if (on_feet && !g_test_juggles && OffFeet(opp)) return;
     // its last test: sub_00054900 tests until the animation passes the strike's end frame, and clamps it there
     const uint32_t strike = kernel::R32(self + kCommand) - kStrikeSize, animation = kernel::R32(kAnimation);
     if (kernel::R32(strike) != kStrikeCommand || !animation || !mem::IsCommitted(animation + kAnimationFrame + 3)) return;
