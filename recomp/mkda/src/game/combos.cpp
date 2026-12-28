@@ -182,6 +182,11 @@ const bool g_same_frame_registered = (OnFrameStart(&SameFrameAtTop), true);
 // the first 1, reaches about 1.24: a start a few hundredths further off and it missed, the opponent stood up and the rest
 // began a new combo (against Li Mei: 2 hits, then 5).
 //
+// Hers are for an opponent on its feet only (2026-12-27): with the larger spheres the whole of 1, 1, 2, 2 and on also landed
+// on one launched in the corner, where the game's own mostly drops it. Once the opponent has been in the air in a reaction,
+// hers test as the game made them until it moves on its own again, so also as it lies or stands reeling from a hit that
+// picked it up (see OffFeet below).
+//
 // It is all the game's own state, so two games online decide the same.
 constexpr uint32_t kBoRaiCho = 0x14, kFrost = 0x0B, kKitana = 0x0F, kMavado = 0x0D;
 
@@ -232,6 +237,12 @@ const float g_test_branch = [] {
 const float g_test_last = [] {
     const char* v = std::getenv("MKDA_TEST_LAST_GROW");
     return v ? float(std::atof(v)) : 0.0f;
+}();
+
+// MKDA_TEST_JUGGLES=1 (tests): Frost's on a launched opponent too, as until 2.0.42
+const bool g_test_juggles = [] {
+    const char* v = std::getenv("MKDA_TEST_JUGGLES");
+    return v && std::atoi(v) != 0;
 }();
 
 // whether the running strike is at its last test: sub_00054900 tests until the animation passes the strike's end frame,
@@ -348,6 +359,54 @@ bool FollowUpReach(X86Context& ctx, uint32_t self, uint32_t opp) {
     return true;
 }
 
+// Whether a fighter was knocked off its feet and has not moved on its own since. In the air is the game's own test,
+// sub_000581F0, by which a hit's reaction (sub_0011B050) is one for the floor or for the air: states 0x605 and 0xC602, or
+// its object going up or down (+0x98). Its last part, the pull down (+0x28), is left out, and so is a fighter thrown against
+// a wall on its feet (0x0601): that one has the pull, and for a frame the speed, without leaving the floor. A launched
+// opponent reels in 0x0600 like one on the floor, comes down in it and lies in it, its combo's count at 0, so what tells them
+// apart is kept, per side, in guest memory from each frame's top.
+uint32_t g_off_feet = 0;
+constexpr uint32_t kAgainstWall = 0x601;
+constexpr uint32_t kObject = 0x28, kObjectRise = 0x98;
+
+bool InTheAir(uint32_t fighter) {
+    const uint32_t state = kernel::R32(fighter + kState), object = kernel::R32(fighter + kObject);
+    if (state == 0x605 || state == 0xC602) return true;
+    if (state == kAgainstWall || !object || !mem::IsCommitted(object + kObjectRise + 3)) return false;
+    float rise;
+    std::memcpy(&rise, kernel::HostPtr(object + kObjectRise), sizeof rise);
+    return rise != 0.0f;
+}
+
+// standing, crouching, walking, attacking, blocking or in a jump of its own
+bool OnItsOwn(uint32_t state) {
+    const uint32_t kind = state & 0xFF00;
+    return state == 0 || kind == 0x0100 || kind == 0x2000 || kind == 0x1200 || kind == 0x1300 || kind == 0x0A00 ||
+           kind == 0x0900 || kind == 0x3200 || kind == 0x6000 || kind == 0x6200;
+}
+
+void OffFeetAtTop(uint64_t) {
+    if (!g_off_feet) {  // at the first frame after boot, the same moment in both games of a match
+        g_off_feet = mem::AllocContiguous(8, 0, 0xFFFFFFFF, 16);
+        if (!g_off_feet) return;
+        kernel::W32(g_off_feet, 0);
+        kernel::W32(g_off_feet + 4, 0);
+    }
+    for (uint32_t side = 0; side < 2; side++) {
+        const uint32_t f = kernel::R32(kFighter[side]), word = g_off_feet + side * 4, was = kernel::R32(word);
+        uint32_t now = 0;
+        if (f && mem::IsCommitted(f) && !OnItsOwn(kernel::R32(f + kState))) now = was || InTheAir(f) ? 1 : 0;
+        if (now != was) kernel::W32(word, now);
+    }
+}
+const bool g_off_feet_registered = (OnFrameStart(&OffFeetAtTop), true);
+
+bool OffFeet(uint32_t fighter) {
+    for (uint32_t side = 0; side < 2; side++)
+        if (g_off_feet && kernel::R32(kFighter[side]) == fighter && kernel::R32(g_off_feet + side * 4)) return true;
+    return InTheAir(fighter);
+}
+
 // a strike of the tables above, for the fighters who have them
 void BranchReach(X86Context& ctx, uint32_t self, uint32_t opp) {
     const uint32_t character = kernel::R32(self + kCharacterId);
@@ -366,6 +425,11 @@ void BranchReach(X86Context& ctx, uint32_t self, uint32_t opp) {
     for (size_t i = 0; i < count; i++) {
         const Hit& h = first[i];
         if (command != h.command || !BlockIs(block, h.block)) continue;
+        if (character == kFrost && !g_test_juggles && OffFeet(opp)) {
+            LOGR_FIRST(16, "combos: character %u, hit %d: the game's own spheres, the opponent is off its feet", character,
+                       h.number);
+            return;
+        }
         float scale;
         std::memcpy(&scale, kernel::HostPtr(ctx.esp + 8), sizeof scale);
         float grow = g_test_branch > 0 ? g_test_branch : h.grow;
