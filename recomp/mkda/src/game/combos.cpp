@@ -17,7 +17,9 @@
 // first strike made contact, hit or blocked, and are blocked as well. A strike between that missed does not matter.
 // Only while the game's own rule would block them: the state outlasts the button by a few frames, and a strike that
 // reached then would hit. A crouching block (0x09xx) does not block these high strikes, so there they stay the game's own
-// too. It is all game state and guest memory, so a rollback restores it and two games online decide the same.
+// too. The breakable columns some stages have still meet the strike at its own size (sub_0004AF40 below): one that
+// breaks hits the fighter beside it for 0.05, blocking or not, and the larger spheres broke columns the strike never
+// reached. It is all game state and guest memory, so a rollback restores it and two games online decide the same.
 #include "game/combos.h"
 
 #include <cstdint>
@@ -43,6 +45,9 @@ constexpr uint32_t kBlock = 0x9F0, kCommand = 0x9F8;  // its move's script block
 constexpr uint32_t kAnimation = 0x3209FC, kAnimationFrame = 0x34;  // the running fighter's animation, its frame
 constexpr uint32_t kStrikeCommand = 0x0107008A;  // 0x8A: top byte 1, 7 argument words, the first its end frame
 constexpr uint32_t kStrikeSize = 0x20;
+// each side's spheres: the strike's at +8 (their count at +0x1C), 0x84 bytes each
+constexpr uint32_t kShape[2] = {0x25B210, 0x25B248}, kSphereSize = 0x84;
+constexpr uint32_t kSphereTest = 0x48AFC;  // where sub_00048A80 goes on after testing the stage's columns
 constexpr uint32_t kJohnnyCage = 0x0E, kKano = 0x15, kBlaze = 0x16;
 constexpr uint32_t kShangTsung = 0x02, kKenshi = 0x05, kMokap = 0x17;
 
@@ -97,6 +102,8 @@ const float g_test_block = [] {
 uint32_t g_landed = 0;
 // guest memory, per side: 1 once the string's first strike made contact, landed or blocked; 0 out of a string
 uint32_t g_touched = 0;
+// guest memory: how many times larger the running test's spheres are against a standing block (a float, 0: not)
+uint32_t g_grown = 0;
 
 bool BlockIs(uint32_t block, const char* name) {
     const uint32_t n = uint32_t(std::strlen(name)) + 1;  // with its zero
@@ -142,6 +149,11 @@ void LandedAtTop(uint64_t) {
         if (!g_touched) return;
         kernel::W32(g_touched, 0);
         kernel::W32(g_touched + 4, 0);
+    }
+    if (!g_grown) {
+        g_grown = mem::AllocContiguous(4, 0, 0xFFFFFFFF, 16);
+        if (!g_grown) return;
+        kernel::W32(g_grown, 0);
     }
     for (uint32_t side = 0; side < 2; side++) {
         const uint32_t f = kernel::R32(kFighter[side]);
@@ -483,6 +495,7 @@ void BranchReach(X86Context& ctx, uint32_t self, uint32_t opp) {
 }  // namespace
 
 void BeforeHitTest(X86Context& ctx) {
+    if (g_grown && kernel::R32(g_grown)) kernel::W32(g_grown, 0);
     const uint32_t self = kernel::R32(kSelf), opp = kernel::R32(kOpponent);
     if (!self || !opp) return;
     if (FollowUpReach(ctx, self, opp)) return;
@@ -497,7 +510,7 @@ void BeforeHitTest(X86Context& ctx) {
     const uint32_t kind = kernel::R32(opp + kState) & 0xFF00;
     const bool blocks = kind == kStandingBlock;
     if (blocks) {
-        if (on_block <= 0 || !g_touched || !kernel::R32(g_touched + side * 4)) return;
+        if (on_block <= 0 || !g_grown || !g_touched || !kernel::R32(g_touched + side * 4)) return;
         // not once the button is up, or the larger spheres would hit instead of being blocked
         if (!kernel::CallGuest(ctx, kWouldBlock, {})) return;
         grow = on_block;
@@ -520,8 +533,54 @@ void BeforeHitTest(X86Context& ctx) {
     std::memcpy(&scale, kernel::HostPtr(ctx.esp + 8), sizeof scale);
     LOGR_FIRST(32, "combos: character %u, strike %u: its test at %.1f of %.1f %.2f times larger%s", kernel::R32(self + kCharacterId),
                number, frame, end, grow, blocks ? ", blocking" : "");
+    if (blocks) std::memcpy(kernel::HostPtr(g_grown), &grow, sizeof grow);
     scale *= grow;
     std::memcpy(kernel::HostPtr(ctx.esp + 8), &scale, sizeof scale);
 }
 
+// A sphere of the strike made larger on block, before the stage's columns are tested against it (sub_00048A80 does so
+// for each sphere, then tests it against the body): its own size for that. Returns the size to put back, 0 none.
+float OwnSize(const X86Context& ctx) {
+    if (!g_grown || !kernel::R32(g_grown) || kernel::R32(ctx.esp) != kSphereTest) return 0.0f;
+    const uint32_t radius = kernel::R32(ctx.esp + 8) + 0xC;
+    float grown, own;
+    std::memcpy(&grown, kernel::HostPtr(radius), sizeof grown);
+    std::memcpy(&own, kernel::HostPtr(g_grown), sizeof own);
+    own = grown / own;
+    std::memcpy(kernel::HostPtr(radius), &own, sizeof own);
+    return grown;
+}
+
+// After it: the larger size again. A column that broke on the opponent has hit it already (the strike's contact is
+// set): then this sphere and the ones after it stay their own size for the body too.
+void LargerAgain(uint32_t sphere, float grown) {
+    if (grown <= 0) return;
+    const uint32_t self = kernel::R32(kSelf);
+    if (self && kernel::R32(self + kContact)) {
+        float times, r;
+        std::memcpy(&times, kernel::HostPtr(g_grown), sizeof times);
+        kernel::W32(g_grown, 0);
+        LOGR_FIRST(32, "combos: a column broke on the blocking opponent, the strike's own size (%.3f)", grown / times);
+        const uint32_t shape = kShape[kernel::R32(self + kSideOf) & 1];
+        const uint32_t end = kernel::R32(shape + 8) + kernel::R32(shape + 0x1C) * kSphereSize;
+        for (uint32_t at = sphere + kSphereSize; at < end; at += kSphereSize) {
+            std::memcpy(&r, kernel::HostPtr(at + 0xC), sizeof r);
+            r /= times;
+            std::memcpy(kernel::HostPtr(at + 0xC), &r, sizeof r);
+        }
+        return;
+    }
+    std::memcpy(kernel::HostPtr(sphere + 0xC), &grown, sizeof grown);
+}
+
 }  // namespace mkda::combos
+
+// The stage's columns against a sphere: 1 when it touches one, which then breaks (sub_00020A30 hits the fighter beside
+// it for 0.05, level 2: never blocked)
+X86_EXTERN_FUNC(__imp__sub_0004AF40);
+X86_FUNC(sub_0004AF40) {
+    const uint32_t sphere = kernel::R32(ctx.esp + 8);
+    const float grown = mkda::combos::OwnSize(ctx);
+    __imp__sub_0004AF40(ctx, base);
+    mkda::combos::LargerAgain(sphere, grown);
+}
