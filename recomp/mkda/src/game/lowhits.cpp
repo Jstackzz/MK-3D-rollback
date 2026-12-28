@@ -30,6 +30,7 @@
 #include <iterator>
 
 #include "core/log.h"
+#include "game/crouchbody.h"
 #include "game/events.h"
 #include "game/frame.h"
 #include "kernel/kernel.h"
@@ -95,6 +96,12 @@ constexpr Row kRows[] = {
     {0x06, "sambo_1", 0x4F8, false, 1.2f, true, 0.0f, 0.0f},                 // Cyrax, Sambo 1, 1, back 1: the last
 };
 
+// Any low poke (down 1, 3, 4) on Mavado crouch blocking in Hookswords (crouchbody.cpp): some miss his crouching body in his
+// other styles too (Frost's Tong Bei down 4), and none is to whiff there
+constexpr Row kPokeOnMavado = {0, nullptr, 0, true, 1.5f, true, 0.0f, 0.0f};
+constexpr uint32_t kDownAttacks = 0x1300;
+constexpr char kUppercut[] = "2_d";  // in its block's name: ..2_down, ..2_duck
+
 // The ways the standing body is tried where the fighter crouches: as it stood; near, also in the other stance, and a
 // little to either side (never nearer to the attacker)
 struct Stood {
@@ -140,24 +147,6 @@ float ReadFloat(uint32_t at) {
     float v;
     std::memcpy(&v, kernel::HostPtr(at), sizeof v);
     return v;
-}
-
-// A turn's sine and cosine from its series, for angles brought to -pi..pi: plain arithmetic, so every PC gets the same
-// bits (the C library's own differ between processors, and these decide hits and are kept in guest memory).
-void Turn(float turn, float& sine, float& cosine) {
-    constexpr double kPi = 3.14159265358979323846;
-    double x = turn;
-    if (!(x > -1000.0 && x < 1000.0)) x = 0.0;
-    while (x > kPi) x -= 2.0 * kPi;
-    while (x < -kPi) x += 2.0 * kPi;
-    const double q = x * x;
-    double s = 0.0, c = 0.0;
-    for (int n = 12; n >= 1; n--) {
-        s = (1.0 + s) * -q / double((2 * n) * (2 * n + 1));
-        c = (1.0 + c) * -q / double((2 * n - 1) * (2 * n));
-    }
-    sine = float(x * (1.0 + s));
-    cosine = float(1.0 + c);
 }
 
 bool Spheres(uint32_t shape, uint32_t list, uint32_t counted, uint32_t& at, uint32_t& count) {
@@ -263,12 +252,41 @@ const Row* FindRow(uint32_t self) {
     return nullptr;
 }
 
+bool LowPoke(uint32_t self) {
+    if ((kernel::R32(self + kState) & 0xFF00) != kDownAttacks) return false;
+    const uint32_t block = kernel::R32(self + kBlock);
+    constexpr uint32_t kLongest = 32;
+    if (!block || !mem::IsCommitted(block) || !mem::IsCommitted(block + kLongest)) return false;
+    char name[kLongest + 1] = {};
+    std::memcpy(name, kernel::HostPtr(block), kLongest);
+    return !std::strstr(name, kUppercut);
+}
+
 }  // namespace
+
+// A turn's sine and cosine from its series, for angles brought to -pi..pi: plain arithmetic, so every PC gets the same
+// bits (the C library's own differ between processors, and these decide hits and are kept in guest memory).
+void Turn(float turn, float& sine, float& cosine) {
+    constexpr double kPi = 3.14159265358979323846;
+    double x = turn;
+    if (!(x > -1000.0 && x < 1000.0)) x = 0.0;
+    while (x > kPi) x -= 2.0 * kPi;
+    while (x < -kPi) x += 2.0 * kPi;
+    const double q = x * x;
+    double s = 0.0, c = 0.0;
+    for (int n = 12; n >= 1; n--) {
+        s = (1.0 + s) * -q / double((2 * n) * (2 * n + 1));
+        c = (1.0 + c) * -q / double((2 * n - 1) * (2 * n));
+    }
+    sine = float(x * (1.0 + s));
+    cosine = float(1.0 + c);
+}
 
 bool TouchesStanding() {
     const uint32_t self = kernel::R32(kSelf), opp = kernel::R32(kOpponent);
     if (!g_on || !g_kept || !self || !opp) return false;
-    const Row* const row = FindRow(self);
+    const Row* row = FindRow(self);
+    if (!row && crouchbody::BlocksInHookswords(opp) && LowPoke(self)) row = &kPokeOnMavado;
     if (!row) return false;
     const int side = opp == kernel::R32(kFighter[1]) ? 1 : 0;
     const Kept& k = *reinterpret_cast<const Kept*>(kernel::HostPtr(g_kept + uint32_t(side * sizeof(Kept))));
@@ -321,14 +339,27 @@ bool TouchesStanding() {
     }
 }
 
+bool TouchesCrouching() {
+    const uint32_t self = kernel::R32(kSelf), opp = kernel::R32(kOpponent);
+    if (!self || !opp) return false;
+    const int side = opp == kernel::R32(kFighter[1]) ? 1 : 0;
+    crouchbody::Spheres strike, body, other;
+    return Spheres(kShape[1 - side], kStrike, kStrikeCount, strike.at, strike.count) &&
+           Spheres(kShape[side], kBody, kBodyCount, body.at, body.count) &&
+           Spheres(kShape[1 - side], kBody, kBodyCount, other.at, other.count) &&
+           crouchbody::Touches(self, opp, strike, body, other);
+}
+
 }  // namespace mkda::lowhits
 
 // The strike's test: its spheres against the other fighter's body, 1 when they touch (called by sub_000547B0 alone)
 X86_EXTERN_FUNC(__imp__sub_00048A80);
 X86_FUNC(sub_00048A80) {
-    const bool standing = mkda::lowhits::TouchesStanding();  // before: the test takes the strike's spheres away
+    // before: the test takes the strike's spheres away
+    const bool standing = mkda::lowhits::TouchesStanding(), crouching = mkda::lowhits::TouchesCrouching();
     __imp__sub_00048A80(ctx, base);
-    if (!standing || ctx.eax == 1) return;
-    LOGR_FIRST(32, "lowhits: connects with the crouching fighter");
+    if ((!standing && !crouching) || ctx.eax == 1) return;
+    if (standing) LOGR_FIRST(32, "lowhits: connects with the crouching fighter");
+    if (crouching) LOGR_FIRST(32, "crouchbody: connects with Mavado crouching in Hookswords");
     ctx.eax = 1;
 }
