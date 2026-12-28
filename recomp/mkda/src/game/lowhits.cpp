@@ -19,8 +19,8 @@
 // Sonya's and Mokap's Tae Kwon Do back 4 (low, mid, mid) is the same case after its low strike: a fighter that blocked it
 // crouching was out of its reach for the two mids in most stances and distances. The third also counts for one that reels
 // from the second, when the move met it crouching: hit at the second's farthest, it was left a few hundredths too far.
-// The last hits of strings (Cage's and Mokap's 1, 2, forward 2, Hsu Hao's 1, 1, 2, Cyrax's 1, 1, back 1) are here for the
-// fighter whom the hits before them passed over.
+// The last hits of strings (Cage's and Mokap's 1, 2, forward 2, Hsu Hao's 1, 1, 2, Cyrax's 1, 1, back 1, Jax's tonfa 4, 4
+// and his three styles' string) are here for the fighter whom the hits before them passed over, or who blocked those.
 #include "game/lowhits.h"
 
 #include <cmath>
@@ -94,6 +94,14 @@ constexpr Row kRows[] = {
     {0x07, "wrestling_1", 0x238, true, 0.0f, true, 0.0f, 0.0f},
     {0x07, "wrestling_1_away", 0x374, true, 0.0f, true, 0.0f, 0.0f},
     {0x06, "sambo_1", 0x4F8, false, 1.2f, true, 0.0f, 0.0f},                 // Cyrax, Sambo 1, 1, back 1: the last
+    // Jax, tonfa 4, 4 (the second) and the last of Muay Thai 2, 2, style change, 4, style change, 4
+    {0x01, "tonfa_4", 0x704, false, 1.4f, true, 0.0f, 0.1f, true},
+    {0x01, "tonfa_entry_4neutral", 0x240, false, 0.0f, false, 0.0f, 0.0f},
+    // Johnny Cage and Blaze, Jeet Kune Do 2 and 2, 2
+    {0x0E, "jeet_2", 0x5D0, true, 0.0f, false, 0.0f, 0.0f},
+    {0x0E, "jeet_2", 0x6A4, false, 0.0f, false, 0.0f, 0.0f},
+    {0x16, "jeet_2", 0x5D0, true, 0.0f, false, 0.0f, 0.0f},
+    {0x16, "jeet_2", 0x6A4, false, 0.0f, false, 0.0f, 0.0f},
 };
 
 // Any low poke (down 1, 3, 4) on Mavado crouch blocking in Hookswords (crouchbody.cpp): some miss his crouching body in his
