@@ -11,8 +11,13 @@
 // string before it landed and the opponent still reels from them (0x06xx, in a combo): a hit that lands by itself lands
 // when it always did, and one that would have missed lands on the strike's last frame. Johnny Cage's last hits never
 // landed by themselves, and their swing is on its way back by the last test, so theirs are larger in all of them
-// (`every`). Blocked, or out of the reaction, the strikes test as the game made them. It is all game state and guest
-// memory, so a rollback restores it and two games online decide the same.
+// (`every`). Blocked, or out of the reaction, the strikes test as the game made them, but for the last strikes of Johnny
+// Cage's 1, 1, 3, 3 and 1, 1, 2, back 2 (`blocked`). The blocks before push the opponent back too, and these came out
+// short of it: against one that blocks standing (0x0Axx) they get their last test with larger spheres once the string's
+// first strike made contact, hit or blocked, and are blocked as well. A strike between that missed does not matter.
+// Only while the game's own rule would block them: the state outlasts the button by a few frames, and a strike that
+// reached then would hit. A crouching block (0x09xx) does not block these high strikes, so there they stay the game's own
+// too. It is all game state and guest memory, so a rollback restores it and two games online decide the same.
 #include "game/combos.h"
 
 #include <cstdint>
@@ -32,6 +37,8 @@ namespace {
 constexpr uint32_t kSelf = 0x320A18, kOpponent = 0x320A0C;  // the fighter whose task runs, the other one
 constexpr uint32_t kCharacterId = 0x144, kSideOf = 0x148, kState = 0x194, kComboHits = 0x1A0;
 constexpr uint32_t kContact = 0x154;                 // a fighter's strike's contact: 0 none, 1 hit, 2 blocked
+constexpr uint32_t kStandingBlock = 0x0A00;          // a fighter's state (its high byte) while it blocks standing
+constexpr uint32_t kWouldBlock = 0x57F30;            // the game's rule whether the opponent blocks a hit landing now
 constexpr uint32_t kBlock = 0x9F0, kCommand = 0x9F8;  // its move's script block, the command after the one it is at
 constexpr uint32_t kAnimation = 0x3209FC, kAnimationFrame = 0x34;  // the running fighter's animation, its frame
 constexpr uint32_t kStrikeCommand = 0x0107008A;  // 0x8A: top byte 1, 7 argument words, the first its end frame
@@ -43,6 +50,7 @@ struct Strike {
     uint32_t after;  // the command after it, counted from the block's name; 0: none
     float grow;      // its last test's spheres, times (1: the game's own)
     bool every = false;  // every test's, not only the last one's: for a strike that never lands by itself
+    float blocked = 0.0f;  // its last test's spheres against a standing block, times (0: the game's own there)
 };
 constexpr int kMostStrikes = 6;
 struct String {
@@ -54,13 +62,13 @@ struct String {
 constexpr String kStrings[] = {
     {kKano, "xiangyi_1", {{0x340, 1.0f}, {0x404, 8.0f}, {0x878, 8.0f}}},
     {kBlaze, "xiangyi_1", {{0x340, 1.0f}, {0x404, 8.0f}, {0x878, 8.0f}}},
-    {kJohnnyCage, "nunchaku_1", {{0x2C8, 1.0f}, {0x394, 9.0f}, {0x59C, 9.0f}, {0x670, 10.0f, true}}},
-    {kJohnnyCage, "nunchaku_1", {{0x2C8, 1.0f}, {0x394, 9.0f}, {0x6F0, 9.0f}, {0x7D0, 10.0f, true}}},
+    {kJohnnyCage, "nunchaku_1", {{0x2C8, 1.0f}, {0x394, 9.0f}, {0x59C, 9.0f}, {0x670, 10.0f, true, 12.0f}}},
+    {kJohnnyCage, "nunchaku_1", {{0x2C8, 1.0f}, {0x394, 9.0f}, {0x6F0, 9.0f}, {0x7D0, 10.0f, true, 16.0f}}},
     // his 1, 1, 1, 1
     {kJohnnyCage, "nunchaku_1", {{0x2C8, 1.0f}, {0x394, 9.0f}, {0x478, 9.0f}, {0x51C, 9.0f}}, true},
     // the same three begun with up 1: a block of its own, whose first hit leaves the opponent further off
-    {kJohnnyCage, "nunchaku_1_up", {{0x7BC, 1.0f}, {0x270, 9.0f}, {0x478, 9.0f}, {0x54C, 10.0f, true}}, true},
-    {kJohnnyCage, "nunchaku_1_up", {{0x7BC, 1.0f}, {0x270, 9.0f}, {0x5CC, 9.0f}, {0x6AC, 10.0f, true}}, true},
+    {kJohnnyCage, "nunchaku_1_up", {{0x7BC, 1.0f}, {0x270, 9.0f}, {0x478, 9.0f}, {0x54C, 10.0f, true, 12.0f}}, true},
+    {kJohnnyCage, "nunchaku_1_up", {{0x7BC, 1.0f}, {0x270, 9.0f}, {0x5CC, 9.0f}, {0x6AC, 10.0f, true, 16.0f}}, true},
     {kJohnnyCage, "nunchaku_1_up", {{0x7BC, 1.0f}, {0x270, 9.0f}, {0x354, 9.0f}, {0x3F8, 9.0f}}, true},
     // Kenshi's Tai Chi 2, 2, 2
     {kKenshi, "taichi_2", {{0x684, 1.0f}, {0x758, 5.0f}, {0x820, 5.0f}}},
@@ -78,9 +86,17 @@ const float g_test_grow = [] {
     return v ? float(std::atof(v)) : 0.0f;
 }();
 
+// MKDA_TEST_BLOCK_GROW=<times> (tests): that size for the strikes made larger against a standing block instead
+const float g_test_block = [] {
+    const char* v = std::getenv("MKDA_TEST_BLOCK_GROW");
+    return v ? float(std::atof(v)) : 0.0f;
+}();
+
 // guest memory, per side: the low byte how many of the string's strikes in a row have landed, the next one the number
 // of the strike the fighter was last seen in (from 1); 0 out of a string
 uint32_t g_landed = 0;
+// guest memory, per side: 1 once the string's first strike made contact, landed or blocked; 0 out of a string
+uint32_t g_touched = 0;
 
 bool BlockIs(uint32_t block, const char* name) {
     const uint32_t n = uint32_t(std::strlen(name)) + 1;  // with its zero
@@ -90,7 +106,8 @@ bool BlockIs(uint32_t block, const char* name) {
 
 // whether the fighter attacks from a string's block; its strike's number there (0: between strikes, or another of the
 // block's) and how much that one grows
-bool InString(uint32_t fighter, uint32_t& number, float& grow, bool* every = nullptr, bool* on_feet = nullptr) {
+bool InString(uint32_t fighter, uint32_t& number, float& grow, bool* every = nullptr, bool* on_feet = nullptr,
+              float* blocked = nullptr) {
     number = 0;
     grow = 1.0f;
     const uint32_t character = kernel::R32(fighter + kCharacterId), kind = kernel::R32(fighter + kState) & 0xFF00;
@@ -106,6 +123,7 @@ bool InString(uint32_t fighter, uint32_t& number, float& grow, bool* every = nul
             grow = s.strikes[i].grow;
             if (every) *every = s.strikes[i].every;
             if (on_feet) *on_feet = s.on_feet;
+            if (blocked) *blocked = s.strikes[i].blocked;
             return true;
         }
     }
@@ -119,11 +137,18 @@ void LandedAtTop(uint64_t) {
         kernel::W32(g_landed, 0);
         kernel::W32(g_landed + 4, 0);
     }
+    if (!g_touched) {
+        g_touched = mem::AllocContiguous(8, 0, 0xFFFFFFFF, 16);
+        if (!g_touched) return;
+        kernel::W32(g_touched, 0);
+        kernel::W32(g_touched + 4, 0);
+    }
     for (uint32_t side = 0; side < 2; side++) {
         const uint32_t f = kernel::R32(kFighter[side]);
         if (!f || !mem::IsCommitted(f)) continue;
         const uint32_t word = g_landed + side * 4, was = kernel::R32(word);
-        uint32_t number = 0, now = 0;
+        const uint32_t touch_word = g_touched + side * 4, touch_was = kernel::R32(touch_word);
+        uint32_t number = 0, now = 0, touch_now = 0;
         float grow;
         if (InString(f, number, grow)) {
             // a strike clears the contact as it starts, and what it does is still there until the next one
@@ -135,8 +160,11 @@ void LandedAtTop(uint64_t) {
             }
             if (last && contact == 1 && landed + 1 == last) landed = last;
             now = landed | last << 8;
+            // the first strike's contact, seen until the second one starts and clears it
+            touch_now = last != 1 ? touch_was : contact == 1 || contact == 2 ? 1 : number == 1 ? 0 : touch_was;
         }
         if (now != was) kernel::W32(word, now);
+        if (touch_now != touch_was) kernel::W32(touch_word, touch_now);
     }
 }
 const bool g_registered = (OnFrameStart(&LandedAtTop), true);
@@ -461,13 +489,24 @@ void BeforeHitTest(X86Context& ctx) {
     BranchReach(ctx, self, opp);
     if (!g_landed) return;
     uint32_t number = 0;
-    float grow = 1.0f;
+    float grow = 1.0f, on_block = 0.0f;
     bool every = false, on_feet = false;
-    if (!InString(self, number, grow, &every, &on_feet) || number < 2) return;
+    if (!InString(self, number, grow, &every, &on_feet, &on_block) || number < 2) return;
     const uint32_t side = kernel::R32(self + kSideOf);
-    if (side > 1 || (kernel::R32(g_landed + side * 4) & 0xFF) != number - 1) return;
-    if ((kernel::R32(opp + kState) & 0xFF00) != 0x0600 || !kernel::R32(opp + kComboHits)) return;
-    if (on_feet && !g_test_juggles && OffFeet(opp)) return;
+    if (side > 1) return;
+    const uint32_t kind = kernel::R32(opp + kState) & 0xFF00;
+    const bool blocks = kind == kStandingBlock;
+    if (blocks) {
+        if (on_block <= 0 || !g_touched || !kernel::R32(g_touched + side * 4)) return;
+        // not once the button is up, or the larger spheres would hit instead of being blocked
+        if (!kernel::CallGuest(ctx, kWouldBlock, {})) return;
+        grow = on_block;
+        every = false;
+    } else {
+        if ((kernel::R32(g_landed + side * 4) & 0xFF) != number - 1) return;
+        if (kind != 0x0600 || !kernel::R32(opp + kComboHits)) return;
+        if (on_feet && !g_test_juggles && OffFeet(opp)) return;
+    }
     // its last test: sub_00054900 tests until the animation passes the strike's end frame, and clamps it there
     const uint32_t strike = kernel::R32(self + kCommand) - kStrikeSize, animation = kernel::R32(kAnimation);
     if (kernel::R32(strike) != kStrikeCommand || !animation || !mem::IsCommitted(animation + kAnimationFrame + 3)) return;
@@ -476,10 +515,11 @@ void BeforeHitTest(X86Context& ctx) {
     std::memcpy(&end, kernel::HostPtr(strike + 4), sizeof end);
     if (frame < end && !every) return;
     if (g_test_grow > 0) grow = g_test_grow;
+    if (blocks && g_test_block > 0) grow = g_test_block;
     if (grow <= 1.0f) return;
     std::memcpy(&scale, kernel::HostPtr(ctx.esp + 8), sizeof scale);
-    LOGR_FIRST(32, "combos: character %u, strike %u: its test at %.1f of %.1f %.2f times larger", kernel::R32(self + kCharacterId),
-               number, frame, end, grow);
+    LOGR_FIRST(32, "combos: character %u, strike %u: its test at %.1f of %.1f %.2f times larger%s", kernel::R32(self + kCharacterId),
+               number, frame, end, grow, blocks ? ", blocking" : "");
     scale *= grow;
     std::memcpy(kernel::HostPtr(ctx.esp + 8), &scale, sizeof scale);
 }
