@@ -9,4 +9,9 @@ namespace mkda::lowhits {
 // after this): whether it is one of lowhits.cpp's on a crouching fighter and touches it as it would stand there.
 bool TouchesStanding();
 
+// The same for Mavado's crouching body in Hookswords (crouchbody.cpp).
+bool TouchesCrouching();
+
+void Turn(float turn, float& sine, float& cosine);  // the same bits on every PC
+
 }  // namespace mkda::lowhits

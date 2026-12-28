@@ -1,4 +1,4 @@
-// Eleven moves' mid strikes that passed over a crouching fighter (or beside it, by the two fighters' stances) from places
+// Some moves' mid strikes that passed over a crouching fighter (or beside it, by the two fighters' stances) from places
 // where they hit a standing one: they connect with the crouching one there too.
 //
 // A strike tests its attack in each frame of its window (sub_000547B0): sub_00047DE0 puts spheres along the striking
@@ -15,6 +15,12 @@
 // standing, and all after it (the reaction, the damage) is the game's own. The standing body is kept over about a
 // second of the stance's idle movement, once a fighter has been in it for a while (so not as it still rises), in guest
 // memory: a rollback restores it and both games of a match decide the same.
+//
+// Sonya's and Mokap's Tae Kwon Do back 4 (low, mid, mid) is the same case after its low strike: a fighter that blocked it
+// crouching was out of its reach for the two mids in most stances and distances. The third also counts for one that reels
+// from the second, when the move met it crouching: hit at the second's farthest, it was left a few hundredths too far.
+// The last hits of strings (Cage's and Mokap's 1, 2, forward 2, Hsu Hao's 1, 1, 2, Cyrax's 1, 1, back 1) are here for the
+// fighter whom the hits before them passed over.
 #include "game/lowhits.h"
 
 #include <cmath>
@@ -24,6 +30,7 @@
 #include <iterator>
 
 #include "core/log.h"
+#include "game/crouchbody.h"
 #include "game/events.h"
 #include "game/frame.h"
 #include "kernel/kernel.h"
@@ -50,7 +57,8 @@ struct Row {
     float near;         // the two fighters' places this near, neither the stances nor a hand's width decide (below)
     bool sway;          // the place a standing fighter leans to counts too, not only its body's own movement
     float advance;      // how far its swing carries the attacker before it strikes, where that must be made good (0 not)
-    float touch;        // this much more where the swing pushed it: the bodies touch, it cannot come nearer
+    float touch;        // this much more where the swing pushed it: the bodies touch, it cannot come nearer; or it reels
+    bool reels = false;  // also one that reels from an earlier strike of the move, which met it crouching
 };
 constexpr Row kRows[] = {
     {0x0B, "tongbei_2", 0x75C, true, 0.0f, false, 0.0f, 0.0f},               // Frost, Tong Bei 2
@@ -65,7 +73,34 @@ constexpr Row kRows[] = {
     {0x05, "taichi_1_away", 0x530, true, 1.4f, false, 0.0f, 0.0f},           // Kenshi, Tai Chi back 1
     {0x05, "taichi_3", 0xC6C, true, 0.0f, true, 0.0f, 0.0f},                 // Kenshi, Tai Chi 3
     {0x0F, "eagleclaw_1", 0x3A4, true, 0.0f, false, 0.0f, 0.0f},             // Kitana, Eagle Claw 1
+    // Sonya and Mokap, Tae Kwon Do back 4: its second and third strikes, on one that blocked the low first
+    {0x09, "taekwondo_4_away", 0xE34, false, 1.7f, true, 0.0f, 0.0f},
+    {0x09, "taekwondo_4_away", 0xE88, false, 1.5f, true, 0.0f, 0.1f, true},
+    {0x17, "taekwondo_4_away", 0xE34, false, 1.7f, true, 0.0f, 0.0f},
+    {0x17, "taekwondo_4_away", 0xE88, false, 1.5f, true, 0.0f, 0.1f, true},
+    // Sonya, the same kicks as Kenpo 1, 1's style change into Tae Kwon Do
+    {0x09, "taekwondo_entry_4away", 0x388, false, 1.7f, true, 0.0f, 0.0f},
+    {0x09, "taekwondo_entry_4away", 0x3DC, false, 1.5f, true, 0.0f, 0.1f, true},
+    {0x14, "drunken_3", 0xB40, true, 0.0f, false, 0.0f, 0.0f},              // Bo' Rai Cho, Drunken Fist 3
+    // Mokap's Karate and Tai Chi are Johnny Cage's and Kenshi's, byte for byte
+    {0x17, "karate_attack2_towards", 0x9D4, true, 0.0f, false, 0.0f, 0.0f},  // Karate forward 2
+    {0x17, "karate_attack1", 0xA48, false, 0.0f, false, 0.0f, 0.0f},         // Karate 1, 2, forward 2: the last
+    {0x17, "karate_attack2", 0x980, false, 0.0f, false, 0.0f, 0.0f},         // Karate 2, forward 2: the second
+    {0x17, "taichi_1_away", 0x530, true, 1.4f, false, 0.0f, 0.0f},           // Tai Chi back 1
+    {0x17, "taichi_3", 0xC6C, true, 0.0f, true, 0.0f, 0.0f},                 // Tai Chi 3
+    // Hsu Hao, Shuai Chiao 2 and 1, 1, 2 (the last), Wrestling 1 and back 1
+    {0x07, "shuaichiao_2", 0x53C, true, 1.8f, false, 0.0f, 0.0f},
+    {0x07, "shuaichiao_1", 0x3C0, true, 1.8f, true, 0.0f, 0.0f},
+    {0x07, "wrestling_1", 0x238, true, 0.0f, true, 0.0f, 0.0f},
+    {0x07, "wrestling_1_away", 0x374, true, 0.0f, true, 0.0f, 0.0f},
+    {0x06, "sambo_1", 0x4F8, false, 1.2f, true, 0.0f, 0.0f},                 // Cyrax, Sambo 1, 1, back 1: the last
 };
+
+// Any low poke (down 1, 3, 4) on Mavado crouch blocking in Hookswords (crouchbody.cpp): some miss his crouching body in his
+// other styles too (Frost's Tong Bei down 4), and none is to whiff there
+constexpr Row kPokeOnMavado = {0, nullptr, 0, true, 1.5f, true, 0.0f, 0.0f};
+constexpr uint32_t kDownAttacks = 0x1300;
+constexpr char kUppercut[] = "2_d";  // in its block's name: ..2_down, ..2_duck
 
 // The ways the standing body is tried where the fighter crouches: as it stood; near, also in the other stance, and a
 // little to either side (never nearer to the attacker)
@@ -97,6 +132,7 @@ struct Kept {
     uint32_t block;  // the other fighter's move, and where this one crouched when it began
     float from[2];
     float apart;     // and how far from the other one
+    uint32_t low;    // the other fighter's move that met it crouching, while that runs (its script block; 0 none)
 };
 constexpr uint32_t kSettled = 20, kAttacks = 0x1000;  // frames; the attacking states (0x12xx, 0x13xx)
 uint32_t g_kept = 0;
@@ -113,24 +149,6 @@ float ReadFloat(uint32_t at) {
     return v;
 }
 
-// A turn's sine and cosine from its series, for angles brought to -pi..pi: plain arithmetic, so every PC gets the same
-// bits (the C library's own differ between processors, and these decide hits and are kept in guest memory).
-void Turn(float turn, float& sine, float& cosine) {
-    constexpr double kPi = 3.14159265358979323846;
-    double x = turn;
-    if (!(x > -1000.0 && x < 1000.0)) x = 0.0;
-    while (x > kPi) x -= 2.0 * kPi;
-    while (x < -kPi) x += 2.0 * kPi;
-    const double q = x * x;
-    double s = 0.0, c = 0.0;
-    for (int n = 12; n >= 1; n--) {
-        s = (1.0 + s) * -q / double((2 * n) * (2 * n + 1));
-        c = (1.0 + c) * -q / double((2 * n - 1) * (2 * n));
-    }
-    sine = float(x * (1.0 + s));
-    cosine = float(1.0 + c);
-}
-
 bool Spheres(uint32_t shape, uint32_t list, uint32_t counted, uint32_t& at, uint32_t& count) {
     at = kernel::R32(shape + list);
     count = kernel::R32(shape + counted);
@@ -142,13 +160,17 @@ bool Crouches(uint32_t fighter) {  // crouching, crouch blocking
     return state == 0x0100 || state == 0x0900;
 }
 
+bool Reels(uint32_t fighter) { return (kernel::R32(fighter + kState) & 0xFF00) == 0x0600; }
+
 // Where a fighter is, until it crouches and the other one's attack runs: a crouching fighter does not move by itself, so
 // what it has moved from there is the attack's push.
 void KeepPlace(Kept& k, uint32_t fighter, uint32_t other) {
     const uint32_t control = kernel::R32(fighter + kControlObject);
     if (!other || !mem::IsCommitted(other) || !control || !mem::IsCommitted(control + kTurn + 3)) return;
     const uint32_t block = kernel::R32(other + kBlock);
-    if (Crouches(fighter) && (kernel::R32(other + kState) & 0xF000) == kAttacks && block == k.block) return;
+    const bool attacked = (kernel::R32(other + kState) & 0xF000) == kAttacks, crouches = Crouches(fighter);
+    k.low = attacked && (crouches || k.low == block) ? block : 0;
+    if (crouches && attacked && block == k.block) return;
     k.block = block;
     k.from[0] = ReadFloat(control + kPlaceX);
     k.from[1] = ReadFloat(control + kPlaceZ);
@@ -230,16 +252,45 @@ const Row* FindRow(uint32_t self) {
     return nullptr;
 }
 
+bool LowPoke(uint32_t self) {
+    if ((kernel::R32(self + kState) & 0xFF00) != kDownAttacks) return false;
+    const uint32_t block = kernel::R32(self + kBlock);
+    constexpr uint32_t kLongest = 32;
+    if (!block || !mem::IsCommitted(block) || !mem::IsCommitted(block + kLongest)) return false;
+    char name[kLongest + 1] = {};
+    std::memcpy(name, kernel::HostPtr(block), kLongest);
+    return !std::strstr(name, kUppercut);
+}
+
 }  // namespace
+
+// A turn's sine and cosine from its series, for angles brought to -pi..pi: plain arithmetic, so every PC gets the same
+// bits (the C library's own differ between processors, and these decide hits and are kept in guest memory).
+void Turn(float turn, float& sine, float& cosine) {
+    constexpr double kPi = 3.14159265358979323846;
+    double x = turn;
+    if (!(x > -1000.0 && x < 1000.0)) x = 0.0;
+    while (x > kPi) x -= 2.0 * kPi;
+    while (x < -kPi) x += 2.0 * kPi;
+    const double q = x * x;
+    double s = 0.0, c = 0.0;
+    for (int n = 12; n >= 1; n--) {
+        s = (1.0 + s) * -q / double((2 * n) * (2 * n + 1));
+        c = (1.0 + c) * -q / double((2 * n - 1) * (2 * n));
+    }
+    sine = float(x * (1.0 + s));
+    cosine = float(1.0 + c);
+}
 
 bool TouchesStanding() {
     const uint32_t self = kernel::R32(kSelf), opp = kernel::R32(kOpponent);
     if (!g_on || !g_kept || !self || !opp) return false;
-    const Row* const row = FindRow(self);
+    const Row* row = FindRow(self);
+    if (!row && crouchbody::BlocksInHookswords(opp) && LowPoke(self)) row = &kPokeOnMavado;
     if (!row) return false;
-    if (!Crouches(opp)) return false;
     const int side = opp == kernel::R32(kFighter[1]) ? 1 : 0;
     const Kept& k = *reinterpret_cast<const Kept*>(kernel::HostPtr(g_kept + uint32_t(side * sizeof(Kept))));
+    if (!Crouches(opp) && !(row->reels && Reels(opp) && k.low == kernel::R32(self + kBlock))) return false;
     const uint32_t control = kernel::R32(opp + kControlObject);
     uint32_t at, count;
     if (!k.character || k.character != kernel::R32(opp + kCharacterId) + 1 || !control ||
@@ -265,6 +316,7 @@ bool TouchesStanding() {
         if (nearer > kTouched) nearer += row->touch;
     }
     if (row->sway) nearer += k.sway;
+    if (row->reels && Reels(opp)) nearer += row->touch;
     for (float back = 0.0f;; back = back + kPushStep < nearer ? back + kPushStep : nearer) {
         for (const Stood& t : kStood) {
             for (const Pose& pose : k.pose) {
@@ -287,14 +339,27 @@ bool TouchesStanding() {
     }
 }
 
+bool TouchesCrouching() {
+    const uint32_t self = kernel::R32(kSelf), opp = kernel::R32(kOpponent);
+    if (!self || !opp) return false;
+    const int side = opp == kernel::R32(kFighter[1]) ? 1 : 0;
+    crouchbody::Spheres strike, body, other;
+    return Spheres(kShape[1 - side], kStrike, kStrikeCount, strike.at, strike.count) &&
+           Spheres(kShape[side], kBody, kBodyCount, body.at, body.count) &&
+           Spheres(kShape[1 - side], kBody, kBodyCount, other.at, other.count) &&
+           crouchbody::Touches(self, opp, strike, body, other);
+}
+
 }  // namespace mkda::lowhits
 
 // The strike's test: its spheres against the other fighter's body, 1 when they touch (called by sub_000547B0 alone)
 X86_EXTERN_FUNC(__imp__sub_00048A80);
 X86_FUNC(sub_00048A80) {
-    const bool standing = mkda::lowhits::TouchesStanding();  // before: the test takes the strike's spheres away
+    // before: the test takes the strike's spheres away
+    const bool standing = mkda::lowhits::TouchesStanding(), crouching = mkda::lowhits::TouchesCrouching();
     __imp__sub_00048A80(ctx, base);
-    if (!standing || ctx.eax == 1) return;
-    LOGR_FIRST(32, "lowhits: connects with the crouching fighter");
+    if ((!standing && !crouching) || ctx.eax == 1) return;
+    if (standing) LOGR_FIRST(32, "lowhits: connects with the crouching fighter");
+    if (crouching) LOGR_FIRST(32, "crouchbody: connects with Mavado crouching in Hookswords");
     ctx.eax = 1;
 }
