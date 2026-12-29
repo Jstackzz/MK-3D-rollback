@@ -102,7 +102,8 @@ const float g_test_block = [] {
 uint32_t g_landed = 0;
 // guest memory, per side: 1 once the string's first strike made contact, landed or blocked; 0 out of a string
 uint32_t g_touched = 0;
-// guest memory: how many times larger the running test's spheres are against a standing block (a float, 0: not)
+// guest memory: how many times larger the running test's spheres are against a standing block or in Frost's juggles (a
+// float, 0: not)
 uint32_t g_grown = 0;
 
 bool BlockIs(uint32_t block, const char* name) {
@@ -231,10 +232,12 @@ const bool g_same_frame_registered = (OnFrameStart(&SameFrameAtTop), true);
 // the first 1, reaches about 1.24: a start a few hundredths further off and it missed, the opponent stood up and the rest
 // began a new combo (against Li Mei: 2 hits, then 5).
 //
-// Hers are for an opponent on its feet only (2026-12-27): with the larger spheres the whole of 1, 1, 2, 2 and on also landed
-// on one launched in the corner, where the game's own mostly drops it. Once the opponent has been in the air in a reaction,
-// hers test as the game made them until it moves on its own again, so also as it lies or stands reeling from a hit that
-// picked it up (see OffFeet below).
+// Hers are the same against an opponent in the air. A juggle at the edge of the arena is to land whole, and there these
+// sizes were not enough: with the opponent's back to the edge each hit pushes her back instead, up to 3.8 away, and one hit
+// high above her comes down on her other side. So once an opponent that was knocked off its feet has been at the edge, her
+// strikes test with the rows' `edge` sizes until it moves on its own again (see OffFeet and AtEdge below). Away from the
+// edge a juggle still drops where it did. The breakable columns some stages have meet all of these larger spheres against a
+// juggled opponent at their own size, as on block (OwnSize below).
 //
 // It is all the game's own state, so two games online decide the same.
 constexpr uint32_t kBoRaiCho = 0x14, kFrost = 0x0B, kKitana = 0x0F, kMavado = 0x0D;
@@ -245,26 +248,27 @@ struct Hit {
     int number;         // its hit in the string
     float grow;         // its spheres' radii, times (the hand's 0.125 at 2.5 becomes about 0.31)
     float last = 0.0f;  // on the strike's last test only, times this instead (0: the same)
+    float edge = 0.0f;  // in every test on an opponent juggled at the arena's edge, times this instead (0: the same)
 };
 constexpr Hit kHits[] = {{"drunken_2", 0x688, 2, 2.5f, 4.0f},
                          {"drunken_2", 0x76C, 3, 2.5f, 4.0f},
                          {"drunken_2", 0x810, 4, 2.5f, 4.0f},
                          {"mizong_entry_2center", 0x1D4, 5, 2.5f, 4.0f}};
-constexpr Hit kFrostHits[] = {{"tongbei_1", 0x2C8, 2, 2.5f, 6.0f},
-                              {"tongbei_1", 0x498, 3, 2.5f},
-                              {"tongbei_1", 0x550, 4, 2.5f},
-                              {"yuanyang_entry_4", 0x20C, 5, 2.5f},
-                              {"yuanyang_entry_4", 0xAB4, 6, 2.5f},
-                              {"yuanyang_entry_4", 0x3B4, 7, 2.5f},
-                              {"yuanyang_entry_4", 0x47C, 8, 3.5f},
+constexpr Hit kFrostHits[] = {{"tongbei_1", 0x2C8, 2, 2.5f, 6.0f, 14.0f},
+                              {"tongbei_1", 0x498, 3, 2.5f, 0.0f, 14.0f},
+                              {"tongbei_1", 0x550, 4, 2.5f, 0.0f, 14.0f},
+                              {"yuanyang_entry_4", 0x20C, 5, 2.5f, 0.0f, 14.0f},
+                              {"yuanyang_entry_4", 0xAB4, 6, 2.5f, 0.0f, 14.0f},
+                              {"yuanyang_entry_4", 0x3B4, 7, 2.5f, 0.0f, 14.0f},
+                              {"yuanyang_entry_4", 0x47C, 8, 3.5f, 0.0f, 16.0f},
                               // Yuan Yang's 4, 4, 1, 1 into the daggers
-                              {"yuanyang_4", 0x9A4, 2, 2.5f},
-                              {"yuanyang_4", 0x2A4, 3, 2.5f},
-                              {"yuanyang_4", 0x36C, 4, 2.5f},
-                              {"double_entry_1", 0x208, 5, 2.5f},
-                              {"double_entry_1", 0x380, 6, 2.5f},
-                              {"double_entry_1", 0x428, 7, 2.5f},
-                              {"double_entry_1", 0x4C8, 8, 2.5f}};
+                              {"yuanyang_4", 0x9A4, 2, 2.5f, 0.0f, 14.0f},
+                              {"yuanyang_4", 0x2A4, 3, 2.5f, 0.0f, 14.0f},
+                              {"yuanyang_4", 0x36C, 4, 2.5f, 0.0f, 14.0f},
+                              {"double_entry_1", 0x208, 5, 2.5f, 0.0f, 18.0f},
+                              {"double_entry_1", 0x380, 6, 2.5f, 0.0f, 18.0f},
+                              {"double_entry_1", 0x428, 7, 2.5f, 0.0f, 20.0f},
+                              {"double_entry_1", 0x4C8, 8, 2.5f, 0.0f, 22.0f}};
 
 // Kitana's string 1, 4, 4, style change (Eagle Claw into Ba Gua): the style change's own strike, the string's fourth hit
 constexpr Hit kKitanaHits[] = {{"eagleclaw_1", 0x9EC, 2, 1.0f, 4.0f},
@@ -288,7 +292,13 @@ const float g_test_last = [] {
     return v ? float(std::atof(v)) : 0.0f;
 }();
 
-// MKDA_TEST_JUGGLES=1 (tests): Frost's and the strings for an opponent on its feet only on a launched one too
+// MKDA_TEST_EDGE_GROW=<times> (tests): that size for every `edge` one instead
+const float g_test_edge = [] {
+    const char* v = std::getenv("MKDA_TEST_EDGE_GROW");
+    return v ? float(std::atof(v)) : 0.0f;
+}();
+
+// MKDA_TEST_JUGGLES=1 (tests): the strings for an opponent on its feet only on a launched one too
 const bool g_test_juggles = [] {
     const char* v = std::getenv("MKDA_TEST_JUGGLES");
     return v && std::atoi(v) != 0;
@@ -413,8 +423,9 @@ bool FollowUpReach(X86Context& ctx, uint32_t self, uint32_t opp) {
 // its object going up or down (+0x98). Its last part, the pull down (+0x28), is left out, and so is a fighter thrown against
 // a wall on its feet (0x0601): that one has the pull, and for a frame the speed, without leaving the floor. A launched
 // opponent reels in 0x0600 like one on the floor, comes down in it and lies in it, its combo's count at 0, so what tells them
-// apart is kept, per side, in guest memory from each frame's top.
+// apart is kept, per side, in guest memory from each frame's top: kOffFeet, and kEdge once it was at the arena's edge since.
 uint32_t g_off_feet = 0;
+constexpr uint32_t kOffFeet = 1, kEdge = 2;
 constexpr uint32_t kAgainstWall = 0x601;
 constexpr uint32_t kObject = 0x28, kObjectRise = 0x98;
 
@@ -434,6 +445,40 @@ bool OnItsOwn(uint32_t state) {
            kind == 0x0900 || kind == 0x3200 || kind == 0x6000 || kind == 0x6200;
 }
 
+// Whether a fighter is at the arena's edge, within 0.5 of where the game stops it: sub_0004BC10 holds a fighter's object
+// inside the stage's walls (sub_0004C8F0: a closed line of them, 0x34 bytes each, the ends at +0x1C and +0x28), or inside a
+// circle on a stage without any.
+constexpr uint32_t kWalls = 0x2CE17C, kWallCount = 0x2CE148, kWallSize = 0x34, kRadius = 0x25B280;
+constexpr float kAtEdge = 0.5f;
+
+float F32(uint32_t at) {
+    float v;
+    std::memcpy(&v, kernel::HostPtr(at), sizeof v);
+    return v;
+}
+
+bool AtEdge(uint32_t fighter) {
+    const uint32_t object = kernel::R32(fighter + kObject);
+    if (!object || !mem::IsCommitted(object + 0x8F)) return false;
+    const float x = F32(object + 0x84), z = F32(object + 0x8C);
+    const uint32_t walls = kernel::R32(kWalls), count = kernel::R32(kWallCount);
+    if (!walls) {
+        const float inside = F32(kRadius) - kAtEdge;
+        return x * x + z * z > inside * inside;
+    }
+    for (uint32_t i = 0; i < count; i++) {
+        const uint32_t wall = walls + i * kWallSize;
+        if (!mem::IsCommitted(wall) || !mem::IsCommitted(wall + kWallSize - 1)) return false;
+        const float ax = F32(wall + 0x1C), az = F32(wall + 0x24), dx = F32(wall + 0x28) - ax, dz = F32(wall + 0x30) - az;
+        const float length = dx * dx + dz * dz;
+        float along = length > 0 ? ((x - ax) * dx + (z - az) * dz) / length : 0.0f;
+        along = along < 0 ? 0.0f : along > 1 ? 1.0f : along;
+        const float px = ax + along * dx - x, pz = az + along * dz - z;
+        if (px * px + pz * pz < kAtEdge * kAtEdge) return true;
+    }
+    return false;
+}
+
 void OffFeetAtTop(uint64_t) {
     if (!g_off_feet) {  // at the first frame after boot, the same moment in both games of a match
         g_off_feet = mem::AllocContiguous(8, 0, 0xFFFFFFFF, 16);
@@ -444,7 +489,8 @@ void OffFeetAtTop(uint64_t) {
     for (uint32_t side = 0; side < 2; side++) {
         const uint32_t f = kernel::R32(kFighter[side]), word = g_off_feet + side * 4, was = kernel::R32(word);
         uint32_t now = 0;
-        if (f && mem::IsCommitted(f) && !OnItsOwn(kernel::R32(f + kState))) now = was || InTheAir(f) ? 1 : 0;
+        if (f && mem::IsCommitted(f) && !OnItsOwn(kernel::R32(f + kState)) && (was || InTheAir(f)))
+            now = kOffFeet | (was & kEdge || AtEdge(f) ? kEdge : 0);
         if (now != was) kernel::W32(word, now);
     }
 }
@@ -454,6 +500,13 @@ bool OffFeet(uint32_t fighter) {
     for (uint32_t side = 0; side < 2; side++)
         if (g_off_feet && kernel::R32(kFighter[side]) == fighter && kernel::R32(g_off_feet + side * 4)) return true;
     return InTheAir(fighter);
+}
+
+// one off its feet that has been at the arena's edge since it left them
+bool AtEdgeOffFeet(uint32_t fighter) {
+    for (uint32_t side = 0; side < 2; side++)
+        if (g_off_feet && kernel::R32(kFighter[side]) == fighter && kernel::R32(g_off_feet + side * 4) & kEdge) return true;
+    return AtEdge(fighter);
 }
 
 // a strike of the tables above, for the fighters who have them
@@ -474,18 +527,16 @@ void BranchReach(X86Context& ctx, uint32_t self, uint32_t opp) {
     for (size_t i = 0; i < count; i++) {
         const Hit& h = first[i];
         if (command != h.command || !BlockIs(block, h.block)) continue;
-        if (character == kFrost && !g_test_juggles && OffFeet(opp)) {
-            LOGR_FIRST(16, "combos: character %u, hit %d: the game's own spheres, the opponent is off its feet", character,
-                       h.number);
-            return;
-        }
+        const bool juggled = character == kFrost && OffFeet(opp), edge = juggled && h.edge > 0 && AtEdgeOffFeet(opp);
         float scale;
         std::memcpy(&scale, kernel::HostPtr(ctx.esp + 8), sizeof scale);
         float grow = g_test_branch > 0 ? g_test_branch : h.grow;
         if (h.last > 0 && LastTest(self)) grow = g_test_last > 0 ? g_test_last : h.last;
+        if (edge) grow = g_test_edge > 0 ? g_test_edge : g_test_branch > 0 ? g_test_branch : h.edge;
         if (grow == 1.0f) return;
-        LOGR_FIRST(16, "combos: character %u, hit %d: its spheres %.2f times larger (scale %.2f)", character, h.number,
-                   grow, scale);
+        LOGR_FIRST(32, "combos: character %u, hit %d: its spheres %.2f times larger (scale %.2f)%s", character, h.number,
+                   grow, scale, edge ? ", juggled at the edge" : juggled ? ", juggled" : "");
+        if (juggled && g_grown) std::memcpy(kernel::HostPtr(g_grown), &grow, sizeof grow);
         scale *= grow;
         std::memcpy(kernel::HostPtr(ctx.esp + 8), &scale, sizeof scale);
         return;
@@ -538,8 +589,9 @@ void BeforeHitTest(X86Context& ctx) {
     std::memcpy(kernel::HostPtr(ctx.esp + 8), &scale, sizeof scale);
 }
 
-// A sphere of the strike made larger on block, before the stage's columns are tested against it (sub_00048A80 does so
-// for each sphere, then tests it against the body): its own size for that. Returns the size to put back, 0 none.
+// A sphere of the strike made larger on block or in a juggle, before the stage's columns are tested against it
+// (sub_00048A80 does so for each sphere, then tests it against the body): its own size for that. Returns the size to put
+// back, 0 none.
 float OwnSize(const X86Context& ctx) {
     if (!g_grown || !kernel::R32(g_grown) || kernel::R32(ctx.esp) != kSphereTest) return 0.0f;
     const uint32_t radius = kernel::R32(ctx.esp + 8) + 0xC;
@@ -560,7 +612,7 @@ void LargerAgain(uint32_t sphere, float grown) {
         float times, r;
         std::memcpy(&times, kernel::HostPtr(g_grown), sizeof times);
         kernel::W32(g_grown, 0);
-        LOGR_FIRST(32, "combos: a column broke on the blocking opponent, the strike's own size (%.3f)", grown / times);
+        LOGR_FIRST(32, "combos: a column broke on the opponent, the strike's own size (%.3f)", grown / times);
         const uint32_t shape = kShape[kernel::R32(self + kSideOf) & 1];
         const uint32_t end = kernel::R32(shape + 8) + kernel::R32(shape + 0x1C) * kSphereSize;
         for (uint32_t at = sphere + kSphereSize; at < end; at += kSphereSize) {
