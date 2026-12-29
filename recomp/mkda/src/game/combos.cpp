@@ -237,7 +237,7 @@ const bool g_same_frame_registered = (OnFrameStart(&SameFrameAtTop), true);
 // picked it up (see OffFeet below).
 //
 // It is all the game's own state, so two games online decide the same.
-constexpr uint32_t kBoRaiCho = 0x14, kFrost = 0x0B, kKitana = 0x0F, kMavado = 0x0D;
+constexpr uint32_t kBoRaiCho = 0x14, kFrost = 0x0B, kKitana = 0x0F, kMavado = 0x0D, kNitara = 0x11;
 
 struct Hit {
     const char* block;  // the block's first name
@@ -277,6 +277,11 @@ constexpr Hit kKitanaHits[] = {{"eagleclaw_1", 0x9EC, 2, 1.0f, 4.0f},
 // distance the 2 lands at, so the string hit twice every other time. 1.25 still left Li Mei and Mavado, 1.4 Li Mei,
 // 1.5 none: 1.75 for a margin, as Kitana's.
 constexpr Hit kKenshiHits[] = {{"sanshu_2", 0x5AC, 2, 1.75f}};
+
+// Nitara's string 1, 1, 1, style change and on (Leopard into Fu Jow Pai: 1, 1, 3, 3 or 1, 1, 3, style change or 1, 2): the
+// 1 after the style change, the string's fifth hit. From some stance pairings it passed beside the reeling body of Jax, Hsu
+// Hao and others at any distance; it takes up to about 2.2 times its spheres. Only on an opponent on its feet, as Frost's.
+constexpr Hit kNitaraHits[] = {{"fujowpai_entry_1", 0x350, 5, 1.0f, 2.5f}};
 // MKDA_TEST_BRANCH_GROW=<times> (tests): that size for all of these rows instead
 const float g_test_branch = [] {
     const char* v = std::getenv("MKDA_TEST_BRANCH_GROW");
@@ -459,22 +464,26 @@ bool OffFeet(uint32_t fighter) {
 // a strike of the tables above, for the fighters who have them
 void BranchReach(X86Context& ctx, uint32_t self, uint32_t opp) {
     const uint32_t character = kernel::R32(self + kCharacterId);
-    if (character != kBoRaiCho && character != kFrost && character != kKitana && character != kKenshi) return;
+    if (character != kBoRaiCho && character != kFrost && character != kKitana && character != kKenshi &&
+        character != kNitara)
+        return;
     // still reeling from the string's last hit
     if ((kernel::R32(opp + kState) & 0xFF00) != 0x0600 || !kernel::R32(opp + kComboHits)) return;
     const uint32_t block = kernel::R32(self + kBlock), command = kernel::R32(self + kCommand) - block;
     const Hit* const first = character == kFrost    ? kFrostHits
                              : character == kKitana ? kKitanaHits
                              : character == kKenshi ? kKenshiHits
+                             : character == kNitara ? kNitaraHits
                                                     : kHits;
     const size_t count = character == kFrost    ? std::size(kFrostHits)
                          : character == kKitana ? std::size(kKitanaHits)
                          : character == kKenshi ? std::size(kKenshiHits)
+                         : character == kNitara ? std::size(kNitaraHits)
                                                 : std::size(kHits);
     for (size_t i = 0; i < count; i++) {
         const Hit& h = first[i];
         if (command != h.command || !BlockIs(block, h.block)) continue;
-        if (character == kFrost && !g_test_juggles && OffFeet(opp)) {
+        if ((character == kFrost || character == kNitara) && !g_test_juggles && OffFeet(opp)) {
             LOGR_FIRST(16, "combos: character %u, hit %d: the game's own spheres, the opponent is off its feet", character,
                        h.number);
             return;
