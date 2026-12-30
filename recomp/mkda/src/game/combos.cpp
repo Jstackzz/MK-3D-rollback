@@ -102,8 +102,8 @@ const float g_test_block = [] {
 uint32_t g_landed = 0;
 // guest memory, per side: 1 once the string's first strike made contact, landed or blocked; 0 out of a string
 uint32_t g_touched = 0;
-// guest memory: how many times larger the running test's spheres are against a standing block or in Frost's juggles (a
-// float, 0: not)
+// guest memory: how many times larger the running test's spheres are against a standing block, in Frost's juggles or in
+// a follow-up with `columns` (a float, 0: not)
 uint32_t g_grown = 0;
 
 bool BlockIs(uint32_t block, const char* name) {
@@ -336,11 +336,14 @@ struct FollowUp {
     bool on_block;         // larger after a blocked strike too
     bool crouch_block;     // blocked crouching too
     float grow;            // its last test's spheres, times
+    uint32_t wall = 0;     // the state of an opponent the strike before it threw against a wall: larger there too (0: not)
+    bool columns = false;  // the stage's columns meet the larger spheres at their own size (OwnSize below)
 };
 constexpr FollowUp kFollowUps[] = {
-    // Bo' Rai Cho's Jojutsu 2, 4: the 4, after a 2 that hit. The 2 pushes the opponent back, and from its longest
-    // reaches the 4 came out short of every fighter (it takes up to about 4.8 times its spheres). Blocked, the game's own.
-    {kBoRaiCho, "jojutsu_2", 0x548, 0x568, 0x0602, 1, false, false, 7.5f},
+    // Bo' Rai Cho's Jojutsu 2, 4: the 4's first strike, after a 2 that hit. The 2 pushes the opponent back, and from its
+    // longest reaches the 4 came out short of every fighter (it takes up to about 4.7 times its spheres), also of one the
+    // 2 threw against a wall. Blocked, the game's own.
+    {kBoRaiCho, "jojutsu_2", 0x548, 0x568, 0x0602, 1, false, false, 7.5f, 0x0601, true},
     {kMavado, "hooksword_3", 0x5B4, 0x5D4, 0x0600, 1, true, false, 7.5f},
 };
 // MKDA_TEST_FOLLOW_GROW=<times> (tests): that size instead
@@ -405,7 +408,7 @@ bool FollowUpReach(X86Context& ctx, uint32_t self, uint32_t opp) {
     const uint32_t contact = word & 3;
     if (s->hits >= 2 && !((word >> 2) & 3)) return true;
     const uint32_t state = kernel::R32(opp + kState);
-    if (!(contact == 1 && state == s->reel && kernel::R32(opp + kComboHits) >= s->hits) &&
+    if (!(contact == 1 && (state == s->reel || (s->wall && state == s->wall)) && kernel::R32(opp + kComboHits) >= s->hits) &&
         !(contact == 2 && s->on_block &&
           ((state & 0xFF00) == 0x0A00 || (s->crouch_block && (state & 0xFF00) == 0x0900))))
         return true;
@@ -421,6 +424,7 @@ bool FollowUpReach(X86Context& ctx, uint32_t self, uint32_t opp) {
     std::memcpy(&scale, kernel::HostPtr(ctx.esp + 8), sizeof scale);
     const float grow = g_test_follow > 0 ? g_test_follow : s->grow;
     LOGR_FIRST(32, "combos: follow-up %d: %d, %.2f (scale %.2f)", int(s - kFollowUps), int(contact), grow, scale);
+    if (s->columns && g_grown) std::memcpy(kernel::HostPtr(g_grown), &grow, sizeof grow);
     scale *= grow;
     std::memcpy(kernel::HostPtr(ctx.esp + 8), &scale, sizeof scale);
     return true;
