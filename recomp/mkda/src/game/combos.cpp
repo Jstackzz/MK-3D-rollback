@@ -338,6 +338,9 @@ struct FollowUp {
     float grow;            // its last test's spheres, times
 };
 constexpr FollowUp kFollowUps[] = {
+    // Bo' Rai Cho's Jojutsu 2, 4: the 4, after a 2 that hit. The 2 pushes the opponent back, and from its longest
+    // reaches the 4 came out short of every fighter (it takes up to about 4.8 times its spheres). Blocked, the game's own.
+    {kBoRaiCho, "jojutsu_2", 0x548, 0x568, 0x0602, 1, false, false, 7.5f},
     {kMavado, "hooksword_3", 0x5B4, 0x5D4, 0x0600, 1, true, false, 7.5f},
 };
 // MKDA_TEST_FOLLOW_GROW=<times> (tests): that size instead
@@ -356,7 +359,7 @@ constexpr uint32_t kInStrike = 0x10;
 const FollowUp* InFollowUp(uint32_t fighter, bool& in_block) {
     in_block = false;
     const uint32_t character = kernel::R32(fighter + kCharacterId);
-    if (character != kMavado) return nullptr;
+    if (character != kBoRaiCho && character != kMavado) return nullptr;
     const uint32_t kind = kernel::R32(fighter + kState) & 0xFF00;
     if (kind != 0x1200 && kind != 0x1300) return nullptr;
     const uint32_t block = kernel::R32(fighter + kBlock), at = kernel::R32(fighter + kCommand) - block;
