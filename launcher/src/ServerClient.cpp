@@ -185,11 +185,13 @@ void ServerClient::sendHello() {
                       // lobby invites (1.10.3, 2.0.18): only a launcher that has them is invited; private matches
                       // (1.10.4, 2.0.23): only a launcher that has them sees and plays them; lobby_back (1.10.2): it
                       // says when its game is back in the lobby after a match, which a Respect window waits for;
-                      // lobby_options (1.10.5): the host may change its lobby's mode, rounds and King of the Hill
+                      // lobby_options (1.10.5): the host may change its lobby's mode, rounds and King of the Hill;
+                      // lobby_kick (1.10.6): the host's removal of this player comes as a lobby_left with its words
                       {QStringLiteral("features"), QJsonArray{QStringLiteral("koth"), QStringLiteral("players"),
                                                               QStringLiteral("tournament"), QStringLiteral("invite"),
                                                               QStringLiteral("duel"), QStringLiteral("lobby_back"),
-                                                              QStringLiteral("lobby_options")}}};
+                                                              QStringLiteral("lobby_options"),
+                                                              QStringLiteral("lobby_kick")}}};
     send(hello);
 }
 

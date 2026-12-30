@@ -68,6 +68,11 @@ private:
     // see them. What the host turns goes out once they stop turning (settle_), as one lobby_settings message
     void showOptions();
     void sendOptions();
+    // the host's Remove a player (1.10.6): the other members to choose from, then once more to be sure
+    void showRemove();
+    void askRemove();
+    void confirmRemove(const QString& name);
+    QStringList others() const;  // the members but this player
     void sendChat();
     void appendChat(const QString& from, const QString& text, double ts);
     QString savedCharacter(const QString& game, const QString& mode) const;
@@ -85,6 +90,7 @@ private:
     QCheckBox* koth_;
     QCheckBox* deathTraps_;
     QTimer* settle_;         // runs while the host is still turning them
+    QPushButton* remove_;    // the host's, with a server that has it (feature lobby_kick)
     QTableWidget* members_;
     QComboBox* character_;
     QPushButton* ready_;

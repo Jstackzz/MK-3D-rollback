@@ -1359,6 +1359,8 @@ void MainWindow::onServerMessage(const QJsonObject& msg) {
     } else if (type == QLatin1String("notice")) {
         home_->setNews(msg.value(QStringLiteral("text")).toString());
         showNotice(msg.value(QStringLiteral("text")).toString(), msg.value(QStringLiteral("level")).toString() == QLatin1String("warn"));
+    } else if (type == QLatin1String("lobby_left") && msg.contains(QStringLiteral("message"))) {
+        showNotice(msg.value(QStringLiteral("message")).toString(), true);  // the host removed this player (1.10.6)
     } else if (cliLoginId_ >= 0 && msg.value(QStringLiteral("id")).toInt(-2) == cliLoginId_) {
         cliLoginId_ = -1;
         if (type == QLatin1String("error")) {

@@ -57,7 +57,7 @@ constexpr float kNoteY = 388, kInfoY = 418, kHintY = 446;
 constexpr float kEdgeLeft = 16, kEdgeRight = 624, kSplit = 0.69f, kGap = 12;
 constexpr float kRoomTitleY = 18, kRoomNoteY = 46, kGridTop = 74, kHeadH = 28, kRowH = 25, kPad = 6;
 constexpr int kMemberRows = 7;
-constexpr float kActionsY = 287, kActionStep = 24, kChatBottom = 414, kIndent = 10;
+constexpr float kActionsY = 287, kActionStep = 24, kActionStepSix = 20.5f, kChatBottom = 414, kIndent = 10;
 constexpr float kListTop = 196;  // the lobbies' grid, under CREATE LOBBY, JOIN BY CODE and REFRESH
 constexpr int kListRows = 6;
 constexpr int kCellStyle = 3;  // Text::style of a grid's cell and of the chat: the game's lettering for them
@@ -164,7 +164,7 @@ constexpr uint32_t kFirstBoxPicture = 0x3E0, kLastBoxPicture = 0x3EE;
 
 enum class Screen {
     Top, Search, Lobbies, Create, Room, Settings, Code, Practice, Tour, TourCreate, TourRoom, Invite, Duel, DuelCreate,
-    LobbyOptions
+    LobbyOptions, Remove
 };
 Screen g_screen = Screen::Top;
 Clock::time_point g_screen_since;  // when this screen came up
@@ -178,6 +178,10 @@ std::string g_mode;                // the mode to search and to list ("" until t
 std::map<std::string, std::pair<std::string, Clock::time_point>> g_chosen;  // a setting just changed here, until it echoes
 std::map<std::string, std::string> g_create;                                // the lobby being made: its options
 std::map<std::string, std::string> g_change;                                // LOBBY OPTIONS: the ones changed there
+std::string g_remove_at;           // REMOVE PLAYER: the member under the cursor (it stays on them)
+std::string g_remove;              // ... and the one picked, asked about once more (empty: the list)
+bool g_remove_yes = false;         // ... that question's cursor
+Clock::time_point g_remove_drawn;  // ... and when the page was last up: a match in between closes it
 std::atomic<bool> g_stay_panel{false};  // the player left that practice: the searching panel until the search is over
 int64_t g_message_id = 0;
 std::string g_message;
@@ -226,7 +230,8 @@ void Go(Screen s) {
     g_screen_since = Clock::now();
     g_scroll = 0;
     if (s == Screen::Lobbies || s == Screen::Search || s == Screen::Create || s == Screen::Code ||
-        s == Screen::Practice || s == Screen::Duel || s == Screen::DuelCreate || s == Screen::LobbyOptions)
+        s == Screen::Practice || s == Screen::Duel || s == Screen::DuelCreate || s == Screen::LobbyOptions ||
+        s == Screen::Remove)
         g_cursor[s] = 0;
     if (s == Screen::Tour || s == Screen::TourCreate || s == Screen::TourRoom) g_cursor[s] = 0;
     if (s == Screen::TourRoom) {
@@ -1109,6 +1114,89 @@ void LobbyOptions(uint32_t pressed, std::vector<Text>& out, const Json& ui) {
     Hint(out, "LEFT RIGHT  CHANGE      A  SELECT      B  BACK");
 }
 
+// REMOVE PLAYER, the host's in the lobby (docs/PROTOCOL.md 1.10.6): the other members, playing or watching, in a grid
+// as INVITE's; A picks one, and once more to be sure (on NO first: a press too many removes nobody), then the launcher
+// is asked (lobby_kick). At any time, a match on as well; the page goes back to the room by itself once there is nobody
+// to remove, the lobby is no longer theirs, or a match had the game meanwhile.
+void OpenRemove() {
+    g_remove_at.clear();
+    g_remove.clear();
+    g_remove_drawn = Clock::now();
+    Go(Screen::Remove);
+}
+
+void Remove(uint32_t pressed, std::vector<Text>& out, const Json& ui) {
+    constexpr int kShown = 9;
+    const Json& lobby = ui["lobby"];
+    bool may = false;
+    for (const Json& a : lobby["actions"].a)
+        may = may || (a["key"].Str() == "kick" && (a["enabled"].kind != Json::kBool || a["enabled"].Bool()));
+    if (!may || Since(g_remove_drawn) > 2.0) return Go(Screen::Room);
+    g_remove_drawn = Clock::now();
+    std::vector<const Json*> others;
+    int& cursor = g_cursor[Screen::Remove];
+    bool picked_here = false;
+    for (const Json& m : lobby["members"].a) {
+        if (m["me"].Bool()) continue;
+        if (m["name"].Str() == g_remove_at) cursor = int(others.size());
+        picked_here = picked_here || m["name"].Str() == g_remove;
+        others.push_back(&m);
+    }
+    if (others.empty()) return Go(Screen::Room);
+    if (!g_remove.empty() && !picked_here) g_remove.clear();  // they left by themselves: the list again
+
+    if (!g_remove.empty()) {
+        if (pressed & (menu::kUp | menu::kDown)) g_remove_yes = !g_remove_yes, Play(kSoundMove);
+        if ((pressed & menu::kBack) || ((pressed & menu::kConfirm) && !g_remove_yes)) {
+            Play(kSoundBack);
+            g_remove.clear();
+        } else if (pressed & menu::kConfirm) {
+            Play(kSoundConfirm);
+            uilink::Ask("lobby_kick", {{"name", g_remove}});
+            return Go(Screen::Room);
+        }
+        pressed = 0;
+    }
+    if (!g_remove.empty()) {
+        out.push_back({"REMOVE PLAYER", kLeft, kTitleY, 0, kGold, 2});
+        out.push_back({"REMOVE " + Upper(Plain(g_remove, 20)) + "?", kLeft, kRowsY, 0, kLit, 0});
+        Rows(out, {{"no", "NO"}, {"yes", "YES"}}, g_remove_yes ? 1 : 0, kRowsY + kStep * 2);
+        Note(out, "ONLY YOUR INVITE LETS THEM BACK IN", kSoft);
+        Hint(out, "A  SELECT      B  BACK");
+        return;
+    }
+    std::vector<Row> rows;
+    for (const Json* m : others) rows.push_back({"member", Upper(Plain((*m)["name"].Str(), 20))});
+    Move(cursor, rows, pressed);
+    Window(cursor, 0, kShown, int(rows.size()));
+    g_remove_at = (*others[size_t(cursor)])["name"].Str();
+    if (pressed & menu::kBack) {
+        Play(kSoundBack);
+        return Go(Screen::Room);
+    }
+    if (pressed & menu::kConfirm) {
+        Play(kSoundConfirm);
+        g_remove = g_remove_at;
+        g_remove_yes = false;
+    }
+    out.push_back({"REMOVE PLAYER", kLeft, kTitleY, 0, kGold, 2});
+    const FontSize& f = g_ui.cells;
+    const float x0 = EdgeLeft(), x1 = EdgeRight();
+    float status_w = 0;
+    for (const Json* m : others) status_w = std::max(status_w, Width(Letters(Plain((*m)["status"].Str(), 24), f), f));
+    const std::vector<Column> cols = Lay(x0, x1, {{"PLAYER"}, {"STATUS", 0, status_w, (x1 - x0) * 0.42f}});
+    const float top = Grid(out, cols, kRowsY, kShown);
+    for (int i = g_scroll; i < int(others.size()) && i < g_scroll + kShown; i++) {
+        const Json& m = *others[size_t(i)];
+        const bool on = cursor == i;
+        const float y = top + kRowH * float(i - g_scroll);
+        if (on) Fill(x0 + 1, y, x1 - 1, y + kRowH - 1, kRowLit);
+        Cell(out, cols[0], y, Plain(m["name"].Str(), 20), on ? kCursor : kPlain);
+        Cell(out, cols[1], y, Plain(m["status"].Str(), 24), on ? kCursor : kSoft);
+    }
+    Hint(out, "A  REMOVE      B  BACK");
+}
+
 // ONLINE PRACTICE (2.0.9, the owner: "it's own button ... create online practice and then it'll create it give you
 // your code that you could give to someone else"): no MODE, King of the Hill, rounds or password to set. CREATE ONLINE
 // PRACTICE makes the room at once (two players, nobody watching, found by its code alone) and the room shows its code
@@ -1365,6 +1453,9 @@ void Room(uint32_t pressed, std::vector<Text>& out, const Json& ui) {
         Play(kSoundConfirm);
         g_change.clear();
         return Go(Screen::LobbyOptions);
+    } else if ((pressed & menu::kConfirm) && at.id == "kick" && at.enabled) {
+        Play(kSoundConfirm);
+        return OpenRemove();
     } else if (pressed & menu::kConfirm) {
         Play(kSoundConfirm);
         std::vector<std::pair<std::string, std::string>> keys = {{"what", at.id}};
@@ -1403,7 +1494,8 @@ void Room(uint32_t pressed, std::vector<Text>& out, const Json& ui) {
     out.push_back({Fit(title, room, lettering), x0, kRoomTitleY, 0, kGold, big ? 2 : 1});
     Note(out, Upper(lobby["text"].Str()));
     Members(out, lobby, x0, split);
-    Rows(out, rows, cursor, kActionsY, 0, 99, false, x0 + kPad + 2, kActionStep);
+    // (a host's six rows are set closer: the lobby's settings are written under them)
+    Rows(out, rows, cursor, kActionsY, 0, 99, false, x0 + kPad + 2, rows.size() > 5 ? kActionStepSix : kActionStep);
     Chat(out, lobby["chat"], split + kGap, x1);
     // how the lobby is set, for everyone in it, under the chat (LOBBY OPTIONS changes it under them)
     if (const std::string set = Upper(Plain(lobby["settings"].Str(), 80)); !set.empty())
@@ -1508,16 +1600,15 @@ void Follow(const Json& ui, bool usable) {
     const bool searching = !q.empty() && q != "idle";
     const bool left_now = Since(g_left_at) < 2.5, new_screen = Since(g_screen_since) < 2.5;
     const bool in_tour = ui["tournament"].kind == Json::kObject;
+    const bool in_room = g_screen == Screen::Room || g_screen == Screen::Invite || g_screen == Screen::LobbyOptions ||
+                         g_screen == Screen::Remove;  // the lobby's room and its pages
     if (in_tour && g_screen != Screen::TourRoom && !left_now) Go(Screen::TourRoom);
     else if (!in_tour && g_screen == Screen::TourRoom && !new_screen) Go(Screen::Tour);
     else if (in_tour) {}
-    else if (in_lobby && g_screen != Screen::Room && g_screen != Screen::Invite && g_screen != Screen::LobbyOptions &&
-             !left_now)
-        Go(Screen::Room);
-    else if (!in_lobby && (g_screen == Screen::Room || g_screen == Screen::Invite || g_screen == Screen::LobbyOptions) &&
-             !new_screen) {
-        // the room went without this menu leaving it (MAIN MENU after a private match, a kick): the list as it is now,
-        // as when the player leaves the room here
+    else if (in_lobby && !in_room && !left_now) Go(Screen::Room);
+    else if (!in_lobby && in_room && !new_screen) {
+        // the room went without this menu leaving it (MAIN MENU after a private match, the host removed the player:
+        // the launcher's message says so): the list as it is now, as when the player leaves the room here
         if (g_room_out != Screen::Practice) uilink::Ask("lobbies");
         Go(g_room_out);
     }
@@ -2171,6 +2262,7 @@ void Ui() {
         case Screen::TourRoom: TourRoom(pressed, out, ui); break;
         case Screen::Invite: Invite(pressed, out, ui); break;
         case Screen::LobbyOptions: LobbyOptions(pressed, out, ui); break;
+        case Screen::Remove: Remove(pressed, out, ui); break;
     }
     if (g_screen != Screen::Room && g_screen != Screen::TourRoom) StopTyping(false);  // the lobby left (or gone): its line with it
     if (!g_invite_words.empty()) {  // a lobby invite's pop-up in place of the screen (invite.inc)

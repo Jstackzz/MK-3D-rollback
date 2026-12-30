@@ -508,7 +508,11 @@ line of the panel instead of a button or a box.
    options: the host turns them between matches (`lobby_settings`,
    docs/PROTOCOL.md 1.10.5; one message 0.4 s after the last press, or with
    Ready before that; both ready again), everyone else sees them greyed out.
-   With a server without `lobby_options` the host changes death traps alone. *Watch selected* (or *Watch* in the
+   With a server without `lobby_options` the host changes death traps alone.
+   *Remove a player*, the host's alone (hidden for everyone else and with a
+   server without `lobby_kick`, grey while nobody else is in): a list of the
+   others, then *Remove NAME?* with *No* chosen first, then `lobby_kick`
+   (docs/PROTOCOL.md 1.10.6), at any time. *Watch selected* (or *Watch* in the
    lobby) makes you a spectator: each lobby match plays in your game from both
    players' feeds (docs/PROTOCOL.md 1.10.1; `FeedLink` passes them between game
    and server: a player's game writes to a TCP port of the launcher's on
@@ -521,7 +525,8 @@ line of the panel instead of a button or a box.
    watching: the server puts them back in the lobby at the next login within
    60 s and sends the feed again (the page waits 70 s before it stops the
    watching). *Play* takes a free place again. *Leave* (the server's
-   `lobby_left`, which only a player's own leave gets) closes the game the lobby
+   `lobby_left`, which a player's own leave gets, and one the host removed: its
+   `message` is then shown, over the launcher and in the game) closes the game the lobby
    started (`MatchController::closeGameWhenIdle`): at once in the middle of its
    match too, or of the last match's ending (1.0.8: the game quits, the match is
    reported as left, which a lobby match keeps no record of; before, the game

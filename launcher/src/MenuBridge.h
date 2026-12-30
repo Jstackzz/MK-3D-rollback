@@ -78,6 +78,7 @@ private:
     bool watchInstead(const QJsonObject& msg);  // the server's answer to that join: taken now, it goes to watch
     void askLobbyAct(const QString& what, const QString& value);
     void askLobbySet(const QHash<QString, QString>& keys);  // LOBBY OPTIONS: what differs from the lobby's now
+    void askLobbyKick(const QString& name);  // REMOVE PLAYER: that member, out of the lobby
     void askLobbyChat(const QString& text);
     void sendJoin(const QJsonObject& msg);  // a search running is cancelled first: the server takes no lobby from it
     void sendReady(bool ready);
@@ -107,6 +108,7 @@ private:
     bool lobbyOnly() const;  // the lobby is Online Practice
     bool duel() const;       // the lobby is a private match's room (2.0.23)
     bool mayChange() const;  // LOBBY OPTIONS: this player hosts it and the server changes one (feature lobby_options)
+    bool mayKick() const;    // REMOVE PLAYER: this player hosts it and the server has it (feature lobby_kick)
     QString lobbySettingsText() const;  // how the lobby is set, in one line, for everyone in it
     void addChat(const QString& line);
 
@@ -178,6 +180,7 @@ private:
     qint64 invitableAt_ = 0;
     QJsonObject invited_;           // the invite this player has open ({} none), and when it runs out
     qint64 invitedUntilMs_ = 0;
+    qint64 removedAt_ = 0;      // when the host removed this player (1.10.6): their match's end does not talk over it
     QTimer rejoinGrace_;        // a spectator's dropped connection: back in the lobby within this, or watching stops
     bool watchingHere_ = false;
     QJsonObject message_{{QStringLiteral("id"), 0}, {QStringLiteral("kind"), QStringLiteral("info")},

@@ -197,7 +197,8 @@ MenuBridge::MenuBridge(ServerClient* server, MatchController* controller, QObjec
             text = tr("The two games disagreed: the match does not count.");
         else if (!status.isEmpty() && status != QLatin1String("agreed"))
             text = tr("The match against %1 does not count (%2).").arg(opp, QString(status).replace(QLatin1Char('_'), QLatin1Char(' ')));
-        showMessage(text);
+        // removed by the host in the middle of it: those words stay, not "You left the match"
+        if (!removedAt_ || now() - removedAt_ > 10000) showMessage(text);
         server_->send({{QStringLiteral("type"), QStringLiteral("profile")}});  // the record, a set's Elo
     });
     connect(controller_, &MatchController::seriesChanged, this, [this](const QJsonObject& series) {
@@ -611,6 +612,10 @@ bool MenuBridge::mayChange() const {
            server_->serverHas(QStringLiteral("lobby_options"));
 }
 
+bool MenuBridge::mayKick() const {
+    return !lobby_.isEmpty() && s(lobby_, "host") == server_->accountName() && server_->serverHas(QStringLiteral("lobby_kick"));
+}
+
 QString MenuBridge::lobbySettingsText() const {
     if (lobby_.isEmpty() || lobbyOnly()) return {};  // Online Practice has nothing to set
     const Game* g = GameData::instance().game(s(lobby_, "game"));
@@ -632,8 +637,9 @@ QJsonArray MenuBridge::lobbyActions() const {
     const bool hill = lobby_.value(QStringLiteral("koth")).toBool();
     const bool inMatch = s(lobby_, "state") == QLatin1String("in_match");
     const int line = self.value(QStringLiteral("line")).toInt();
+    const QJsonArray members = lobby_.value(QStringLiteral("members")).toArray();
     int players = 0;
-    for (const auto& v : lobby_.value(QStringLiteral("members")).toArray())
+    for (const auto& v : members)
         if (!v.toObject().value(QStringLiteral("spectator")).toBool()) players++;
     if (mayRate()) {
         QJsonObject rate = action(QStringLiteral("respect"), tr("Give respect"));
@@ -665,6 +671,8 @@ QJsonArray MenuBridge::lobbyActions() const {
         out.append(action(QStringLiteral("invite"), tr("Invite")));
     // the host's LOBBY OPTIONS (1.10.5): the game's page of CREATE LOBBY's rows (`options`); between matches only
     if (mayChange()) out.append(action(QStringLiteral("options"), tr("Lobby options"), !inMatch));
+    // the host's REMOVE PLAYER (1.10.6): the game's page of the other members, at any time, with someone to remove
+    if (mayKick()) out.append(action(QStringLiteral("kick"), tr("Remove player"), members.size() > 1));
     if (duel()) {  // (its death traps are the host's setting for Kasual, as it was made)
         out.append(action(QStringLiteral("leave"), tr("Leave match")));
         return out;
@@ -916,6 +924,7 @@ void MenuBridge::ask(const QString& line) {
     else if (verb == QLatin1String("lobby_join")) askLobbyJoin(keys);
     else if (verb == QLatin1String("lobby_act")) askLobbyAct(keys.value(QStringLiteral("what")), keys.value(QStringLiteral("value")));
     else if (verb == QLatin1String("lobby_set")) askLobbySet(keys);
+    else if (verb == QLatin1String("lobby_kick")) askLobbyKick(keys.value(QStringLiteral("name")));
     else if (verb == QLatin1String("lobby_chat")) askLobbyChat(keys.value(QStringLiteral("text")));
     // F1 in the game's lobby (2.0.12): the launcher's lobby in front of it, and after every match from then on; again
     // (2.0.15) turns that off, and so on (ui.json lobby_popups)
@@ -1234,6 +1243,17 @@ void MenuBridge::askLobbySet(const QHash<QString, QString>& keys) {
     if (msg.size() > 1) server_->send(msg);
 }
 
+// REMOVE PLAYER in the game, a member picked and confirmed (docs/PROTOCOL.md 1.10.6): the server takes them out as if
+// they had left, and tells them and the lobby
+void MenuBridge::askLobbyKick(const QString& name) {
+    const QString verb = QStringLiteral("lobby_kick");
+    if (lobby_.isEmpty()) return refuse(verb, tr("You are not in a lobby."));
+    if (!server_->serverHas(QStringLiteral("lobby_kick"))) return refuse(verb, tr("This server cannot remove a player."));
+    if (!mayKick()) return refuse(verb, tr("Only the host can remove a player."));
+    if (name.isEmpty() || name == server_->accountName()) return refuse(verb, tr("Choose a player to remove."));
+    server_->send({{QStringLiteral("type"), verb}, {QStringLiteral("name"), name}});
+}
+
 // A line the player typed in the game's lobby (SQUARE or T, then the PC's keyboard: 2.0.7): to the lobby's chat, which
 // the server sends to everyone in it, the player too (then it shows, addChat)
 void MenuBridge::askLobbyChat(const QString& text) {
@@ -1371,6 +1391,10 @@ void MenuBridge::onServerMessage(const QJsonObject& msg) {
         controller_->stopWatching();
         leftLobby();
         controller_->closeGameWhenIdle();  // the player's game stays; a lobby match under way ends for this player
+        if (msg.contains(QStringLiteral("message"))) {  // not the player's own leave: the host removed them (1.10.6)
+            removedAt_ = now();
+            showMessage(s(msg, "message"), true);
+        }
     } else if (type == QLatin1String("lobby_chat")) {
         if (s(msg, "lobby") != s(lobby_, "id") && msg.contains(QStringLiteral("lobby"))) return;
         addChat(s(msg, "from").isEmpty() ? QStringLiteral("-- ") + s(msg, "text")
