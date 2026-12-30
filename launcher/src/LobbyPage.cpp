@@ -149,6 +149,8 @@ LobbyPage::LobbyPage(ServerClient* server, MatchController* controller, QWidget*
     settle_ = new QTimer(this);
     settle_->setSingleShot(true);
     settle_->setInterval(kSettleMs);
+    remove_ = new QPushButton(tr("Remove a player"));
+    roomRows_->button(remove_, tr("Take someone out of this lobby. They cannot join it again unless you invite them."));
     leave_ = new QPushButton(tr("Leave the lobby"));
     roomRows_->button(leave_);
     tick_ = new QTimer(this);
@@ -237,6 +239,7 @@ LobbyPage::LobbyPage(ServerClient* server, MatchController* controller, QWidget*
     for (QComboBox* c : {mode_, rounds_}) connect(c, &QComboBox::activated, settle_, qOverload<>(&QTimer::start));
     for (QCheckBox* c : {koth_, deathTraps_}) connect(c, &QCheckBox::clicked, settle_, qOverload<>(&QTimer::start));
     connect(settle_, &QTimer::timeout, this, &LobbyPage::sendOptions);
+    connect(remove_, &QPushButton::clicked, this, &LobbyPage::askRemove);
     connect(ready_, &QPushButton::clicked, this, [this](bool on) {
         if (settle_->isActive()) sendOptions();  // first, or the change would clear this Ready
         if (on) {
@@ -432,6 +435,37 @@ void LobbyPage::showOptions() {
     for (QWidget* w : QList<QWidget*>{mode_, rounds_, koth_, deathTraps_}) w->setToolTip(tip);
 }
 
+QStringList LobbyPage::others() const {
+    QStringList names;
+    for (const auto& mv : lobby_.value(QStringLiteral("members")).toArray())
+        if (const QString name = s(mv.toObject(), "name"); name != server_->accountName()) names << name;
+    return names;
+}
+
+void LobbyPage::showRemove() {
+    remove_->setVisible(s(lobby_, "host") == server_->accountName() && server_->serverHas(QStringLiteral("lobby_kick")));
+    remove_->setEnabled(!others().isEmpty());
+}
+
+void LobbyPage::askRemove() {
+    const QStringList names = others();
+    if (names.isEmpty()) return;
+    const QString lobby = s(lobby_, "id");
+    overlay::askChoice(window(), tr("Remove which player?"), names, 0, [this, names, lobby](int i) {
+        if (s(lobby_, "id") == lobby) confirmRemove(names.value(i));
+    });
+}
+
+void LobbyPage::confirmRemove(const QString& name) {
+    const QString lobby = s(lobby_, "id");
+    // on No first: a press too many removes nobody
+    overlay::askChoice(window(), tr("Remove %1?").arg(name), {tr("No"), tr("Yes")}, 0, [this, name, lobby](int i) {
+        // the lobby went on meanwhile: another one, another host, or they left by themselves
+        if (i != 1 || s(lobby_, "id") != lobby || remove_->isHidden() || !others().contains(name)) return;
+        server_->send({{QStringLiteral("type"), QStringLiteral("lobby_kick")}, {QStringLiteral("name"), name}});
+    });
+}
+
 void LobbyPage::sendOptions() {
     settle_->stop();
     if (!inLobby()) return;
@@ -553,8 +587,8 @@ void LobbyPage::onMessage(const QJsonObject& msg) {
     } else if (type == QLatin1String("lobby")) {
         showLobby(msg.value(QStringLiteral("lobby")).toObject());
     } else if (type == QLatin1String("lobby_left")) {
-        // the player left (the server says so only then; a dropped connection keeps the place, and the game): the
-        // lobby's game is not needed any more
+        // the player left, or the host removed them (its words: MainWindow, MenuBridge); a dropped connection keeps
+        // the place, and the game: the lobby's game is not needed any more
         leftLobby();
         controller_->closeGameWhenIdle();
         refresh();
@@ -701,6 +735,7 @@ void LobbyPage::showLobby(const QJsonObject& lobby) {
     updateControls();
     updateStatus();
     showOptions();
+    showRemove();
     if (newLobby) {
         chat_->clear();
         ratedMatch_.clear();

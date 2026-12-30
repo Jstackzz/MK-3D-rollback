@@ -80,8 +80,10 @@ DELAY_MAX = 4
 # (1.10.4, 2.0.23); "lobby_back", the launcher says when its game is back in the lobby after a match (`lobby_back`,
 # 1.10.2): a King of the Hill rating's window opens once every member has; "lobby_options", the host changes a lobby's
 # mode, rounds and King of the Hill between its matches (`lobby_settings`, 1.10.5): only in a lobby whose every member
-# has it, as a launcher from before takes those as fixed for the lobby's life
-FEATURES: tuple[str, ...] = ("koth", "players", "tournament", "invite", "duel", "lobby_back", "lobby_options")
+# has it, as a launcher from before takes those as fixed for the lobby's life; "lobby_kick", the host removes a member
+# from its lobby (`lobby_kick`, 1.10.6): the launcher knows a `lobby_left` it did not ask for and shows its `message`
+FEATURES: tuple[str, ...] = ("koth", "players", "tournament", "invite", "duel", "lobby_back", "lobby_options",
+                             "lobby_kick")
 RATING_MIN, RATING_MAX = 0, 10  # a King of the Hill rating of the winner, a whole number
 
 

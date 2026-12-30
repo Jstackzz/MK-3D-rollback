@@ -430,6 +430,17 @@ whether to trust it: compare it with your host's.
   the order they came (LEAVE LINE to only watch); turning it off ends the line,
   and those who waited watch and can take a free place with PLAY. The two
   players keep their places either way.
+- Removing a player: the host of a lobby has REMOVE PLAYER in the lobby room of
+  their game (above LEAVE LOBBY; nobody else has it, and it is grey while the
+  host is alone). It lists everyone else in the lobby, players and those who
+  watch; A picks one, the game asks once more, and YES removes them (B or NO
+  goes back). The launcher's Lobby screen has the same as Remove a player. It
+  works at any time, during a match too, and is the same for everyone as if that
+  player had left: a match they play in ends, King of the Hill goes on with the
+  next in line. They are told "The host removed you from the lobby." and are
+  back where LEAVE LOBBY goes; the lobby's chat says who was removed. They cannot
+  join that lobby again, unless its host invites them (INVITE); any other lobby
+  is open to them.
 - King of the Hill: tick King of the Hill when you create a lobby (any mode but
   Online Practice, which is for two players alone). Two players
   fight; the winner is the king and stays on as player 1, the loser goes to the
