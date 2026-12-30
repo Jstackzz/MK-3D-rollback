@@ -79,6 +79,7 @@ Display names and rosters live in `launcher/data/<game>.json`.
 | `no_such_match`, `no_such_lobby`, `lobby_full`, `bad_lobby_password`, `not_host`, `not_ready`, `not_in_lobby` | match / lobby requests |
 | `update_needed` | a King of the Hill lobby asked of a launcher whose `hello` did not say it has them (1.10.2) |
 | `rating_closed`, `rating_waiting`, `not_rater`, `already_rated` | `lobby_rate` (1.10.2) |
+| `removed` | `lobby_join` or `lobby_invite_answer`: the host removed this player from that lobby (1.10.6) |
 | `slow_down` | chat sent faster than the limit |
 | `not_admin` | `admin_notice` from a normal account |
 | `no_such_account` | `profile` for an unknown name |
@@ -117,7 +118,9 @@ S: {"type":"welcome","proto":1,"server":"mk3d-server","version":"0.1.0","udp_por
   while after the match. `lobby_options`: the host changes a lobby's mode,
   rounds and King of the Hill between its matches (1.10.5); only in a lobby
   whose every member's launcher has it, and a launcher lets the host
-  change them only with a server that lists it.
+  change them only with a server that lists it. `lobby_kick`: the host
+  removes a member from the lobby (1.10.6), whatever that member's launcher;
+  the host's launcher offers it only with a server that lists it.
 
 - `proto` must equal the server's `PROTO`, else `error{code:"proto_mismatch"}`.
 - `ranks` (0.1.21): the ranked titles by Elo, lowest first, each held from its
@@ -711,6 +714,7 @@ C: {"type":"lobby_ready","ready":true,"delay":2,"relay":false,"hide_always":fals
                                            (delay optional, 0-4; relay, link, server_rtt 0.1.8)
 C: {"type":"lobby_start"}                       (host only: at once; launchers from 0.1.11 never send it)
 C: {"type":"lobby_settings","rounds":5,"death_traps":false}    (host only; death_traps 0.1.8, the rest 1.10.5)
+C: {"type":"lobby_kick","name":"Fujin"}                        (host only, 1.10.6)
 S: {"type":"lobby","lobby":{"id":"K7WQ2","name":"Friday sets","host":"Raijin","game":"mkd",
     "mode":"kombat","region":"eu","rounds":3,"locked":false,"state":"open","match":null,"starts_in":2.4,
     "death_traps":true,"max_spectators":8,"koth":false,
@@ -1074,6 +1078,38 @@ The host changes the lobby without making a new one.
   `update_needed`, the message naming them (such a launcher takes them as fixed
   for the lobby's life). `death_traps` alone changes with any launcher, as
   before. A launcher without the feature may join a lobby at any time.
+
+### 1.10.6 Removing a player (feature `lobby_kick`)
+
+```json
+C: {"type":"lobby_kick","name":"Fujin","id":8}
+S: {"type":"lobby_kicked","id":8,"lobby":"K7WQ2","name":"Fujin"}              (to the host)
+S: {"type":"lobby_left","lobby":"K7WQ2","reason":"removed",
+    "message":"The host removed you from the lobby."}                         (to the one removed)
+S: {"type":"lobby_chat","lobby":"K7WQ2","from":"","ts":1761300042.1,
+    "text":"Fujin was removed by the host."}                                  (to everyone left)
+```
+
+The host takes a member out of the lobby: a player, one in King of the Hill's
+line, or one who watches.
+
+- The host only (`not_host`). `name` is a member's (capitals do not matter;
+  `no_such_player` when nobody in the lobby has it), and not the host's own
+  (`bad_request`).
+- At any time, a match under way too: it goes as that member's `lobby_leave`
+  would at that moment. A match being set up is called off (`match_cancelled`
+  `peer_left`), one that runs ends as their launcher reports it left (1.9), a
+  private match's series ends with `left` naming them, King of the Hill's crown,
+  streak and line go on without them. Everyone left gets the new `lobby` state.
+- They cannot come back: `lobby_join` to that lobby, to play or to watch, gets
+  `removed` ("The host removed you from this lobby.") for as long as the lobby
+  exists, whoever hosts it. The server keeps it by account, in memory. An invite
+  its host sends them afterwards (`lobby_invite`, 1.10.3) lifts it; one from
+  before the removal does not. Other lobbies are open to them.
+- `lobby_left` has `reason` and `message` only then, never after a player's own
+  `lobby_leave`. A launcher without the feature takes the `lobby_left` as ever
+  and gets the same words in an `error` after it (`code` `removed`, `re`
+  `lobby_leave`), which it shows.
 
 ### 1.11 Leaderboard
 
@@ -1952,8 +1988,11 @@ characters, a sentence about 60.
   `options` (Lobby options, the host's, with a server that has the feature
   `lobby_options`; not in Online Practice): the game's page of
   `lobby.options`; with an older server `death_traps` instead (Death traps,
-  On/Off, for the host in a mode with them); and always `leave` (Leave lobby)
-  last.
+  On/Off, for the host in a mode with them); `kick` (Remove player, the host's,
+  with a server that has the feature `lobby_kick`, a match on or not; greyed
+  while nobody else is in the lobby): the game's page of the other
+  `lobby.members`, which asks once more and then sends `lobby_kick`; and always
+  `leave` (Leave lobby) last.
 - `lobby.options` (1.10.5): the rows of LOBBY OPTIONS, there for the host only:
   `lobby_options`' rows with the lobby's own values, without `private`; a
   private match's `rounds` alone. The game sends the ones changed together
@@ -2019,6 +2058,7 @@ first), then does it. There is no reply: an ask refused sets `message` (kind
 | `lobby_join code=<code> [password=<text>] [watch=1]` | `lobby_join`; a listed lobby whose two places are taken is joined as a spectator, as the Lobby page's double click does |
 | `lobby_act what=<key> [value=<v>]` | one of `lobby.actions`: `ready`/`unready` `lobby_ready`, `watch`/`leave_line` `lobby_role spectator`, `play`/`line` `lobby_role player`, `respect` `lobby_rate`, `death_traps` `lobby_settings`, `leave` `lobby_leave` (1.10, 1.10.1, 1.10.2) |
 | `lobby_set <key>=<value> ...` | LOBBY OPTIONS' SAVE: `lobby_settings` (1.10.5) with the `lobby.options` values that differ from the lobby's now; nothing is sent when none does. Refused to anyone but the host and while a match is on |
+| `lobby_kick name=<name>` | REMOVE PLAYER, a member picked and confirmed: `lobby_kick` (1.10.6). Refused to anyone but the host. The one removed goes back to where LEAVE LOBBY does, the server's words in `message` |
 | `lobby_front` | F1 in the game's lobby room (2.0.12): the launcher's Lobby screen in front of the game (`launcher_pad`), at once or once a match watched in the game is over, every time (2.0.18; a switch in 2.0.15 to 2.0.17), and again after every match of that lobby (Online Practice's excepted, `lobby_popups` on) until it is left or F1 on the Lobby screen puts it away. Refused outside a lobby |
 | `invite_list [stop=1]` | the host's INVITE screen (2.0.18): `lobby_invitable` now and every 3 s for a minute (`invite.list`); `stop=1` its screen left. `lobby_act what=invite` does the same |
 | `invite_send name=<name>` | `lobby_invite`: "Invite sent to NAME." or the server's refusal in `message`; the answer later ("NAME declined your invite.", "did not answer", "is busy now: your invite is withdrawn", "could not join: your lobby is full", "accepted") in `message` too |

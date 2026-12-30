@@ -47,7 +47,7 @@ NEEDS_LOGIN = {
     "players_open", "players_close", "players_chat",
     "tournament_create", "tournament_list", "tournament_join", "tournament_quick", "tournament_leave",
     "tournament_start", "tournament_shuffle", "tournament_ready", "tournament_chat", "tournament_watch",
-    "lobby_invitable", "lobby_invite", "lobby_invite_answer", "lobby_back",
+    "lobby_invitable", "lobby_invite", "lobby_invite_answer", "lobby_back", "lobby_kick",
 }
 CRASH_REPORTS_PER_SESSION = 20  # a game crashing over and over says so this many times, then no more
 DESYNC_REPORTS_PER_SESSION = 10  # matches out of step a session reports, then no more
@@ -452,6 +452,8 @@ class Lobby:
     duel: bool = False
     private: bool = False  # a duel out of the list: by its code or an invite only
     series: Series | None = None  # the duel's series, from its first match's end until it is over
+    # accounts its host removed (1.10.6): out for as long as the lobby lives, or until its host invites them again
+    removed: set[int] = field(default_factory=set)
 
     @property
     def for_two(self) -> bool:
@@ -679,6 +681,7 @@ class Server(TournamentMixin, InviteMixin):
             "lobby_start": self.on_lobby_start,
             "lobby_role": self.on_lobby_role,
             "lobby_settings": self.on_lobby_settings,
+            "lobby_kick": self.on_lobby_kick,
             "lobby_rate": self.on_lobby_rate,
             "lobby_back": self.on_lobby_back,
             "feed": self.on_feed,
@@ -2994,6 +2997,8 @@ class Server(TournamentMixin, InviteMixin):
     def _join_lobby(self, s: Session, lobby: Lobby, msg: dict[str, Any], invited: bool = False) -> None:
         """s joins the lobby, as lobby_join asks (its reply the lobby's state). invited: the host's invite accepted
         (invites.py): no password asked, and a plain lobby whose two places are taken is watched."""
+        if s.account_id in lobby.removed:
+            raise P.ProtocolError("removed", "The host removed you from this lobby.")
         spectate = P.get_bool(msg, "spectate", default=False)
         if invited and not lobby.koth and not lobby.for_two:
             spectate = lobby.match is not None or len(lobby.players()) >= 2
@@ -3036,8 +3041,9 @@ class Server(TournamentMixin, InviteMixin):
         if member.spectator and lobby.feed is not None and lobby.feed.end is None:
             self._watch(s, lobby.feed)  # a match under way: from its start
 
-    def _leave_lobby(self, s: Session, dropped: bool = False) -> None:
-        """dropped: the connection went, the place is kept a while (LobbySeat), and so is a private match's series."""
+    def _leave_lobby(self, s: Session, dropped: bool = False, removed: bool = False) -> None:
+        """dropped: the connection went, the place is kept a while (LobbySeat), and so is a private match's series.
+        removed: the host's lobby_kick, which goes as the player's own leave does; the lobby's chat says so."""
         lobby = s.lobby
         if lobby is None:
             return
@@ -3064,7 +3070,9 @@ class Server(TournamentMixin, InviteMixin):
         if member is None or not member.spectator:
             for other in lobby.members:
                 other.ready = False
-        log.info("lobby %s: %s left", lobby.id, s.name)
+        log.info("lobby %s: %s %s", lobby.id, s.name, "removed by the host" if removed else "left")
+        if removed:
+            self._lobby_note(lobby, f"{s.name} was removed by the host.")
         if lobby.series is not None and not dropped:  # a private match's: out of its room, out of its series
             sp = lobby.series.player_for(s.account_id)
             if sp is not None:
@@ -3075,13 +3083,33 @@ class Server(TournamentMixin, InviteMixin):
             self._cancel_match(m, "peer_left", blame={p.side})  # broadcasts the lobby
         elif lobby.members:
             for mem in self._koth_fill(lobby):  # King of the Hill: a place left free goes to the first in line
-                self._lobby_note(lobby, f"{s.name} left. Next up: {mem.session.name}.")
+                self._lobby_note(lobby, f"{'' if removed else f'{s.name} left. '}Next up: {mem.session.name}.")
             self._broadcast_lobby(lobby)
 
     def on_lobby_leave(self, s: Session, msg: dict[str, Any]) -> None:
         lobby = self._need_lobby(s)
         self._leave_lobby(s)
         self._reply(s, msg, {"type": "lobby_left", "lobby": lobby.id})
+
+    def on_lobby_kick(self, s: Session, msg: dict[str, Any]) -> None:
+        """The host removes a member, a player or one who watches, at any time (docs/PROTOCOL.md 1.10.6): they leave
+        as with lobby_leave, are told why, and do not come back to this lobby unless its host invites them."""
+        lobby = self._need_lobby(s)
+        if lobby.host is not s:
+            raise P.ProtocolError("not_host", "Only the host can remove a player.")
+        name = P.get_str(msg, "name", max_len=64).strip()
+        target = next((mem.session for mem in lobby.members if (mem.session.name or "").lower() == name.lower()), None)
+        if target is s:
+            raise P.ProtocolError("bad_request", "You host this lobby: leave it instead.")
+        if target is None or target.account_id is None:
+            raise P.ProtocolError("no_such_player", f"{name or 'That player'} is not in the lobby.")
+        lobby.removed.add(target.account_id)
+        self._leave_lobby(target, removed=True)
+        text = "The host removed you from the lobby."
+        target.send({"type": "lobby_left", "lobby": lobby.id, "reason": "removed", "message": text})
+        if "lobby_kick" not in target.features:  # a launcher from before takes the lobby_left, and shows an error's words
+            target.send({"type": "error", "code": "removed", "message": text, "re": "lobby_leave"})
+        self._reply(s, msg, {"type": "lobby_kicked", "lobby": lobby.id, "name": target.name})
 
     def on_crash_report(self, s: Session, msg: dict[str, Any]) -> None:
         """A launcher's game crashed: which game, the exception and where (a module and an offset, the game log's

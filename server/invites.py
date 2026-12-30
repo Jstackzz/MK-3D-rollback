@@ -5,9 +5,10 @@ open and is the lobby's game, and who are doing nothing else online: in no lobby
 search (PLAYERS ONLINE's status `game`), with a launcher that knows invites (hello's feature "invite"). An invite
 (`lobby_invite`) goes to that player's launcher (`lobby_invited`), whose game shows it with ACCEPT and DECLINE; the
 answer (`lobby_invite_answer`) joins the lobby as its code does, without its password, or tells the host it was
-declined. An invite is over when it is answered, when it runs out (`invite_seconds`), when the player is no longer
-free (a search, a lobby, a match, their game closed) and when its lobby is gone or has another host: the player's
-launcher gets `lobby_invite_gone` then, and the host `lobby_invite_result`.
+declined. A player the host removed (`lobby_kick`) can join again once invited. An invite is over when it is answered,
+when it runs out (`invite_seconds`), when the player is no longer free (a search, a lobby, a match, their game closed)
+and when its lobby is gone or has another host: the player's launcher gets `lobby_invite_gone` then, and the host
+`lobby_invite_result`.
 
 One invite is open to a player at a time (from any lobby), a lobby has at most `invites_open` unanswered, and a host
 whose invite was declined or ran out does not invite that player again for `invite_again_after`.
@@ -136,6 +137,7 @@ class InviteMixin:
                      to_account=target.account_id, to_name=target.name or name,
                      expires=now + self.cfg.invite_seconds)  # type: ignore[attr-defined]
         self.invites[inv.id] = inv
+        lobby.removed.discard(target.account_id)  # removed from it before (lobby_kick): its host wants them back
         seconds = round(self.cfg.invite_seconds)  # type: ignore[attr-defined]
         target.send({"type": "lobby_invited", "invite": inv.id, "from": s.name,
                      "title": self._rank(s, lobby.game, now), "lobby": lobby.id, "name": lobby.name,
