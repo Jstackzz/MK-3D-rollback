@@ -108,7 +108,7 @@ S: {"type":"welcome","proto":1,"server":"mk3d-server","version":"0.1.0","udp_por
   and their Respect Points (1.10.2). The launcher shows its King of the Hill
   box and the Leaderboard's Respect only when the server lists it. `players`:
   PLAYERS ONLINE, who is on and what they are doing, and each game's chat
-  room (1.14). `tournament`: tournaments of 8 or 16 players (1.15); a
+  room (1.14). `tournament`: tournaments of 2 to 16 players (1.15); a
   launcher without it can neither create nor join one, and shows its
   TOURNAMENT entry only with a server that lists it. `duel`: private matches
   (1.10.4), the same way: a launcher without it neither sees nor joins one.
@@ -1329,7 +1329,9 @@ S: {"type":"tournament_watching","tournament":"K7WQ2","match":"W1.2"}
 S: {"type":"tournament_left","tournament":"K7WQ2","reason":"left"}     (or "closed")
 ```
 
-- **Creating.** `size` 8 or 16; `double` false (single elimination) or true
+- **Creating.** `size`, the most it holds, 2 to 16 (default 16; launchers
+  since 2.0.46 always ask for 16, older ones for 8 or 16); `double` false
+  (single elimination) or true
   (double); `rounds` 1, 3 or 5 (default 3); a `password` makes it private
   (listed as `locked`). Its `id` is a 5-letter code from the lobbies'
   alphabet. `tournament_quick` joins the open public tournament of the game
@@ -1340,9 +1342,10 @@ S: {"type":"tournament_left","tournament":"K7WQ2","reason":"left"}     (or "clos
   `not_enough`, `not_in_tournament`, `no_match`.
 - **The draw.** A player who joins lands on a place in the draw by chance;
   the creator may `tournament_shuffle` it while the tournament is `open`. It
-  starts by itself when it is full, or when the creator sends
-  `tournament_start` with at least 4 players (`min_players`). The bracket is
-  the smallest of 4, 8 and 16 that holds the players; the empty places are
+  starts when the creator sends `tournament_start` with at least 2 players
+  (`min_players`; 4 before 2.0.46), or by itself when it is full. The
+  bracket is the smallest of 4, 8 and 16 that holds the players (two or
+  three are drawn into a bracket of 4); the empty places are
   byes, which go to the first places of the draw. When the creator leaves an
   open tournament, the next member may start and shuffle it.
 - **The bracket.** `matches` lists every bracket match in order: `id`
@@ -2065,7 +2068,7 @@ first), then does it. There is no reply: an ask refused sets `message` (kind
 | `invite_answer id=<id> accept=1\|0` | the pop-up's ACCEPT or DECLINE: `lobby_invite_answer` (ACCEPT with the join's `link` and `server_rtt`); refused when that invite is over, or (ACCEPT) the player is in a lobby |
 | `lobby_chat text=<text>` | `lobby_chat` with the line (spaces collapsed, at most 200 characters), typed in the game's lobby after SQUARE or T (2.0.7); the server sends it back to everyone in the lobby, the sender too, and it shows in `lobby.chat`. Neither the game's log nor the launcher's holds the text |
 | `tournaments` | `tournament_list` for the game; the list is kept current for a minute after (1.15) |
-| `tour_create [size=8\|16] [format=<Single\|Double ...>] [rounds=<n>] [private=On]` | `tournament_create`; a private one gets a 4-digit password the launcher makes up (`tournament.password`, for its creator) |
+| `tour_create [format=<Single\|Double ...>] [rounds=<n>] [private=On]` | `tournament_create`; a private one gets a 4-digit password the launcher makes up (`tournament.password`, for its creator) |
 | `tour_join code=<code> [password=<p>]`, `tour_quick` | `tournament_join`, `tournament_quick` |
 | `tour_act what=<key> [value=<v>]` | one of `tournament.actions`: `ready`/`unready` `tournament_ready`, `start`, `shuffle`, `watch` (value: the match as the row lists it, "A vs B") and `stop_watch` `tournament_watch`, `leave` `tournament_leave` |
 | `tour_chat text=<text>` | `tournament_chat`, as `lobby_chat` |

@@ -84,9 +84,9 @@ async def test_create_list_join_and_who_may(server, connect):
     with pytest.raises(ServerError) as exc:
         await host.request(create_msg())  # one at a time
     assert exc.value.code == "busy"
-    for bad in ({"size": 6}, {"rounds": 2}, {"game": "nope"}):
+    for bad in ({"size": 1}, {"size": 17}, {"rounds": 2}, {"game": "nope"}):
         other = await connect()
-        await other.register(f"bad{len(bad)}{list(bad)[0]}", "test-password-1")
+        await other.register(f"bad{list(bad)[0]}{list(bad.values())[0]}", "test-password-1")
         with pytest.raises(ServerError):
             await other.request(create_msg(**bad))
 
@@ -118,13 +118,10 @@ async def test_create_list_join_and_who_may(server, connect):
     with pytest.raises(ServerError) as exc:
         await old.request({"type": "tournament_join", "tournament": code})
     assert exc.value.code == "update_needed"
-    # only the creator starts it early or shuffles, and not with fewer than four
+    # only the creator starts it or shuffles
     with pytest.raises(ServerError) as exc:
         await guest.request({"type": "tournament_start"})
     assert exc.value.code == "not_host"
-    with pytest.raises(ServerError) as exc:
-        await host.request({"type": "tournament_start"})
-    assert exc.value.code == "not_enough"
     shuffled = (await host.request({"type": "tournament_shuffle"}))["tournament"]
     assert sorted(m["name"] for m in shuffled["members"]) == ["Jax", "Raiden"]
     # chat, with the tournament's own lines
@@ -179,6 +176,63 @@ async def test_eight_players_single_elimination_to_the_end(server, connect, udp_
     t.closes_at = 0.0
     left = await conns[second].expect("tournament_left")
     assert left["reason"] == "closed" and code not in server.tournaments and not server.tour_of
+
+
+@pytest.mark.parametrize("double", [False, True])
+async def test_two_players(server, connect, udp_peers, double):
+    # no size asked for: it holds sixteen, and its creator starts it with whoever is there, two at the least
+    server.cfg.tournament_countdown = 0.05
+    host = await connect("Raiden")
+    made = (await host.request({"type": "tournament_create", "game": "mkd", "double": double}))["tournament"]
+    assert (made["size"], made["min_players"]) == (16, 2)
+    code = made["id"]
+    with pytest.raises(ServerError) as exc:
+        await host.request({"type": "tournament_start"})  # alone
+    assert exc.value.code == "not_enough"
+    guest = await connect("Kitana")
+    await guest.request({"type": "tournament_join", "tournament": code})
+    conns = {"Raiden": host, "Kitana": guest}
+    state = (await host.request({"type": "tournament_start"}))["tournament"]
+    t = server.tournaments[code]
+    assert state["state"] == "running" and t.bracket.size == 4
+    # the walkovers past the two byes are in no list; the one match to play is the two players'
+    assert [n.id for n in t.bracket.ready()] == ["W2.1"]
+    champion, second = await fight(server, udp_peers, conns, code, "W2.1")
+    assert {champion, second} == {"Raiden", "Kitana"}
+    if double:
+        assert t.state == "running" and [n.id for n in t.bracket.ready()] == ["GF"]
+        # the one who lost wins the grand final: each has lost once, and the reset decides
+        assert await fight(server, udp_peers, conns, code, "GF", winner=1) == (second, champion)
+        assert [n.id for n in t.bracket.ready()] == ["GF2"]
+        champion, second = await fight(server, udp_peers, conns, code, "GF2")
+    assert t.state == "done"
+    done = (await guest.expect("tournament", pred=lambda m: m["tournament"]["state"] == "done"))["tournament"]
+    assert [(r["place"], r["name"]) for r in done["results"]] == [(1, champion), (2, second)]
+    assert not any("bye" in line.lower() or "forfeit" in line for line in notes(server, code))
+
+
+async def test_three_players(server, connect, udp_peers):
+    code, conns = await tournament(server, connect, 3, size=16)
+    t = server.tournaments[code]
+    # the first seed walks over; the other two play, and the winner meets the first seed in the final
+    assert t.bracket.size == 4 and [n.id for n in t.bracket.ready()] == ["W1.2"]
+    winner, third = await fight(server, udp_peers, conns, code, "W1.2")
+    champion, second = await fight(server, udp_peers, conns, code, "W2.1", winner=1)
+    assert champion == winner and t.state == "done"
+    done = (await conns[third].expect("tournament", pred=lambda m: m["tournament"]["state"] == "done"))["tournament"]
+    assert [(r["place"], r["name"]) for r in done["results"]] == [(1, champion), (2, second), (3, third)]
+
+
+async def test_sixteen_start_it_by_themselves(server, connect, udp_peers):
+    # no size asked for: the sixteenth player to join starts it
+    code, conns = await tournament(server, connect, 15, start=False, size=16)
+    t = server.tournaments[code]
+    assert t.state == "open" and t.size == 16
+    await (await connect("Sixteenth")).request({"type": "tournament_join", "tournament": code})
+    assert t.state == "running" and t.bracket.size == 16
+    with pytest.raises(ServerError) as exc:
+        await (await connect("Late")).request({"type": "tournament_join", "tournament": code})
+    assert exc.value.code == "tournament_started"
 
 
 async def test_started_early_with_byes(server, connect, udp_peers):

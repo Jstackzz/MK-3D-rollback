@@ -134,11 +134,11 @@ it under ONLINE SETTINGS.
   Xbox controller, J on the keyboard) or T to type a line with the PC's
   keyboard: Enter sends it, Escape (or B on the controller) cancels. While you
   type, the keys only type.
-- TOURNAMENT (all three games, Kombat): a bracket of 8 or 16 players, played
+- TOURNAMENT (all three games, Kombat): a bracket of 2 to 16 players, played
   to a winner in one sitting. QUICK TOURNAMENT puts you in the open one nearest
   to full (it says so when there is none: create one), the list under it shows the tournaments of
   this game (name, format, players, status: press A on an open one to join),
-  CREATE TOURNAMENT makes yours (8 or 16 players, single or double
+  CREATE TOURNAMENT makes yours (up to 16 players, single or double
   elimination, best of 1, 3 or 5 rounds, public or private) and JOIN BY CODE
   takes a friend's code. A private tournament shows its code and password in
   its room: give both to the people you want in it.
@@ -146,8 +146,9 @@ it under ONLINE SETTINGS.
     turn the pages; the last pages list the players), and the chat on the
     right, where the tournament also says who plays whom and who went
     through. SQUARE or T types a line, as in a lobby.
-  - It starts by itself when it is full. Its creator can START TOURNAMENT
-    earlier with four players or more: the empty places become byes (a
+  - Its creator chooses START TOURNAMENT once two players or more are in
+    it (it starts by itself when the sixteenth joins). When the players
+    do not fill the bracket, the empty places become byes (a
     player drawn against one goes through without playing). Before the
     start the creator can SHUFFLE DRAW; the draw is random either way.
   - When your match is up, the room says who you play: choose READY. With

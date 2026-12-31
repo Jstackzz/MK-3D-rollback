@@ -1,4 +1,4 @@
-"""Tournament brackets (docs/PROTOCOL.md 1.15): single and double elimination for 4 to 16 players, with byes.
+"""Tournament brackets (docs/PROTOCOL.md 1.15): single and double elimination for 2 to 16 players, with byes.
 
 Nothing here talks to anyone: `Bracket` is the draw and what became of it, driven by the server (tournaments.py).
 Players are whatever the caller hands in (the server: account ids). A bracket is a set of nodes, one per match; a
@@ -16,8 +16,10 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import Any
 
-SIZES = (8, 16)   # what a tournament can be created for
-MIN_PLAYERS = 4   # and the fewest it starts with
+MAX_PLAYERS = 16  # the most a tournament holds
+MIN_PLAYERS = 2   # and the fewest it starts with
+MIN_BRACKET = 4   # the smallest draw: two or three players are drawn into it with byes (a double elimination's
+                  # losers bracket needs a first round of two matches)
 
 
 class _Bye:
@@ -30,7 +32,7 @@ BYE: Any = _Bye()
 
 def bracket_size(players: int) -> int:
     """The smallest bracket (4, 8, 16) that holds them: one started early is not drawn with rounds of byes."""
-    size = MIN_PLAYERS
+    size = MIN_BRACKET
     while size < players:
         size *= 2
     return size
@@ -67,8 +69,8 @@ class Node:
 
 class Bracket:
     def __init__(self, players: list[Any], double: bool = False) -> None:
-        if not MIN_PLAYERS <= len(players) <= max(SIZES):
-            raise ValueError(f"a bracket is for {MIN_PLAYERS} to {max(SIZES)} players")
+        if not MIN_PLAYERS <= len(players) <= MAX_PLAYERS:
+            raise ValueError(f"a bracket is for {MIN_PLAYERS} to {MAX_PLAYERS} players")
         if len(set(players)) != len(players):
             raise ValueError("a player is in the draw twice")
         self.players = list(players)  # in draw order: the first is seed 1

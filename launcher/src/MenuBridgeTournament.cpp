@@ -139,9 +139,8 @@ int MenuBridge::tourLeft(const QJsonValue& seconds) const {
 }
 
 QJsonArray MenuBridge::tournamentOptionsJson() const {
-    return {row(QStringLiteral("size"), QStringLiteral("Players"), QStringLiteral("8"),
-                {QStringLiteral("8"), QStringLiteral("16")}),
-            row(QStringLiteral("format"), QStringLiteral("Format"), kSingle, {kSingle, kDouble}),
+    // no size to choose since 2.0.46: a tournament holds up to sixteen and its creator starts it with two or more
+    return {row(QStringLiteral("format"), QStringLiteral("Format"), kSingle, {kSingle, kDouble}),
             row(QStringLiteral("rounds"), QStringLiteral("Rounds"), QStringLiteral("Best of 3"),
                 {QStringLiteral("Best of 1"), QStringLiteral("Best of 3"), QStringLiteral("Best of 5")}),
             row(QStringLiteral("private"), QStringLiteral("Private"), kOff, {kOff, kOn})};
@@ -175,9 +174,9 @@ QString MenuBridge::tournamentText() const {
     const int size = tour_.value(QStringLiteral("size")).toInt();
     if (state == QLatin1String("open")) {
         const int need = tour_.value(QStringLiteral("min_players")).toInt(4);
-        if (s(tour_, "host") == mine && players >= need)
-            return tr("%1 of %2 players. Starts when full or by you.").arg(players).arg(size);
-        return tr("%1 of %2 players. It starts when full.").arg(players).arg(size);
+        if (s(tour_, "host") != mine) return tr("%1 of %2 players. The host starts it.").arg(players).arg(size);
+        if (players >= need) return tr("%1 of %2 players. Start it when you like.").arg(players).arg(size);
+        return tr("%1 of %2 players. You can start it with %3.").arg(players).arg(size).arg(need);
     }
     const int placed = self.value(QStringLiteral("place")).toInt();
     if (state == QLatin1String("done")) {
@@ -413,7 +412,7 @@ bool MenuBridge::askTournament(const QString& verb, const QHash<QString, QString
         sendJoin(connection({{QStringLiteral("type"), QStringLiteral("tournament_create")},
                              {QStringLiteral("game"), gameId()},
                              {QStringLiteral("name"), tr("%1's tournament").arg(server_->accountName())},
-                             {QStringLiteral("size"), keys.value(QStringLiteral("size")).toInt() == 16 ? 16 : 8},
+                             {QStringLiteral("size"), 16},
                              {QStringLiteral("double"), keys.value(QStringLiteral("format")).startsWith(QLatin1String("Double"), Qt::CaseInsensitive)},
                              {QStringLiteral("rounds"), rounds},
                              {QStringLiteral("password"), password}}));

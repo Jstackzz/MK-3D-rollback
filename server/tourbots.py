@@ -111,7 +111,7 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--plain", action="store_true", help="server runs with --plain")
     ap.add_argument("--game", default="mkd")
     ap.add_argument("--players", type=int, default=8)
-    ap.add_argument("--size", type=int, default=8, choices=(8, 16))
+    ap.add_argument("--size", type=int, default=16, help="the most the tournament holds (2 to 16)")
     ap.add_argument("--double", action="store_true", help="double elimination")
     ap.add_argument("--rounds", type=int, default=3)
     ap.add_argument("--join", default="", help="join this tournament (its code) instead of creating one")

@@ -1,8 +1,8 @@
 """Tournaments (docs/PROTOCOL.md 1.15): the server's side, mixed into app.Server.
 
 A tournament is the server's own: its bracket (tournament.Bracket) lives here, so it goes on whoever leaves, its
-creator too. Players join while it is `open`; it starts once it is full, or when its creator starts it with at least
-four (the empty places are byes), and is `running` until its bracket is decided, then `done` for a while (the results)
+creator too. Players join while it is `open`; it holds up to sixteen and starts when its creator starts it with at
+least two (the empty places are byes), or by itself once it is full, and is `running` until its bracket is decided, then `done` for a while (the results)
 before it closes.
 
 A bracket match that has its two players waits for both to say they are ready (a player's game may still be playing
@@ -23,7 +23,7 @@ from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Any
 
 from . import protocol as P
-from .tournament import BYE, MIN_PLAYERS, SIZES, Bracket, Node
+from .tournament import BYE, MAX_PLAYERS, MIN_PLAYERS, Bracket, Node
 
 if TYPE_CHECKING:
     from .app import Match, MatchPlayer, Session
@@ -224,9 +224,10 @@ class TournamentMixin:
         game = msg.get("game")
         if game not in P.GAMES or game not in P.PRODUCTS.get(s.product, ()) or TOURNAMENT_MODE not in P.GAMES[game]:
             raise P.ProtocolError("bad_game", f"Unknown game {game!r}.")
-        size = P.get_int(msg, "size", lo=1, hi=64, default=SIZES[0])
-        if size not in SIZES:
-            raise P.ProtocolError("bad_request", "A tournament is for 8 or 16 players.")
+        # the most it holds: sixteen unless asked for fewer (launchers before 2.0.46 ask for 8 or 16)
+        size = P.get_int(msg, "size", lo=1, hi=64, default=MAX_PLAYERS)
+        if not MIN_PLAYERS <= size <= MAX_PLAYERS:
+            raise P.ProtocolError("bad_request", f"A tournament is for {MIN_PLAYERS} to {MAX_PLAYERS} players.")
         rounds = P.get_int(msg, "rounds", lo=1, hi=9, default=self.cfg.default_rounds)  # type: ignore[attr-defined]
         if rounds not in P.ROUNDS_ALLOWED:
             raise P.ProtocolError("bad_request", "rounds must be 1, 3 or 5.")
@@ -239,7 +240,7 @@ class TournamentMixin:
                        created=time.time())
         self.tournaments[t.id] = t
         self._tour_add(t, s, msg)
-        log.info("tournament %s created by %s: %s, %d players, %s elimination, best of %d%s", t.id, s.name, game,
+        log.info("tournament %s created by %s: %s, up to %d players, %s elimination, best of %d%s", t.id, s.name, game,
                  size, "double" if t.double else "single", rounds, ", private" if t.password else "")
         self._broadcast_tour(t, reply_to=(s, msg))
 

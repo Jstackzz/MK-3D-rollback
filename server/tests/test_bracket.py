@@ -1,4 +1,4 @@
-"""Tournament brackets (server/tournament.py): draws of 4 to 16 players with byes, single and double elimination,
+"""Tournament brackets (server/tournament.py): draws of 2 to 16 players with byes, single and double elimination,
 the grand final's reset, forfeits, players leaving, and the placements."""
 
 from __future__ import annotations
@@ -31,18 +31,18 @@ def names(n: int) -> list[str]:
 
 
 def test_sizes_and_seeds():
-    assert [bracket_size(n) for n in (4, 5, 8, 9, 16)] == [4, 8, 8, 16, 16]
+    assert [bracket_size(n) for n in (2, 3, 4, 5, 8, 9, 16)] == [4, 4, 4, 8, 8, 16, 16]
     assert seed_order(4) == [1, 4, 2, 3]
     assert seed_order(8) == [1, 8, 4, 5, 2, 7, 3, 6]
     with pytest.raises(ValueError):
-        Bracket(names(3))
+        Bracket(names(1))
     with pytest.raises(ValueError):
         Bracket(names(17))
     with pytest.raises(ValueError):
         Bracket(["a", "a", "b", "c"])
 
 
-@pytest.mark.parametrize("n", range(4, 17))
+@pytest.mark.parametrize("n", range(2, 17))
 def test_single_elimination_every_count(n):
     b = Bracket(names(n))
     # byes go to the first seeds, and no first-round match is two byes
@@ -90,7 +90,7 @@ def test_matches_run_side_by_side():
         b.report("W1.1", "p2")  # not in that match
 
 
-@pytest.mark.parametrize("n", range(4, 17))
+@pytest.mark.parametrize("n", range(2, 17))
 def test_double_elimination_every_count(n):
     for seed in range(6):
         rng = random.Random(100 * n + seed)
@@ -108,9 +108,25 @@ def test_double_elimination_every_count(n):
         assert reset == (losses.get(champion, 0) == 1)
         places = b.placements()
         assert sorted(who for _, who in places) == sorted(names(n))
-        assert places[0] == (1, champion) and places[1][0] == 2 and places[2][0] == 3
+        assert places[0] == (1, champion) and places[1][0] == 2 and (n == 2 or places[2][0] == 3)
         # nobody meets the same player in the losers bracket right after dropping against them (not checked for the
         # smallest brackets, which have no room for it)
+
+
+def test_two_players():
+    # two are drawn into a bracket of four: both walk over the first round and meet in its final
+    b = Bracket(names(2))
+    assert b.size == 4 and [n.id for n in b.ready()] == ["W2.1"] and b.round_name(b.nodes["W2.1"]) == "Final"
+    assert play(b) == [("W2.1", "p1", "p2")] and b.placements() == [(1, "p1"), (2, "p2")]
+    # double elimination: the winners final, then the grand final between the same two (and its reset when the
+    # one who lost first wins it)
+    b = Bracket(names(2), double=True)
+    assert [n.id for n in b.ready()] == ["W2.1"]
+    assert [m[0] for m in play(b)] == ["W2.1", "GF"] and b.nodes["GF2"].state == "skipped"
+    b = Bracket(names(2), double=True)
+    turn = iter(["p1", "p2", "p2"])
+    assert [m[0] for m in play(b, pick=lambda node: next(turn))] == ["W2.1", "GF", "GF2"]
+    assert b.placements() == [(1, "p2"), (2, "p1")]
 
 
 def test_double_elimination_of_eight_layout_and_places():
