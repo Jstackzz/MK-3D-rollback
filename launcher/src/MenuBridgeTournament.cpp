@@ -265,14 +265,15 @@ QJsonValue MenuBridge::tournamentJson() const {
         addPages(&pages, tr("RESULTS"), {col(tr("PLAYER")), col(tr("PLACE"), 1)}, rows);
         wanted = 0;
     }
-    // the bracket: a page a round (two for a round of sixteen), the walkovers past a bye left out
+    // the bracket: a page a round (two for a round of sixteen), the walkovers past a bye left out, and so is a round
+    // that is nothing but walkovers (two players are drawn into a bracket of four: its first round is two byes)
     QString round;
     QJsonArray rows;
-    bool mineHere = false, liveHere = false;
+    bool mineHere = false, liveHere = false, playedHere = false;
     int minePage = -1, livePage = -1, donePage = -1;
     const QJsonArray cols{col(tr("PLAYER 1")), col(tr("PLAYER 2")), col(tr("RESULT"), 1)};
     const auto flush = [&] {
-        if (!rows.isEmpty()) {
+        if (!rows.isEmpty() && playedHere) {
             const int at = int(pages.size());
             addPages(&pages, round.toUpper(), cols, rows);
             if (mineHere && minePage < 0) minePage = at;
@@ -280,7 +281,7 @@ QJsonValue MenuBridge::tournamentJson() const {
             if (!liveHere) donePage = at;
         }
         rows = {};
-        mineHere = liveHere = false;
+        mineHere = liveHere = playedHere = false;
     };
     for (const auto& v : matches) {
         const QJsonObject m = v.toObject();
@@ -293,6 +294,7 @@ QJsonValue MenuBridge::tournamentJson() const {
         if (st == QLatin1String("skipped")) continue;
         const bool byeA = a.isString() && a.toString().isEmpty(), byeB = b.isString() && b.toString().isEmpty();
         if (byeA && byeB) continue;
+        if (!byeA && !byeB) playedHere = true;
         const auto name = [&](const QJsonValue& who) {
             return who.isNull() || who.isUndefined() ? QStringLiteral("...") : who.toString().isEmpty() ? QStringLiteral("(bye)") : who.toString();
         };
