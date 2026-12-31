@@ -447,11 +447,11 @@ public:
 const bool g_registered = (mk3d::OnFrameStart(&EachFrame), true);
 
 // Bo' Rai Cho's Puke Puddle: its recovery gives the block and the move gate the same time, and the block opens
-// kBlockSooner frames before the gate (he blocks from the move's frame 45). Seen at a frame's top after the recovery set
+// kBlockSooner frames before the gate (he blocks from the move's frame 47; 13 was frame 45). Seen at a frame's top after the recovery set
 // both (equal, still ahead); once moved they differ, so it moves once. The gate stays. Game state only: a rollback
 // restores it and both games of a match decide the same.
 constexpr char kSoonerBlock[] = "belly_vomit";
-constexpr uint32_t kBlockSooner = 13;
+constexpr uint32_t kBlockSooner = 11;
 
 void SoonerBlockAtTop(uint64_t) {
     for (uint32_t fighter_at : kFighter) {
